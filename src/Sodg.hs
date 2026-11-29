@@ -134,7 +134,7 @@ sodg :: Expression -> IO [Command]
 sodg = either throwIO pure . commands
 
 vertex :: Int -> String
-vertex idx = 'c' : show idx
+vertex idx = 'η' : show idx
 
 printCommands :: [Command] -> String
 printCommands = concatMap ((++ "\n") . unwords . spelled)
