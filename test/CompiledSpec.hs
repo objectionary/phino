@@ -88,9 +88,9 @@ spec =
               (RewriteContext ExRoot 25 25 False universe (building engine) (_normal engine) (_matching engine) MtDisabled Nothing dontSaveStep dontSaveMade)
         )
     nested :: Expression -> Bool
-    nested expr = isNF expr (RuleContext (building yaml) Nothing nested)
+    nested expr = isNF expr (RuleContext (building yaml) Nothing nested False)
     matched :: Expression -> IO (Set.Set Int)
-    matched expr = Set.fromList . map fst <$> filterM (\(_, rule) -> not . null <$> matchExpressionWithRule expr rule (RuleContext (building yaml) Nothing (_normal yaml))) (zip [0 ..] Y.normalizationRules)
+    matched expr = Set.fromList . map fst <$> filterM (\(_, rule) -> not . null <$> matchExpressionWithRule expr rule (RuleContext (building yaml) Nothing (_normal yaml) False)) (zip [0 ..] Y.normalizationRules)
     morphed :: Lambdas -> Engine -> Expression -> IO (Either String String)
     morphed lambdas engine world = settled (show . fst <$> (morph' (ExDispatch ExRoot (AtLabel "x"), (world, Nothing) :| []) world emptyState =<< reducing lambdas engine))
     dataized :: Lambdas -> Engine -> Expression -> IO (Either String String)
@@ -107,7 +107,7 @@ spec =
     term metas seed = fst (grown metas (4 :: Int) (mkStdGen seed))
     grown :: Bool -> Int -> StdGen -> (Expression, StdGen)
     grown metas depth gen =
-      let (pick, gen') = randomR (0, if depth == 0 then 3 else 9 :: Int) gen
+      let (pick, gen') = randomR (0, if depth == 0 then 3 else 8 :: Int) gen
        in case pick of
             0 -> (ExXi, gen')
             1 -> (ExRoot, gen')
@@ -124,11 +124,6 @@ spec =
                   (attr, gen''') = attribute gen''
                   (arg, gen'''') = grown metas (depth - 1) gen'''
                in (ExApplication expr (ArTau attr arg), gen'''')
-            8 ->
-              let (expr, gen'') = grown metas (depth - 1) gen'
-                  (idx, gen''') = randomR (0, 2) gen''
-                  (arg, gen'''') = grown metas (depth - 1) gen'''
-               in (ExApplication expr (ArAlpha (Alpha idx) arg), gen'''')
             _ -> formation metas depth gen'
     formation :: Bool -> Int -> StdGen -> (Expression, StdGen)
     formation metas depth gen =

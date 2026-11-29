@@ -1,7 +1,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Canonizer (canonize, canonizeExpr, lambdaNames) where
+module Canonizer (CanonState, canonize, canonizeExpr, canonizeExpression, emptyCanon, lambdaNames) where
 
 import AST
 import qualified Data.Map as Map
@@ -9,6 +9,9 @@ import qualified Data.Text as T
 import Rewriter (Rewritten)
 
 type CanonState = (Map.Map T.Text T.Text, Int)
+
+emptyCanon :: CanonState
+emptyCanon = (Map.empty, 1)
 
 canonizeBindings :: [Binding] -> CanonState -> ([Binding], CanonState)
 canonizeBindings [] st = ([], st)
@@ -56,9 +59,6 @@ canonizeArgument :: Argument -> CanonState -> (Argument, CanonState)
 canonizeArgument (ArTau attr expr) st =
   let (expr', st') = canonizeExpression expr st
    in (ArTau attr expr', st')
-canonizeArgument (ArAlpha alpha expr) st =
-  let (expr', st') = canonizeExpression expr st
-   in (ArAlpha alpha expr', st')
 
 lambdaNames :: Expression -> [T.Text]
 lambdaNames (ExFormation bds) = concatMap named bds
@@ -69,16 +69,15 @@ lambdaNames (ExFormation bds) = concatMap named bds
     named _ = []
 lambdaNames (ExDispatch expr _) = lambdaNames expr
 lambdaNames (ExApplication expr (ArTau _ arg)) = lambdaNames expr ++ lambdaNames arg
-lambdaNames (ExApplication expr (ArAlpha _ arg)) = lambdaNames expr ++ lambdaNames arg
 lambdaNames (ExPhiMeet _ _ expr) = lambdaNames expr
 lambdaNames (ExPhiAgain _ _ expr) = lambdaNames expr
 lambdaNames _ = []
 
 canonizeExpr :: Expression -> Expression
-canonizeExpr expr = fst (canonizeExpression expr (Map.empty, 1))
+canonizeExpr expr = fst (canonizeExpression expr emptyCanon)
 
 canonize :: [Rewritten] -> [Rewritten]
-canonize rewrittens = go rewrittens (Map.empty, 1)
+canonize rewrittens = go rewrittens emptyCanon
   where
     go :: [Rewritten] -> CanonState -> [Rewritten]
     go [] _ = []

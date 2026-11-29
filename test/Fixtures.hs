@@ -41,7 +41,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import Data.Yaml qualified as Yaml
 import Dataize (reduction)
-import Deps (Judgment (..), SaveEvalFunc, dontSaveEval, dontSaveStep)
+import Deps (Duration (..), Judgment (..), SaveEvalFunc, dontSaveEval, dontSaveStep)
 import Engine (Engine, building, yaml)
 import Evaluate (evaluation)
 import GHC.Clock (getMonotonicTime)
@@ -77,7 +77,7 @@ loopingLambdas :: (FilePath -> IO a) -> IO a
 loopingLambdas = withLambdasOf "- λ: L_loop\n  𝑛: ⟦ λ ⤍ L_loop ⟧\n"
 
 overdue :: Int -> IO Deadline
-overdue cap = Deadline cap . subtract 1 <$> getMonotonicTime
+overdue cap = Deadline (Duration (show cap) (fromIntegral cap)) . subtract 1 <$> getMonotonicTime
 
 withLambdasOf :: T.Text -> (FilePath -> IO a) -> IO a
 withLambdasOf lambdas = withTemp "phino-symbolic-.yaml" (encodeUtf8 lambdas)
@@ -102,7 +102,7 @@ primitives src =
     , "    times -> [[ ^ -> ?, x -> ?, L> L_number_times ]],"
     , "    div -> [[ ^ -> ?, x -> ?, L> L_number_div ]],"
     , "    gt -> [[ ^ -> ?, x -> ?, L> L_number_gt ]],"
-    , "    eq -> [[ ^ -> ?, x -> ?, @ -> $.^.as-bytes.eq( x.as-bytes ) ]],"
+    , "    eq -> [[ ^ -> ?, x -> ?, @ -> $.^.as-bytes.eq( b -> x.as-bytes ) ]],"
     , "    nope -> [[ ^ -> ?, L> L_number_nope ]]"
     , "  ]],"
     , "  @ -> " ++ src
@@ -115,21 +115,21 @@ recorded = recorded' False
 recorded' :: Bool -> (SaveEvalFunc -> IO a) -> IO (a, String)
 recorded' hidden action =
   withTemp "phino-protocol-.txt" BS.empty $ \path -> do
-    answer <- withEvalFunc Nothing (Just path) (printing hidden) action
+    answer <- withEvalFunc Nothing (Just path) False (printing hidden) action
     written <- withoutTotals <$> readUtf8 path
     pure (answer, written)
 
 recordedXml :: (SaveEvalFunc -> IO a) -> IO (a, String)
 recordedXml action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) Nothing (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False (printing False) action
     written <- readProtocol path
     pure (answer, written)
 
 recordedWhole :: (SaveEvalFunc -> IO a) -> IO (a, String)
 recordedWhole action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) Nothing (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False (printing False) action
     written <- readUtf8 path
     pure (answer, written)
 

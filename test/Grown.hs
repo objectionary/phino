@@ -39,15 +39,11 @@ instance Arbitrary Grown where
                  ]
           )
       spelled :: Expression -> Bool
-      spelled (ExApplication ExXi _) = False
-      spelled (ExApplication ExRoot _) = False
       spelled (ExApplication (DataNumber _) (ArTau AtRho _)) = False
       spelled (ExApplication (DataString _) (ArTau AtRho _)) = False
       spelled _ = True
       argument :: Int -> Gen Argument
-      argument depth = frequency [(3, ArTau <$> attribute <*> expression (depth - 1)), (2, ArAlpha <$> alpha <*> expression (depth - 1))]
-      alpha :: Gen Alpha
-      alpha = frequency [(4, Alpha <$> chooseInt (0, 3)), (1, AlMeta <$> meta "i")]
+      argument depth = ArTau <$> attribute <*> expression (depth - 1)
       bindings :: Int -> Gen [Binding]
       bindings depth = do
         attrs <- nub <$> (chooseInt (0, 4) >>= (`vectorOf` attribute))
@@ -76,14 +72,12 @@ instance Arbitrary Grown where
       smaller = \case
         ExFormation bds -> [inner | BiTau _ inner <- bds] ++ (ExFormation <$> shrinkList binding bds)
         ExDispatch inner attr -> inner : (ExDispatch <$> smaller inner <*> pure attr)
-        ExApplication inner arg -> inner : held arg : [ExApplication less arg | less <- smaller inner, less `notElem` [ExXi, ExRoot]] ++ (ExApplication inner <$> argued arg)
+        ExApplication inner arg -> inner : held arg : (ExApplication <$> smaller inner <*> pure arg) ++ (ExApplication inner <$> argued arg)
         _ -> []
       binding :: Binding -> [Binding]
       binding (BiTau attr inner) = BiTau attr <$> smaller inner
       binding _ = []
       held :: Argument -> Expression
       held (ArTau _ inner) = inner
-      held (ArAlpha _ inner) = inner
       argued :: Argument -> [Argument]
       argued (ArTau attr inner) = ArTau attr <$> smaller inner
-      argued (ArAlpha idx inner) = ArAlpha idx <$> smaller inner
