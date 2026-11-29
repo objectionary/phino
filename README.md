@@ -535,9 +535,9 @@ The `sodg` command prints the commands that build the graph of a
 
 ```bash
 $ echo '⟦ x ↦ ξ.y, y ↦ ∅ ⟧' | phino sodg
-F c0 x y
-D c1 c0 y
-P c0 x c1
+F η0 x y
+D η1 η0 y
+P η0 x η1
 ```
 
 With `--drop-tests`, it skips the unit tests of every object, the attributes
