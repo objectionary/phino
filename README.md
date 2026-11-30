@@ -34,7 +34,7 @@ Install [Cabal][cabal] first and then:
 
 ```bash
 cabal update
-cabal install --overwrite-policy=always phino-0.0.170
+cabal install --overwrite-policy=always phino-0.0.171
 phino --version
 ```
 
@@ -59,7 +59,7 @@ In a [GitHub Actions][gha] workflow, one step downloads the binary
 for the runner and puts it on the `PATH`:
 
 ```yaml
-- uses: objectionary/phino@0.0.170
+- uses: objectionary/phino@0.0.171
   with:
     version-file: phino-version.txt
 - run: phino --version
@@ -535,9 +535,9 @@ The `sodg` command prints the commands that build the graph of a
 
 ```bash
 $ echo '⟦ x ↦ ξ.y, y ↦ ∅ ⟧' | phino sodg
-F c0 x y
-D c1 c0 y
-P c0 x c1
+F η0 x y
+D η1 η0 y
+P η0 x η1
 ```
 
 With `--drop-tests`, it skips the unit tests of every object, the attributes

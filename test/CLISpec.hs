@@ -4922,30 +4922,30 @@ spec = do
 
     it "takes from stdin" $
       withStdin "⟦ x ↦ ξ.y, y ↦ ∅ ⟧" $
-        testCLISucceeded ["sodg"] ["F c0 x y\nD c1 c0 y\nP c0 x c1\n"]
+        testCLISucceeded ["sodg"] ["F η0 x y\nD η1 η0 y\nP η0 x η1\n"]
 
     it "takes from file" $
-      testCLISucceeded ["sodg", resource "foo.phi"] ["F c0 foo\nD c1 c0 org\nD c2 c1 eolang\nD c3 c2 x\nP c0 foo c3\n"]
+      testCLISucceeded ["sodg", resource "foo.phi"] ["F η0 foo\nD η1 η0 org\nD η2 η1 eolang\nD η3 η2 x\nP η0 foo η3\n"]
 
     it "reads XMIR" $
       withStdin "<object><o name=\"app\"><o name=\"x\" base=\"Φ.number\"/></o></object>" $
-        testCLISucceeded ["sodg", "--input=xmir"] ["F c0 app\nF c1 x\nD c2 c0 number\nP c1 x c2\nP c0 app c1\n"]
+        testCLISucceeded ["sodg", "--input=xmir"] ["F η0 app\nF η1 x\nD η2 η0 number\nP η1 x η2\nP η0 app η1\n"]
 
     it "prints ⊥ as a terminator" $
       withStdin "⟦ a ↦ ⊥ ⟧" $
-        testCLISucceeded ["sodg"] ["F c0 a\nT c1\nP c0 a c1\n"]
+        testCLISucceeded ["sodg"] ["F η0 a\nT η1\nP η0 a η1\n"]
 
     it "drops the tests with --drop-tests" $
       withStdin "⟦ a ↦ ⟦ x ↦ ∅, p🌵works ↦ ⟦ φ ↦ ξ.ρ.x ⟧, n🌵fails ↦ Φ.b ⟧ ⟧" $
-        testCLISucceeded ["sodg", "--drop-tests"] ["F c0 a\nF c1 x\nP c0 a c1\n"]
+        testCLISucceeded ["sodg", "--drop-tests"] ["F η0 a\nF η1 x\nP η0 a η1\n"]
 
     it "drops the tests of XMIR with --drop-tests" $
       withStdin "<object><o name=\"app\"><o name=\"x\" base=\"Φ.number\"/><o name=\"+works\"><o name=\"φ\" base=\"Φ.true\"/></o></o></object>" $
-        testCLISucceeded ["sodg", "--input=xmir", "--drop-tests"] ["F c0 app\nF c1 x\nD c2 c0 number\nP c1 x c2\nP c0 app c1\n"]
+        testCLISucceeded ["sodg", "--input=xmir", "--drop-tests"] ["F η0 app\nF η1 x\nD η2 η0 number\nP η1 x η2\nP η0 app η1\n"]
 
     it "keeps the tests without --drop-tests" $
       withStdin "⟦ p🌵works ↦ Φ.b ⟧" $
-        testCLISucceeded ["sodg"] ["F c0 p🌵works\nD c1 c0 b\nP c0 p🌵works c1\n"]
+        testCLISucceeded ["sodg"] ["F η0 p🌵works\nD η1 η0 b\nP η0 p🌵works η1\n"]
 
     it "rejects an option of other commands" $
       withStdin "⟦⟧" $
