@@ -3,11 +3,11 @@
 ---
 input: '⟦ a ↦ ⟦ b ↦ ξ.c, c ↦ ξ ⟧, d ↦ ξ.a ⟧'
 output: |
-  F c0 a d
-  F c1 b c
-  D c2 c1 c
-  P c1 b c2
-  P c1 c c1
-  P c0 a c1
-  D c3 c0 a
-  P c0 d c3
+  F η0 a d
+  F η1 b c
+  D η2 η1 c
+  P η1 b η2
+  P η1 c η1
+  P η0 a η1
+  D η3 η0 a
+  P η0 d η3

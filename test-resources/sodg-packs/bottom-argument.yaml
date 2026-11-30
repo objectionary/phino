@@ -2,4 +2,9 @@
 # SPDX-License-Identifier: MIT
 ---
 input: '⟦ a ↦ Φ.f( x ↦ ⊥ ) ⟧'
-fails: 'The attribute Φ.a.x is ⊥'
+output: |
+  F η0 a
+  D η1 η0 f
+  T η2
+  A η3 η1 x η2
+  P η0 a η3

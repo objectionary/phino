@@ -16,7 +16,7 @@ import Data.Text qualified as T
 import GHC.Clock (getMonotonicTime)
 import Grown (Grown (..))
 import System.Timeout (timeout)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldReturn, shouldSatisfy)
 import Test.Hspec.QuickCheck (prop)
 
 spec :: Spec
@@ -29,25 +29,6 @@ spec = do
       ]
       ( \(desc, attr, expected) ->
           it desc $ show attr `shouldBe` expected
-      )
-
-  describe "Attribute Show instance renders AtAlpha" $
-    forM_
-      [ ("zero index", Alpha 0, "α0")
-      , ("positive index", Alpha 42, "α42")
-      , ("large index", Alpha 999, "α999")
-      ]
-      ( \(desc, attr, expected) ->
-          it desc $ show attr `shouldBe` expected
-      )
-
-  describe "Alpha Eq instance compares same constructors" $
-    forM_
-      [ ("alphas equal", Alpha 1, Alpha 1, True)
-      , ("alphas differ", Alpha 1, Alpha 2, False)
-      ]
-      ( \(desc, lhs, rhs, expected) ->
-          it desc $ (lhs == rhs) `shouldBe` expected
       )
 
   describe "Attribute Show instance renders special attributes" $
@@ -204,6 +185,14 @@ spec = do
       let exprs = [ExDispatch ExRoot AtRho, ExApplication ExRoot (ArTau AtRho ExRoot), ExMeta "e", ExTermination, ExRoot, ExXi, ExFormation []]
           first : _ = sort exprs
        in first `shouldBe` ExFormation []
+  describe "Expression Ord instance over a term holding the level below it twice" $
+    it "compares the term with itself without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "qa") inner]
+          deep :: Expression
+          deep = iterate doubled (ExFormation [BiLambda (FnSymbol 3)]) !! 60
+      timeout 10000000 (evaluate (compare (ExApplication deep (ArTau (AtLabel "ve") deep)) (ExApplication deep (ArTau (AtLabel "ve") deep))))
+        `shouldReturn` Just EQ
 
   describe "countNodes counts ExFormation with non-tau bindings" $
     forM_
@@ -223,7 +212,7 @@ spec = do
       , ("deeply nested dispatch", ExDispatch (ExDispatch ExRoot (AtLabel "a")) (AtLabel "b"), 5)
       , ("formation with dispatch inside", ExFormation [BiTau AtRho (ExDispatch ExRoot (AtLabel "x"))], 7)
       , ("application with tau argument", ExApplication ExRoot (ArTau AtRho ExRoot), 6)
-      , ("application with alpha argument", ExApplication ExRoot (ArAlpha (Alpha 0) ExRoot), 6)
+      , ("application with a named argument", ExApplication ExRoot (ArTau (AtLabel "kx") ExRoot), 6)
       , ("phi-meet wraps its inner count", ExPhiMeet Nothing 1 (ExDispatch ExRoot (AtLabel "x")), 3)
       , ("phi-meet with label wraps its inner count", ExPhiMeet (Just "m") 2 ExRoot, 1)
       , ("phi-again wraps its inner count", ExPhiAgain Nothing 1 (ExDispatch ExRoot (AtLabel "x")), 3)
@@ -235,7 +224,7 @@ spec = do
       )
 
   describe "hashExpression" $ do
-    it "hashes every Expression/Binding/Bytes/Attribute/Argument/Alpha/Function constructor without collisions" $
+    it "hashes every Expression/Binding/Bytes/Attribute/Argument/Function constructor without collisions" $
       let exprs =
             [ ExFormation []
             , ExFormation [BiTau AtRho ExRoot]
@@ -251,8 +240,8 @@ spec = do
             , ExRoot
             , ExTermination
             , ExApplication ExRoot (ArTau AtRho ExXi)
-            , ExApplication ExRoot (ArAlpha (Alpha 3) ExXi)
-            , ExApplication ExRoot (ArAlpha (AlMeta "A") ExXi)
+            , ExApplication ExRoot (ArTau (AtLabel "x") ExXi)
+            , ExApplication ExRoot (ArTau (AtMeta "A") ExXi)
             , ExDispatch ExRoot (AtLabel "x")
             , ExDispatch ExRoot AtPhi
             , ExDispatch ExRoot AtRho
@@ -382,7 +371,7 @@ spec = do
           depths :: Map.Map T.Text Int
           depths = List.foldl' (\kept (name, term) -> Map.insert name (deepness look (`Map.lookup` kept) term) kept) Map.empty (Map.toAscList terms)
           whole :: Expression
-          whole = ExApplication three (ArAlpha (Alpha 0) (ExMeta "n·2"))
+          whole = ExApplication three (ArTau (AtLabel "arg") (ExMeta "n·2"))
        in deepness look (`Map.lookup` depths) whole `shouldBe` deepness look (const Nothing) whole
 
   describe "reaches" $ do
@@ -427,6 +416,11 @@ spec = do
         `shouldBe` hashShape (ExFormation [BiTau (AtLabel "n") (ExFormation [BiLambda (FnSymbol 5)])])
     it "does not hash two terms differing by a datum alike" $
       hashShape (ExFormation [BiDelta (BtOne "0A")]) `shouldNotBe` hashShape (ExFormation [BiDelta (BtOne "0B")])
+    it "hashes a term holding the level below it twice without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "x") inner]
+          deep = iterate doubled (ExFormation [BiLambda (FnSymbol 1)]) !! 60
+      hashShape deep `shouldBe` hashShape (doubled (iterate doubled (ExFormation [BiLambda (FnSymbol 2)]) !! 59))
 
   describe "BaseObject pattern" $ do
     it "constructs a Q-dispatch expression" $
@@ -485,19 +479,6 @@ spec = do
                 ( ExApplication
                     (ExDispatch ExRoot (AtLabel "bytes"))
                     (ArTau (AtLabel "data") (ExPhiAgain Nothing 1 (ExFormation [BiDelta (BtOne "05")])))
-                )
-            )
-        , Just (BtOne "05")
-        )
-      ,
-        ( "matches the legacy positional (alpha0) form on both layers"
-        , ExApplication
-            (ExDispatch ExRoot (AtLabel "number"))
-            ( ArAlpha
-                (Alpha 0)
-                ( ExApplication
-                    (ExDispatch ExRoot (AtLabel "bytes"))
-                    (ArAlpha (Alpha 0) (ExFormation [BiDelta (BtOne "05")]))
                 )
             )
         , Just (BtOne "05")
@@ -571,7 +552,7 @@ spec = do
     it "does not take a dispatch on a formation for inert" $
       inert (ExDispatch (ExFormation [BiTau (AtLabel "hm") ExRoot]) (AtLabel "hm")) `shouldBe` False
     it "does not take an application of ⊥ for inert" $
-      inert (ExApplication ExTermination (ArAlpha (Alpha 2) ExXi)) `shouldBe` False
+      inert (ExApplication ExTermination (ArTau (AtLabel "zwei") ExXi)) `shouldBe` False
     it "does not take a formation holding both λ and Δ for inert" $
       inert (ExFormation [BiDelta (BtOne "3F"), BiVoid AtRho, BiLambda (Function "L_ep")]) `shouldBe` False
     it "does not take a formation holding a redex deep inside for inert" $
@@ -599,10 +580,22 @@ spec = do
       ExFormation [BiTau (AtLabel "lu") (ExDispatch ExXi (AtLabel "op"))]
         `shouldNotBe` ExFormation [BiTau (AtLabel "lu") (ExDispatch ExXi (AtLabel "po"))]
 
+  describe "symbols" $ do
+    it "names every symbol once, in the order it first stands" $
+      symbols (ExFormation [BiTau (AtLabel "mo") (ExFormation [BiLambda (FnSymbol 8)]), BiTau (AtLabel "ar") (ExFormation [BiLambda (FnSymbol 2)]), BiTau (AtLabel "si") (ExFormation [BiLambda (FnSymbol 8)])])
+        `shouldBe` [8, 2]
+    it "walks every distinct term once in a term holding the level below it twice" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "ku") (ExApplication (ExDispatch inner (AtLabel "te")) (ArTau (AtLabel "of") inner))]
+          deep :: Expression
+          deep = iterate doubled (ExFormation [BiLambda (FnSymbol 5), BiTau (AtLabel "ny") (ExFormation [BiLambda (FnSymbol 4)])]) !! 60
+      timeout 10000000 (let found = symbols deep in found <$ evaluate (length found))
+        `shouldReturn` Just [5, 4]
+
   describe "Expression Show instance" $
     it "does not show what a node carries besides its parts" $
-      show (ExApplication (ExDispatch ExXi (AtLabel "yb")) (ArAlpha (Alpha 0) (ExFormation [BiVoid AtRho])))
-        `shouldBe` "ExApplication (ExDispatch ExXi yb) (ArAlpha α0 (ExFormation [BiVoid ρ]))"
+      show (ExApplication (ExDispatch ExXi (AtLabel "yb")) (ArTau (AtLabel "kl") (ExFormation [BiVoid AtRho])))
+        `shouldBe` "ExApplication (ExDispatch ExXi yb) (ArTau kl (ExFormation [BiVoid ρ]))"
 
   describe "lifted" $ do
     it "raises every symbol above the floor by the offset" $

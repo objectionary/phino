@@ -53,8 +53,17 @@ spec = do
             _ -> expectationFailure "The pack holds neither a single 'output' nor a single 'fails'"
       )
 
+  describe "untested" $ do
+    it "drops the tests of every object, however deep" $ do
+      expr <- parseExpressionThrows "⟦ a ↦ Φ.f( x ↦ ⟦ y ↦ ⟦ n🌵no ↦ ∅, z ↦ Φ.u ⟧ ⟧ ).g, p🌵it ↦ ⟦ q ↦ Φ.v ⟧ ⟧"
+      expected <- parseExpressionThrows "⟦ a ↦ Φ.f( x ↦ ⟦ y ↦ ⟦ z ↦ Φ.u ⟧ ⟧ ).g ⟧"
+      untested expr `shouldBe` expected
+    it "drops the tests the XMIR reader names with a sign" $
+      untested (ExFormation [BiTau (AtLabel "+ok") ExRoot, BiTau (AtLabel "x") ExRoot, BiVoid (AtLabel "-bad")])
+        `shouldBe` ExFormation [BiTau (AtLabel "x") ExRoot]
+
   describe "sodg keeps its four promises on any program" $ do
-    prop "every F, D and A makes a fresh name and a command uses only names made above it" $ \(Grown grown) ->
+    prop "every F, D, A and T makes a fresh name and a command uses only names made above it" $ \(Grown grown) ->
       let expr = scrubbed False grown
        in either (counterexample "the walk failed" . const False) (ordered expr) (commands expr)
     prop "every attached attribute of every formation gets exactly one P" $ \(Grown grown) ->
@@ -80,6 +89,7 @@ ordered expr graph = counterexample (printExpression expr ++ "\n" ++ printComman
       Formation self _ -> [self]
       Dispatch self _ _ -> [self]
       Application self _ _ _ -> [self]
+      Terminator self -> [self]
       _ -> []
     used :: Command -> [Int]
     used = \case
@@ -89,6 +99,7 @@ ordered expr graph = counterexample (printExpression expr ++ "\n" ++ printComman
       Put self _ kid -> [self, kid]
       Delta self _ -> [self]
       Lambda self _ -> [self]
+      Terminator _ -> []
 
 attached :: Expression -> [Command] -> Property
 attached expr graph =
@@ -120,15 +131,14 @@ attached expr graph =
       _ -> 0
     held :: Argument -> Expression
     held (ArTau _ inner) = inner
-    held (ArAlpha _ inner) = inner
 
 scrubbed :: Bool -> Expression -> Expression
 scrubbed inside = \case
   ExFormation bds -> ExFormation (mapMaybe binding bds)
   ExDispatch inner attr -> ExDispatch (scrubbed inside inner) (label attr)
   ExApplication inner (ArTau attr arg) -> ExApplication (scrubbed inside inner) (ArTau (label attr) (scrubbed inside arg))
-  ExApplication inner (ArAlpha alpha arg) -> ExApplication (scrubbed inside inner) (ArAlpha (indexed alpha) (scrubbed inside arg))
   ExXi | inside -> ExXi
+  ExTermination -> ExTermination
   _ -> ExRoot
   where
     binding :: Binding -> Maybe Binding
@@ -140,9 +150,6 @@ scrubbed inside = \case
       BiLambda (FnMeta _) -> Just (BiLambda (Function "L_scrubbed"))
       BiMeta _ -> Nothing
       other -> Just other
-    indexed :: Alpha -> Alpha
-    indexed (AlMeta _) = Alpha 0
-    indexed alpha = alpha
     label :: Attribute -> Attribute
     label (AtMeta _) = AtLabel "scrubbed"
     label attr = attr
