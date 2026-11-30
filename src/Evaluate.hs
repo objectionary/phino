@@ -24,7 +24,7 @@ import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
-import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, matched, minted, rewritten, stayed, symbolized, thrown)
+import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, matched, minted, rewritten, sited, stayed, symbolized, thrown)
 import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
 import Morph (Answer (..), Budget (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, argued, awaited, called, charged, coined, counted, deeper, ended, expired, fired, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, recalled, remember, remembered, remembering, repeats, retained, settled, starved, unparked, voided)
 import Printer (printExpression, printFunction)
@@ -291,7 +291,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       _ -> False
     masked :: ReduceContext -> Expression -> IO Expression
     masked ctx term = do
-      (stood, known, spent) <- symbolized term <$> readIORef ctx._minted
+      (stood, known, spent) <- symbolized ctx._symbolic term <$> readIORef ctx._minted
       writeIORef ctx._minted spent
       mapM_ (\(fresh, bytes) -> ctx._saveEval (EvSymbolized ctx._nesting fresh bytes)) known
       pure stood
@@ -432,7 +432,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         Left path -> do
           leftName <- Sides.named ctx._sides one
           rightName <- Sides.named ctx._sides two
-          case maybe (Left Unnamed) (\names -> forked names condition (leftName, one) (rightName, two)) fallback of
+          case maybe (Left Unnamed) (\names -> forked names (sited' form) condition (leftName, one) (rightName, two)) fallback of
             Right term -> do
               ctx._saveEval (EvFabricated ctx._nesting (left, one) (right, two) [(leftName, one), (rightName, two)] term)
               pure (Joined term, state''')
@@ -442,6 +442,9 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             Left refusal -> do
               ctx._saveEval (EvDiverged ctx._nesting (left, one) (right, two) path refusal)
               throwIO (Diverged func)
+    sited' :: Expression -> Maybe Binding
+    sited' (ExFormation bds) = snd <$> sited caller._symbolic bds
+    sited' _ = Nothing
     weighed :: [(T.Text, Either Int Bytes)] -> Either Meta Expression -> IO (Either Int Bytes)
     weighed operands (Left meta) =
       maybe

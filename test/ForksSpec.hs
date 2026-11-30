@@ -89,7 +89,7 @@ spec = do
 
   describe "forked" $ do
     let fork :: Text -> Either Int Bytes -> String -> String -> IO (Either Refusal Expression)
-        fork func condition left right = forked (fabric (Function func)) condition <$> fmap twice (parseExpressionThrows left) <*> fmap twice (parseExpressionThrows right)
+        fork func condition left right = forked (fabric (Function func)) Nothing condition <$> fmap twice (parseExpressionThrows left) <*> fmap twice (parseExpressionThrows right)
         twice :: Expression -> (Expression, Expression)
         twice side = (side, side)
     it "asks the copies of both sides for an attribute the λ it is given picks between" $ do
@@ -114,7 +114,12 @@ spec = do
       expected <- parseExpressionThrows "⟦ ab🌵 ↦ ⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧, cd🌵 ↦ ⟦ ke ↦ Φ.ri ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_xu, ef🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, ab🌵 ↦ ξ.ρ.ab🌵.ke, cd🌵 ↦ ξ.ρ.cd🌵.ke ⟧, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_xu, ef🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, ab🌵 ↦ ξ.ρ.ab🌵.ty, cd🌵 ↦ ξ.ρ.cd🌵.ty ⟧ ⟧"
       left <- parseExpressionThrows "⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧"
       right <- parseExpressionThrows "⟦ ke ↦ Φ.ri ⟧"
-      forked (Fabric (Function "L_xu") (AtLabel "ef🌵") (AtLabel "ab🌵") (AtLabel "cd🌵")) (Left 5) (left, left) (right, right) `shouldBe` Right expected
+      forked (Fabric (Function "L_xu") (AtLabel "ef🌵") (AtLabel "ab🌵") (AtLabel "cd🌵")) Nothing (Left 5) (left, left) (right, right) `shouldBe` Right expected
+    it "gives every branch the site of the fork it fabricates from" $ do
+      expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧, right🌵 ↦ ⟦ ke ↦ Φ.ri ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ke, right🌵 ↦ ξ.ρ.right🌵.ke ⟧, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ty, right🌵 ↦ ξ.ρ.right🌵.ty ⟧ ⟧"
+      left <- parseExpressionThrows "⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧"
+      right <- parseExpressionThrows "⟦ ke ↦ Φ.ri ⟧"
+      forked (fabric (Function "L_mo")) (Just (BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtMany ["3A", "91"])]))) (Left 5) (left, left) (right, right) `shouldBe` Right expected
     it "tells that the left side leaves void an attribute the right side binds" $
       fork "L_oh" (Right (BtOne "52")) "⟦ ws ↦ ∅ ⟧" "⟦ ws ↦ Φ.ug ⟧" >>= (`shouldBe` Left (Unripe Lefthand (AtLabel "ws")))
     it "tells that the right side leaves void an attribute the left side binds" $

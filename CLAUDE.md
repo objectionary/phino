@@ -282,6 +282,20 @@ reference (#1440). Firing an entry is 𝔼's business and lives in `Evaluate.hs`
 which reaches the judgments an operand is reduced with through `Morph.hs`,
 using the same `insideUniverse` trick the `--inside` option exposes.
 
+An entry may name under `site` a path of one attribute from `$`, such as
+`$.site🌵`, the binding by which a fork tells the `if` it comes from
+(`sited` of `Lambdas.hs`, #2495), since the facts lead every fork of EO back
+to one object. Under `plausible`, `repeats` of `Morph.hs` takes a formation
+binding that site for a repeat of one above with the same λ and the same
+site, all others aside, unless `shrunk` lets it through, or the formation in
+its ρ is held inside a part of the formation in the ρ of the one above
+(`descended`), since then it walks down a chain of fabricated formations
+that already exists. `digest` files such a formation by its λ and its site
+alone, so two of other shapes meet. `forked` of `Forks.hs` gives every
+branch the site binding of the formation fired, and `symbolized` leaves the
+site of a formation as it is. An entry with no `site`, or a formation not
+binding it, is checked as before.
+
 An entry may list under `terminators` the λ functions that only raise, such
 as the `L_throw` of EO, which no key of the file may match (#2263). A line
 reading a meta bound to a formation holding one of them, or to an application

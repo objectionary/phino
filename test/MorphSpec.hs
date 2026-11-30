@@ -24,11 +24,11 @@ import Dataize (Outcome (..), dataize)
 import Deps (Acyclic (..), Duration (..), Evaluation (EvLooped, EvMorphed, EvNormalized, EvRecalled, EvWorld), Judgment (..), State, Term (TeExpression))
 import Engine (Engine (_normal))
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives)
+import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives, withLambdasOf)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
-import Lambdas (Lambdas, emptyLambdas)
+import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
 import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
@@ -385,6 +385,31 @@ spec = do
           formation = ExFormation [BiTau (AtLabel "ka") (ExDispatch ExRoot (AtLabel "mi")), BiLambda (Function "L_ru")]
       base <- defaultReduceContext ExRoot
       (enter formation =<< enter formation base{_acyclic = Just Plausible, _maxLoops = 0})
+        `shouldThrow` (\e -> "already inside" `isInfixOf` show (e :: SomeException))
+
+  describe "enters a fork by the site its entry names" $ do
+    let fork :: Binding -> Expression
+        fork rho = ExFormation [rho, BiLambda (Function "L_fk"), BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtOne "01")]), BiTau (AtLabel "on🌵") (ExFormation [BiLambda (FnSymbol 3)])]
+        inner :: Expression
+        inner = ExFormation [BiTau (AtLabel "ok") (ExFormation [BiLambda (FnSymbol 1)])]
+        outer :: Expression
+        outer = ExFormation [BiTau (AtLabel "left🌵") inner, BiTau (AtLabel "ok") (ExFormation [BiLambda (FnSymbol 2)])]
+        sited :: (ReduceContext -> IO a) -> IO a
+        sited act = withLambdasOf "- λ: L_fk\n  site: $.site🌵\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" $ \file -> do
+          entries <- readLambdas file
+          base <- defaultReduceContext ExRoot
+          act base{_symbolic = entries, _acyclic = Just Plausible, _maxLoops = 0}
+    it "enters a fork whose ρ is a part of the ρ of the fork above it" $ sited $ \base -> do
+      ctx <- enter (fork (BiTau AtRho inner)) =<< enter (fork (BiTau AtRho outer)) base
+      length (concat ctx._entered) `shouldBe` 2
+    it "cuts a fork whose ρ is the ρ of the fork above it" $ sited $ \base ->
+      (enter (fork (BiTau AtRho outer)) =<< enter (fork (BiTau AtRho outer)) base)
+        `shouldThrow` (\e -> "already inside" `isInfixOf` show (e :: SomeException))
+    it "cuts a fork whose ρ holds the ρ of the fork above it" $ sited $ \base ->
+      (enter (fork (BiTau AtRho outer)) =<< enter (fork (BiTau AtRho inner)) base)
+        `shouldThrow` (\e -> "already inside" `isInfixOf` show (e :: SomeException))
+    it "cuts a fork whose ρ is void" $ sited $ \base ->
+      (enter (fork (BiVoid AtRho)) =<< enter (fork (BiTau AtRho outer)) base)
         `shouldThrow` (\e -> "already inside" `isInfixOf` show (e :: SomeException))
 
   describe "places a formation among the objects of the world" $ do

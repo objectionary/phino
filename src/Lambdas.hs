@@ -18,6 +18,7 @@ module Lambdas
   , matched
   , minted
   , readLambdas
+  , sited
   , rewritten
   , sized
   , stayed
@@ -87,6 +88,7 @@ data Lambda = Lambda
   , _undressed :: [(Meta, Expression)]
   , _lines :: [Line]
   , _terminators :: [Text]
+  , _located :: Maybe Attribute
   , _ending :: Ending
   }
 
@@ -112,6 +114,7 @@ instance FromJSON Lambda where
       Lambda key dataized morphed undressed
         <$> (written (T.unpack key) entry >>= ordered (T.unpack key) (map (_name . fst) (morphed ++ undressed)) . ((weighing ++ reading ++ peeling) ++))
         <*> entry .:? "terminators" .!= []
+        <*> (entry .:? "site" >>= traverse (located (T.unpack key)))
         <*> pure ending
     once (T.unpack key) lambda
     mapM_ (metaless (T.unpack key) "dataize" "a path from '$' or a meta alone") lambda._dataized
@@ -126,7 +129,11 @@ instance FromJSON Lambda where
         name : _ -> fail (printf "The key '%s' of λ function '%s' is none of the keys an entry reads: %s" (T.unpack name) key (T.unpack (T.intercalate ", " known)))
         where
           known :: [Text]
-          known = ["λ", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "𝑛"]
+          known = ["λ", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "site", "𝑛"]
+      located :: String -> Text -> Yaml.Parser Attribute
+      located key spelling = case parseExpression (T.unpack spelling) of
+        Right (ExDispatch ExXi attr@(AtLabel _)) -> pure attr
+        _ -> fail (printf "The 'site' of λ function '%s' is '%s', while it must be a path of one attribute from '$', such as '$.site🌵'" key (T.unpack spelling))
       concluded :: String -> [(Meta, Expression)] -> Object -> Yaml.Parser Ending
       concluded key dataized entry = do
         answer <- entry .:? "𝑛"
@@ -437,6 +444,13 @@ readLambdas path = do
 matched :: Lambdas -> Text -> Maybe Lambda
 matched (Lambdas entries) func = snd <$> find (\(key, _) -> matchTest key (encodeUtf8 func)) entries
 
+sited :: Lambdas -> [Binding] -> Maybe (Text, Binding)
+sited known bds = case [name | BiLambda (Function name) <- bds] of
+  [name] -> do
+    attr <- matched known name >>= _located
+    listToMaybe [(name, bd) | bd@(BiTau attr' _) <- bds, attr' == attr]
+  _ -> Nothing
+
 minted :: Expression -> Int -> ([(Slot, Function)], Int)
 minted answer spent = (zip fresh [FnSymbol idx | idx <- [spent + 1 ..]], spent + length fresh)
   where
@@ -519,17 +533,20 @@ rewritten ctx rules = goExpr
 
 type Minting = (Int, [(Int, Bytes)])
 
-symbolized :: Expression -> Int -> (Expression, [(Int, Bytes)], Int)
-symbolized term spent = case runState (goExpr term) (spent, []) of
+symbolized :: Lambdas -> Expression -> Int -> (Expression, [(Int, Bytes)], Int)
+symbolized registered term spent = case runState (goExpr term) (spent, []) of
   (masked, (spent', known)) -> (masked, reverse known, spent')
   where
     goExpr :: Expression -> State Minting Expression
-    goExpr whole@(ExFormation bds) = intact bds whole ExFormation <$> mapM (goBinding (Just AtLambda `elem` map attributeFromBinding bds)) bds
+    goExpr whole@(ExFormation bds) = intact bds whole ExFormation <$> mapM (spared (snd <$> sited registered bds) (goBinding (Just AtLambda `elem` map attributeFromBinding bds))) bds
     goExpr whole@(ExApplication expr arg) = intact (expr, arg) whole (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
     goExpr whole@(ExDispatch expr attr) = intact expr whole (`ExDispatch` attr) <$> goExpr expr
     goExpr (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goExpr expr
     goExpr (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goExpr expr
     goExpr expr = pure expr
+    spared :: Maybe Binding -> (Binding -> State Minting Binding) -> Binding -> State Minting Binding
+    spared (Just site) _ bd | bd == site = pure bd
+    spared _ walk bd = walk bd
     goBinding :: Bool -> Binding -> State Minting Binding
     goBinding _ (BiDelta bts) = state (\(count, known) -> (BiLambda (FnSymbol (succ count)), (succ count, (succ count, bts) : known)))
     goBinding atom bd@(BiTau attr expr) | atom || attr == AtPhi = intact expr bd (BiTau attr) <$> goExpr expr

@@ -34,7 +34,7 @@ import Engine (Engine (..))
 import GHC.Clock (getMonotonicTime)
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats, getRTSStatsEnabled)
 import qualified Inference as In
-import Lambdas (Lambdas, stayed, thrown)
+import Lambdas (Lambdas, sited, stayed, thrown)
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty)
 import Must (Must (..))
@@ -751,7 +751,7 @@ admitted :: Expression -> ReduceContext -> IO (Either (Acyclic, Expression) Redu
 admitted form ctx = maybe (pure (Right ctx)) remembered ctx._acyclic
   where
     remembered :: Acyclic -> IO (Either (Acyclic, Expression) ReduceContext)
-    remembered mode = maybe (Right ctx{_entered = seenInsert (digest mode form) form ctx._entered}) (\before -> Left (mode, before)) . listToMaybe . drop ctx._maxLoops <$> repeats mode form ctx
+    remembered mode = maybe (Right ctx{_entered = seenInsert (digest ctx mode form) form ctx._entered}) (\before -> Left (mode, before)) . listToMaybe . drop ctx._maxLoops <$> repeats mode form ctx
 
 repeats :: Acyclic -> Expression -> ReduceContext -> IO [Expression]
 repeats mode form ctx = do
@@ -759,7 +759,7 @@ repeats mode form ctx = do
   depth <- gauge ctx._sides
   start <- maybe (pure Map.empty) readIORef (searching ctx._memo)
   known <- maybe (pure Map.empty) (\(Facts facts _ _) -> readIORef facts) ctx._facts
-  (hits, kept) <- awaited ctx (evaluate (forced (goHits look depth (sibling known (origins known form)) start (succ ctx._maxLoops) (Map.findWithDefault [] (digest mode form) ctx._entered))))
+  (hits, kept) <- awaited ctx (evaluate (forced (goHits look depth (sibling known (origins known form)) start (succ ctx._maxLoops) (Map.findWithDefault [] (digest ctx mode form) ctx._entered))))
   mapM_ (\ref -> writeIORef ref (bounded kept)) (searching ctx._memo)
   pure hits
   where
@@ -780,6 +780,7 @@ repeats mode form ctx = do
     repeated :: (T.Text -> Maybe Expression) -> (T.Text -> Maybe Int) -> (Expression -> Bool) -> Acyclic -> Expression -> Searched -> (Bool, Searched)
     repeated look _ _ Proven before kept = (alike' look form before, kept)
     repeated look depth kin Plausible before kept
+      | Just site <- siting form = (siting before == Just site && not (shrunk look before) && not (descended look before), kept)
       | kin before && not (atomic form) = (True, kept)
       | kin before && ctx._judgment /= Morphing && not (shrunk look before) = (True, kept)
       | atomic form = akin'' look depth kept before form
@@ -790,6 +791,22 @@ repeats mode form ctx = do
     changed :: [Binding] -> Expression -> [Expression]
     changed above (ExFormation bds) = [body | BiTau attr body <- bds, attr /= AtRho, BiTau attr body `notElem` above]
     changed _ _ = []
+    siting :: Expression -> Maybe (T.Text, Binding)
+    siting (ExFormation bds) = sited ctx._symbolic bds
+    siting _ = Nothing
+    descended :: (T.Text -> Maybe Expression) -> Expression -> Bool
+    descended look (ExFormation above)
+      | ExFormation own <- form
+      , Just inner <- rho own
+      , Just outer <- rho above =
+          held look (pieces outer) inner
+      where
+        rho :: [Binding] -> Maybe Expression
+        rho bds = listToMaybe [body | BiTau AtRho body <- bds]
+        pieces :: Expression -> [Expression]
+        pieces (ExMeta name) | Just term <- look name = pieces term
+        pieces term = parts look term
+    descended _ _ = False
     held :: (T.Text -> Maybe Expression) -> [Expression] -> Expression -> Bool
     held look roots part = goHeld Set.empty roots
       where
@@ -803,13 +820,13 @@ repeats mode form ctx = do
         goHeld seen (term : rest)
           | term `elem` wanted = True
           | Set.member (hashExpression term) seen = goHeld seen rest
-          | otherwise = goHeld (Set.insert (hashExpression term) seen) (parts term ++ rest)
-        parts :: Expression -> [Expression]
-        parts (ExMeta name) = maybeToList (look name)
-        parts (ExApplication callee (ArTau _ arg)) = [callee, arg]
-        parts (ExDispatch inner _) = [inner]
-        parts (ExFormation bds) = [body | BiTau attr body <- bds, attr /= AtRho]
-        parts _ = []
+          | otherwise = goHeld (Set.insert (hashExpression term) seen) (parts look term ++ rest)
+    parts :: (T.Text -> Maybe Expression) -> Expression -> [Expression]
+    parts look (ExMeta name) = maybeToList (look name)
+    parts _ (ExApplication callee (ArTau _ arg)) = [callee, arg]
+    parts _ (ExDispatch inner _) = [inner]
+    parts _ (ExFormation bds) = [body | BiTau attr body <- bds, attr /= AtRho]
+    parts _ _ = []
     sibling :: Store Expression -> [Expression] -> Expression -> Bool
     sibling _ [] _ = False
     sibling known own before = any (`elem` own) (origins known before)
@@ -833,9 +850,11 @@ repeats mode form ctx = do
     atomic (ExFormation bds) = any isLambda bds
     atomic _ = False
 
-digest :: Acyclic -> Expression -> Int
-digest Proven = hashShape
-digest Plausible = hashSkeleton
+digest :: ReduceContext -> Acyclic -> Expression -> Int
+digest ctx Plausible (ExFormation bds)
+  | Just (name, site) <- sited ctx._symbolic bds = hashExpression (ExFormation [BiLambda (Function name), site])
+digest _ Proven term = hashShape term
+digest _ Plausible term = hashSkeleton term
 
 entrance :: Judgment -> Expression -> Maybe Expression
 entrance Dataization term@(ExFormation bds)
@@ -1188,7 +1207,7 @@ morphing univ ctx expr state = do
     recurring term state' _ = pure (term, state')
 
 carried :: State -> ReduceContext -> (State, ReduceContext)
-carried state ctx = (state{_copies = []}, maybe ctx (\mode -> ctx{_entered = foldr (\form -> seenInsert (digest mode form) form) ctx._entered state._copies}) ctx._acyclic)
+carried state ctx = (state{_copies = []}, maybe ctx (\mode -> ctx{_entered = foldr (\form -> seenInsert (digest ctx mode form) form) ctx._entered state._copies}) ctx._acyclic)
 
 execBuildTerm :: Expression -> ReduceContext -> BuildTermFunc
 execBuildTerm _ ctx "evaluate" = evaluated ctx
