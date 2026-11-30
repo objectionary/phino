@@ -296,8 +296,10 @@ branch the site binding of the formation fired, unless a side binds the
 attribute of the branch to a formation leaving the site void, a fork of its
 own place: then the branch leaves it void too and hands it on to the sides,
 as `ρ.left🌵.k( site🌵 ↦ ξ.site🌵 )` (#2497). `symbolized` leaves the
-site of a formation as it is. An entry with no `site`, or a formation not
-binding it, is checked as before.
+site of a formation as it is, and so an argument of an application to the
+site attribute of any entry, as `Φ.g( site🌵 ↦ 0B-:Δ )`, since a fork gets
+its site where it is applied (#2499). An entry with no `site`, or a
+formation not binding it, is checked as before.
 
 An entry may list under `terminators` the λ functions that only raise, such
 as the `L_throw` of EO, which no key of the file may match (#2263). A line
