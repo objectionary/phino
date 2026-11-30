@@ -42,7 +42,7 @@ import Data.Either (partitionEithers)
 import Data.List (find, nub, sortOn)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Text.Encoding (encodeUtf8)
@@ -552,4 +552,8 @@ symbolized registered term spent = case runState (goExpr term) (spent, []) of
     goBinding atom bd@(BiTau attr expr) | atom || attr == AtPhi = intact expr bd (BiTau attr) <$> goExpr expr
     goBinding _ bd = pure bd
     goArgument :: Argument -> State Minting Argument
-    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
+    goArgument arg@(ArTau attr expr)
+      | attr `elem` sites = pure arg
+      | otherwise = intact expr arg (ArTau attr) <$> goExpr expr
+    sites :: [Attribute]
+    sites = case registered of Lambdas entries -> mapMaybe (_located . snd) entries

@@ -722,6 +722,17 @@ spec = do
       masked <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧"
       (\(made, _, _) -> made) (symbolized registered term 5) `shouldBe` masked
 
+    it "leaves alone a site an application takes as an argument" $ do
+      registered <- lambdasOf "- λ: L_fork\n  site: $.site🌵\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+      term <- parseExpressionThrows "Φ.g( v🌵x ↦ ⟦ Δ ⤍ 05- ⟧, site🌵 ↦ ⟦ Δ ⤍ 0B- ⟧ )"
+      masked <- parseExpressionThrows "Φ.g( v🌵x ↦ ⟦ λ ⤍ 𝜎4 ⟧, site🌵 ↦ ⟦ Δ ⤍ 0B- ⟧ )"
+      (\(made, _, _) -> made) (symbolized registered term 3) `shouldBe` masked
+
+    it "turns an argument named as a site into a symbol where no entry names a site" $ do
+      term <- parseExpressionThrows "Φ.g( site🌵 ↦ ⟦ Δ ⤍ 0B- ⟧ )"
+      masked <- parseExpressionThrows "Φ.g( site🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧ )"
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 3) `shouldBe` masked
+
     it "turns the site into a symbol in a formation whose entry names no site" $ do
       registered <- lambdasOf "- λ: L_fork\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
       term <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧ ⟧"
