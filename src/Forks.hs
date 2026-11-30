@@ -148,7 +148,7 @@ forked (Fabric func onward lefty righty) site condition (leftName, left) (rightN
         heldTwo :: Map Attribute [Attribute]
         heldTwo = held two
         branch :: Attribute -> Binding
-        branch attr = BiTau attr (ExFormation ([BiVoid AtRho, BiLambda func] ++ map BiVoid (inner attr) ++ maybeToList site ++ [weighing, ask lefty leftward heldOne attr, ask righty rightward heldTwo attr]))
+        branch attr = BiTau attr (ExFormation ([BiVoid AtRho, BiLambda func] ++ map BiVoid (inner attr) ++ [bd | siting `notElem` map Just (inner attr), bd <- maybeToList site] ++ [weighing, ask lefty leftward heldOne attr, ask righty rightward heldTwo attr]))
         weighing :: Binding
         weighing = BiTau onward (ExFormation [either (BiLambda . FnSymbol) BiDelta condition])
         leftward :: Expression
@@ -189,7 +189,9 @@ forked (Fabric func onward lefty righty) site condition (leftName, left) (rightN
     applied :: Expression -> [Attribute] -> Expression
     applied = foldl (\term attr -> ExApplication term (ArTau attr (ExDispatch ExXi attr)))
     held :: [Binding] -> Map Attribute [Attribute]
-    held bds = firsts [(label, vacant inside) | BiTau label (ExFormation inside) <- bds]
+    held bds = firsts [(label, vacant inside ++ [name | Just name <- [siting], BiVoid name `elem` inside]) | BiTau label (ExFormation inside) <- bds]
+    siting :: Maybe Attribute
+    siting = site >>= attributeFromBinding
     firsts :: [(Attribute, value)] -> Map Attribute value
     firsts = Map.fromListWith (\_ earlier -> earlier)
     distinct :: [Attribute] -> [Attribute]
