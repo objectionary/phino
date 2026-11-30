@@ -524,6 +524,9 @@ spec = do
       , ("a terminator another entry answers", "- λ: L_fork\n  morph:\n    𝑛1: $.a\n  terminators: [L_throw]\n  𝑛: 𝑛1\n- λ: L_th.*\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "the terminator 'L_throw' of the key 'L_fork' is answered by the key 'L_th.*'")
       , ("a terminator its own entry answers", "- λ: L_.*\n  morph:\n    𝑛1: $.a\n  terminators: [L_throw]\n  𝑛: 𝑛1\n", "the terminator 'L_throw' of the key 'L_.*' is answered by the key 'L_.*'")
       , ("a 'terminators' key holding no list", "- λ: L_fork\n  morph:\n    𝑛1: $.a\n  terminators: L_throw\n  𝑛: 𝑛1\n", "terminators")
+      , ("a 'site' reading a path of two attributes", "- λ: L_fork\n  site: $.a.b\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The 'site' of λ function 'L_fork' is '$.a.b', while it must be a path of one attribute from '$', such as '$.site🌵'")
+      , ("a 'site' naming a meta", "- λ: L_fork\n  site: 𝑛1\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The 'site' of λ function 'L_fork' is '𝑛1', while it must be a path of one attribute from '$'")
+      , ("a 'site' reading the ρ", "- λ: L_fork\n  site: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The 'site' of λ function 'L_fork' is '$.ρ', while it must be a path of one attribute from '$'")
       , ("a 'lenient' key, which is gone", "- λ: L_fork\n  morph:\n    𝑛1: $.a\n  lenient: []\n  𝑛: 𝑛1\n", "The key 'lenient' of λ function 'L_fork' is none of the keys an entry reads")
       , ("a misspelled 'dataize' block", "- λ: L_pair\n  datize:\n    𝛿1: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The key 'datize' of λ function 'L_pair' is none of the keys an entry reads")
       , ("a 'defer' key saying a flag instead of holding lines", "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  defer: true\n  𝑛: 𝑛1\n", "defer: parsing")
@@ -703,89 +706,101 @@ spec = do
     it "turns the datum of a formation into a fresh symbol" $ do
       term <- parseExpressionThrows "⟦ Δ ⤍ 4A-2C ⟧"
       masked <- parseExpressionThrows "⟦ λ ⤍ 𝜎8 ⟧"
-      (\(made, _, _) -> made) (symbolized term 7) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 7) `shouldBe` masked
 
     it "tells the datum every fresh symbol stands for" $ do
       term <- parseExpressionThrows "⟦ Δ ⤍ 4A-2C ⟧"
-      (\(_, known, _) -> known) (symbolized term 7) `shouldBe` [(8, BtMany ["4A", "2C"])]
+      (\(_, known, _) -> known) (symbolized emptyLambdas term 7) `shouldBe` [(8, BtMany ["4A", "2C"])]
 
     it "counts every symbol it minted" $ do
       term <- parseExpressionThrows "Φ.number( φ ↦ ⟦ Δ ⤍ 0E- ⟧ )"
-      (\(_, _, spent) -> spent) (symbolized term 11) `shouldBe` 12
+      (\(_, _, spent) -> spent) (symbolized emptyLambdas term 11) `shouldBe` 12
+
+    it "leaves alone the site of a formation its entry names" $ do
+      registered <- lambdasOf "- λ: L_fork\n  site: $.site🌵\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+      term <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ Δ ⤍ 01- ⟧ ⟧"
+      masked <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧"
+      (\(made, _, _) -> made) (symbolized registered term 5) `shouldBe` masked
+
+    it "turns the site into a symbol in a formation whose entry names no site" $ do
+      registered <- lambdasOf "- λ: L_fork\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+      term <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧ ⟧"
+      masked <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧"
+      (\(made, _, _) -> made) (symbolized registered term 5) `shouldBe` masked
 
     it "leaves a term holding no datum as it is" $ do
       term <- parseExpressionThrows "⟦ φ ↦ Φ.wert( φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ).zahl, λ ⤍ L_kern, tief ↦ ξ.ρ.q( am ↦ ξ.w ) ⟧"
-      symbolized term 5 `shouldBe` (term, [], 5)
+      symbolized emptyLambdas term 5 `shouldBe` (term, [], 5)
 
     it "keeps the bindings beside the datum it turned into a symbol" $ do
       term <- parseExpressionThrows "Φ.paar( φ ↦ ⟦ λ ⤍ L_kern, eins ↦ ξ.w.r, zwei ↦ ⟦ Δ ⤍ 7B- ⟧, drei ↦ Φ.k( z ↦ ξ.w ) ⟧ )"
       masked <- parseExpressionThrows "Φ.paar( φ ↦ ⟦ λ ⤍ L_kern, eins ↦ ξ.w.r, zwei ↦ ⟦ λ ⤍ 𝜎4 ⟧, drei ↦ Φ.k( z ↦ ξ.w ) ⟧ )"
-      (\(made, _, _) -> made) (symbolized term 3) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 3) `shouldBe` masked
 
     it "walks the φ an application binds down to the datum" $ do
       term <- parseExpressionThrows "Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ Δ ⤍ 3F-F0-00-00-00-00-00-00 ⟧ ) )"
       masked <- parseExpressionThrows "Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ) )"
-      (\(made, _, _) -> made) (symbolized term 2) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 2) `shouldBe` masked
 
     it "walks the head of an application binding no φ" $ do
       term <- parseExpressionThrows "Φ.bytes( φ ↦ ⟦ Δ ⤍ 61- ⟧ )( ρ ↦ ⟦ w ↦ ∅ ⟧ )"
       masked <- parseExpressionThrows "Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎20 ⟧ )( ρ ↦ ⟦ w ↦ ∅ ⟧ )"
-      (\(made, _, _) -> made) (symbolized term 19) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 19) `shouldBe` masked
 
     it "walks the φ of a formation down to the datum" $ do
       term <- parseExpressionThrows "⟦ φ ↦ ⟦ φ ↦ ⟦ Δ ⤍ 07- ⟧ ⟧ ⟧"
       masked <- parseExpressionThrows "⟦ φ ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ⟧ ⟧"
-      (\(made, _, _) -> made) (symbolized term 4) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 4) `shouldBe` masked
 
     it "keeps the datum the ρ of a formation holding no λ binds" $ do
       term <- parseExpressionThrows "⟦ ρ ↦ ⟦ Δ ⤍ 02- ⟧, q ↦ ∅ ⟧"
-      (\(made, _, _) -> made) (symbolized term 9) `shouldBe` term
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 9) `shouldBe` term
 
     it "keeps the datum a method of a formation holding no λ binds" $ do
       term <- parseExpressionThrows "⟦ φ ↦ ⟦⟧, neg ↦ ⟦ Δ ⤍ BF-F0-00-00-00-00-00-00 ⟧ ⟧"
-      (\(made, _, _) -> made) (symbolized term 9) `shouldBe` term
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 9) `shouldBe` term
 
     it "mints no symbol for a constant the method of a number holds" $ do
       term <- parseExpressionThrows "⟦ φ ↦ Φ.bytes( φ ↦ ⟦ Δ ⤍ 40-45-00-00-00-00-00-00 ⟧ ), abs ↦ ⟦ φ ↦ ξ.ρ.lt( x ↦ Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ Δ ⤍ 00-00-00-00-00-00-00-00 ⟧ ) ) ) ⟧ ⟧"
-      (\(_, known, _) -> known) (symbolized term 603) `shouldBe` [(604, BtMany ["40", "45", "00", "00", "00", "00", "00", "00"])]
+      (\(_, known, _) -> known) (symbolized emptyLambdas term 603) `shouldBe` [(604, BtMany ["40", "45", "00", "00", "00", "00", "00", "00"])]
 
     it "turns the datum the ρ of an atom binds into a fresh symbol" $ do
       term <- parseExpressionThrows "⟦ λ ⤍ L_bytes_size, ρ ↦ ⟦ Δ ⤍ 2B-07 ⟧ ⟧"
       masked <- parseExpressionThrows "⟦ λ ⤍ L_bytes_size, ρ ↦ ⟦ λ ⤍ 𝜎32 ⟧ ⟧"
-      (\(made, _, _) -> made) (symbolized term 31) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 31) `shouldBe` masked
 
     it "turns the datum an attribute of an atom binds into a fresh symbol" $ do
       term <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ Δ ⤍ FF- ⟧ ⟧ )"
       masked <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎58 ⟧ ⟧ )"
-      (\(made, _, _) -> made) (symbolized term 57) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 57) `shouldBe` masked
 
     it "turns the datum a named argument other than φ holds into a fresh symbol" $ do
       term <- parseExpressionThrows "Φ.f( q ↦ ⟦ Δ ⤍ 1D- ⟧ )"
       masked <- parseExpressionThrows "Φ.f( q ↦ ⟦ λ ⤍ 𝜎4 ⟧ )"
-      (\(made, _, _) -> made) (symbolized term 3) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 3) `shouldBe` masked
 
     it "turns the datum an argument holds into a fresh symbol" $ do
       term <- parseExpressionThrows "Φ.vk( ry ↦ ⟦ Δ ⤍ 5B- ⟧ )"
       masked <- parseExpressionThrows "Φ.vk( ry ↦ ⟦ λ ⤍ 𝜎14 ⟧ )"
-      (\(made, _, _) -> made) (symbolized term 13) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 13) `shouldBe` masked
 
     it "walks the target of a dispatch down to the datum" $ do
       term <- parseExpressionThrows "⟦ Δ ⤍ 6E- ⟧.kx"
       masked <- parseExpressionThrows "⟦ λ ⤍ 𝜎8 ⟧.kx"
-      (\(made, _, _) -> made) (symbolized term 7) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 7) `shouldBe` masked
 
     it "walks a formation bound to an argument down to the datum it holds in φ" $ do
       term <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, φ ↦ ⟦ Δ ⤍ FF- ⟧ ⟧ )"
       masked <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, φ ↦ ⟦ λ ⤍ 𝜎147 ⟧ ⟧ )"
-      (\(made, _, _) -> made) (symbolized term 146) `shouldBe` masked
+      (\(made, _, _) -> made) (symbolized emptyLambdas term 146) `shouldBe` masked
 
     it "mints the symbols in the order the term spells its data" $ do
       term <- parseExpressionThrows "Φ.ws( φ ↦ ⟦ Δ ⤍ 3C- ⟧ )( tz ↦ ⟦ Δ ⤍ 9D- ⟧ )"
-      (\(_, known, _) -> known) (symbolized term 5) `shouldBe` [(6, BtOne "3C"), (7, BtOne "9D")]
+      (\(_, known, _) -> known) (symbolized emptyLambdas term 5) `shouldBe` [(6, BtOne "3C"), (7, BtOne "9D")]
 
     it "mints nothing for a term holding no datum" $ do
       term <- parseExpressionThrows "Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) )"
-      (\(_, _, spent) -> spent) (symbolized term 6) `shouldBe` 6
+      (\(_, _, spent) -> spent) (symbolized emptyLambdas term 6) `shouldBe` 6
 
   describe "emptyLambdas" $
     it "cannot read a λ function without the file naming one" $

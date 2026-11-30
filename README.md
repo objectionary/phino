@@ -181,6 +181,10 @@ file:
   A term holding one of them, or an application of one, passes every line
   as it is, and `join` takes it for a side that raises, as it takes `⊥`.
   No entry of the file may answer such a name.
+* `site` is a path of one attribute from `$`, as in `$.site🌵`, naming the
+  place of the `if` a fork comes from.
+  Under `--acyclic=plausible`, a formation of the entry repeats one above it
+  only when both hold the same site, and `symbolize` leaves the site as it is.
 
 An entry holds either `𝑛` or `join`, never both.
 The lines of all blocks run in the order of the metas they read, not in the

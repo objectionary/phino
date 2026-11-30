@@ -12,7 +12,7 @@ import Data.Bifunctor (bimap, first)
 import Data.List (nub)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Data.Text as T
@@ -127,8 +127,8 @@ bared left right
 fabric :: Function -> Fabric
 fabric func = Fabric func (AtLabel "on🌵") (AtLabel "left🌵") (AtLabel "right🌵")
 
-forked :: Fabric -> Either Int Bytes -> (Expression, Expression) -> (Expression, Expression) -> Either Refusal Expression
-forked (Fabric func onward lefty righty) condition (leftName, left) (rightName, right) = do
+forked :: Fabric -> Maybe Binding -> Either Int Bytes -> (Expression, Expression) -> (Expression, Expression) -> Either Refusal Expression
+forked (Fabric func onward lefty righty) site condition (leftName, left) (rightName, right) = do
   one <- inlined <$> formed Lefthand left
   two <- inlined <$> formed Righthand right
   maybe (Right (fabricated one two)) Left (listToMaybe (unripe Lefthand one two ++ unripe Righthand two one))
@@ -148,7 +148,7 @@ forked (Fabric func onward lefty righty) condition (leftName, left) (rightName, 
         heldTwo :: Map Attribute [Attribute]
         heldTwo = held two
         branch :: Attribute -> Binding
-        branch attr = BiTau attr (ExFormation ([BiVoid AtRho, BiLambda func] ++ map BiVoid (inner attr) ++ [weighing, ask lefty leftward heldOne attr, ask righty rightward heldTwo attr]))
+        branch attr = BiTau attr (ExFormation ([BiVoid AtRho, BiLambda func] ++ map BiVoid (inner attr) ++ maybeToList site ++ [weighing, ask lefty leftward heldOne attr, ask righty rightward heldTwo attr]))
         weighing :: Binding
         weighing = BiTau onward (ExFormation [either (BiLambda . FnSymbol) BiDelta condition])
         leftward :: Expression
