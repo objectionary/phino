@@ -120,6 +120,11 @@ spec = do
       left <- parseExpressionThrows "⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧"
       right <- parseExpressionThrows "⟦ ke ↦ Φ.ri ⟧"
       forked (fabric (Function "L_mo")) (Just (BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtMany ["3A", "91"])]))) (Left 5) (left, left) (right, right) `shouldBe` Right expected
+    it "leaves the site void in a branch whose side waits for a site of its own and hands it on" $ do
+      expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.qo ⟧, ty ↦ Φ.wa ⟧, right🌵 ↦ ⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.ri ⟧ ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, vo ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ke( vo ↦ ξ.vo, site🌵 ↦ ξ.site🌵 ), right🌵 ↦ ξ.ρ.right🌵.ke( vo ↦ ξ.vo, site🌵 ↦ ξ.site🌵 ) ⟧, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ty, right🌵 ↦ ξ.ρ.right🌵.ty ⟧ ⟧"
+      left <- parseExpressionThrows "⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.qo ⟧, ty ↦ Φ.wa ⟧"
+      right <- parseExpressionThrows "⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.ri ⟧ ⟧"
+      forked (fabric (Function "L_mo")) (Just (BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtMany ["3A", "91"])]))) (Left 5) (left, left) (right, right) `shouldBe` Right expected
     it "tells that the left side leaves void an attribute the right side binds" $
       fork "L_oh" (Right (BtOne "52")) "⟦ ws ↦ ∅ ⟧" "⟦ ws ↦ Φ.ug ⟧" >>= (`shouldBe` Left (Unripe Lefthand (AtLabel "ws")))
     it "tells that the right side leaves void an attribute the left side binds" $

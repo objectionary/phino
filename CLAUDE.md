@@ -292,7 +292,10 @@ its ρ is held inside a part of the formation in the ρ of the one above
 (`descended`), since then it walks down a chain of fabricated formations
 that already exists. `digest` files such a formation by its λ and its site
 alone, so two of other shapes meet. `forked` of `Forks.hs` gives every
-branch the site binding of the formation fired, and `symbolized` leaves the
+branch the site binding of the formation fired, unless a side binds the
+attribute of the branch to a formation leaving the site void, a fork of its
+own place: then the branch leaves it void too and hands it on to the sides,
+as `ρ.left🌵.k( site🌵 ↦ ξ.site🌵 )` (#2497). `symbolized` leaves the
 site of a formation as it is. An entry with no `site`, or a formation not
 binding it, is checked as before.
 
