@@ -9,6 +9,7 @@ import AST
 import Bytes (numToBts)
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Encoding (Encoding (..))
 import Grown (Grown (..))
 import Lining (LineFormat (..))
@@ -50,8 +51,8 @@ spec = do
         )
       ,
         ( "formation with app"
-        , ExApplication (ExFormation []) (ArAlpha (Alpha 0) ExRoot)
-        , "[[]]( Q )"
+        , ExApplication (ExFormation []) (ArTau (AtLabel "kt") ExRoot)
+        , "[[]]( kt -> Q )"
         )
       , ("meta expr", ExMeta "e", "!e")
       , ("meta binding", ExFormation [BiMeta "B"], "[[ !B ]]")
@@ -61,6 +62,13 @@ spec = do
       ( \(desc, expr, expected) ->
           it desc (printExpression' expr (SWEET, ASCII, SINGLELINE, defaultMargin) `shouldBe` expected)
       )
+
+  it "prints a formation of many named voids in linear time" $ do
+    let voids = [BiVoid (AtLabel (T.pack ("a" ++ show i))) | i <- [1 .. 50000 :: Int]]
+    printExpression'
+      (ExFormation [BiTau (AtLabel "x") (ExFormation voids)])
+      (SWEET, ASCII, SINGLELINE, defaultMargin)
+      `shouldContain` "a50000"
 
   describe "printExpression with ASCII reads a bytes meta back" $
     forM_
@@ -186,6 +194,20 @@ spec = do
       Right deep -> maximum (map length (lines (printExpression' deep (SALTY, UNICODE, MULTILINE, 36)))) `shouldSatisfy` (<= 36)
       Left err -> expectationFailure err
 
+  describe "printExpression counts the width of :attr only on the last line of the asset" $ do
+    let program name = either error id (parseExpression ("⟦ " ++ name ++ " ↦ Φ.f(a ↦ Φ.g(b ↦ Φ.cccccccc, d ↦ Φ.eeeeeeee)) ⟧"))
+        long = replicate 30 'k'
+        printed name = printExpression' (program name) (SWEET, UNICODE, MULTILINE, 48)
+    it "splits the asset of a long name the same way as of a short one" $
+      printed long `shouldBe` "Φ.f(\n  a ↦ Φ.g( b ↦ Φ.cccccccc, d ↦ Φ.eeeeeeee )\n):" ++ long
+    it "keeps the layout of a short name" $
+      printed "k" `shouldBe` "Φ.f(\n  a ↦ Φ.g( b ↦ Φ.cccccccc, d ↦ Φ.eeeeeeee )\n):k"
+    it "keeps every line of a long name within the margin" $
+      maximum (map length (lines (printed long))) `shouldSatisfy` (<= 48)
+    it "still splits an asset that fits alone but not with its name" $
+      printExpression' (either error id (parseExpression "⟦ kkkkkkkkkkkkkkkkkkkk ↦ Φ.f(a ↦ Φ.ggggggg) ⟧")) (SWEET, UNICODE, MULTILINE, 30)
+        `shouldBe` "Φ.f(\n  a ↦ Φ.ggggggg\n):kkkkkkkkkkkkkkkkkkkk"
+
   describe "printExpression keeps a compressed meet atomic under a narrow margin" $
     it "renders the meet body on a single line even when the margin wraps its parent" $ do
       let body = ExFormation [BiTau (AtLabel "alpha") ExRoot, BiTau (AtLabel "beta") ExRoot, BiTau (AtLabel "gamma") ExRoot]
@@ -295,13 +317,6 @@ spec = do
           it desc (printAttribute attr `shouldBe` expected)
       )
 
-  describe "printAlpha with default encoding" $
-    forM_
-      [ ("α42", Alpha 42, "α42")
-      , ("meta alpha", AlMeta "i", "α𝑖")
-      ]
-      (\(desc, alpha, expected) -> it desc (printAlpha alpha `shouldBe` expected))
-
   describe "printBinding renders as a one-binding formation" $
     forM_
       [ ("tau binding", BiTau (AtLabel "x") ExRoot, "Φ:x")
@@ -339,22 +354,21 @@ spec = do
   describe "printSubsts and printSubsts' render substitutions" $
     forM_
       [ ("MvAttribute", [Subst (Map.singleton (Named "t") (MvAttribute (AtLabel "x")))], (SWEET, UNICODE, MULTILINE, defaultMargin), "t >> x")
-      , ("MvIndex", [Subst (Map.singleton (Named "i") (MvIndex 3))], (SWEET, UNICODE, MULTILINE, defaultMargin), "i >> 3")
       , ("MvExpression", [Subst (Map.singleton (Named "e") (MvExpression ExRoot))], (SWEET, UNICODE, MULTILINE, defaultMargin), "e >> Φ")
       , ("MvBytes", [Subst (Map.singleton (Named "b") (MvBytes (BtOne "1F")))], (SWEET, UNICODE, MULTILINE, defaultMargin), "b >> 1F-")
       , ("MvBindings", [Subst (Map.singleton (Named "bnd") (MvBindings [BiVoid (AtLabel "y")]))], (SWEET, UNICODE, MULTILINE, defaultMargin), "bnd >> ∅:y")
       , ("MvFunction", [Subst (Map.singleton (Named "f") (MvFunction (Function "func")))], (SWEET, UNICODE, MULTILINE, defaultMargin), "f >> func")
       ,
         ( "keys of a multi-entry substitution are sorted and each is on its own line"
-        , [Subst (Map.fromList [(Named "a", MvIndex 1), (Named "b", MvIndex 2)])]
+        , [Subst (Map.fromList [(Named "a", MvBytes (BtOne "01")), (Named "b", MvBytes (BtOne "02"))])]
         , (SWEET, UNICODE, MULTILINE, defaultMargin)
-        , "a >> 1\nb >> 2"
+        , "a >> 01-\nb >> 02-"
         )
       ,
         ( "multiple substitutions are separated with a dashed line"
-        , [Subst (Map.singleton (Named "a") (MvIndex 1)), Subst (Map.singleton (Named "b") (MvIndex 2))]
+        , [Subst (Map.singleton (Named "a") (MvBytes (BtOne "01"))), Subst (Map.singleton (Named "b") (MvBytes (BtOne "02")))]
         , (SWEET, UNICODE, MULTILINE, defaultMargin)
-        , "a >> 1\n------\nb >> 2"
+        , "a >> 01-\n------\nb >> 02-"
         )
       , ("an empty substitution list renders the dashed placeholder", [], (SWEET, UNICODE, SINGLELINE, defaultMargin), "------")
       ,
@@ -408,8 +422,8 @@ spec = do
       , "⟦ x ↦ ⟦ φ ↦ ξ.a ⟧(y ↦ ⟦ Δ ⤍ 01- ⟧) ⟧"
       , "⟦ x(a) ↦ ⟦ φ ↦ a ⟧ ⟧"
       , "⟦ x ↦ ⟦⟧ ⟧"
-      , "⟦ x ↦ Φ.number(Φ.bytes(⟦ Δ ⤍ 7F-F8-00-00-00-00-00-01 ⟧)) ⟧"
-      , "⟦ x ↦ Φ.y(⟦ φ ↦ ξ.z ⟧, ⟦ λ ⤍ Fn ⟧) ⟧"
+      , "⟦ x ↦ Φ.number(φ ↦ Φ.bytes(φ ↦ ⟦ Δ ⤍ 7F-F8-00-00-00-00-00-01 ⟧)) ⟧"
+      , "⟦ x ↦ Φ.y(a ↦ ⟦ φ ↦ ξ.z ⟧, b ↦ ⟦ λ ⤍ Fn ⟧) ⟧"
       , "⟦ x ↦ ⟦ λ ⤍ Fn, ρ ↦ ⟦ φ ↦ ξ ⟧ ⟧, y ↦ ∅ ⟧"
       , "⟦ x ↦ ⟦ 𝜏1 ↦ ∅, a ↦ ∅ ⟧ ⟧"
       , "⟦ x ↦ ⟦ a ↦ ∅, 𝜏1 ↦ ∅ ⟧ ⟧"
@@ -455,8 +469,13 @@ spec = do
       , ("⟦ x ↦ ⟦ a ↦ ∅, 𝜏1 ↦ ∅ ⟧ ⟧", SWEET, UNICODE, "⟦ x(a) ↦ ∅:𝜏1 ⟧")
       , ("⟦ x ↦ ⟦ 𝜏1 ↦ ∅, a ↦ ∅ ⟧ ⟧", SWEET, UNICODE, "⟦ 𝜏1 ↦ ∅, a ↦ ∅ ⟧:x")
       , ("Φ.bool(v ↦ ⟦ x ↦ ∅, λ ⤍ L_fork ⟧)", SWEET, UNICODE, "Φ.bool( v ↦ ⟦ x ↦ ∅, λ ⤍ L_fork ⟧ )")
-      , ("Φ.bool(α0 ↦ ⟦ x ↦ ∅, y ↦ ξ ⟧)", SWEET, UNICODE, "Φ.bool( ⟦ x ↦ ∅, y ↦ ξ ⟧ )")
+      , ("Φ.bool(v ↦ ⟦ x ↦ ∅, y ↦ ξ ⟧)", SWEET, UNICODE, "Φ.bool( v ↦ ⟦ x ↦ ∅, y ↦ ξ ⟧ )")
       , ("⟦ x ↦ ξ.a ⟧", SALTY, UNICODE, "⟦ x ↦ ξ.a ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, Δ ⤍ 00-, b ↦ ∅ ⟧ ⟧", SWEET, UNICODE, "⟦ x(a) ↦ ⟦ Δ ⤍ 00-, b ↦ ∅ ⟧ ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, Δ ⤍ 00-, b ↦ ∅ ⟧ ⟧", SALTY, UNICODE, "⟦ x ↦ ⟦ a ↦ ∅, Δ ⤍ 00-, b ↦ ∅ ⟧ ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, λ ⤍ Fn, b ↦ ∅ ⟧ ⟧", SWEET, UNICODE, "⟦ x(a) ↦ ⟦ λ ⤍ Fn, b ↦ ∅ ⟧ ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, ρ ↦ ∅, Δ ⤍ 00-, b ↦ ∅, c ↦ ξ ⟧ ⟧", SWEET, UNICODE, "⟦ x(a, ρ) ↦ ⟦ Δ ⤍ 00-, b ↦ ∅, c ↦ ξ ⟧ ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, b ↦ ∅, Δ ⤍ 00- ⟧ ⟧", SWEET, UNICODE, "⟦ x(a, b) ↦ 00-:Δ ⟧")
       , ("⟦ Δ ⤍ FF-AA ⟧", SALTY, ASCII, "[[ D> FF-AA ]]")
       ]
       ( \(src, sugar, encoding, expected) ->

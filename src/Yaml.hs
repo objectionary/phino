@@ -19,6 +19,9 @@ import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Aeson.Types (formatRelativePath)
 import qualified Data.ByteString as BS
+import qualified Data.ByteString.Char8 as BC
+import Data.Conduit ((.|))
+import qualified Data.Conduit.List as CL
 import Data.FileEmbed (embedDir)
 import Data.Maybe (fromMaybe)
 import Data.Scientific (isInteger)
@@ -26,11 +29,12 @@ import Data.Text (Text, unpack)
 import qualified Data.Text as T
 import Data.Yaml (Parser)
 import qualified Data.Yaml as Yaml
-import Data.Yaml.Internal (Warning (DuplicateKey))
+import Data.Yaml.Internal (Warning (DuplicateKey), decodeHelper_)
 import GHC.Generics (Generic)
 import Metas
 import Parser
 import Slots
+import qualified Text.Libyaml as Libyaml
 import Text.Printf (printf)
 import Text.Regex.PCRE ((=~))
 
@@ -80,9 +84,6 @@ instance FromJSON Attribute where
             Right attr -> pure attr
       )
 
-instance FromJSON Alpha where
-  parseJSON = parseJSON' "Alpha" parseAlpha
-
 instance FromJSON Bytes where
   parseJSON = parseJSON' "Bytes" parseBytes
 
@@ -95,21 +96,14 @@ instance FromJSON Binding where
 instance FromJSON Number where
   parseJSON v = case v of
     Object o -> do
-      validateYamlObject o ["length", "domain"]
-      asum
-        [ Length <$> o .: "length"
-        , Domain <$> o .: "domain"
-        ]
+      validateYamlObject o ["length"]
+      Length <$> o .: "length"
     Number num
       | toRational (round num :: Integer) /= toRational num -> fail (printf "Expected an integer, got a fractional number %s" (show num))
       | (round num :: Integer) < toInteger (minBound :: Int) || (round num :: Integer) > toInteger (maxBound :: Int) -> fail (printf "The literal %s does not fit into Int" (show num))
       | otherwise -> pure (Literal (round num))
-    String txt -> case parseIndex (unpack txt) of
-      Right (Right mt) -> pure (MetaIndex mt)
-      Right (Left slot) -> pure (AnyIndex slot)
-      Left err -> fail err
     _ ->
-      fail "Expected a numerable expression (object, number or index meta)"
+      fail "Expected a numerable expression (object or number)"
 
 instance FromJSON Comparable where
   parseJSON (Number num)
@@ -121,13 +115,14 @@ instance FromJSON Comparable where
     foldr1
       (<|>)
       [ CmpAttr <$> parseJSON v
-      , CmpNum <$> parseJSON v
       , CmpExpr <$> parseJSON v
       ]
-  parseJSON _ = fail "An argument of 'eq' or 'gt' is a number, an attribute, an expression, or an object of 'length' or 'domain'"
+  parseJSON _ = fail "An argument of 'eq' or 'gt' is a number, an attribute, an expression, or an object of 'length'"
 
 instance FromJSON Condition where
-  parseJSON = withObject "Condition" parseCondition
+  parseJSON = withObject "Condition" $ \v -> do
+    cond <- parseCondition v
+    cond <$ either fail pure (wellCompared cond)
 
 parseCondition :: Object -> Parser Condition
 parseCondition v = do
@@ -183,6 +178,28 @@ parseCondition v = do
   where
     several :: FromJSON a => Value -> Parser [a]
     several val = parseJSON val <|> (pure <$> parseJSON val)
+
+kindOf :: Comparable -> String
+kindOf (CmpNum _) = "a number"
+kindOf (CmpAttr _) = "an attribute"
+kindOf (CmpExpr _) = "an expression"
+
+wellCompared :: Condition -> Either String ()
+wellCompared = \case
+  And conds -> mapM_ wellCompared conds
+  Or conds -> mapM_ wellCompared conds
+  Not cond -> wellCompared cond
+  Eq left right
+    | kindOf left == kindOf right -> Right ()
+    | otherwise -> mismatch "eq" "two numbers, two attributes or two expressions" left right
+  Gt left right
+    | kindOf left == "a number" && kindOf right == "a number" -> Right ()
+    | otherwise -> mismatch "gt" "two numbers" left right
+  _ -> Right ()
+  where
+    mismatch :: String -> String -> Comparable -> Comparable -> Either String ()
+    mismatch verb allowed left right =
+      Left (printf "The '%s' condition compares %s with %s, while it can compare only %s" verb (kindOf left) (kindOf right) allowed)
 
 instance FromJSON ExtraArgument where
   parseJSON v@(String _) =
@@ -263,10 +280,7 @@ instance FromJSON Rule where
   parseJSON value = genericParseJSON defaultOptions value
 
 data Number
-  = MetaIndex Text
-  | AnyIndex Slot
-  | Length Binding
-  | Domain Binding
+  = Length Binding
   | Literal Int
   deriving (Eq, Generic, Show)
 
@@ -337,10 +351,7 @@ instance Slots Comparable where
   slots (CmpExpr expr) = slots expr
 
 instance Slots Number where
-  slots (AnyIndex slot) = [slot]
   slots (Length bd) = slots bd
-  slots (Domain bd) = slots bd
-  slots (MetaIndex _) = []
   slots (Literal _) = []
 
 instance Slots ExtraArgument where
@@ -397,14 +408,9 @@ instance Metas Comparable where
   bare names (CmpExpr expr) = CmpExpr (bare names expr)
 
 instance Metas Number where
-  metas (MetaIndex named) = metas named
-  metas (AnyIndex slot) = metas slot
   metas (Length bd) = metas bd
-  metas (Domain bd) = metas bd
   metas (Literal _) = []
-  bare names (MetaIndex named) = MetaIndex (bare names named)
   bare names (Length bd) = Length (bare names bd)
-  bare names (Domain bd) = Domain (bare names bd)
   bare _ num = num
 
 instance Metas ExtraArgument where
@@ -508,11 +514,19 @@ normalizationRules = map decodeRule $(embedDir "resources/normalize")
 
 yamlRule :: FilePath -> IO Rule
 yamlRule path = do
-  decoded <- Yaml.decodeFileWithWarnings path
+  decoded <- decodeHelper_ (Libyaml.decodeFile path .| CL.map worded)
   case decoded of
     Left err -> throwIO err
     Right (warnings, rule) -> rule <$ mapM_ reportDuplicateKey warnings
   where
+    worded :: Libyaml.Event -> Libyaml.Event
+    worded (Libyaml.EventScalar value Libyaml.NoTag style anchor)
+      | value `elem` spelled = Libyaml.EventScalar value Libyaml.StrTag style anchor
+    worded (Libyaml.EventScalar value (Libyaml.UriTag tag@('!' : _)) style anchor)
+      | BS.null value = Libyaml.EventScalar (BC.pack tag) Libyaml.StrTag style anchor
+    worded event = event
+    spelled :: [BS.ByteString]
+    spelled = ["y", "Y", "yes", "Yes", "YES", "n", "N", "no", "No", "NO", "on", "On", "ON", "off", "Off", "OFF"]
     reportDuplicateKey :: Warning -> IO ()
     reportDuplicateKey (DuplicateKey jsonPath) =
       fail (printf "The key '%s' is repeated in the rule file '%s', only the last value is kept" (formatRelativePath jsonPath) path)

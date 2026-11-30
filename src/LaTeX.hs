@@ -27,9 +27,9 @@ module LaTeX
 import AST
 import Bytes (nonFiniteName)
 import CST
-import Canonizer (canonize, canonizeExpr)
-import Data.Char (isAscii, ord)
-import Data.List (intercalate, nub, zipWith4)
+import Canonizer (canonize)
+import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, ord)
+import Data.List (intercalate, isInfixOf, nub, zipWith4)
 import Data.Maybe (isJust)
 import qualified Data.Text as T
 import Deps (Judgment (..))
@@ -95,7 +95,6 @@ meetInExpression expr len = meetIn expr
     meetInBindings (_ : bds) target = meetInBindings bds target
     argExpr :: Argument -> Expression
     argExpr (ArTau _ ex) = ex
-    argExpr (ArAlpha _ ex) = ex
 
 meetInExpressions :: [Expression] -> LatexContext -> [Expression]
 meetInExpressions exprs LatexContext{..} = go exprs 1
@@ -209,10 +208,6 @@ canonizedRewrittens :: [Rewritten] -> LatexContext -> [Rewritten]
 canonizedRewrittens rewrittens LatexContext{_canonize = shouldCanonize} =
   if shouldCanonize then canonize rewrittens else rewrittens
 
-canonizedExpressions :: [Expression] -> LatexContext -> [Expression]
-canonizedExpressions exprs LatexContext{_canonize = shouldCanonize} =
-  if shouldCanonize then map canonizeExpr exprs else exprs
-
 compressedExpressions :: [Expression] -> LatexContext -> [Expression]
 compressedExpressions exprs ctx@LatexContext{..} =
   if _compress then meetInExpressions exprs ctx else exprs
@@ -232,7 +227,7 @@ rewrittensToLatex (rewrittens, exceeded) ctx@LatexContext{..} = do
   pure
     ( concat
         [ preamble ctx
-        , body (stepComments rewrittens ctx) (zip (canonizedExpressions (compressedExpressions focused ctx) ctx) rules) (\tabs expr -> renderToLatex (shown ctx (expressionToCSTFrom tabs expr)) ctx)
+        , body (stepComments rewrittens ctx) (canonizedRewrittens (zip (compressedExpressions focused ctx) rules) ctx) (\tabs expr -> renderToLatex (shown ctx (expressionToCSTFrom tabs expr)) ctx)
         , ending exceeded (last (arrows (map snd rewrittens))) ctx
         ]
     )
@@ -268,9 +263,31 @@ instance ToLaTeX EXPRESSION where
   toLaTeX EX_NONFINITE{..} = EX_DISPATCH (EX_GLOBAL global) SPACE (toLaTeX (AT_LABEL (nonFiniteName nonfinite)))
   toLaTeX EX_BYTES{..} = EX_BYTES (toLaTeX bytes)
   toLaTeX EX_SINGLE{..} = EX_SINGLE (toLaTeX pair) SPACE (toLaTeX formation)
-  toLaTeX EX_STRING{..} = EX_STRING (T.unpack (toLaTeX (T.pack str))) tab rhos
+  toLaTeX EX_STRING{..}
+    | plain str = EX_STRING (T.unpack (toLaTeX (T.pack str))) tab rhos
+    | otherwise = EX_ATTR (AT_LABEL (T.pack ("|\\char34{}" ++ concatMap protected str ++ "\\char34{}|")))
   toLaTeX num@EX_NUMBER{} = EX_ATTR (toLaTeX (AT_LABEL (render num)))
   toLaTeX expr = expr
+
+plain :: String -> Bool
+plain str =
+  not (null str)
+    && not (any (`elem` ("?|\">" :: String)) str)
+    && not (any (`isInfixOf` str) ["<<", "==", ":=", "[[", "]]"])
+    && not (any letter (zip3 (' ' : str) str (drop 1 str ++ " ")))
+  where
+    letter :: (Char, Char, Char) -> Bool
+    letter (before, ch, after) = ch `elem` ("QTDL" :: String) && not (alnum before) && not (alnum after)
+
+alnum :: Char -> Bool
+alnum ch = isAsciiUpper ch || isAsciiLower ch || isDigit ch
+
+protected :: Char -> String
+protected ch
+  | alnum ch && ch `notElem` ("QTDL" :: String) = [ch]
+  | ch == ' ' = "\\space{}"
+  | isAscii ch = printf "\\char%d{}" (ord ch)
+  | otherwise = concatMap protected (printf "[U+%04X]" (ord ch) :: String)
 
 instance ToLaTeX ATTRIBUTE where
   toLaTeX AT_LABEL{..} = AT_LABEL (piped label)
@@ -301,11 +318,6 @@ instance ToLaTeX PAIR where
   toLaTeX PA_LAMBDA'{..} = PA_LAMBDA' (piped func)
   toLaTeX PA_VOID{..} = PA_VOID (toLaTeX attr) arrow void
   toLaTeX PA_TAU{..} = PA_TAU (toLaTeX attr) arrow (toLaTeX expr)
-  toLaTeX PA_ALPHA{..} =
-    let subscript = case alpha of
-          AL_IDX _ n -> render n
-          AL_META _ mt -> render (hd mt) <> rest mt
-     in PA_TAU (AT_LABEL ("\\phiTerminal{\\alpha_{" <> subscript <> "}}")) arrow (toLaTeX expr)
   toLaTeX PA_FORMATION{..} = PA_FORMATION (toLaTeX attr) (map toLaTeX voids) arrow (toLaTeX expr)
   toLaTeX PA_META_DELTA{..} = toLaTeX (PA_META_DELTA' meta)
   toLaTeX PA_META_DELTA'{..} = PA_META_DELTA' (toLaTeX meta)
@@ -344,14 +356,6 @@ instance ToLaTeX BYTES where
 instance ToLaTeX APP_ARGUMENT where
   toLaTeX (AA_TAU tau) = AA_TAU (toLaTeX tau)
   toLaTeX (AA_TAUS taus) = AA_TAUS (toLaTeX taus)
-  toLaTeX (AA_EXPRS args) = AA_EXPRS (toLaTeX args)
-
-instance ToLaTeX APP_ARG where
-  toLaTeX APP_ARG{..} = APP_ARG (toLaTeX expr) (toLaTeX args)
-
-instance ToLaTeX APP_ARGS where
-  toLaTeX AAS_EXPR{..} = AAS_EXPR eol tab (toLaTeX expr) (toLaTeX args)
-  toLaTeX args = args
 
 instance ToLaTeX T.Text where
   toLaTeX = T.concatMap escape
@@ -379,9 +383,7 @@ instance ToLaTeX SET where
   toLaTeX ST_ATTRIBUTES{..} = ST_ATTRIBUTES (map toLaTeX attrs)
 
 instance ToLaTeX NUMBER where
-  toLaTeX IDX_META{..} = IDX_META (toLaTeX meta)
   toLaTeX LENGTH{..} = LENGTH (toLaTeX binding)
-  toLaTeX DOMAIN{..} = DOMAIN (toLaTeX binding)
   toLaTeX literal@LITERAL{} = literal
 
 instance ToLaTeX COMPARABLE where

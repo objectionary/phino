@@ -155,7 +155,7 @@ spec = do
       )
 
     it "renders a non-finite double as a piped dispatch off the root" $ do
-      nan <- parseExpressionThrows "[[ x -> Q.number(Q.bytes([[ D> 7F-F8-00-00-00-00-00-00 ]])) ]]"
+      nan <- parseExpressionThrows "[[ x -> Q.number(@ -> Q.bytes(@ -> [[ D> 7F-F8-00-00-00-00-00-00 ]])) ]]"
       expressionToLaTeX nan defaultLatexContext
         `shouldBe` "\\begin{phiquation}\nQ . |nan| : |x|{.}\n\\end{phiquation}"
 
@@ -308,6 +308,23 @@ spec = do
           , "\\phinoMeet{1}{ Q . |a| . |b| . |c| . |d| } : |x|"
           , "  \\phiNormalize \\phinoAgain{1} : |y| \\phiNormalize[\\nameref{r:r1}]"
           , "  \\phiNormalize \\phinoAgain{1} : |z| \\phiNormalize[\\nameref{r:r2}]{.}"
+          , "\\end{phiquation}"
+          ]
+
+    it "keeps the name of a function across the focused steps of a --sequence under --canonize" $ do
+      focus <- parseExpressionThrows "Q.a"
+      step1 <- parseExpressionThrows "[[ a -> [[ x -> [[ L> Fa ]], y -> [[ L> Fb ]] ]] ]]"
+      step2 <- parseExpressionThrows "[[ a -> [[ y -> [[ L> Fb ]] ]] ]]"
+      latex <-
+        rewrittensToLatex
+          ([(step1, Nothing), (step2, Just (Normalization, "drop"))], False)
+          defaultLatexContext{_focus = focus, _canonize = True}
+      latex
+        `shouldBe` intercalate
+          "\n"
+          [ "\\begin{phiquation}"
+          , "[[ |x| -> |Fn1| : L, |y| -> |Fn2| : L ]]"
+          , "  \\phiNormalize |Fn2| : L : |y| \\phiNormalize[\\nameref{r:drop}]{.}"
           , "\\end{phiquation}"
           ]
 

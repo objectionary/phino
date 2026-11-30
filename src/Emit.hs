@@ -101,16 +101,24 @@ emitted builtin custom contextual morphs dataizes sources = do
             , ""
             , "-- Whether the term is a normal form: no built-in rule of normalization"
             , "-- matches anywhere inside it."
+            , "-- A rule asking a meta for a normal form asks it of a part of the term,"
+            , "-- and a part that is no normal form holds a match the walk meets anyway,"
+            , "-- so the walk takes every such part for a normal form (#2409)."
             , "nf :: Expression -> Bool"
-            , "nf = Ru.normalWith (not . null . matching Nothing)"
+            , "nf = Ru.normalWith (not . null . matchingBy (const True) Nothing)"
             , ""
             , "-- The numbers of the built-in rules of normalization matching somewhere in"
             , "-- the term, in the order one walk over it meets them, told the world the"
             , "-- term stands in."
             , "matching :: Maybe Expression -> Expression -> [Int]"
-            , "matching ="
+            , "matching = matchingBy nf"
+            , ""
+            , "-- The numbers of the built-in rules of normalization matching somewhere in"
+            , "-- the term, a rule asking a meta for a normal form told it by the test."
+            , "matchingBy :: (Expression -> Bool) -> Maybe Expression -> Expression -> [Int]"
+            , "matchingBy normal ="
             , "  M.hits"
-            , "    " ++ listed' 4 [printf "(%d, %s, rewrite%s)" idx (show (redex rule)) name | (idx, (name, rule)) <- zip [0 :: Int ..] (take (length builtin) rules)]
+            , "    " ++ listed' 4 [printf "(%d, %s, rewrite%s normal)" idx (show (redex rule)) name | (idx, (name, rule)) <- zip [0 :: Int ..] (take (length builtin) rules)]
             , ""
             , "-- The Contextualization function 𝒞, the conclusion of the one rule matching"
             , "-- the term and the context."
@@ -203,9 +211,9 @@ rewriting (name, rule) = do
   refused
   (quals, result) <- walked $ do
     pattern' <- matching rule.pattern "term"
-    when' <- maybe (pure []) (fmap (pure . Guard) . condition) rule.when
+    when' <- maybe (pure []) (fmap (pure . Guard) . condition "normal") rule.when
     absolute <- mapM (fmap (\var -> Guard ("Ru.xiFree " ++ var)) . held) (prefixed "k" rule.pattern)
-    normal <- mapM (fmap (\var -> Guard ("Ru.normalHeld nf " ++ var)) . held) (prefixed "n" rule.pattern ++ prefixed "k" rule.pattern)
+    normal <- mapM (fmap (\var -> Guard ("Ru.normalHeld normal " ++ var)) . held) (prefixed "n" rule.pattern ++ prefixed "k" rule.pattern)
     extras <- concat <$> mapM extended (fromMaybe [] rule.where_)
     result <- built True rule.result >>= maybe (refuse "its result names a meta its pattern does not bind") pure
     pure (pattern' ++ when' ++ absolute ++ normal ++ extras, result)
@@ -215,10 +223,10 @@ rewriting (name, rule) = do
     ( unlines
         [ printf "-- The rule '%s'." (unwords (lines rule.name))
         , printf "step%s :: Ru.Step" name
-        , printf "step%s = R.direct %s %s rewrite%s" name (show rule.name) (show (redex rule)) name
+        , printf "step%s = R.direct %s %s (rewrite%s nf)" name (show rule.name) (show (redex rule)) name
         , ""
-        , printf "rewrite%s :: Maybe Expression -> Expression -> [Expression]" name
-        , printf "rewrite%s %s %s =" name universe (if "term" `elem` tokens body then "term" else "_")
+        , printf "rewrite%s :: (Expression -> Bool) -> Maybe Expression -> Expression -> [Expression]" name
+        , printf "rewrite%s %s %s %s =" name (if "normal" `elem` tokens body then "normal" else "_") universe (if "term" `elem` tokens body then "term" else "_")
         , body
         ]
     )
@@ -227,7 +235,6 @@ rewriting (name, rule) = do
     refused
       | isJust rule.having = Left (printf "The rule '%s' cannot be compiled, since it has a 'having' condition" rule.name)
       | isNothing rule.when && fast rule.pattern rule.result = Left (printf "The rule '%s' cannot be compiled, since it rewrites a formation into a formation the fast way" rule.name)
-      | rooted rule.pattern = Left (printf "The rule '%s' cannot be compiled, since its pattern applies Φ to a ρ" rule.name)
       | otherwise = Right ()
     walked :: Emitting a -> Either String a
     walked (Emitting walk) = either (Left . printf "The rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty 1))
@@ -301,7 +308,7 @@ inferring kind (name, answer) rule ematch builder spine = do
   (quals, result) <- walked $ do
     universe <- matching ematch "universe"
     term <- matching rule.pattern "term"
-    when' <- maybe (pure []) (fmap (pure . Guard) . condition) rule.when
+    when' <- maybe (pure []) (fmap (pure . Guard) . condition "nf") rule.when
     absolute <- mapM (fmap (\var -> Guard ("Ru.xiFree " ++ var)) . held) (prefixed "k" rule.pattern)
     normal <- mapM (fmap (\var -> Guard ("Ru.normalHeld nf " ++ var)) . held) (prefixed "n" rule.pattern ++ prefixed "k" rule.pattern)
     result <- premised sides conclusion
@@ -398,14 +405,6 @@ matching (ExApplication expr (ArTau attr arg)) var = do
   expression <- matching expr head'
   argument <- matching arg arg'
   pure (Gen (PCon "ExApplication" [PVar head', PCon "ArTau" [PVar attr', PVar arg']]) (single var) : attribute' ++ expression ++ argument)
-matching (ExApplication expr (ArAlpha alpha arg)) var = do
-  head' <- fresh
-  alpha' <- fresh
-  arg' <- fresh
-  expression <- matching expr head'
-  index <- indexed alpha alpha'
-  argument <- matching arg arg'
-  pure (Gen (PCon "ExApplication" [PVar head', PCon "ArAlpha" [PVar alpha', PVar arg']]) (single var) : expression ++ index ++ argument)
 matching expr _ = refuse (printf "its pattern holds the term '%s', which only a rule of YAML can match" (show expr))
 
 bindings :: [Binding] -> String -> Emitting [Qual]
@@ -467,14 +466,6 @@ attribute (AtMeta meta) var = meta' (Named meta) var
 attribute (AtAny _) _ = pure []
 attribute attr var = (\literal -> [Guard (printf "%s == %s" var literal)]) <$> attributed attr
 
-indexed :: Alpha -> String -> Emitting [Qual]
-indexed (AlMeta meta) var = do
-  index <- fresh
-  bound <- meta' (Named meta) index
-  pure (Gen (PCon "Alpha" [PVar index]) (single var) : bound)
-indexed (AlAny _) var = pure [Gen (PCon "Alpha" [PVar "_"]) (single var)]
-indexed (Alpha idx) var = pure [Guard (printf "%s == Alpha %d" var idx)]
-
 meta' :: Meta -> String -> Emitting [Qual]
 meta' key var =
   known key >>= \case
@@ -491,34 +482,33 @@ prefixed prefix = nub . go
       | T.pack prefix `T.isPrefixOf` kind = [Anon slot]
     go (ExFormation bds) = concat [go expr | BiTau _ expr <- bds]
     go (ExApplication expr (ArTau _ arg)) = go expr ++ go arg
-    go (ExApplication expr (ArAlpha _ arg)) = go expr ++ go arg
     go (ExDispatch expr _) = go expr
     go _ = []
 
-condition :: Y.Condition -> Emitting String
-condition (Y.And conds) = parens . intercalate " && " <$> mapM condition conds
-condition (Y.Or conds) = parens . intercalate " || " <$> mapM condition conds
-condition (Y.Not cond) = ("not " ++) . parens <$> condition cond
-condition (Y.In attrs bds) = present True attrs bds
-condition (Y.Disjoint attrs bds) = present False attrs bds
-condition (Y.Eq (Y.CmpNum left) (Y.CmpNum right)) = compared "==" <$> number left <*> number right
-condition (Y.Gt (Y.CmpNum left) (Y.CmpNum right)) = compared ">" <$> number left <*> number right
-condition (Y.Eq (Y.CmpAttr left) (Y.CmpAttr right)) = compared "==" <$> attr' left <*> attr' right
+condition :: String -> Y.Condition -> Emitting String
+condition test (Y.And conds) = parens . intercalate " && " <$> mapM (condition test) conds
+condition test (Y.Or conds) = parens . intercalate " || " <$> mapM (condition test) conds
+condition test (Y.Not cond) = ("not " ++) . parens <$> condition test cond
+condition _ (Y.In attrs bds) = present True attrs bds
+condition _ (Y.Disjoint attrs bds) = present False attrs bds
+condition _ (Y.Eq (Y.CmpNum left) (Y.CmpNum right)) = compared "==" <$> number left <*> number right
+condition _ (Y.Gt (Y.CmpNum left) (Y.CmpNum right)) = compared ">" <$> number left <*> number right
+condition _ (Y.Eq (Y.CmpAttr left) (Y.CmpAttr right)) = compared "==" <$> attr' left <*> attr' right
   where
     attr' :: Attribute -> Emitting (Maybe String)
     attr' (AtMeta meta) = known (Named meta)
     attr' (AtAny _) = pure Nothing
     attr' attr = Just <$> attributed attr
-condition (Y.Eq (Y.CmpExpr left) (Y.CmpExpr right)) = compared "==" <$> built False left <*> built False right
-condition (Y.Eq _ _) = pure "False"
-condition (Y.Gt _ _) = pure "False"
-condition (Y.NF expr) = asked "Ru.normalHeld nf" expr
-condition (Y.Absolute expr) = asked "Ru.xiFree" expr
-condition (Y.IsFormation (ExMeta meta)) = maybe "False" ("Ru.isFormation " ++) <$> known (Named meta)
-condition (Y.IsFormation (ExFormation _)) = pure "True"
-condition (Y.IsFormation _) = pure "False"
-condition (Y.Matches _ _) = refuse "its condition 'matches' needs a run of dataization"
-condition (Y.PartOf _ _) = refuse "its condition 'part-of' is not compiled yet"
+condition _ (Y.Eq (Y.CmpExpr left) (Y.CmpExpr right)) = compared "==" <$> built False left <*> built False right
+condition _ (Y.Eq _ _) = pure "False"
+condition _ (Y.Gt _ _) = pure "False"
+condition test (Y.NF expr) = asked ("Ru.normalHeld " ++ test) expr
+condition _ (Y.Absolute expr) = asked "Ru.xiFree" expr
+condition _ (Y.IsFormation (ExMeta meta)) = maybe "False" ("Ru.isFormation " ++) <$> known (Named meta)
+condition _ (Y.IsFormation (ExFormation _)) = pure "True"
+condition _ (Y.IsFormation _) = pure "False"
+condition _ (Y.Matches _ _) = refuse "its condition 'matches' needs a run of dataization"
+condition _ (Y.PartOf _ _) = refuse "its condition 'part-of' is not compiled yet"
 
 present :: Bool -> [Attribute] -> [Binding] -> Emitting String
 present every attrs bds = do
@@ -548,9 +538,7 @@ compared operator (Just left) (Just right) = printf "%s %s %s" (parens left) ope
 compared _ _ _ = "False"
 
 number :: Y.Number -> Emitting (Maybe String)
-number (Y.MetaIndex meta) = known (Named meta)
 number (Y.Length (BiMeta meta)) = fmap ("length " ++) <$> known (Named meta)
-number (Y.Domain (BiMeta meta)) = fmap ("Ru.domainOf " ++) <$> known (Named meta)
 number (Y.Literal num) = pure (Just (show num))
 number _ = pure Nothing
 
@@ -559,7 +547,6 @@ built _ (ExMeta meta) = known (Named meta)
 built _ ExXi = pure (Just "ExXi")
 built _ ExRoot = pure (Just "ExRoot")
 built _ ExTermination = pure (Just "ExTermination")
-built checked (ExApplication ExRoot (ArTau AtRho expr)) = fmap (const "ExRoot") <$> built checked expr
 built checked (ExFormation bds) = do
   parts <- mapM part bds
   pure (formation <$> sequence parts)
@@ -588,11 +575,6 @@ built checked (ExApplication expr (ArTau attr arg)) = do
   attr' <- builtAttribute attr
   arg' <- built checked arg
   pure (printf "ExApplication %s (ArTau %s %s)" <$> fmap parens expr' <*> fmap parens attr' <*> fmap parens arg')
-built checked (ExApplication expr (ArAlpha alpha arg)) = do
-  expr' <- built checked expr
-  alpha' <- builtAlpha alpha
-  arg' <- built checked arg
-  pure (printf "ExApplication %s (ArAlpha %s %s)" <$> fmap parens expr' <*> fmap parens alpha' <*> fmap parens arg')
 built _ expr = refuse (printf "it builds the term '%s', which only a rule of YAML can build" (show expr))
 
 builtBinding :: Bool -> Binding -> Emitting (Maybe String)
@@ -620,11 +602,6 @@ builtAttribute (AtMeta meta) = known (Named meta)
 builtAttribute (AtAny _) = pure Nothing
 builtAttribute attr = Just <$> attributed attr
 
-builtAlpha :: Alpha -> Emitting (Maybe String)
-builtAlpha (AlMeta meta) = fmap ("Alpha " ++) <$> known (Named meta)
-builtAlpha (AlAny _) = pure Nothing
-builtAlpha (Alpha idx) = pure (Just (printf "Alpha %d" idx))
-
 attributed :: Attribute -> Emitting String
 attributed (AtLabel label) = pure (printf "AtLabel (%s)" (texted label))
 attributed AtPhi = pure "AtPhi"
@@ -640,14 +617,6 @@ function func = refuse (printf "it holds the λ function '%s' where a literal on
 
 texted :: T.Text -> String
 texted text = "T.pack " ++ show (T.unpack text)
-
-rooted :: Expression -> Bool
-rooted (ExApplication ExRoot (ArTau AtRho _)) = True
-rooted (ExApplication expr (ArTau _ arg)) = rooted expr || rooted arg
-rooted (ExApplication expr (ArAlpha _ arg)) = rooted expr || rooted arg
-rooted (ExDispatch expr _) = rooted expr
-rooted (ExFormation bds) = or [rooted expr | BiTau _ expr <- bds]
-rooted _ = False
 
 known :: Meta -> Emitting (Maybe String)
 known key = Emitting (\scope@(Scope bound _) -> Right (Map.lookup key bound, scope))
