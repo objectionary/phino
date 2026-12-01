@@ -20,6 +20,7 @@ module AST
   , hashShape
   , hashSkeleton
   , inert
+  , xiFree
   , distinct
   , repeated
   , attributeFromBinding
@@ -79,7 +80,7 @@ data Expression
   | ExPhiAgain (Maybe String) Int Expression
   | ExBytes Bytes
 
-data Facts = Facts !Int Int !Int !Bool !Bool
+data Facts = Facts !Int Int !Int !Bool !Bool !Bool
 
 {-# COMPLETE ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
 
@@ -123,7 +124,7 @@ known (Dispatched facts _ _) = facts
 known term = established term
 
 established :: Expression -> Facts
-established term = Facts (layer id hashExpression term) (layer (const 0) hashShape term) (tally term) (calm term) (unrepeated term)
+established term = Facts (layer id hashExpression term) (layer (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term)
 
 type Proven = IntMap.IntMap [(Expression, Expression)]
 
@@ -175,7 +176,7 @@ instance Eq Expression where
       after (True, proven) next = next proven
       after refuted _ = refuted
       alongside :: Facts -> Facts -> Bool
-      alongside (Facts digest _ _ _ _) (Facts digest' _ _ _ _) = digest == digest'
+      alongside (Facts digest _ _ _ _ _) (Facts digest' _ _ _ _ _) = digest == digest'
 
 instance Ord Expression where
   compare left right
@@ -272,11 +273,11 @@ instance Show Attribute where
 
 hashExpression :: Expression -> Int
 hashExpression term = case known term of
-  Facts digest _ _ _ _ -> digest
+  Facts digest _ _ _ _ _ -> digest
 
 hashShape :: Expression -> Int
 hashShape term = case known term of
-  Facts _ shape _ _ _ -> shape
+  Facts _ shape _ _ _ _ -> shape
 
 isName :: Text -> Bool
 isName = T.isPrefixOf "n·"
@@ -652,7 +653,7 @@ denoted = goExpr
 
 countNodes :: Expression -> Int
 countNodes term = case known term of
-  Facts _ _ size _ _ -> size
+  Facts _ _ size _ _ _ -> size
 
 tally :: Expression -> Int
 tally (ExFormation bds) = 1 + sum (map nodesInBinding bds) + length bds
@@ -670,11 +671,15 @@ tally _ = 1
 
 inert :: Expression -> Bool
 inert term = case known term of
-  Facts _ _ _ still _ -> still
+  Facts _ _ _ still _ _ -> still
 
 distinct :: Expression -> Bool
 distinct term = case known term of
-  Facts _ _ _ _ unique -> unique
+  Facts _ _ _ _ unique _ -> unique
+
+xiFree :: Expression -> Bool
+xiFree term = case known term of
+  Facts _ _ _ _ _ free -> free
 
 unrepeated :: Expression -> Bool
 unrepeated (ExFormation bds) = isNothing (repeated bds)
@@ -750,6 +755,16 @@ calm = \case
     plain (AtMeta _) = False
     plain (AtAny _) = False
     plain _ = True
+
+absolute :: Expression -> Bool
+absolute = \case
+  ExFormation _ -> True
+  ExRoot -> True
+  ExTermination -> True
+  ExMeta meta -> isName meta
+  ExApplication expr (ArTau _ arg) -> xiFree expr && xiFree arg
+  ExDispatch expr _ -> xiFree expr
+  _ -> False
 
 matchBaseObject :: Expression -> Maybe T.Text
 matchBaseObject (ExDispatch ExRoot (AtLabel label)) = Just label

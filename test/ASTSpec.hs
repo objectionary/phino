@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -Wno-incomplete-uni-patterns #-}
 
@@ -569,6 +570,33 @@ spec = do
       inert (ExFormation [BiTau (AtLabel "ix") (ExFormation [BiTau (AtLabel "gu") (ExDispatch ExTermination (AtLabel "sa"))])]) `shouldBe` False
     it "does not take a formation holding a binding meta for inert" $
       inert (ExFormation [BiVoid (AtLabel "ro"), BiMeta "B4"]) `shouldBe` False
+
+  describe "xiFree" $ do
+    let walked :: Expression -> Bool
+        walked = \case
+          ExFormation _ -> True
+          ExRoot -> True
+          ExTermination -> True
+          ExMeta meta -> isName meta
+          ExApplication expr (ArTau _ arg) -> walked expr && walked arg
+          ExDispatch expr _ -> walked expr
+          _ -> False
+    prop "tells a term holds no ξ as a walk over the whole term does" $ \(Grown term) ->
+      xiFree term `shouldBe` walked term
+    forM_
+      [ ("takes a dispatch off a name for free of ξ", ExDispatch (ExMeta "n·7") (AtLabel "zo"), True)
+      , ("takes a dispatch off a formation holding ξ for free of ξ", ExDispatch (ExFormation [BiTau (AtLabel "wy") ExXi]) (AtLabel "wy"), True)
+      , ("does not take an argument of a meta other than a name for free of ξ", ExApplication ExRoot (ArTau (AtLabel "ku") (ExMeta "e3")), False)
+      , ("does not take an argument of bytes for free of ξ", ExApplication (ExDispatch ExRoot (AtLabel "qo")) (ArTau (AtLabel "ma") (ExBytes (BtOne "1F"))), False)
+      , ("does not take a dispatch off a φ meet for free of ξ", ExDispatch (ExPhiMeet Nothing 2 ExRoot) (AtLabel "ib"), False)
+      ]
+      (\(desc, term, expected) -> it desc (xiFree term `shouldBe` expected))
+    it "tells a term holding the level below it twice holds no ξ without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "pw")) (ArTau (AtLabel "ty") inner)) (ArTau (AtLabel "ga") inner)
+          deep :: Expression
+          deep = iterate doubled (ExDispatch (ExMeta "n·4") (AtLabel "ri")) !! 60
+      timeout 10000000 (evaluate (xiFree deep)) `shouldReturn` Just True
 
   describe "distinct" $ do
     it "takes a formation of different attributes for distinct" $

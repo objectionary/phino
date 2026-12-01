@@ -981,7 +981,10 @@ bytes a character, and `forked` builds the `on🌵` binding and the paths
 `ρ.left🌵` and `ρ.right🌵` once for all the branches of a formation.
 `renamedTerm` walks the bindings of a formation with `suffixed` of `AST.hs`,
 which hands back the tail of the list no binding changed in, so a copy
-renamed in its first binding keeps the cells of all the others.
+renamed in its first binding keeps the cells of all the others. A node keeps
+in its `Facts` whether it holds no ξ, which the condition `absolute` of a rule
+asks, worked out from the facts of its parts as it is made, so `xiFree` of
+`AST.hs` answers at once however often a part repeats (#2507).
 
 ### Test pattern: YAML packs
 

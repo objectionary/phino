@@ -196,15 +196,6 @@ bound (ExMeta meta) = isName meta
 bound (ExAny _) = False
 bound _ = True
 
-xiFree :: Expression -> Bool
-xiFree (ExFormation _) = True
-xiFree ExRoot = True
-xiFree ExTermination = True
-xiFree (ExMeta meta) = isName meta
-xiFree (ExApplication e (ArTau _ te)) = xiFree e && xiFree te
-xiFree (ExDispatch e _) = xiFree e
-xiFree _ = False
-
 _isFormation :: Expression -> Subst -> RuleContext -> IO [Subst]
 _isFormation (ExMeta meta) (Subst mp) ctx = case M.lookup (Named meta) mp of
   Just (MvExpression expr) -> _isFormation expr (Subst mp) ctx
