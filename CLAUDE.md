@@ -984,7 +984,10 @@ which hands back the tail of the list no binding changed in, so a copy
 renamed in its first binding keeps the cells of all the others. A node keeps
 in its `Facts` whether it holds no ξ, which the condition `absolute` of a rule
 asks, worked out from the facts of its parts as it is made, so `xiFree` of
-`AST.hs` answers at once however often a part repeats (#2507).
+`AST.hs` answers at once however often a part repeats (#2507). It keeps beside
+it whether the node holds no meta either, not even a name, which `pathOf` of
+`Builder.hs` asks of an argument before it names a copy after its call, so
+`ground` of `AST.hs` answers at once too (#2514).
 
 ### Test pattern: YAML packs
 
