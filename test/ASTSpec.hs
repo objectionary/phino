@@ -598,6 +598,32 @@ spec = do
           deep = iterate doubled (ExDispatch (ExMeta "n·4") (AtLabel "ri")) !! 60
       timeout 10000000 (evaluate (xiFree deep)) `shouldReturn` Just True
 
+  describe "ground" $ do
+    let walked :: Expression -> Bool
+        walked = \case
+          ExFormation _ -> True
+          ExRoot -> True
+          ExTermination -> True
+          ExApplication expr (ArTau _ arg) -> walked expr && walked arg
+          ExDispatch expr _ -> walked expr
+          _ -> False
+    prop "tells a term holds no ξ and no meta as a walk over the whole term does" $ \(Grown term) ->
+      ground term `shouldBe` walked term
+    forM_
+      [ ("takes a call of a path with a formation for ground", ExApplication (ExDispatch ExRoot (AtLabel "vu")) (ArTau (AtLabel "ef") (ExFormation [BiTau (AtLabel "ix") ExXi])), True)
+      , ("does not take a name for ground", ExMeta "n·3", False)
+      , ("does not take a dispatch off a name for ground", ExDispatch (ExMeta "n·5") (AtLabel "go"), False)
+      , ("does not take an argument holding ξ for ground", ExApplication ExRoot (ArTau (AtLabel "yo") (ExDispatch ExXi (AtLabel "pa"))), False)
+      , ("does not take a dispatch off bytes for ground", ExDispatch (ExBytes (BtOne "2C")) (AtLabel "du"), False)
+      ]
+      (\(desc, term, expected) -> it desc (ground term `shouldBe` expected))
+    it "tells a term holding the level below it twice is ground without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "xe")) (ArTau (AtLabel "um") inner)) (ArTau (AtLabel "sy") inner)
+          deep :: Expression
+          deep = iterate doubled (ExDispatch ExTermination (AtLabel "oj")) !! 60
+      timeout 10000000 (evaluate (ground deep)) `shouldReturn` Just True
+
   describe "distinct" $ do
     it "takes a formation of different attributes for distinct" $
       distinct (ExFormation [BiVoid (AtLabel "ka"), BiTau (AtLabel "ak") ExXi, BiLambda (Function "L_ok")]) `shouldBe` True
