@@ -24,7 +24,6 @@ where
 
 import AST
 import Control.Exception (Exception, throw)
-import Control.Monad (zipWithM)
 import Data.List (find)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
@@ -140,9 +139,11 @@ pathOf universe@(ExFormation world) form@(ExFormation bds)
     candidate :: Expression -> Binding -> Maybe Expression
     candidate path (BiTau attr (ExFormation origin))
       | attr /= AtRho && length origin == length bds = do
-          args <- zipWithM (argument path) origin bds
+          args <- mapM (\bd -> Map.lookup (attributeFromBinding bd) placed >>= argument path bd) origin
           Just (foldl ExApplication (ExDispatch path attr) (concat args))
     candidate _ _ = Nothing
+    placed :: Map.Map (Maybe Attribute) Binding
+    placed = Map.fromList [(attributeFromBinding bd, bd) | bd <- bds]
     argument :: Expression -> Binding -> Binding -> Maybe [Argument]
     argument path (BiVoid AtRho) (BiTau AtRho value)
       | value == path = Just []

@@ -587,6 +587,7 @@ rewriteParser =
             <*> optOmitComments
             <*> optDepthSensitive
             <*> optCheat
+            <*> switch (long "preserve-order" <> help "Match the bindings of every formation of a --rule pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs")
             <*> optNonumber
             <*> switch (long "in-place" <> help "Edit file in-place instead of printing to output")
             <*> switch (long "update" <> help "Skip rewriting if --target file is newer than the input file")

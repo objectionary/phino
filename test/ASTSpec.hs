@@ -14,7 +14,7 @@ import Data.List qualified as List
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import GHC.Clock (getMonotonicTime)
-import Grown (Grown (..))
+import Grown (Grown (..), Shuffled (..))
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldReturn, shouldSatisfy)
 import Test.Hspec.QuickCheck (prop)
@@ -626,3 +626,20 @@ spec = do
     it "fails where the walk fails" $
       suffixed (\item -> if item == BiVoid (AtLabel "os") then Nothing else Just item) [BiVoid (AtLabel "ig"), BiVoid (AtLabel "os")]
         `shouldBe` Nothing
+  describe "a term with the bindings of every formation shuffled" $ do
+    prop "is equal to the term" $ \(Shuffled (one, two)) ->
+      one `shouldBe` two
+    prop "is ordered as equal to the term" $ \(Shuffled (one, two)) ->
+      compare one two `shouldBe` EQ
+    prop "hashes as the term does" $ \(Shuffled (one, two)) ->
+      hashExpression one `shouldBe` hashExpression two
+    prop "hashes its shape as the term does" $ \(Shuffled (one, two)) ->
+      hashShape one `shouldBe` hashShape two
+    prop "is alike the term" $ \(Shuffled (one, two)) ->
+      alike one two `shouldBe` True
+    prop "pairs its symbols with those of the term as the term pairs them with itself" $ \(Shuffled (one, two)) ->
+      bijection one two `shouldBe` bijection one one
+    prop "holds the term within it" $ \(Shuffled (one, two)) ->
+      within one two `shouldBe` True
+    prop "is akin to the term" $ \(Shuffled (one, two)) ->
+      akin one two `shouldBe` True

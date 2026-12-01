@@ -6,7 +6,7 @@
 
 module Forks (Fabric (..), Refusal (..), Side (..), bared, fabric, forked, joined) where
 
-import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExPhiAgain, ExPhiMeet, ExTermination, ExXi), Function (FnSymbol), attributeFromBinding, symbols)
+import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExPhiAgain, ExPhiMeet, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, symbols)
 import Control.Monad.Trans.State.Strict (State, runState, state)
 import Data.Bifunctor (bimap, first)
 import Data.List (nub)
@@ -73,14 +73,17 @@ joined left right spent = (\(term, (spent', bottom, _, made)) -> (term, reverse 
       | attr == attr' = first (ArTau attr) <$> goExpr one two joining
     goArgument one two joining = same one two joining
     goBindings :: [Binding] -> [Binding] -> Joining -> Either [Attribute] ([Binding], Joining)
-    goBindings [] [] joining = Right ([], joining)
-    goBindings (one : ones) (two : twos) joining
-      | attributeFromBinding one == attributeFromBinding two = do
-          (item, joining') <- goBinding one two joining
-          first (item :) <$> goBindings ones twos joining'
-    goBindings ones twos _ = Left (take 1 (absent ones twos ++ absent twos ones ++ mapMaybe attributeFromBinding ones))
+    goBindings ones twos joining = case absent ones twos ++ absent twos ones of
+      [] | length ones == length twos -> uncurry paired (aligned ones twos) joining
+      missing -> Left (take 1 (missing ++ mapMaybe attributeFromBinding ones))
+      where
+        paired :: [Binding] -> [Binding] -> Joining -> Either [Attribute] ([Binding], Joining)
+        paired (one : rest) (two : others) joining' = do
+          (item, joining'') <- goBinding one two joining'
+          first (item :) <$> paired rest others joining''
+        paired _ _ joining' = Right ([], joining')
     absent :: [Binding] -> [Binding] -> [Attribute]
-    absent bds others = [attr | Just attr <- map attributeFromBinding (take 1 bds), attr `notElem` mapMaybe attributeFromBinding others]
+    absent bds others = filter (`Set.notMember` Set.fromList (mapMaybe attributeFromBinding others)) (mapMaybe attributeFromBinding bds)
     within :: Either [Attribute] (Expression, Joining) -> Either [Attribute] (Expression, Joining)
     within = first (const [])
     same :: (Eq item) => item -> item -> Joining -> Either [Attribute] (item, Joining)

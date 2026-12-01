@@ -12,13 +12,12 @@ import Control.Monad (zipWithM)
 import Data.Char (isAlphaNum, isDigit, toLower, toUpper)
 import Data.List (intercalate, mapAccumL, nub)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust)
 import qualified Data.Set as Set
 import qualified Data.Text as T
 import Deps (Judgment)
 import qualified Inference as In
-import Matcher (Meta (..))
-import Rewriter (fast)
+import Matcher (Meta (..), loose)
 import Rule (redex)
 import Text.Printf (printf)
 import qualified Yaml as Y
@@ -52,7 +51,6 @@ data Pat
   = PVar String
   | PCon String [Pat]
   | PPair Pat Pat
-  | PCons Pat Pat
   | PNil
 
 emitted :: [Y.Rule] -> [Y.Rule] -> [Y.ContextualizeRule] -> [Y.MorphRule] -> [Y.DataizeRule] -> [String] -> Either String String
@@ -234,7 +232,6 @@ rewriting (name, rule) = do
     refused :: Either String ()
     refused
       | isJust rule.having = Left (printf "The rule '%s' cannot be compiled, since it has a 'having' condition" rule.name)
-      | isNothing rule.when && fast rule.pattern rule.result = Left (printf "The rule '%s' cannot be compiled, since it rewrites a formation into a formation the fast way" rule.name)
       | otherwise = Right ()
     walked :: Emitting a -> Either String a
     walked (Emitting walk) = either (Left . printf "The rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty 1))
@@ -372,7 +369,6 @@ comprehension quals result = case fst (foldr written ([], Set.fromList (tokens r
     pattern' _ (PCon con []) = con
     pattern' used (PCon con pats) = con ++ " " ++ unwords (map (atomic used) pats)
     pattern' used (PPair left right) = "(" ++ pattern' used left ++ ", " ++ pattern' used right ++ ")"
-    pattern' used (PCons first rest) = "(" ++ pattern' used first ++ " : " ++ pattern' used rest ++ ")"
     pattern' _ PNil = "[]"
     atomic :: Set.Set String -> Pat -> String
     atomic used pat@(PCon _ (_ : _)) = "(" ++ pattern' used pat ++ ")"
@@ -408,25 +404,25 @@ matching (ExApplication expr (ArTau attr arg)) var = do
 matching expr _ = refuse (printf "its pattern holds the term '%s', which only a rule of YAML can match" (show expr))
 
 bindings :: [Binding] -> String -> Emitting [Qual]
-bindings [] var = pure [Gen PNil (single var)]
-bindings [BiMeta meta] var = meta' (Named meta) var
-bindings [BiAny _] _ = pure []
-bindings (BiMeta meta : rest) var = do
-  before <- fresh
-  after <- fresh
-  bound <- meta' (Named meta) before
-  others <- bindings rest after
-  pure (Gen (PPair (PVar before) (PVar after)) ("M.splits " ++ var) : bound ++ others)
-bindings (BiAny _ : rest) var = do
-  after <- fresh
-  others <- bindings rest after
-  pure (Gen (PPair (PVar "_") (PVar after)) ("M.splits " ++ var) : others)
-bindings (bd : rest) var = do
-  first <- fresh
-  after <- fresh
-  binding' <- binding bd first
-  others <- bindings rest after
-  pure (Gen (PCons (PVar first) (PVar after)) (single var) : binding' ++ others)
+bindings bds = picked [bd | bd <- bds, not (loose bd)]
+  where
+    picked :: [Binding] -> String -> Emitting [Qual]
+    picked [] var = case filter loose bds of
+      [] -> pure [Gen PNil (single var)]
+      [BiMeta meta] -> grouped (Named meta) var
+      [BiAny _] -> pure []
+      _ -> refuse "its pattern holds a formation with two binding metas, which match bindings in no single way"
+    picked (bd : rest) var = do
+      first <- fresh
+      after <- fresh
+      binding' <- binding bd first
+      others <- picked rest after
+      pure (Gen (PPair (PVar first) (PVar after)) ("M.picks " ++ var) : binding' ++ others)
+    grouped :: Meta -> String -> Emitting [Qual]
+    grouped key var =
+      known key >>= \case
+        Just bound -> pure [Guard (printf "ExFormation %s == ExFormation %s" bound var)]
+        Nothing -> bind key var >> pure []
 
 binding :: Binding -> String -> Emitting [Qual]
 binding (BiVoid attr) var = do

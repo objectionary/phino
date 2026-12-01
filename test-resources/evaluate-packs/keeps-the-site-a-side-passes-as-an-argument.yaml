@@ -54,10 +54,10 @@ protocol: |
     normalized 𝑛·0·2 ≔ Φ.g( v🌵x ↦ 𝜎5:λ, site🌵 ↦ 0B-:Δ ).q  # 𝑛·1·4.φ.q
     remembered 𝑛·0·3 ≡ Φ.g  # ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎2:λ, left🌵 ↦ v🌵x, right🌵 ↦ 01-:Δ ⟧
     𝑛·0·4 ≔ Φ.g( v🌵x ↦ 𝜎5:λ )
-    𝑛·0·5 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ 𝜎5:λ, site🌵 ↦ ∅, on🌵 ↦ 𝜎2:λ, left🌵 ↦ v🌵x, right🌵 ↦ 01-:Δ ⟧
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ ∅, on🌵 ↦ 𝜎2:λ, left🌵 ↦ v🌵x, right🌵 ↦ 01-:Δ, v🌵x ↦ 𝜎5:λ ⟧
     remembered 𝑛·0·5 ≡ 𝑛·0·3( v🌵x ↦ 𝜎5:λ )
     𝑛·0·6 ≔ 𝑛·0·4( site🌵 ↦ 0B-:Δ )
-    𝑛·0·7 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ 𝜎5:λ, site🌵 ↦ 0B-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ v🌵x, right🌵 ↦ 01-:Δ ⟧
+    𝑛·0·7 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ v🌵x, right🌵 ↦ 01-:Δ, v🌵x ↦ 𝜎5:λ, site🌵 ↦ 0B-:Δ ⟧
     remembered 𝑛·0·7 ≡ 𝑛·0·5( site🌵 ↦ 0B-:Δ )
     𝔼(L_fork):
       𝔻(ξ.on🌵):

@@ -41,6 +41,7 @@ import Lambdas (Lambdas, emptyLambdas, readLambdas, sized, taken)
 import Lining (LineFormat (SINGLELINE))
 import Locator (LocatorException, locatedExpression, withLocatedExpression)
 import Logger
+import Matcher (Order (..), crowded)
 import Morph (ReduceContext (..), insideUniverse)
 import Parser (Form, parseExpressionThrows, parseExpressionThrows')
 import Paths_phino (version)
@@ -314,8 +315,8 @@ printCtxToLatexCtx :: PrintContext -> LatexContext
 printCtxToLatexCtx PrintCtx{..} =
   LatexContext _sugar _line _margin _nonumber _compress _canonize _meetPopularity _meetLength _focus _expression _label _meetPrefix _headers _hideRho
 
-getRules :: Bool -> Bool -> [FilePath] -> IO [Y.Rule]
-getRules normalize shuffle rules = do
+getRules :: Order -> Bool -> Bool -> [FilePath] -> IO [Y.Rule]
+getRules order normalize shuffle rules = do
   ordered <- (++) <$> builtin <*> custom
   if shuffle
     then do
@@ -337,7 +338,7 @@ getRules normalize shuffle rules = do
       | otherwise = do
           logDebug (printf "Using rules from files: [%s]" (intercalate ", " rules))
           yamls <- mapM ensuredFile (nub rules)
-          mapM (loadRule >=> validateRewriteRule) yamls
+          mapM (loadRule >=> validateRewriteRule order) yamls
 
 loadRule :: FilePath -> IO Y.Rule
 loadRule file =
@@ -347,27 +348,29 @@ loadRule file =
     reportInvalidRule err =
       invalidCLIArguments (printf "Could not load rule from '%s'\n%s" file (Y.shiftYamlError (Yaml.prettyPrintParseException err)))
 
-validateRewriteRule :: Y.Rule -> IO Y.Rule
-validateRewriteRule rule =
-  let used = maybe [] (map Y.function) rule.where_
-   in case filter (\fn -> fn `notElem` (buildFunctions ++ execFunctions)) used of
-        (fn : _) -> invalidCLIArguments (printf "Function '%s' in rule '%s' is not supported" fn rule.name)
-        [] -> case filter (`elem` execFunctions) used of
-          [] -> case filter (\extra -> returned (Y.function extra) /= kind (Y.meta extra)) (fromMaybe [] rule.where_) of
-            [] -> pure rule
-            (extra : _) ->
-              invalidCLIArguments
-                ( printf
-                    "Function '%s' in rule '%s' returns %s, but its meta '%s' is %s"
-                    (Y.function extra)
-                    rule.name
-                    (returned (Y.function extra))
-                    (P.printExtraArg (Y.meta extra))
-                    (kind (Y.meta extra))
-                )
-          (fn : _) ->
-            invalidCLIArguments
-              (printf "Function '%s' in rule '%s' is available only for dataization and morphing, not for rewriting" fn rule.name)
+validateRewriteRule :: Order -> Y.Rule -> IO Y.Rule
+validateRewriteRule order rule
+  | order == Unordered && crowded rule.pattern = invalidCLIArguments (printf "The rule '%s' holds two binding metas in one formation of its pattern, while the bindings of a formation have no order" rule.name)
+  | otherwise =
+      let used = maybe [] (map Y.function) rule.where_
+       in case filter (\fn -> fn `notElem` (buildFunctions ++ execFunctions)) used of
+            (fn : _) -> invalidCLIArguments (printf "Function '%s' in rule '%s' is not supported" fn rule.name)
+            [] -> case filter (`elem` execFunctions) used of
+              [] -> case filter (\extra -> returned (Y.function extra) /= kind (Y.meta extra)) (fromMaybe [] rule.where_) of
+                [] -> pure rule
+                (extra : _) ->
+                  invalidCLIArguments
+                    ( printf
+                        "Function '%s' in rule '%s' returns %s, but its meta '%s' is %s"
+                        (Y.function extra)
+                        rule.name
+                        (returned (Y.function extra))
+                        (P.printExtraArg (Y.meta extra))
+                        (kind (Y.meta extra))
+                    )
+              (fn : _) ->
+                invalidCLIArguments
+                  (printf "Function '%s' in rule '%s' is available only for dataization and morphing, not for rewriting" fn rule.name)
   where
     returned :: String -> String
     returned "random-tau" = "an attribute"

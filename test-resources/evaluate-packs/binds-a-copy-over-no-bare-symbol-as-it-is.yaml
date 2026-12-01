@@ -15,14 +15,14 @@ symbolic: |
     𝑛: ⟦ φ ↦ 𝑛2 ⟧
 location: 'Q.y'
 input: '⟦ step(tup) ↦ ⟦ φ ↦ tup.next ⟧, items ↦ ⟦ tail ↦ ⟦ next ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧ ⟧ ⟧, y ↦ ⟦ b ↦ Φ.step( tup ↦ Φ.items.tail ), λ ⤍ L_hold ⟧.φ ⟧'
-result: '⟦ tup ↦ Φ.items.tail, φ ↦ tup.next ⟧'
+result: '⟦ φ ↦ tup.next, tup ↦ Φ.items.tail ⟧'
 protocol: |
   𝕄(Φ.y):
     𝔼(L_hold):
       𝕄(ξ.b):
         remembered 𝑛·1·1 ≡ Φ.step  # ⟦ tup ↦ ∅, φ ↦ tup.next ⟧
         𝑛·1·2 ≔ Φ.step( tup ↦ Φ.items.tail )
-        𝑛·1·3 ≔ ⟦ tup ↦ Φ.items.tail, φ ↦ tup.next ⟧
+        𝑛·1·3 ≔ ⟦ φ ↦ tup.next, tup ↦ Φ.items.tail ⟧
         remembered 𝑛·1·3 ≡ 𝑛·1·1( tup ↦ Φ.items.tail )
         morphed 𝑛·1·4 ≔ 𝑛·1·3
       𝑛1·1 ≔ 𝑛·1·4  # 𝕄(ξ.b)

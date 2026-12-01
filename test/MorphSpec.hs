@@ -27,6 +27,7 @@ import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives, withLambdasOf)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
+import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
@@ -59,10 +60,10 @@ data MorphPack = MorphPack
   }
   deriving (Generic, Show, FromJSON)
 
-testMorph :: Lambdas -> FilePath -> Expectation
-testMorph known pth = do
+testMorph :: (Expression -> Expression) -> (Expression -> Expression -> Expectation) -> Lambdas -> FilePath -> Expectation
+testMorph turn check known pth = do
   MorphPack{..} <- Decode.decodeFileThrow pth
-  expr <- parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
+  expr <- turn <$> parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
   seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   base <- defaultReduceContext loc
@@ -75,7 +76,7 @@ testMorph known pth = do
     (Just res, Nothing) -> do
       expected <- parseExpressionThrows' MONOFORM res
       (morphed, _, _) <- morph expr emptyState ctx
-      morphed `shouldBe` expected
+      check morphed expected
     (Nothing, Just message) ->
       morph expr emptyState ctx `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
     _ -> expectationFailure "The pack holds neither a single 'result' nor a single 'fails'"
@@ -87,7 +88,8 @@ spec = do
   describe "morph" $ do
     let resources = "test-resources/morph-packs"
     packs <- runIO (allPathsIn resources)
-    forM_ packs (\pth -> it (makeRelative resources pth) (testMorph known pth))
+    forM_ packs (\pth -> it (makeRelative resources pth) (testMorph id shouldBe known pth))
+    forM_ packs (\pth -> it (makeRelative resources pth ++ " with the bindings of every formation reversed") (testMorph reversed (\morphed expected -> morphed `shouldSatisfy` alike expected) known pth))
 
     it "reports the chain of steps oldest first" $ do
       expr <- parseExpressionThrows "[[ D> 00- ]]"

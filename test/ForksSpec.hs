@@ -22,6 +22,12 @@ spec = do
       joined (application [4, 4]) (application [9, 9]) 17 `shouldBe` Right (application [18, 18], [(18, (4, 9))], Nothing, 18)
     it "names two pairs sharing a symbol by two fresh symbols" $
       joined (application [5, 5]) (application [6, 7]) 20 `shouldBe` Right (application [21, 22], [(21, (5, 6)), (22, (5, 7))], Nothing, 22)
+    it "joins two formations that hold their bindings in another order" $
+      joined
+        (ExFormation [BiTau (AtLabel "qe") (ExFormation [BiLambda (FnSymbol 3)]), BiTau (AtLabel "vi") ExRoot])
+        (ExFormation [BiTau (AtLabel "vi") ExRoot, BiTau (AtLabel "qe") (ExFormation [BiLambda (FnSymbol 8)])])
+        11
+        `shouldBe` Right (ExFormation [BiTau (AtLabel "qe") (ExFormation [BiLambda (FnSymbol 12)]), BiTau (AtLabel "vi") ExRoot], [(12, (3, 8))], Nothing, 12)
     it "mints nothing for two terms that are the same" $
       joined (application [2, 6]) (application [2, 6]) 13 `shouldBe` Right (application [2, 6], [], Nothing, 13)
     it "tells the datum two formations differ in" $
@@ -52,8 +58,6 @@ spec = do
       apart "⟦ ub ↦ Φ.ka, ρ ↦ Φ.zi, xe ↦ Φ.mo ⟧" "⟦ ub ↦ Φ.ka, xe ↦ Φ.mo ⟧" >>= (`shouldBe` Left [AtRho])
     it "tells the attribute the left formation binds past the end of the right one" $
       apart "⟦ ub ↦ Φ.ka, ρ ↦ Φ ⟧" "⟦ ub ↦ Φ.ka ⟧" >>= (`shouldBe` Left [AtRho])
-    it "tells the first attribute of the left formation when both bind the same ones in other orders" $
-      apart "⟦ ub ↦ Φ.ka, xe ↦ Φ.mo ⟧" "⟦ xe ↦ Φ.mo, ub ↦ Φ.ka ⟧" >>= (`shouldBe` Left [AtLabel "ub"])
     it "tells the attribute one formation leaves void and the other binds" $
       apart "⟦ ws ↦ ∅ ⟧" "⟦ ws ↦ Φ.ug ⟧" >>= (`shouldBe` Left [AtLabel "ws"])
     it "tells the attribute bound to an application whose arguments differ and nothing inside it" $

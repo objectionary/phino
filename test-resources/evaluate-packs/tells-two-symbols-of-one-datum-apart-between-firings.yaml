@@ -35,17 +35,17 @@ protocol: |
     remembered 𝑛·0·1 ≡ Φ.pair  # ⟦ x ↦ ∅, y ↦ ∅, λ ⤍ L_pair ⟧
     shared 𝑛·1 ≔ Φ.dataized( target ↦ Φ.bytes( φ ↦ 𝜎1:λ ) ).φ
     𝑛·0·2 ≔ Φ.pair( x ↦ 𝑛·1 )
-    𝑛·0·3 ≔ ⟦ x ↦ 𝑛·1, y ↦ ∅, λ ⤍ L_pair ⟧
+    𝑛·0·3 ≔ ⟦ y ↦ ∅, λ ⤍ L_pair, x ↦ 𝑛·1 ⟧
     remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ 𝑛·1 )
     shared 𝑛·2 ≔ Φ.dataized( target ↦ Φ.bytes( φ ↦ 𝜎2:λ ) ).φ
     𝑛·0·4 ≔ 𝑛·0·3( y ↦ 𝑛·2 )
-    𝑛·0·5 ≔ ⟦ x ↦ 𝑛·1, y ↦ 𝑛·2, λ ⤍ L_pair ⟧
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_pair, x ↦ 𝑛·1, y ↦ 𝑛·2 ⟧
     remembered 𝑛·0·5 ≡ 𝑛·0·4
     𝔼(L_pair):
       𝕄(ξ.x):
         remembered 𝑛·1·1 ≡ Φ.dataized  # ⟦ target ↦ ∅, λ ⤍ L_dataized ⟧
         𝑛·1·2 ≔ Φ.dataized( target ↦ Φ.bytes( φ ↦ 𝜎1:λ ) )
-        𝑛·1·3 ≔ ⟦ target ↦ Φ.bytes( φ ↦ 𝜎1:λ ), λ ⤍ L_dataized ⟧
+        𝑛·1·3 ≔ ⟦ λ ⤍ L_dataized, target ↦ Φ.bytes( φ ↦ 𝜎1:λ ) ⟧
         remembered 𝑛·1·3 ≡ 𝑛·1·1( target ↦ Φ.bytes( φ ↦ 𝜎1:λ ) )
         𝔼(L_dataized):
           𝔻(ξ.target):
@@ -72,7 +72,7 @@ protocol: |
       𝑛1·1 ≔ 𝑛·1·4  # 𝕄(ξ.x)
       𝕄(ξ.y):
         𝑛·1·6 ≔ Φ.dataized( target ↦ Φ.bytes( φ ↦ 𝜎2:λ ) )
-        𝑛·1·7 ≔ ⟦ target ↦ Φ.bytes( φ ↦ 𝜎2:λ ), λ ⤍ L_dataized ⟧
+        𝑛·1·7 ≔ ⟦ λ ⤍ L_dataized, target ↦ Φ.bytes( φ ↦ 𝜎2:λ ) ⟧
         remembered 𝑛·1·7 ≡ 𝑛·1·1( target ↦ Φ.bytes( φ ↦ 𝜎2:λ ) )
         𝔼(L_dataized):
           𝔻(ξ.target):

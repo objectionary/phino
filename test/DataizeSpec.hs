@@ -26,6 +26,7 @@ import Evaluate (evaluation)
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, linked, loopingLambdas, overdue, primitives, recorded, withLambdas)
 import GHC.Generics (Generic)
+import Grown (reversed)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
 import Morph (ReduceContext (..), Steps (..), emptyState, execBuildTerm)
@@ -55,10 +56,10 @@ data DataizePack = DataizePack
   }
   deriving (Generic, Show, FromJSON)
 
-testDataize :: Lambdas -> FilePath -> Expectation
-testDataize known pth = do
+testDataize :: (Expression -> Expression) -> Lambdas -> FilePath -> Expectation
+testDataize turn known pth = do
   DataizePack{..} <- Decode.decodeFileThrow pth
-  expr <- parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
+  expr <- turn <$> parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   base <- defaultReduceContext loc
   let ctx = base{_symbolic = if symbolic == Just True then known else emptyLambdas}
@@ -120,7 +121,8 @@ spec = do
   describe "dataize" $ do
     let resources = "test-resources/dataization-packs"
     packs <- runIO (allPathsIn resources)
-    forM_ packs (\pth -> it (makeRelative resources pth) (testDataize known pth))
+    forM_ packs (\pth -> it (makeRelative resources pth) (testDataize id known pth))
+    forM_ packs (\pth -> it (makeRelative resources pth ++ " with the bindings of every formation reversed") (testDataize reversed known pth))
 
   describe "dataize'" $
     test
@@ -227,22 +229,22 @@ spec = do
           , "    𝕄(𝑛·0·1):"
           , "      normalized 𝑛·0·3 ≔ ⟦ φ ↦ ∅, as-bytes ↦ φ, plus(ρ, x) ↦ L_number_plus:λ, times(ρ, x) ↦ L_number_times:λ, div(ρ, x) ↦ L_number_div:λ, gt(ρ, x) ↦ L_number_gt:λ, eq(ρ, x) ↦ ρ.as-bytes.eq( b ↦ x.as-bytes ):φ, nope(ρ) ↦ L_number_nope:λ ⟧  # Φ.number"
           , "      𝑛·0·4 ≔ 2.0"
-          , "      𝑛·0·5 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ ), as-bytes ↦ φ, plus(ρ, x) ↦ L_number_plus:λ, times(ρ, x) ↦ L_number_times:λ, div(ρ, x) ↦ L_number_div:λ, gt(ρ, x) ↦ L_number_gt:λ, eq(ρ, x) ↦ ρ.as-bytes.eq( b ↦ x.as-bytes ):φ, nope(ρ) ↦ L_number_nope:λ ⟧"
-          , "      normalized 𝑛·0·6 ≔ ⟦ ρ ↦ 𝑛·0·4, x ↦ ∅, λ ⤍ L_number_times ⟧  # 𝑛·0·5.times"
+          , "      𝑛·0·5 ≔ ⟦ as-bytes ↦ φ, plus(ρ, x) ↦ L_number_plus:λ, times(ρ, x) ↦ L_number_times:λ, div(ρ, x) ↦ L_number_div:λ, gt(ρ, x) ↦ L_number_gt:λ, eq(ρ, x) ↦ ρ.as-bytes.eq( b ↦ x.as-bytes ):φ, nope(ρ) ↦ L_number_nope:λ, φ ↦ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ ) ⟧"
+          , "      normalized 𝑛·0·6 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_times, ρ ↦ 𝑛·0·4 ⟧  # 𝑛·0·5.times"
           , "      𝑛·0·7 ≔ 𝑛·0·4.times( x ↦ 3.0 )"
-          , "      𝑛·0·8 ≔ ⟦ ρ ↦ 𝑛·0·4, x ↦ 3.0, λ ⤍ L_number_times ⟧"
+          , "      𝑛·0·8 ≔ ⟦ λ ⤍ L_number_times, ρ ↦ 𝑛·0·4, x ↦ 3.0 ⟧"
           , "      𝔼(L_number_times):"
           , "        𝔻(ξ.ρ):"
           , "          𝕄(ξ.ρ):"
           , "            𝑛·1·1 ≔ 2.0"
-          , "            𝑛·1·2 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ ), as-bytes ↦ φ, plus(ρ, x) ↦ L_number_plus:λ, times(ρ, x) ↦ L_number_times:λ, div(ρ, x) ↦ L_number_div:λ, gt(ρ, x) ↦ L_number_gt:λ, eq(ρ, x) ↦ ρ.as-bytes.eq( b ↦ x.as-bytes ):φ, nope(ρ) ↦ L_number_nope:λ ⟧"
+          , "            𝑛·1·2 ≔ ⟦ as-bytes ↦ φ, plus(ρ, x) ↦ L_number_plus:λ, times(ρ, x) ↦ L_number_times:λ, div(ρ, x) ↦ L_number_div:λ, gt(ρ, x) ↦ L_number_gt:λ, eq(ρ, x) ↦ ρ.as-bytes.eq( b ↦ x.as-bytes ):φ, nope(ρ) ↦ L_number_nope:λ, φ ↦ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ ) ⟧"
           , "            morphed 𝑛·1·3 ≔ 𝑛·1·2"
           , "          boxed 𝑛·1·4 ≔ 𝑛·1·3.φ"
           , "          normalized 𝑛·1·5 ≔ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ, ρ ↦ 𝑛·1·1 )  # 𝑛·1·4"
           , "          𝕄(𝑛·1·4):"
           , "            normalized 𝑛·1·6 ≔ ⟦ φ ↦ ∅, not(ρ) ↦ L_bytes_not:λ, eq(ρ, b) ↦ L_bytes_eq:λ ⟧  # Φ.bytes"
           , "            𝑛·1·7 ≔ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ )"
-          , "            𝑛·1·8 ≔ ⟦ φ ↦ 40-00-00-00-00-00-00-00:Δ, not(ρ) ↦ L_bytes_not:λ, eq(ρ, b) ↦ L_bytes_eq:λ ⟧"
+          , "            𝑛·1·8 ≔ ⟦ not(ρ) ↦ L_bytes_not:λ, eq(ρ, b) ↦ L_bytes_eq:λ, φ ↦ 40-00-00-00-00-00-00-00:Δ ⟧"
           , "            morphed 𝑛·1·9 ≔ 𝑛·1·8"
           , "          boxed 𝑛·1·10 ≔ 𝑛·1·9.φ"
           , "          normalized 𝑛·1·11 ≔ 40-00-00-00-00-00-00-00:Δ  # 𝑛·1·10"
@@ -251,13 +253,13 @@ spec = do
           , "        𝔻(ξ.x):"
           , "          𝕄(ξ.x):"
           , "            𝑛·1·12 ≔ 3.0"
-          , "            𝑛·1·13 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-08-00-00-00-00-00-00:Δ ), as-bytes ↦ φ, plus(ρ, x) ↦ L_number_plus:λ, times(ρ, x) ↦ L_number_times:λ, div(ρ, x) ↦ L_number_div:λ, gt(ρ, x) ↦ L_number_gt:λ, eq(ρ, x) ↦ ρ.as-bytes.eq( b ↦ x.as-bytes ):φ, nope(ρ) ↦ L_number_nope:λ ⟧"
+          , "            𝑛·1·13 ≔ ⟦ as-bytes ↦ φ, plus(ρ, x) ↦ L_number_plus:λ, times(ρ, x) ↦ L_number_times:λ, div(ρ, x) ↦ L_number_div:λ, gt(ρ, x) ↦ L_number_gt:λ, eq(ρ, x) ↦ ρ.as-bytes.eq( b ↦ x.as-bytes ):φ, nope(ρ) ↦ L_number_nope:λ, φ ↦ Φ.bytes( φ ↦ 40-08-00-00-00-00-00-00:Δ ) ⟧"
           , "            morphed 𝑛·1·14 ≔ 𝑛·1·13"
           , "          boxed 𝑛·1·15 ≔ 𝑛·1·14.φ"
           , "          normalized 𝑛·1·16 ≔ Φ.bytes( φ ↦ 40-08-00-00-00-00-00-00:Δ, ρ ↦ 𝑛·1·12 )  # 𝑛·1·15"
           , "          𝕄(𝑛·1·15):"
           , "            𝑛·1·17 ≔ Φ.bytes( φ ↦ 40-08-00-00-00-00-00-00:Δ )"
-          , "            𝑛·1·18 ≔ ⟦ φ ↦ 40-08-00-00-00-00-00-00:Δ, not(ρ) ↦ L_bytes_not:λ, eq(ρ, b) ↦ L_bytes_eq:λ ⟧"
+          , "            𝑛·1·18 ≔ ⟦ not(ρ) ↦ L_bytes_not:λ, eq(ρ, b) ↦ L_bytes_eq:λ, φ ↦ 40-08-00-00-00-00-00-00:Δ ⟧"
           , "            morphed 𝑛·1·19 ≔ 𝑛·1·18"
           , "          boxed 𝑛·1·20 ≔ 𝑛·1·19.φ"
           , "          normalized 𝑛·1·21 ≔ 40-08-00-00-00-00-00-00:Δ  # 𝑛·1·20"
@@ -266,13 +268,13 @@ spec = do
           , "        𝑛·1·22 ≔ Φ.number( φ ↦ 𝜎1:λ )  # 𝑛 of L_number_times"
           , "        𝕄(𝑛·1·22):"
           , "          𝑛·1·23 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-          , "          𝑛·1·24 ≔ ⟦ φ ↦ 𝜎1:λ, as-bytes ↦ φ, plus(ρ, x) ↦ L_number_plus:λ, times(ρ, x) ↦ L_number_times:λ, div(ρ, x) ↦ L_number_div:λ, gt(ρ, x) ↦ L_number_gt:λ, eq(ρ, x) ↦ ρ.as-bytes.eq( b ↦ x.as-bytes ):φ, nope(ρ) ↦ L_number_nope:λ ⟧"
+          , "          𝑛·1·24 ≔ ⟦ as-bytes ↦ φ, plus(ρ, x) ↦ L_number_plus:λ, times(ρ, x) ↦ L_number_times:λ, div(ρ, x) ↦ L_number_div:λ, gt(ρ, x) ↦ L_number_gt:λ, eq(ρ, x) ↦ ρ.as-bytes.eq( b ↦ x.as-bytes ):φ, nope(ρ) ↦ L_number_nope:λ, φ ↦ 𝜎1:λ ⟧"
           , "          morphed 𝑛·1·25 ≔ 𝑛·1·24"
           , "        𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)"
           , "        evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·8"
-          , "      normalized 𝑛·0·9 ≔ ⟦ ρ ↦ 𝑛·1·23, λ ⤍ L_number_nope ⟧  # 𝑛·1·27.nope"
-          , "      morphed 𝑛·0·10 ≔ ⟦ ρ ↦ 𝑛·1·23, λ ⤍ L_number_nope ⟧"
-          , "    unanswered L_number_nope  # 𝔻(⟦ ρ ↦ 𝑛·1·23, λ ⤍ L_number_nope ⟧)"
+          , "      normalized 𝑛·0·9 ≔ ⟦ λ ⤍ L_number_nope, ρ ↦ 𝑛·1·23 ⟧  # 𝑛·1·27.nope"
+          , "      morphed 𝑛·0·10 ≔ ⟦ λ ⤍ L_number_nope, ρ ↦ 𝑛·1·23 ⟧"
+          , "    unanswered L_number_nope  # 𝔻(⟦ λ ⤍ L_number_nope, ρ ↦ 𝑛·1·23 ⟧)"
           ]
     it "leaves an unanswered λ function dataized directly as the whole residue" $ do
       ((outcome, chain), protocol) <- partially known "[[ L> Sym_arg_0 ]]"

@@ -17,7 +17,7 @@ import Data.Bifunctor (bimap, first, second)
 import Data.Char (isAlphaNum)
 import Data.Either (lefts, rights)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
-import Data.List (intercalate, sortOn)
+import Data.List (intercalate, sort, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, listToMaybe, mapMaybe, maybeToList)
 import qualified Data.Text as T
@@ -1268,7 +1268,7 @@ saveEvalXml handle cursor printed report = do
         breadth level = [(path, filter (not . rho) inner) | (path, inner) <- level] ++ breadth [(ExDispatch path attr, inner') | (path, inner) <- level, BiTau attr (ExFormation inner') <- inner, attr /= AtRho]
     known _ nesting = nesting
     shape :: [Binding] -> [Maybe Attribute]
-    shape = map label
+    shape = sort . map label
       where
         label :: Binding -> Maybe Attribute
         label (BiTau attr _) = Just attr
@@ -1292,8 +1292,8 @@ saveEvalXml handle cursor printed report = do
         matched :: (Expression, [Binding]) -> Maybe (Int, (Expression, [(Attribute, Expression)]))
         matched (path, kept) = do
           guard (length kept == length own)
-          given <- concat <$> zipWithM bound kept own
-          guard (or (zipWith (==) kept own) || not (null parents) && length given == length [() | BiVoid _ <- kept])
+          given <- concat <$> uncurry (zipWithM bound) (aligned kept own)
+          guard (or (uncurry (zipWith (==)) (aligned kept own)) || not (null parents) && length given == length [() | BiVoid _ <- kept])
           pure (length given, (path, given))
         declared :: Expression -> Maybe [Binding]
         declared ExRoot = Just [BiTau attr value | (attr, value) <- Map.toList nesting._world]

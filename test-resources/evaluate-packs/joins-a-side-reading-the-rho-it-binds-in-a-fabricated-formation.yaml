@@ -43,7 +43,7 @@ protocol: |
     normalized 𝑛·0·1 ≔ ⟦ λ ⤍ L_join, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧  # 𝑛·1·5.φ
     𝔼(L_join):
       𝑛·2·1 ≔ Φ.t( tu ↦ ⊥ )  # 𝕄(ξ.left🌵)
-      𝑛·2·2 ≔ ⟦ tu ↦ ⊥, φ ↦ ρ.s ⟧
+      𝑛·2·2 ≔ ⟦ φ ↦ ρ.s, tu ↦ ⊥ ⟧
       remembered 𝑛·2·2 ≡ 𝑛·1·2( tu ↦ ⊥ )
       𝕄(ξ.left🌵):
         normalized 𝑛·2·3 ≔ 𝜎2:λ:k  # Φ.s

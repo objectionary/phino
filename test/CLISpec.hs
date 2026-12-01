@@ -12,7 +12,7 @@ import Control.Concurrent (threadDelay)
 import Control.Exception
 import Control.Monad (forM_, unless)
 import Data.Char (isDigit)
-import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort)
+import Data.List (intercalate, isInfixOf, isPrefixOf, sort)
 import Data.Text qualified as T
 import Data.Time.Clock (addUTCTime, getCurrentTime)
 import Data.Time.Clock.POSIX (getPOSIXTime)
@@ -259,7 +259,7 @@ spec = do
         testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet", "--cheat"] ["Φ.x( ρ ↦ ⟦⟧ )"]
     it "keeps every ρ the rules prescribe without it" $
       withStdin "[[ a -> Q.x(^ -> [[ ]]), b -> [[ ]] ]].a" $
-        testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet"] ["Φ.x( ρ ↦ ⟦⟧, ρ ↦ ⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧ )"]
+        testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet"] ["Φ.x( ρ ↦ ⟦⟧, ρ ↦ ⟦ b ↦ ⟦⟧, a ↦ Φ.x( ρ ↦ ⟦⟧ ) ⟧ )"]
     it "keeps the terms of nested forks small while dataizing" $
       withTempFileContent "cheat-atomsXXXXXX.yaml" "- λ: L_eq\n  𝑛: '⟦ if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ⟧'\n- λ: L_fork\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    'on': $.on🌵\n    left: 𝑛3\n    right: 𝑛4\n    otherwise: L_fork\n" $ \atoms ->
         withStdin "[[ eq -> L_eq:λ, false -> [[ if(left, right) -> right:φ ]], entry -> [[ φ -> s.if(left -> s, right -> s), s -> Q.outer ]], outer -> [[ φ -> h.if(left -> Q.good, right -> h), h -> Q.inner ]], good -> [[ φ -> Q.eq, text -> [[ D> 00- ]] ]], inner -> Q.eq.if(left -> Q.false, right -> Q.eq.if(left -> Q.false, right -> Q.good)), e1 -> Q.entry.text ]]" $
@@ -767,6 +767,26 @@ spec = do
       withStdin "T(x -> Q.y)" $
         testCLISucceeded ["rewrite", "--rule=resources/normalize/dc.yaml"] ["⊥"]
 
+    it "refuses a rule holding two binding metas in one formation" $
+      withStdin "⟦⟧" $
+        testCLIFailed
+          ["rewrite", rule "fuse-neighbours.yaml"]
+          ["The rule 'fuse-neighbours' holds two binding metas in one formation of its pattern"]
+
+    it "fuses two neighbouring bindings with --preserve-order" $
+      withStdin "⟦ ke ↦ Φ.vo, wu ↦ ξ, ze ↦ Φ ⟧" $
+        testCLISucceeded ["rewrite", "--preserve-order", "--flat", rule "fuse-neighbours.yaml"] ["⟦ kw ↦ Φ.vo, ze ↦ Φ ⟧"]
+
+    it "does not fuse two bindings that are not neighbours with --preserve-order" $
+      withStdin "⟦ ke ↦ Φ.vo, ze ↦ Φ, wu ↦ ξ ⟧" $
+        testCLISucceeded ["rewrite", "--preserve-order", "--flat", rule "fuse-neighbours.yaml"] ["⟦ ke ↦ Φ.vo, ze ↦ Φ, wu ↦ ξ ⟧"]
+
+    it "refuses --preserve-order together with --normalize" $
+      withStdin "⟦⟧" $
+        testCLIFailed
+          ["rewrite", "--preserve-order", "--normalize"]
+          ["The options --preserve-order and --normalize cannot be used together"]
+
     it "fails when a rewriting rule uses a dataization-only function" $
       withStdin "⟦⟧" $
         testCLIFailed
@@ -1079,7 +1099,7 @@ spec = do
           [ unlines
               [ "\\begin{phiquation}"
               , "[[ |x| -> ?, |y| -> |x| ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize \\phinoMeet{foo:1}{ [[ |x| -> |42-| : D, |y| -> |x| ]] } . |y| \\phiNormalize[\\nameref{r:dot}]"
+              , "  \\phiNormalize \\phinoMeet{foo:1}{ [[ |y| -> |x|, |x| -> |42-| : D ]] } . |y| \\phiNormalize[\\nameref{r:dot}]"
               , "  \\phiNormalize |42-| : D : |x| . |x| ( \\phiTerminal{\\rho} -> \\phinoAgain{foo:1} ) \\phiNormalize[\\nameref{r:dot}]"
               , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> |42-| : D : |x|, \\phiTerminal{\\rho} -> \\phinoAgain{foo:1} ) \\phiNormalize[\\nameref{r:skip}]"
               , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> \\phinoAgain{foo:1} ) \\phiNormalize[\\nameref{r:skip}]"
@@ -1095,7 +1115,7 @@ spec = do
           [ unlines
               [ "\\begin{phiquation}"
               , "[[ |x| -> ?, |y| -> |x| ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize \\phinoMeet{1}{ [[ |x| -> |42-| : D, |y| -> |x| ]] } . |y| \\phiNormalize[\\nameref{r:dot}]"
+              , "  \\phiNormalize \\phinoMeet{1}{ [[ |y| -> |x|, |x| -> |42-| : D ]] } . |y| \\phiNormalize[\\nameref{r:dot}]"
               , "  \\phiNormalize |42-| : D : |x| . |x| ( \\phiTerminal{\\rho} -> \\phinoAgain{1} ) \\phiNormalize[\\nameref{r:dot}]"
               , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> |42-| : D : |x|, \\phiTerminal{\\rho} -> \\phinoAgain{1} ) \\phiNormalize[\\nameref{r:skip}]"
               , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> \\phinoAgain{1} ) \\phiNormalize[\\nameref{r:skip}]"
@@ -1111,7 +1131,7 @@ spec = do
           [ unlines
               [ "\\begin{phiquation}"
               , "[[ |y| -> ?, |k| -> \\phinoMeet{1}{ |42.0| : |t| } ]] ( |y| -> \\phinoAgain{1} ) : |x| . |i| : |ex| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize [[ |y| -> \\phinoAgain{1}, |k| -> \\phinoAgain{1} ]] : |x| . |i| : |ex| \\phiNormalize[\\nameref{r:stop}]"
+              , "  \\phiNormalize [[ |k| -> \\phinoAgain{1}, |y| -> \\phinoAgain{1} ]] : |x| . |i| : |ex| \\phiNormalize[\\nameref{r:stop}]"
               , "  \\phiNormalize T : |ex|{.}"
               , "\\end{phiquation}"
               ]
@@ -1124,7 +1144,7 @@ spec = do
           [ unlines
               [ "\\begin{phiquation}"
               , "[[ |y| -> ?, |k| -> |42.0| : |t| ]] ( |y| -> |42.0| : |t| ) : |x| . |i| : |ex| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize [[ |y| -> |42.0| : |t|, |k| -> |42.0| : |t| ]] : |x| . |i| : |ex| \\phiNormalize[\\nameref{r:stop}]"
+              , "  \\phiNormalize [[ |k| -> |42.0| : |t|, |y| -> |42.0| : |t| ]] : |x| . |i| : |ex| \\phiNormalize[\\nameref{r:stop}]"
               , "  \\phiNormalize T : |ex|{.}"
               , "\\end{phiquation}"
               ]
@@ -1137,7 +1157,7 @@ spec = do
           [ unlines
               [ "\\begin{phiquation}"
               , "[[ |y| -> ?, |k| -> |42.0| : |t| ]] ( |y| -> |42.0| : |t| ) : |x| . |i| : |ex| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize [[ |y| -> |42.0| : |t|, |k| -> |42.0| : |t| ]] : |x| . |i| : |ex| \\phiNormalize[\\nameref{r:stop}]"
+              , "  \\phiNormalize [[ |k| -> |42.0| : |t|, |y| -> |42.0| : |t| ]] : |x| . |i| : |ex| \\phiNormalize[\\nameref{r:stop}]"
               , "  \\phiNormalize T : |ex|{.}"
               , "\\end{phiquation}"
               ]
@@ -1150,7 +1170,7 @@ spec = do
           [ unlines
               [ "\\begin{phiquation}"
               , "[[ |y| -> ?, |k| -> |42.0| : |t| ]] ( |y| -> |42.0| : |t| ) : |x| . |i| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize [[ |y| -> |42.0| : |t|, |k| -> |42.0| : |t| ]] : |x| . |i| \\phiNormalize[\\nameref{r:stop}]"
+              , "  \\phiNormalize [[ |k| -> |42.0| : |t|, |y| -> |42.0| : |t| ]] : |x| . |i| \\phiNormalize[\\nameref{r:stop}]"
               , "  \\phiNormalize T{.}"
               , "\\end{phiquation}"
               ]
@@ -1174,7 +1194,7 @@ spec = do
           [ unlines
               [ "\\begin{phiquation}"
               , "[[ |x| -> |y|, |y| -> |x| ]] . |x| \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |x| : |y| . |y| ( \\phiTerminal{\\rho} -> [[ |x| -> |y|, |y| -> |x| ]] ) \\phiNormalize"
+              , "  \\phiNormalize |x| : |y| . |y| ( \\phiTerminal{\\rho} -> [[ |y| -> |x|, |x| -> |y| ]] ) \\phiNormalize"
               , "  \\phiNormalize \\dots"
               , "\\end{phiquation}"
               ]
@@ -1198,7 +1218,7 @@ spec = do
           ["rewrite", "--normalize", "--sequence", "--flat", "--output=phi", "--sweet", "--focus=Q.ex"]
           [ unlines
               [ "⟦ y ↦ ∅, k ↦ 42.0:t ⟧( y ↦ 42.0:t ):x.i"
-              , "⟦ y ↦ 42.0:t, k ↦ 42.0:t ⟧:x.i"
+              , "⟦ k ↦ 42.0:t, y ↦ 42.0:t ⟧:x.i"
               , "⊥"
               ]
           ]
@@ -1652,14 +1672,14 @@ spec = do
                        , "  𝕄(Φ.t):"
                        , "    remembered 𝑛·0·1 ≡ Φ.cyc  # ⟦ x ↦ ∅, φ ↦ Φ.cyc( x ↦ x ) ⟧"
                        , "    𝑛·0·2 ≔ Φ.cyc( x ↦ ⟦⟧ )"
-                       , "    𝑛·0·3 ≔ ⟦ x ↦ ⟦⟧, φ ↦ Φ.cyc( x ↦ x ) ⟧"
+                       , "    𝑛·0·3 ≔ ⟦ φ ↦ Φ.cyc( x ↦ x ), x ↦ ⟦⟧ ⟧"
                        , "    remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ ⟦⟧ )"
                        , "    morphed 𝑛·0·4 ≔ 𝑛·0·3"
                        , "  boxed 𝑛·0·5 ≔ 𝑛·0·4.φ"
                        , "  normalized 𝑛·0·6 ≔ 𝑛·0·2  # 𝑛·0·5"
                        , "  𝕄(𝑛·0·5):"
                        , "    𝑛·0·7 ≔ Φ.cyc( x ↦ ⟦⟧ )"
-                       , "    𝑛·0·8 ≔ ⟦ x ↦ ⟦⟧, φ ↦ Φ.cyc( x ↦ x ) ⟧"
+                       , "    𝑛·0·8 ≔ ⟦ φ ↦ Φ.cyc( x ↦ x ), x ↦ ⟦⟧ ⟧"
                        , "    morphed 𝑛·0·9 ≔ 𝑛·0·8"
                        , "  recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ ⟦⟧ )"
                        , "  recalled 𝑛·0·1 ⇒ Φ.cyc"
@@ -1809,7 +1829,7 @@ spec = do
                 hClose stream
                 withStdin world $
                   testCLISucceeded ["dataize", "--locator=Q.app", "--acyclic=plausible", "--max-loops=" ++ loops, "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
-                length . filter (\record -> "𝑛" `isPrefixOf` record && "φ ↦ x.call ⟧" `isSuffixOf` record) . map (dropWhile (== ' ')) . lines <$> readProtocol path
+                length . filter (\record -> "𝑛" `isPrefixOf` record && "φ ↦ x.call" `isInfixOf` record) . map (dropWhile (== ' ')) . lines <$> readProtocol path
         it "cuts the second copy with --max-loops=0" $
           copies "0" >>= (`shouldBe` 2)
         it "cuts the third copy with --max-loops=1" $
@@ -1825,7 +1845,7 @@ spec = do
             withStdin world $
               testCLISucceeded ["dataize", "--locator=Q.app", "--acyclic=plausible", "--max-loops=1", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
             protocol <- readProtocol path
-            length (filter (\record -> "𝑛" `isPrefixOf` record && "φ ↦ x.call ⟧" `isSuffixOf` record) (map (dropWhile (== ' ')) (lines protocol))) `shouldBe` 3
+            length (filter (\record -> "𝑛" `isPrefixOf` record && "φ ↦ x.call" `isInfixOf` record) (map (dropWhile (== ' ')) (lines protocol))) `shouldBe` 3
 
       describe "over copies of one atom fired inside each other with a new argument every time" $ do
         let world = "⟦ f ↦ ⟦ x ↦ ∅, λ ⤍ L_g ⟧, " ++ intercalate ", " [printf "a%d ↦ ⟦ φ ↦ Φ.f( x ↦ Φ.a%d ) ⟧" index (index `mod` 5 + 1) | index <- [1 .. 5 :: Int]] ++ ", app ↦ Φ.f( x ↦ Φ.a1 ) ⟧"
@@ -2423,16 +2443,16 @@ spec = do
                        , "  𝕄(𝑛·0·1):"
                        , "    normalized 𝑛·0·3 ≔ ⟦ φ ↦ ∅, plus(x) ↦ L_number_plus:λ ⟧  # Φ.number"
                        , "    𝑛·0·4 ≔ 5.0"
-                       , "    𝑛·0·5 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "    𝑛·0·5 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "    normalized 𝑛·0·6 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_plus ⟧  # 𝑛·0·5.plus"
                        , "    𝑛·0·7 ≔ 𝑛·0·4.plus( x ↦ 6.0 )"
-                       , "    𝑛·0·8 ≔ ⟦ x ↦ 6.0, λ ⤍ L_number_plus ⟧"
+                       , "    𝑛·0·8 ≔ ⟦ λ ⤍ L_number_plus, x ↦ 6.0 ⟧"
                        , "    morphed 𝑛·0·9 ≔ 𝑛·0·8"
                        , "  𝔼(L_number_plus):  # 𝔻(𝑛·0·1)"
                        , "    𝔻(ξ.ρ):"
                        , "      𝕄(ξ.ρ):"
                        , "        𝑛·1·1 ≔ 5.0"
-                       , "        𝑛·1·2 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "        𝑛·1·2 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "        morphed 𝑛·1·3 ≔ 𝑛·1·2"
                        , "      boxed 𝑛·1·4 ≔ 𝑛·1·3.φ"
                        , "      normalized 𝑛·1·5 ≔ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ )  # 𝑛·1·4"
@@ -2448,7 +2468,7 @@ spec = do
                        , "    𝔻(ξ.x):"
                        , "      𝕄(ξ.x):"
                        , "        𝑛·1·12 ≔ 6.0"
-                       , "        𝑛·1·13 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "        𝑛·1·13 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ) ⟧"
                        , "        morphed 𝑛·1·14 ≔ 𝑛·1·13"
                        , "      boxed 𝑛·1·15 ≔ 𝑛·1·14.φ"
                        , "      normalized 𝑛·1·16 ≔ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ )  # 𝑛·1·15"
@@ -2463,7 +2483,7 @@ spec = do
                        , "    𝑛·1·22 ≔ Φ.number( φ ↦ 𝜎1:λ )  # 𝑛 of L_number_plus"
                        , "    𝕄(𝑛·1·22):"
                        , "      𝑛·1·23 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-                       , "      𝑛·1·24 ≔ ⟦ φ ↦ 𝜎1:λ, plus(x) ↦ L_number_plus:λ ⟧"
+                       , "      𝑛·1·24 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎1:λ ⟧"
                        , "      morphed 𝑛·1·25 ≔ 𝑛·1·24"
                        , "    𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)"
                        , "    evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·8"
@@ -2521,15 +2541,15 @@ spec = do
                        , "  𝕄(𝑛·0·1):"
                        , "    normalized 𝑛·0·3 ≔ ⟦ φ ↦ ∅, plus(x) ↦ L_number_plus:λ ⟧  # Φ.number"
                        , "    𝑛·0·4 ≔ 5.0"
-                       , "    𝑛·0·5 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "    𝑛·0·5 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "    normalized 𝑛·0·6 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_plus ⟧  # 𝑛·0·5.plus"
                        , "    𝑛·0·7 ≔ 𝑛·0·4.plus( x ↦ 6.0 )"
-                       , "    𝑛·0·8 ≔ ⟦ x ↦ 6.0, λ ⤍ L_number_plus ⟧"
+                       , "    𝑛·0·8 ≔ ⟦ λ ⤍ L_number_plus, x ↦ 6.0 ⟧"
                        , "    𝔼(L_number_plus):"
                        , "      𝔻(ξ.ρ):"
                        , "        𝕄(ξ.ρ):"
                        , "          𝑛·1·1 ≔ 5.0"
-                       , "          𝑛·1·2 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "          𝑛·1·2 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "          morphed 𝑛·1·3 ≔ 𝑛·1·2"
                        , "        boxed 𝑛·1·4 ≔ 𝑛·1·3.φ"
                        , "        normalized 𝑛·1·5 ≔ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ )  # 𝑛·1·4"
@@ -2545,7 +2565,7 @@ spec = do
                        , "      𝔻(ξ.x):"
                        , "        𝕄(ξ.x):"
                        , "          𝑛·1·12 ≔ 6.0"
-                       , "          𝑛·1·13 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "          𝑛·1·13 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ) ⟧"
                        , "          morphed 𝑛·1·14 ≔ 𝑛·1·13"
                        , "        boxed 𝑛·1·15 ≔ 𝑛·1·14.φ"
                        , "        normalized 𝑛·1·16 ≔ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ )  # 𝑛·1·15"
@@ -2560,19 +2580,19 @@ spec = do
                        , "      𝑛·1·22 ≔ Φ.number( φ ↦ 𝜎1:λ )  # 𝑛 of L_number_plus"
                        , "      𝕄(𝑛·1·22):"
                        , "        𝑛·1·23 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-                       , "        𝑛·1·24 ≔ ⟦ φ ↦ 𝜎1:λ, plus(x) ↦ L_number_plus:λ ⟧"
+                       , "        𝑛·1·24 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎1:λ ⟧"
                        , "        morphed 𝑛·1·25 ≔ 𝑛·1·24"
                        , "      𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)"
                        , "      evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·8"
                        , "    normalized 𝑛·0·9 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_plus ⟧  # 𝑛·1·27.plus"
                        , "    𝑛·0·10 ≔ 𝑛·1·23.plus( x ↦ 7.0 )"
-                       , "    𝑛·0·11 ≔ ⟦ x ↦ 7.0, λ ⤍ L_number_plus ⟧"
+                       , "    𝑛·0·11 ≔ ⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧"
                        , "    morphed 𝑛·0·12 ≔ 𝑛·0·11"
                        , "  𝔼(L_number_plus):  # 𝔻(𝑛·0·1)"
                        , "    𝔻(ξ.ρ):"
                        , "      𝕄(ξ.ρ):"
                        , "        𝑛·2·1 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-                       , "        𝑛·2·2 ≔ ⟦ φ ↦ 𝜎1:λ, plus(x) ↦ L_number_plus:λ ⟧"
+                       , "        𝑛·2·2 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎1:λ ⟧"
                        , "        morphed 𝑛·2·3 ≔ 𝑛·1·26"
                        , "      boxed 𝑛·2·4 ≔ 𝑛·2·3.φ"
                        , "      normalized 𝑛·2·5 ≔ 𝜎1:λ  # 𝑛·2·4"
@@ -2581,7 +2601,7 @@ spec = do
                        , "    𝔻(ξ.x):"
                        , "      𝕄(ξ.x):"
                        , "        𝑛·2·6 ≔ 7.0"
-                       , "        𝑛·2·7 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-1C-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "        𝑛·2·7 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-1C-00-00-00-00-00-00:Δ ) ⟧"
                        , "        morphed 𝑛·2·8 ≔ 𝑛·2·7"
                        , "      boxed 𝑛·2·9 ≔ 𝑛·2·8.φ"
                        , "      normalized 𝑛·2·10 ≔ Φ.bytes( φ ↦ 40-1C-00-00-00-00-00-00:Δ )  # 𝑛·2·9"
@@ -2596,7 +2616,7 @@ spec = do
                        , "    𝑛·2·16 ≔ Φ.number( φ ↦ 𝜎2:λ )  # 𝑛 of L_number_plus"
                        , "    𝕄(𝑛·2·16):"
                        , "      𝑛·2·17 ≔ Φ.number( φ ↦ 𝜎2:λ )"
-                       , "      𝑛·2·18 ≔ ⟦ φ ↦ 𝜎2:λ, plus(x) ↦ L_number_plus:λ ⟧"
+                       , "      𝑛·2·18 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎2:λ ⟧"
                        , "      morphed 𝑛·2·19 ≔ 𝑛·2·18"
                        , "    𝑛·2·20 ≔ 𝑛·2·19  # 𝕄(𝑛·2·16)"
                        , "    evaluated 𝑛·2·21 ≔ 𝑛·2·20  # 𝑛·0·11"
@@ -2618,15 +2638,15 @@ spec = do
                        , "  𝕄(𝑛·0·1):"
                        , "    normalized 𝑛·0·3 ≔ ⟦ φ ↦ ∅, plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ ⟧  # Φ.number"
                        , "    𝑛·0·4 ≔ 5.0"
-                       , "    𝑛·0·5 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ ⟧"
+                       , "    𝑛·0·5 ≔ ⟦ plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "    normalized 𝑛·0·6 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_plus ⟧  # 𝑛·0·5.plus"
                        , "    𝑛·0·7 ≔ 𝑛·0·4.plus( x ↦ 6.0 )"
-                       , "    𝑛·0·8 ≔ ⟦ x ↦ 6.0, λ ⤍ L_number_plus ⟧"
+                       , "    𝑛·0·8 ≔ ⟦ λ ⤍ L_number_plus, x ↦ 6.0 ⟧"
                        , "    𝔼(L_number_plus):"
                        , "      𝔻(ξ.ρ):"
                        , "        𝕄(ξ.ρ):"
                        , "          𝑛·1·1 ≔ 5.0"
-                       , "          𝑛·1·2 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ ⟧"
+                       , "          𝑛·1·2 ≔ ⟦ plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "          morphed 𝑛·1·3 ≔ 𝑛·1·2"
                        , "        boxed 𝑛·1·4 ≔ 𝑛·1·3.φ"
                        , "        normalized 𝑛·1·5 ≔ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ )  # 𝑛·1·4"
@@ -2642,7 +2662,7 @@ spec = do
                        , "      𝔻(ξ.x):"
                        , "        𝕄(ξ.x):"
                        , "          𝑛·1·12 ≔ 6.0"
-                       , "          𝑛·1·13 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ ⟧"
+                       , "          𝑛·1·13 ≔ ⟦ plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ, φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ) ⟧"
                        , "          morphed 𝑛·1·14 ≔ 𝑛·1·13"
                        , "        boxed 𝑛·1·15 ≔ 𝑛·1·14.φ"
                        , "        normalized 𝑛·1·16 ≔ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ )  # 𝑛·1·15"
@@ -2657,19 +2677,19 @@ spec = do
                        , "      𝑛·1·22 ≔ Φ.number( φ ↦ 𝜎1:λ )  # 𝑛 of L_number_plus"
                        , "      𝕄(𝑛·1·22):"
                        , "        𝑛·1·23 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-                       , "        𝑛·1·24 ≔ ⟦ φ ↦ 𝜎1:λ, plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ ⟧"
+                       , "        𝑛·1·24 ≔ ⟦ plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ, φ ↦ 𝜎1:λ ⟧"
                        , "        morphed 𝑛·1·25 ≔ 𝑛·1·24"
                        , "      𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)"
                        , "      evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·8"
                        , "    normalized 𝑛·0·9 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_times ⟧  # 𝑛·1·27.times"
                        , "    𝑛·0·10 ≔ 𝑛·1·23.times( x ↦ 7.0 )"
-                       , "    𝑛·0·11 ≔ ⟦ x ↦ 7.0, λ ⤍ L_number_times ⟧"
+                       , "    𝑛·0·11 ≔ ⟦ λ ⤍ L_number_times, x ↦ 7.0 ⟧"
                        , "    morphed 𝑛·0·12 ≔ 𝑛·0·11"
                        , "  𝔼(L_number_times):  # 𝔻(𝑛·0·1)"
                        , "    𝔻(ξ.ρ):"
                        , "      𝕄(ξ.ρ):"
                        , "        𝑛·2·1 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-                       , "        𝑛·2·2 ≔ ⟦ φ ↦ 𝜎1:λ, plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ ⟧"
+                       , "        𝑛·2·2 ≔ ⟦ plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ, φ ↦ 𝜎1:λ ⟧"
                        , "        morphed 𝑛·2·3 ≔ 𝑛·1·26"
                        , "      boxed 𝑛·2·4 ≔ 𝑛·2·3.φ"
                        , "      normalized 𝑛·2·5 ≔ 𝜎1:λ  # 𝑛·2·4"
@@ -2678,7 +2698,7 @@ spec = do
                        , "    𝔻(ξ.x):"
                        , "      𝕄(ξ.x):"
                        , "        𝑛·2·6 ≔ 7.0"
-                       , "        𝑛·2·7 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-1C-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ ⟧"
+                       , "        𝑛·2·7 ≔ ⟦ plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ, φ ↦ Φ.bytes( φ ↦ 40-1C-00-00-00-00-00-00:Δ ) ⟧"
                        , "        morphed 𝑛·2·8 ≔ 𝑛·2·7"
                        , "      boxed 𝑛·2·9 ≔ 𝑛·2·8.φ"
                        , "      normalized 𝑛·2·10 ≔ Φ.bytes( φ ↦ 40-1C-00-00-00-00-00-00:Δ )  # 𝑛·2·9"
@@ -2693,7 +2713,7 @@ spec = do
                        , "    𝑛·2·16 ≔ Φ.number( φ ↦ 𝜎2:λ )  # 𝑛 of L_number_times"
                        , "    𝕄(𝑛·2·16):"
                        , "      𝑛·2·17 ≔ Φ.number( φ ↦ 𝜎2:λ )"
-                       , "      𝑛·2·18 ≔ ⟦ φ ↦ 𝜎2:λ, plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ ⟧"
+                       , "      𝑛·2·18 ≔ ⟦ plus(x) ↦ L_number_plus:λ, times(x) ↦ L_number_times:λ, φ ↦ 𝜎2:λ ⟧"
                        , "      morphed 𝑛·2·19 ≔ 𝑛·2·18"
                        , "    𝑛·2·20 ≔ 𝑛·2·19  # 𝕄(𝑛·2·16)"
                        , "    evaluated 𝑛·2·21 ≔ 𝑛·2·20  # 𝑛·0·11"
@@ -2715,17 +2735,17 @@ spec = do
                        , "  𝕄(𝑛·0·1):"
                        , "    normalized 𝑛·0·3 ≔ ⟦ φ ↦ ∅, plus(x) ↦ L_number_plus:λ ⟧  # Φ.number"
                        , "    𝑛·0·4 ≔ 5.0"
-                       , "    𝑛·0·5 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "    𝑛·0·5 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "    normalized 𝑛·0·6 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_plus ⟧  # 𝑛·0·5.plus"
                        , "    shared 𝑛·1 ≔ 6.0.plus( x ↦ 7.0 )"
                        , "    𝑛·0·7 ≔ 𝑛·0·4.plus( x ↦ 𝑛·1 )"
-                       , "    𝑛·0·8 ≔ ⟦ x ↦ 𝑛·1, λ ⤍ L_number_plus ⟧"
+                       , "    𝑛·0·8 ≔ ⟦ λ ⤍ L_number_plus, x ↦ 𝑛·1 ⟧"
                        , "    morphed 𝑛·0·9 ≔ 𝑛·0·8"
                        , "  𝔼(L_number_plus):  # 𝔻(𝑛·0·1)"
                        , "    𝔻(ξ.ρ):"
                        , "      𝕄(ξ.ρ):"
                        , "        𝑛·1·1 ≔ 5.0"
-                       , "        𝑛·1·2 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "        𝑛·1·2 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "        morphed 𝑛·1·3 ≔ 𝑛·1·2"
                        , "      boxed 𝑛·1·4 ≔ 𝑛·1·3.φ"
                        , "      normalized 𝑛·1·5 ≔ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ )  # 𝑛·1·4"
@@ -2741,16 +2761,16 @@ spec = do
                        , "    𝔻(ξ.x):"
                        , "      𝕄(ξ.x):"
                        , "        𝑛·1·12 ≔ 6.0"
-                       , "        𝑛·1·13 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "        𝑛·1·13 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ) ⟧"
                        , "        normalized 𝑛·1·14 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_plus ⟧  # 𝑛·1·13.plus"
                        , "        𝑛·1·15 ≔ 𝑛·1·12.plus( x ↦ 7.0 )"
-                       , "        𝑛·1·16 ≔ ⟦ x ↦ 7.0, λ ⤍ L_number_plus ⟧"
+                       , "        𝑛·1·16 ≔ ⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧"
                        , "        morphed 𝑛·1·17 ≔ 𝑛·1·16"
                        , "      𝔼(L_number_plus):"
                        , "        𝔻(ξ.ρ):"
                        , "          𝕄(ξ.ρ):"
                        , "            𝑛·2·1 ≔ 6.0"
-                       , "            𝑛·2·2 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "            𝑛·2·2 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ) ⟧"
                        , "            morphed 𝑛·2·3 ≔ 𝑛·2·2"
                        , "          boxed 𝑛·2·4 ≔ 𝑛·2·3.φ"
                        , "          normalized 𝑛·2·5 ≔ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ )  # 𝑛·2·4"
@@ -2765,7 +2785,7 @@ spec = do
                        , "        𝔻(ξ.x):"
                        , "          𝕄(ξ.x):"
                        , "            𝑛·2·11 ≔ 7.0"
-                       , "            𝑛·2·12 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-1C-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                       , "            𝑛·2·12 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-1C-00-00-00-00-00-00:Δ ) ⟧"
                        , "            morphed 𝑛·2·13 ≔ 𝑛·2·12"
                        , "          boxed 𝑛·2·14 ≔ 𝑛·2·13.φ"
                        , "          normalized 𝑛·2·15 ≔ Φ.bytes( φ ↦ 40-1C-00-00-00-00-00-00:Δ )  # 𝑛·2·14"
@@ -2780,7 +2800,7 @@ spec = do
                        , "        𝑛·2·21 ≔ Φ.number( φ ↦ 𝜎1:λ )  # 𝑛 of L_number_plus"
                        , "        𝕄(𝑛·2·21):"
                        , "          𝑛·2·22 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-                       , "          𝑛·2·23 ≔ ⟦ φ ↦ 𝜎1:λ, plus(x) ↦ L_number_plus:λ ⟧"
+                       , "          𝑛·2·23 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎1:λ ⟧"
                        , "          morphed 𝑛·2·24 ≔ 𝑛·2·23"
                        , "        𝑛·2·25 ≔ 𝑛·2·24  # 𝕄(𝑛·2·21)"
                        , "        evaluated 𝑛·2·26 ≔ 𝑛·2·25  # 𝑛·1·16"
@@ -2791,7 +2811,7 @@ spec = do
                        , "    𝑛·1·20 ≔ Φ.number( φ ↦ 𝜎2:λ )  # 𝑛 of L_number_plus"
                        , "    𝕄(𝑛·1·20):"
                        , "      𝑛·1·21 ≔ Φ.number( φ ↦ 𝜎2:λ )"
-                       , "      𝑛·1·22 ≔ ⟦ φ ↦ 𝜎2:λ, plus(x) ↦ L_number_plus:λ ⟧"
+                       , "      𝑛·1·22 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎2:λ ⟧"
                        , "      morphed 𝑛·1·23 ≔ 𝑛·1·22"
                        , "    𝑛·1·24 ≔ 𝑛·1·23  # 𝕄(𝑛·1·20)"
                        , "    evaluated 𝑛·1·25 ≔ 𝑛·1·24  # 𝑛·0·8"
@@ -2879,15 +2899,15 @@ spec = do
                        , "  𝕄(𝑛·0·1):"
                        , "    normalized 𝑛·0·3 ≔ ⟦ φ ↦ ∅, plus(x) ↦ L_number_plus:λ, nope ↦ L_number_nope:λ ⟧  # Φ.number"
                        , "    𝑛·0·4 ≔ 5.0"
-                       , "    𝑛·0·5 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ, nope ↦ L_number_nope:λ ⟧"
+                       , "    𝑛·0·5 ≔ ⟦ plus(x) ↦ L_number_plus:λ, nope ↦ L_number_nope:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "    normalized 𝑛·0·6 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_plus ⟧  # 𝑛·0·5.plus"
                        , "    𝑛·0·7 ≔ 𝑛·0·4.plus( x ↦ 6.0 )"
-                       , "    𝑛·0·8 ≔ ⟦ x ↦ 6.0, λ ⤍ L_number_plus ⟧"
+                       , "    𝑛·0·8 ≔ ⟦ λ ⤍ L_number_plus, x ↦ 6.0 ⟧"
                        , "    𝔼(L_number_plus):"
                        , "      𝔻(ξ.ρ):"
                        , "        𝕄(ξ.ρ):"
                        , "          𝑛·1·1 ≔ 5.0"
-                       , "          𝑛·1·2 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ, nope ↦ L_number_nope:λ ⟧"
+                       , "          𝑛·1·2 ≔ ⟦ plus(x) ↦ L_number_plus:λ, nope ↦ L_number_nope:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                        , "          morphed 𝑛·1·3 ≔ 𝑛·1·2"
                        , "        boxed 𝑛·1·4 ≔ 𝑛·1·3.φ"
                        , "        normalized 𝑛·1·5 ≔ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ )  # 𝑛·1·4"
@@ -2903,7 +2923,7 @@ spec = do
                        , "      𝔻(ξ.x):"
                        , "        𝕄(ξ.x):"
                        , "          𝑛·1·12 ≔ 6.0"
-                       , "          𝑛·1·13 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ, nope ↦ L_number_nope:λ ⟧"
+                       , "          𝑛·1·13 ≔ ⟦ plus(x) ↦ L_number_plus:λ, nope ↦ L_number_nope:λ, φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ) ⟧"
                        , "          morphed 𝑛·1·14 ≔ 𝑛·1·13"
                        , "        boxed 𝑛·1·15 ≔ 𝑛·1·14.φ"
                        , "        normalized 𝑛·1·16 ≔ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ )  # 𝑛·1·15"
@@ -2918,7 +2938,7 @@ spec = do
                        , "      𝑛·1·22 ≔ Φ.number( φ ↦ 𝜎1:λ )  # 𝑛 of L_number_plus"
                        , "      𝕄(𝑛·1·22):"
                        , "        𝑛·1·23 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-                       , "        𝑛·1·24 ≔ ⟦ φ ↦ 𝜎1:λ, plus(x) ↦ L_number_plus:λ, nope ↦ L_number_nope:λ ⟧"
+                       , "        𝑛·1·24 ≔ ⟦ plus(x) ↦ L_number_plus:λ, nope ↦ L_number_nope:λ, φ ↦ 𝜎1:λ ⟧"
                        , "        morphed 𝑛·1·25 ≔ 𝑛·1·24"
                        , "      𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)"
                        , "      evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·8"
@@ -2940,7 +2960,7 @@ spec = do
           withStdin sum' $
             testCLISucceeded ["dataize", symbolic, "--minutes=" ++ path, "--output=xmir", "--quiet", "--sweet", "--hide-rho"] []
           records <- readProtocol path
-          records `shouldEndWith` "    𝕄(𝑛·1·22):\n      𝑛·1·23 ≔ Φ.number( φ ↦ 𝜎1:λ )\n      𝑛·1·24 ≔ ⟦ φ ↦ 𝜎1:λ, plus(x) ↦ L_number_plus:λ ⟧\n      morphed 𝑛·1·25 ≔ 𝑛·1·24\n    𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)\n    evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·8\n  boxed 𝑛·0·10 ≔ 𝑛·1·27.φ\n  normalized 𝑛·0·11 ≔ 𝜎1:λ  # 𝑛·0·10\n  𝛿·0·1 ≔ 𝔻(𝜎1:λ)\n"
+          records `shouldEndWith` "    𝕄(𝑛·1·22):\n      𝑛·1·23 ≔ Φ.number( φ ↦ 𝜎1:λ )\n      𝑛·1·24 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎1:λ ⟧\n      morphed 𝑛·1·25 ≔ 𝑛·1·24\n    𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)\n    evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·8\n  boxed 𝑛·0·10 ≔ 𝑛·1·27.φ\n  normalized 𝑛·0·11 ≔ 𝜎1:λ  # 𝑛·0·10\n  𝛿·0·1 ≔ 𝔻(𝜎1:λ)\n"
 
       it "numbers every step in the text as the XML of the same run numbers it" $
         withTempFile "protocolXXXXXX.txt" $ \(text, one) ->
@@ -3788,15 +3808,15 @@ spec = do
                        , "  𝕄(𝑛·0·1):"
                        , "    normalized 𝑛·0·3 ≔ ⟦ φ ↦ ∅, times(x) ↦ L_number_times:λ, nope ↦ L_number_nope:λ ⟧  # Φ.number"
                        , "    𝑛·0·4 ≔ 2.0"
-                       , "    𝑛·0·5 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ ), times(x) ↦ L_number_times:λ, nope ↦ L_number_nope:λ ⟧"
+                       , "    𝑛·0·5 ≔ ⟦ times(x) ↦ L_number_times:λ, nope ↦ L_number_nope:λ, φ ↦ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ ) ⟧"
                        , "    normalized 𝑛·0·6 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_times ⟧  # 𝑛·0·5.times"
                        , "    𝑛·0·7 ≔ 𝑛·0·4.times( x ↦ 3.0 )"
-                       , "    𝑛·0·8 ≔ ⟦ x ↦ 3.0, λ ⤍ L_number_times ⟧"
+                       , "    𝑛·0·8 ≔ ⟦ λ ⤍ L_number_times, x ↦ 3.0 ⟧"
                        , "    𝔼(L_number_times):"
                        , "      𝔻(ξ.ρ):"
                        , "        𝕄(ξ.ρ):"
                        , "          𝑛·1·1 ≔ 2.0"
-                       , "          𝑛·1·2 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ ), times(x) ↦ L_number_times:λ, nope ↦ L_number_nope:λ ⟧"
+                       , "          𝑛·1·2 ≔ ⟦ times(x) ↦ L_number_times:λ, nope ↦ L_number_nope:λ, φ ↦ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ ) ⟧"
                        , "          morphed 𝑛·1·3 ≔ 𝑛·1·2"
                        , "        boxed 𝑛·1·4 ≔ 𝑛·1·3.φ"
                        , "        normalized 𝑛·1·5 ≔ Φ.bytes( φ ↦ 40-00-00-00-00-00-00-00:Δ )  # 𝑛·1·4"
@@ -3812,7 +3832,7 @@ spec = do
                        , "      𝔻(ξ.x):"
                        , "        𝕄(ξ.x):"
                        , "          𝑛·1·12 ≔ 3.0"
-                       , "          𝑛·1·13 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-08-00-00-00-00-00-00:Δ ), times(x) ↦ L_number_times:λ, nope ↦ L_number_nope:λ ⟧"
+                       , "          𝑛·1·13 ≔ ⟦ times(x) ↦ L_number_times:λ, nope ↦ L_number_nope:λ, φ ↦ Φ.bytes( φ ↦ 40-08-00-00-00-00-00-00:Δ ) ⟧"
                        , "          morphed 𝑛·1·14 ≔ 𝑛·1·13"
                        , "        boxed 𝑛·1·15 ≔ 𝑛·1·14.φ"
                        , "        normalized 𝑛·1·16 ≔ Φ.bytes( φ ↦ 40-08-00-00-00-00-00-00:Δ )  # 𝑛·1·15"
@@ -3827,7 +3847,7 @@ spec = do
                        , "      𝑛·1·22 ≔ Φ.number( φ ↦ 𝜎1:λ )  # 𝑛 of L_number_times"
                        , "      𝕄(𝑛·1·22):"
                        , "        𝑛·1·23 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-                       , "        𝑛·1·24 ≔ ⟦ φ ↦ 𝜎1:λ, times(x) ↦ L_number_times:λ, nope ↦ L_number_nope:λ ⟧"
+                       , "        𝑛·1·24 ≔ ⟦ times(x) ↦ L_number_times:λ, nope ↦ L_number_nope:λ, φ ↦ 𝜎1:λ ⟧"
                        , "        morphed 𝑛·1·25 ≔ 𝑛·1·24"
                        , "      𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)"
                        , "      evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·8"
@@ -3975,7 +3995,7 @@ spec = do
 
       it "morphs inside the universe just as it dataizes inside it" $
         withStdin universe $
-          testCLISucceeded ["morph", symbolic, "--inside=5.plus( x ↦ 6 )", "--sweet", "--hide-rho", "--flat"] ["⟦ x ↦ 6.0, λ ⤍ L_number_plus ⟧"]
+          testCLISucceeded ["morph", symbolic, "--inside=5.plus( x ↦ 6 )", "--sweet", "--hide-rho", "--flat"] ["⟦ λ ⤍ L_number_plus, x ↦ 6.0 ⟧"]
 
       it "opens the text protocol before the objects it made while aiming" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
@@ -4044,7 +4064,7 @@ spec = do
 
       it "accepts --locator=Φ with morph --inside, since Φ and Q both name the root" $
         withStdin universe $
-          testCLISucceeded ["morph", symbolic, "--inside=5.plus( x ↦ 6 )", "--locator=Φ", "--sweet", "--hide-rho", "--flat"] ["⟦ x ↦ 6.0, λ ⤍ L_number_plus ⟧"]
+          testCLISucceeded ["morph", symbolic, "--inside=5.plus( x ↦ 6 )", "--locator=Φ", "--sweet", "--hide-rho", "--flat"] ["⟦ λ ⤍ L_number_plus, x ↦ 6.0 ⟧"]
 
       it "fails when the input expression is not a formation" $
         withStdin "Q.x" $
@@ -4138,7 +4158,7 @@ spec = do
       withStdin chained $
         testCLISucceeded
           ["morph", symbolic, "--locator=Q.@", "--sweet", "--hide-rho", "--flat"]
-          ["⟦ x ↦ 7.0, λ ⤍ L_number_plus ⟧"]
+          ["⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧"]
 
     it "leaves to dataize the firing that takes the same term to bytes" $
       withStdin chained $
@@ -4187,7 +4207,7 @@ spec = do
           [ "Rule 'ma'"
           , "Rule 'copy'"
           , "Rule 'mf'"
-          , "⟦ x ↦ 7.0, λ ⤍ L_number_plus ⟧"
+          , "⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧"
           ]
 
     it "writes every step of a LaTeX --sequence with the arrow of its judgment" $
@@ -4220,15 +4240,15 @@ spec = do
           `shouldBe` [ "𝕄(Φ.φ):"
                      , "  normalized 𝑛·0·1 ≔ ⟦ φ ↦ ∅, plus(x) ↦ L_number_plus:λ ⟧  # Φ.number"
                      , "  𝑛·0·2 ≔ 5.0"
-                     , "  𝑛·0·3 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                     , "  𝑛·0·3 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                      , "  normalized 𝑛·0·4 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_plus ⟧  # 𝑛·0·3.plus"
                      , "  𝑛·0·5 ≔ 𝑛·0·2.plus( x ↦ 6.0 )"
-                     , "  𝑛·0·6 ≔ ⟦ x ↦ 6.0, λ ⤍ L_number_plus ⟧"
+                     , "  𝑛·0·6 ≔ ⟦ λ ⤍ L_number_plus, x ↦ 6.0 ⟧"
                      , "  𝔼(L_number_plus):"
                      , "    𝔻(ξ.ρ):"
                      , "      𝕄(ξ.ρ):"
                      , "        𝑛·1·1 ≔ 5.0"
-                     , "        𝑛·1·2 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                     , "        𝑛·1·2 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ ) ⟧"
                      , "        morphed 𝑛·1·3 ≔ 𝑛·1·2"
                      , "      boxed 𝑛·1·4 ≔ 𝑛·1·3.φ"
                      , "      normalized 𝑛·1·5 ≔ Φ.bytes( φ ↦ 40-14-00-00-00-00-00-00:Δ )  # 𝑛·1·4"
@@ -4244,7 +4264,7 @@ spec = do
                      , "    𝔻(ξ.x):"
                      , "      𝕄(ξ.x):"
                      , "        𝑛·1·12 ≔ 6.0"
-                     , "        𝑛·1·13 ≔ ⟦ φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ), plus(x) ↦ L_number_plus:λ ⟧"
+                     , "        𝑛·1·13 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ ) ⟧"
                      , "        morphed 𝑛·1·14 ≔ 𝑛·1·13"
                      , "      boxed 𝑛·1·15 ≔ 𝑛·1·14.φ"
                      , "      normalized 𝑛·1·16 ≔ Φ.bytes( φ ↦ 40-18-00-00-00-00-00-00:Δ )  # 𝑛·1·15"
@@ -4259,13 +4279,13 @@ spec = do
                      , "    𝑛·1·22 ≔ Φ.number( φ ↦ 𝜎1:λ )  # 𝑛 of L_number_plus"
                      , "    𝕄(𝑛·1·22):"
                      , "      𝑛·1·23 ≔ Φ.number( φ ↦ 𝜎1:λ )"
-                     , "      𝑛·1·24 ≔ ⟦ φ ↦ 𝜎1:λ, plus(x) ↦ L_number_plus:λ ⟧"
+                     , "      𝑛·1·24 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎1:λ ⟧"
                      , "      morphed 𝑛·1·25 ≔ 𝑛·1·24"
                      , "    𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)"
                      , "    evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·6"
                      , "  normalized 𝑛·0·7 ≔ ⟦ x ↦ ∅, λ ⤍ L_number_plus ⟧  # 𝑛·1·27.plus"
                      , "  𝑛·0·8 ≔ 𝑛·1·23.plus( x ↦ 7.0 )"
-                     , "  𝑛·0·9 ≔ ⟦ x ↦ 7.0, λ ⤍ L_number_plus ⟧"
+                     , "  𝑛·0·9 ≔ ⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧"
                      , "  morphed 𝑛·0·10 ≔ 𝑛·0·9"
                      ]
 
@@ -4274,7 +4294,7 @@ spec = do
         withStdin chained $ do
           testCLISucceeded
             ["morph", symbolic, "--locator=Q.@", "--steps-dir=" ++ dir, "--sweet", "--hide-rho", "--flat"]
-            ["⟦ x ↦ 7.0, λ ⤍ L_number_plus ⟧"]
+            ["⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧"]
           steps <- sort <$> listDirectory dir
           steps `shouldBe` map (\n -> printf "%05d.phi" (n :: Int)) [1 .. length steps]
           length steps `shouldSatisfy` (> 0)
@@ -4564,7 +4584,7 @@ spec = do
 
       it "names a deferred copy of a formation the world does not declare by the element that formed it" $ do
         records <- deferred [] "⟦ wrap(v) ↦ ⟦⟧, items ↦ ⟦ tail ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧, y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎2 ⟧, a ↦ ⟦ Δ ⤍ 01- ⟧, b ↦ Φ.wrap( v ↦ ⟦ inner(x) ↦ ⟦ φ ↦ x.next ⟧ ⟧ ).v.inner( x ↦ Φ.items.tail ), λ ⤍ L_fork ⟧ ⟧"
-        records `shouldContain` ["    <formed meta=\"𝑒·1·3\"><symbol attr=\"x\">𝜎1</symbol><ref attr=\"φ\">x.next</ref></formed>", "    <deferred symbol=\"𝜎3\" by=\"morph\" at=\"𝑛2.φ\" of=\"𝑒·1·3\"/>"]
+        records `shouldContain` ["    <formed meta=\"𝑒·1·3\"><ref attr=\"φ\">x.next</ref><symbol attr=\"x\">𝜎1</symbol></formed>", "    <deferred symbol=\"𝜎3\" by=\"morph\" at=\"𝑛2.φ\" of=\"𝑒·1·3\"/>"]
 
       it "names an argument of a deferred copy by the object its morph answered" $ do
         records <- recordedWith (joining <> counting) [] "⟦ box(x, w) ↦ ⟦ φ ↦ x.next ⟧, num(φ) ↦ ⟦⟧, inc(x) ↦ ⟦ λ ⤍ L_inc ⟧, items ↦ ⟦ tail ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧, y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎2 ⟧, a ↦ ⟦ Δ ⤍ 01- ⟧, b ↦ Φ.box( x ↦ Φ.items.tail, w ↦ Φ.inc( x ↦ ⟦ Δ ⤍ 2A- ⟧ ) ), λ ⤍ L_fork ⟧ ⟧"
@@ -4602,7 +4622,7 @@ spec = do
           withStdin twins $
             testCLISucceeded
               ["morph", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=plausible", "--max-firings=4", "--flat", "--hide-rho", "--sweet"]
-              ["b ↦ ⟦ φ ↦ 𝜎2:λ, plus(x) ↦ L_number_plus:λ ⟧"]
+              ["b ↦ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎2:λ ⟧"]
 
       it "reduces the operands of a formation once per argument spelling it under proven" $
         recorded "proven" >>= (`shouldSatisfy` ((== 4) . length . filter (isInfixOf "𝛿1·")))
@@ -4642,7 +4662,7 @@ spec = do
         withStdin chained $
           testCLISucceeded
             ["morph", symbolic, "--acyclic=proven", "--locator=Q.@", "--sweet", "--hide-rho", "--flat"]
-            ["⟦ x ↦ 7.0, λ ⤍ L_number_plus ⟧"]
+            ["⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧"]
 
     describe "--max-loops" $ do
       it "fires a looping λ function once more with --max-loops=1" $
@@ -4707,8 +4727,8 @@ spec = do
         ["explain", rule "labeled.yaml"]
         [ unlines
             [ "\\phinoNormalizationRule[\\lambda]{copy}"
-            , "  { [[ B_1, \\tau -> ?, B_2 ]] ( \\tau -> k ) }"
-            , "  { [[ B_1, \\tau -> k, B_2 ]] }"
+            , "  { [[ B, \\tau -> ? ]] ( \\tau -> k ) }"
+            , "  { [[ B, \\tau -> k ]] }"
             , "  { }"
             , "  { }"
             ]

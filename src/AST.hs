@@ -23,6 +23,8 @@ module AST
   , distinct
   , repeated
   , attributeFromBinding
+  , aligned
+  , arranged
   , alike
   , alike'
   , bijection
@@ -127,7 +129,7 @@ instance Eq Expression where
   left == right = identical left right || congruent left right
     where
       congruent :: Expression -> Expression -> Bool
-      congruent (Formed facts bds) (Formed facts' bds') = alongside facts facts' && bds == bds'
+      congruent (Formed facts bds) (Formed facts' bds') = alongside facts facts' && uncurry (==) (aligned bds bds')
       congruent (Applied facts expr arg) (Applied facts' expr' arg') = alongside facts facts' && expr == expr' && arg == arg'
       congruent (Dispatched facts expr attr) (Dispatched facts' expr' attr') = alongside facts facts' && attr == attr' && expr == expr'
       congruent ExXi ExXi = True
@@ -148,7 +150,9 @@ instance Ord Expression where
     | otherwise = ordered left right
     where
       ordered :: Expression -> Expression -> Ordering
-      ordered (ExFormation bds) (ExFormation bds') = compare bds bds'
+      ordered one@(ExFormation bds) two@(ExFormation bds')
+        | one == two = EQ
+        | otherwise = compare (hashExpression one) (hashExpression two) <> compare (arranged bds) (arranged bds')
       ordered (ExApplication expr arg) (ExApplication expr' arg') = compare expr expr' <> compare arg arg'
       ordered (ExDispatch expr attr) (ExDispatch expr' attr') = compare expr expr' <> compare attr attr'
       ordered (ExMeta meta) (ExMeta meta') = compare meta meta'
@@ -277,7 +281,7 @@ layer symbol child = goExpr fnvOffset
     hashMaybeString h (Just s) = hashString (step h 1) s
     goExpr :: Int -> Expression -> Int
     goExpr h = \case
-      ExFormation bds -> List.foldl' goBinding (step h 1) bds
+      ExFormation bds -> step (step h 1) (List.foldl' (\total bd -> total + goBinding fnvOffset bd) 0 bds)
       ExXi -> step h 2
       ExRoot -> step h 3
       ExTermination -> step h 4
@@ -426,7 +430,7 @@ matching look loose initial one two = case goExpr (Map.empty, Map.empty, Map.emp
       | Just left' <- look left = goExpr pairing left' right kept
     goStrict pairing left (ExMeta right) kept
       | Just right' <- look right = goExpr pairing left right' kept
-    goStrict pairing (ExFormation left) (ExFormation right) kept = goList goBinding pairing left right kept
+    goStrict pairing (ExFormation left) (ExFormation right) kept = uncurry (goList goBinding pairing) (aligned left right) kept
     goStrict pairing (ExApplication left arg) (ExApplication right arg') kept = chained (goExpr pairing left right kept) (\next -> goArgument next arg arg')
     goStrict pairing (ExDispatch left attr) (ExDispatch right attr') kept
       | attr == attr' = goExpr pairing left right kept
@@ -511,7 +515,7 @@ within'' look start before after = coupled (opened before) (opened after) start
     plainBinding (BiLambda (FnSymbol _)) = False
     plainBinding _ = True
     coupled :: Expression -> Expression -> Search
-    coupled (ExFormation left) (ExFormation right) = every (answered (length left == length right) : zipWith goBinding left right)
+    coupled (ExFormation left) (ExFormation right) = every (answered (length left == length right) : uncurry (zipWith goBinding) (aligned left right))
     coupled (ExApplication left arg) (ExApplication right arg') = every [embedded left right, goArgument arg arg']
     coupled (ExDispatch left attr) (ExDispatch right attr') = every [answered (attr == attr'), embedded left right]
     coupled (ExPhiMeet prefix idx left) (ExPhiMeet prefix' idx' right) = every [answered (prefix == prefix' && idx == idx'), embedded left right]
@@ -665,6 +669,19 @@ attributeFromBinding (BiDelta _) = Just AtDelta
 attributeFromBinding (BiLambda _) = Just AtLambda
 attributeFromBinding (BiMeta _) = Nothing
 attributeFromBinding (BiAny _) = Nothing
+
+arranged :: [Binding] -> [Binding]
+arranged = List.sortOn attributeFromBinding
+
+aligned :: [Binding] -> [Binding] -> ([Binding], [Binding])
+aligned left right
+  | parallel left right = (left, right)
+  | otherwise = (arranged left, arranged right)
+  where
+    parallel :: [Binding] -> [Binding] -> Bool
+    parallel (one : ones) (two : twos) = attributeFromBinding one == attributeFromBinding two && parallel ones twos
+    parallel [] [] = True
+    parallel _ _ = False
 
 calm :: Expression -> Bool
 calm = \case
