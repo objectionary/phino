@@ -93,6 +93,10 @@ attribute named `p🌵…`, `n🌵…`, `+…` or `-…` with all it holds
 tree (every token is a typed constructor). The `Render` typeclass converts
 CST to `Text`. This keeps layout concerns out of the semantic layer.
 
+`abridged` of `Abridge.hs` asks whether a part fits the `--abridged` width
+with `lengthAtMost` of `Render.hs`, which stops once the text grows wider, so a
+long term holding a part twice is never spelled out in full (#2503).
+
 ### Sugar/Salty duality
 
 `SWEET` (default) uses compact syntax sugar; `SALTY` expands to canonical
@@ -121,7 +125,9 @@ one rule per file, named after the rule, and the whole directory is compiled in
 via `embedDir` of `file-embed`.
 `Contextualize.hs` runs the rules of `contextualization/` as 𝒞, the way the
 engines run the other three sets, and fails on a term no rule or more than one
-rule matches (#1618).
+rule matches (#1618). One call keeps what it concluded for every pair of a term
+and its context, so a term holding a part twice contextualizes that part once
+(#2503).
 Matching (`Matcher.hs`) produces `[Subst]` — a list of
 `Map Text MetaValue` — and conditions filter that list. `Builder.hs` then
 applies a substitution to a result template.
