@@ -21,7 +21,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
-import Deps (Acyclic (..), Duration (..), Evaluation (EvLooped, EvMorphed, EvNormalized, EvRecalled, EvWorld), Judgment (..), State, Term (TeExpression))
+import Deps (Acyclic (..), Duration (..), Evaluation (EvLooped, EvMorphed, EvNormalized, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
 import Engine (Engine (_normal))
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives, withLambdasOf)
@@ -31,7 +31,7 @@ import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, voided)
+import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, shared, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
@@ -466,3 +466,22 @@ spec = do
       base <- defaultReduceContext ExRoot
       fmap fst <$> declared (ExFormation [BiTau (AtLabel "kel") (ExFormation [BiTau AtPhi body])]) base{_facts = Just facts} (ExFormation [BiTau AtPhi body])
         `shouldReturn` Nothing
+
+  describe "shares the arguments of a term holding the level below it twice" $ do
+    it "walks every distinct argument once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "kv")) (ArTau (AtLabel "ra") inner)) (ArTau (AtLabel "zu") inner)
+          deep = iterate doubled (ExFormation [BiDelta (BtOne "3B")]) !! 60
+      ctx <- defaultReduceContext ExRoot
+      found <- timeout 10000000 (evaluate . hashExpression =<< shared ctx deep)
+      found `shouldBe` Just (hashExpression deep)
+    it "names every distinct argument once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "gw")) (ArTau (AtLabel "ob") inner)) (ArTau (AtLabel "ef") inner)
+          leaf = ExDispatch (ExApplication (ExDispatch ExRoot (AtLabel "yt")) (ArTau (AtLabel "hu") (ExFormation []))) (AtLabel "ik")
+          deep = ExApplication (ExDispatch ExRoot (AtLabel "pm")) (ArTau (AtLabel "ux") (iterate doubled leaf !! 60))
+      told <- newIORef []
+      ctx <- defaultReduceContext ExRoot
+      _ <- timeout 10000000 (shared ctx{_saveEval = \record -> modifyIORef' told (record :)} deep)
+      records <- readIORef told
+      length [name | EvShared _ name _ <- records] `shouldBe` 61
