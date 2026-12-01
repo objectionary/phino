@@ -6,6 +6,6 @@ latex: |-
   \begin{phinoDataizationInference}
     \phinoName{delta}
     \phinoLabel{\Delta}
-    \phinoCondition{ [ L ] \cap B = \emptyset }
+    \phinoCondition{ L \notin B }
     \phinoConclusion{ \phinoDataize{ [[ B, D> \delta ]] }{ e }{ s }{ \delta }{ s } }
   \end{phinoDataizationInference}
