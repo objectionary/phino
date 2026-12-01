@@ -239,7 +239,7 @@ spec = do
         `shouldBe` ExFormation [BiTau (AtLabel "ve") (ExDispatch (ExMeta "n·7") (AtLabel "zo"))]
     it "names a copy whose argument holds the level below it twice without walking it as a tree" $ do
       let doubled :: Expression -> Expression
-          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "wu")) (ArTau (AtLabel "hy") inner)) (ArTau (AtLabel "ot") inner)
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "wu")) (ArTau (AtLabel "hy") inner)) (ArTau (AtLabel "vo") inner)
           deep :: Expression
           deep = iterate doubled (ExDispatch ExRoot (AtLabel "lk")) !! 60
           called :: Expression -> Maybe Expression
