@@ -125,22 +125,55 @@ known term = established term
 established :: Expression -> Facts
 established term = Facts (layer id hashExpression term) (layer (const 0) hashShape term) (tally term) (calm term) (unrepeated term)
 
+type Proven = IntMap.IntMap [(Expression, Expression)]
+
 instance Eq Expression where
-  left == right = identical left right || congruent left right
+  left == right = fst (equal left right IntMap.empty)
     where
-      congruent :: Expression -> Expression -> Bool
-      congruent (Formed facts bds) (Formed facts' bds') = alongside facts facts' && uncurry (==) (aligned bds bds')
-      congruent (Applied facts expr arg) (Applied facts' expr' arg') = alongside facts facts' && expr == expr' && arg == arg'
-      congruent (Dispatched facts expr attr) (Dispatched facts' expr' attr') = alongside facts facts' && attr == attr' && expr == expr'
-      congruent ExXi ExXi = True
-      congruent ExRoot ExRoot = True
-      congruent ExTermination ExTermination = True
-      congruent (ExMeta meta) (ExMeta meta') = meta == meta'
-      congruent (ExAny slot) (ExAny slot') = slot == slot'
-      congruent (ExPhiMeet prefix idx expr) (ExPhiMeet prefix' idx' expr') = prefix == prefix' && idx == idx' && expr == expr'
-      congruent (ExPhiAgain prefix idx expr) (ExPhiAgain prefix' idx' expr') = prefix == prefix' && idx == idx' && expr == expr'
-      congruent (ExBytes bts) (ExBytes bts') = bts == bts'
-      congruent _ _ = False
+      equal :: Expression -> Expression -> Proven -> (Bool, Proven)
+      equal one two proven
+        | identical one two = (True, proven)
+        | compound one && any (\(this, that) -> identical this one && identical that two) (IntMap.findWithDefault [] (hashExpression one) proven) = (True, proven)
+        | otherwise = case congruent one two proven of
+            (True, proven')
+              | compound one -> (True, IntMap.insertWith (++) (hashExpression one) [(one, two)] proven')
+            answer -> answer
+      compound :: Expression -> Bool
+      compound = \case
+        Formed{} -> True
+        Applied{} -> True
+        Dispatched{} -> True
+        _ -> False
+      congruent :: Expression -> Expression -> Proven -> (Bool, Proven)
+      congruent (Formed facts bds) (Formed facts' bds') proven
+        | alongside facts facts' = uncurry bindings (aligned bds bds') proven
+      congruent (Applied facts expr (ArTau attr arg)) (Applied facts' expr' (ArTau attr' arg')) proven
+        | alongside facts facts' && attr == attr' = after (equal expr expr' proven) (equal arg arg')
+      congruent (Dispatched facts expr attr) (Dispatched facts' expr' attr') proven
+        | alongside facts facts' && attr == attr' = equal expr expr' proven
+      congruent (ExPhiMeet prefix idx expr) (ExPhiMeet prefix' idx' expr') proven
+        | prefix == prefix' && idx == idx' = equal expr expr' proven
+      congruent (ExPhiAgain prefix idx expr) (ExPhiAgain prefix' idx' expr') proven
+        | prefix == prefix' && idx == idx' = equal expr expr' proven
+      congruent one two proven = (plain one two, proven)
+      plain :: Expression -> Expression -> Bool
+      plain ExXi ExXi = True
+      plain ExRoot ExRoot = True
+      plain ExTermination ExTermination = True
+      plain (ExMeta meta) (ExMeta meta') = meta == meta'
+      plain (ExAny slot) (ExAny slot') = slot == slot'
+      plain (ExBytes bts) (ExBytes bts') = bts == bts'
+      plain _ _ = False
+      bindings :: [Binding] -> [Binding] -> Proven -> (Bool, Proven)
+      bindings (BiTau attr expr : rest) (BiTau attr' expr' : rest') proven
+        | attr == attr' = after (equal expr expr' proven) (bindings rest rest')
+      bindings (one : rest) (two : rest') proven
+        | one == two = bindings rest rest' proven
+      bindings [] [] proven = (True, proven)
+      bindings _ _ proven = (False, proven)
+      after :: (Bool, Proven) -> (Proven -> (Bool, Proven)) -> (Bool, Proven)
+      after (True, proven) next = next proven
+      after refuted _ = refuted
       alongside :: Facts -> Facts -> Bool
       alongside (Facts digest _ _ _ _) (Facts digest' _ _ _ _) = digest == digest'
 
