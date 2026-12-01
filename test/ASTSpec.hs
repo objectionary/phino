@@ -194,6 +194,16 @@ spec = do
       timeout 10000000 (evaluate (compare (ExApplication deep (ArTau (AtLabel "ve") deep)) (ExApplication deep (ArTau (AtLabel "ve") deep))))
         `shouldReturn` Just EQ
 
+  describe "Expression Eq instance over two copies holding the level below them twice" $
+    it "tells two copies built apart are equal without walking them as trees" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "wu") inner]
+          left :: Expression
+          left = ExApplication (iterate doubled (ExFormation [BiLambda (FnSymbol 7)]) !! 60) (ArTau (AtLabel "ko") ExRoot)
+          right :: Expression
+          right = ExApplication (iterate doubled (ExFormation (reverse [BiLambda (FnSymbol 7)])) !! 60) (ArTau (AtLabel "ko") ExRoot)
+      timeout 10000000 (evaluate (left == right)) `shouldReturn` Just True
+
   describe "countNodes counts ExFormation with non-tau bindings" $
     forM_
       [ ("Q", ExRoot, 1)
