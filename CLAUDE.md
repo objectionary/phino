@@ -745,6 +745,9 @@ measures a name as it makes it and keeps that for the whole run, and
 `deepness` of `AST.hs` reads it with `gauge` (#2442). Only the later call is
 measured in full: `reaches` of `AST.hs` walks the earlier one down to that
 depth and no further, so a huge earlier argument costs a few nodes (#2443).
+Within one call, `deepness` keeps the depth of every distinct part by
+`hashExpression` and `reaches` the smallest depth a part fell short of, so a
+term holding the level below it twice costs its parts and not its tree (#2516).
 Every pair `within'`
 has answered stays in the `Memo` for the whole run, until it holds a million
 of them (`akin''` and `within''` of `AST.hs`), since the ancestors on the
