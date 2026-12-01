@@ -384,6 +384,12 @@ spec = do
           whole :: Expression
           whole = ExApplication three (ArTau (AtLabel "arg") (ExMeta "n·2"))
        in deepness look (`Map.lookup` depths) whole `shouldBe` deepness look (const Nothing) whole
+    it "measures a term holding the level below it twice without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ko")) (ArTau (AtLabel "ve") inner)) (ArTau (AtLabel "zu") inner)
+          deep :: Expression
+          deep = iterate doubled (ExDispatch (ExMeta "n·7") (AtLabel "ib")) !! 60
+      timeout 10000000 (evaluate (deepness (const Nothing) (const Nothing) deep)) `shouldReturn` Just 121
 
   describe "reaches" $ do
     prop "tells a term reaches a depth exactly where it measures at least that deep" $ \(Grown one) ->
@@ -413,6 +419,12 @@ spec = do
           call arg = ExApplication (ExDispatch ExRoot (AtLabel "g")) (ArTau (AtLabel "x") arg)
       found <- timeout 1000000 (evaluate (akin' look (const Nothing) (call (ExFormation [BiTau AtRho (named 64)])) (call ExRoot)))
       found `shouldBe` Just False
+    it "tells a term holding the level below it twice does not reach a depth without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "wa") inner, BiTau (AtLabel "py") inner]
+          deep :: Expression
+          deep = iterate doubled (ExDispatch ExXi (AtLabel "ol")) !! 60
+      timeout 10000000 (evaluate (reaches (const Nothing) (const Nothing) 500 deep)) `shouldReturn` Just False
 
   describe "hashSkeleton" $ do
     it "does not tell apart two formations that bind other terms to the same attributes" $

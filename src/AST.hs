@@ -54,12 +54,14 @@ module AST
   )
 where
 
+import Control.Monad (foldM, unless)
+import Control.Monad.Trans.State.Strict (State, evalState, gets, modify')
 import Data.Bits (xor)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
+import Data.Maybe (isJust, isNothing, listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
@@ -397,27 +399,55 @@ akin'' look depth searched one two = case matching look grown searched one two o
     pending _ = False
 
 deepness :: (Text -> Maybe Expression) -> (Text -> Maybe Int) -> Expression -> Int
-deepness look depth = go
+deepness look depth whole = evalState (go whole) IntMap.empty
   where
-    go :: Expression -> Int
-    go (ExMeta name) = fromMaybe (maybe 0 go (look name)) (depth name)
-    go (ExApplication callee (ArTau _ arg)) = deepest [callee, arg]
-    go (ExDispatch inner _) = deepest [inner]
-    go (ExFormation bds) = deepest [body | BiTau _ body <- bds]
-    go _ = 0
-    deepest :: [Expression] -> Int
-    deepest = List.foldl' (\most part -> max most (go part + 1)) 1
+    go :: Expression -> Gauged Int
+    go term@(ExMeta _) = kept term
+    go term@(ExApplication _ _) = kept term
+    go term@(ExDispatch _ _) = kept term
+    go term@(ExFormation _) = kept term
+    go _ = pure 0
+    kept :: Expression -> Gauged Int
+    kept term =
+      gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
+        >>= maybe (measured term >>= \found -> found <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, found)])) pure
+    measured :: Expression -> Gauged Int
+    measured (ExMeta name) = maybe (maybe (pure 0) go (look name)) pure (depth name)
+    measured (ExApplication callee (ArTau _ arg)) = deepest [callee, arg]
+    measured (ExDispatch inner _) = deepest [inner]
+    measured (ExFormation bds) = deepest [body | BiTau _ body <- bds]
+    measured _ = pure 0
+    deepest :: [Expression] -> Gauged Int
+    deepest = foldM (\most part -> max most . succ <$> go part) 1
 
 reaches :: (Text -> Maybe Expression) -> (Text -> Maybe Int) -> Int -> Expression -> Bool
-reaches look depth = go
+reaches look depth limit whole = evalState (go limit whole) IntMap.empty
   where
-    go :: Int -> Expression -> Bool
-    go limit _ | limit <= 0 = True
-    go limit (ExMeta name) = maybe (maybe False (go limit) (look name)) (>= limit) (depth name)
-    go limit (ExApplication callee (ArTau _ arg)) = limit <= 1 || go (pred limit) callee || go (pred limit) arg
-    go limit (ExDispatch inner _) = limit <= 1 || go (pred limit) inner
-    go limit (ExFormation bds) = limit <= 1 || any (go (pred limit)) [body | BiTau _ body <- bds]
-    go _ _ = False
+    go :: Int -> Expression -> Gauged Bool
+    go most _ | most <= 0 = pure True
+    go most term@(ExMeta _) = kept most term
+    go most term@(ExApplication _ _) = kept most term
+    go most term@(ExDispatch _ _) = kept most term
+    go most term@(ExFormation _) = kept most term
+    go _ _ = pure False
+    kept :: Int -> Expression -> Gauged Bool
+    kept most term = do
+      failed <- gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
+      if maybe False (<= most) failed
+        then pure False
+        else do
+          found <- walked most term
+          found <$ unless found (modify' (IntMap.insertWith (++) (hashExpression term) [(term, most)]))
+    walked :: Int -> Expression -> Gauged Bool
+    walked most (ExMeta name) = maybe (maybe (pure False) (go most) (look name)) (pure . (>= most)) (depth name)
+    walked most (ExApplication callee (ArTau _ arg)) = below most [callee, arg]
+    walked most (ExDispatch inner _) = below most [inner]
+    walked most (ExFormation bds) = below most [body | BiTau _ body <- bds]
+    walked _ _ = pure False
+    below :: Int -> [Expression] -> Gauged Bool
+    below most parts
+      | most <= 1 = pure True
+      | otherwise = foldM (\found part -> if found then pure True else go (pred most) part) False parts
 
 boxed :: [Binding] -> Bool
 boxed bds = any phi bds && not (any lambda bds) && not (any delta bds)
@@ -499,6 +529,8 @@ matching look loose initial one two = case goExpr (Map.empty, Map.empty, Map.emp
       (Nothing, Nothing) -> Just (Map.insert left right forward, Map.insert right left backward, met)
       (Just right', Just _) | right' == right -> Just (forward, backward, met)
       _ -> Nothing
+
+type Gauged = State (IntMap.IntMap [(Expression, Int)])
 
 type Searched = Map.Map (Int, Int) [(Expression, Expression, Bool)]
 
