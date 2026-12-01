@@ -6,7 +6,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Render (Render (..), Rendering, union, displayWidth, lastLineWidthAtMost, widthAtMost) where
+module Render (Render (..), Rendering, union, displayWidth, lastLineWidthAtMost, lengthAtMost, widthAtMost) where
 
 import Bytes (nonFiniteName)
 import CST
@@ -55,6 +55,15 @@ widthAtMost limit = go 0 . flip (backwards . rendering) []
       Just (prefix, character)
         | width + charWidth character > limit -> limit + 1
         | otherwise -> go (width + charWidth character) (prefix : rest)
+
+lengthAtMost :: Render a => Int -> a -> Int
+lengthAtMost limit = go 0 . flip (forwards . rendering) []
+  where
+    go :: Int -> [Text] -> Int
+    go size [] = size
+    go size (chunk : rest)
+      | size + T.length chunk > limit = limit + 1
+      | otherwise = go (size + T.length chunk) rest
 
 lastLineWidthAtMost :: Render a => Int -> a -> Int
 lastLineWidthAtMost limit = go True 0 . flip (backwards . rendering) []
