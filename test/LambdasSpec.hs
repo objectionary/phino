@@ -18,6 +18,7 @@ import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, e
 import Parser (parseExpressionThrows)
 import Rule (RuleContext (..), normal)
 import System.Mem.StableName (makeStableName)
+import System.Timeout (timeout)
 import Test.Hspec
 import Yaml qualified as Y
 
@@ -598,6 +599,15 @@ spec = do
       term <- parseExpressionThrows "⟦ ja ↦ ξ.w, ne ↦ Φ.bytes( ρ ↦ ⟦ x ↦ ∅ ⟧ ), ob ↦ Φ.k( z ↦ ξ.w ) ⟧.ne"
       kept <- parseExpressionThrows "⟦ ja ↦ ξ.w, ne ↦ Φ.bytes, ob ↦ Φ.k( z ↦ ξ.w ) ⟧.ne"
       stayed term `shouldBe` kept
+
+    it "drops the ρ in a term holding the level below it twice without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "ka") inner, BiTau (AtLabel "vo") inner]
+          deep :: Expression
+          deep = iterate doubled (ExApplication (ExDispatch ExRoot (AtLabel "ru")) (ArTau AtRho (ExFormation [BiVoid (AtLabel "e")]))) !! 60
+          kept :: Expression
+          kept = iterate doubled (ExDispatch ExRoot (AtLabel "ru")) !! 60
+      timeout 10000000 (evaluate (stayed deep == kept)) `shouldReturn` Just True
 
   describe "cast" $ do
     it "casts a bare symbol into a copy of a decorator whose φ is a bare symbol" $ do

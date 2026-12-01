@@ -930,13 +930,14 @@ a run `--partial` parks spells its residue at once (#2456). So does
 `renamedTerm` of `Morph.hs`, keeping what it made in the `Renaming` that
 `adopted` starts, so the firings an adoption renames in turn share it, and
 `symbols` of `AST.hs`, which names every symbol once, in the order it first
-stands (#2458). The walk and every
-other cache of terms rest on the pointer shortcut of `Eq Expression`, which
-`identical` of `Pointer.hs` takes; that module is built with `-fno-hpc`,
-since a coverage build wraps every use of a variable in a fresh thunk and
-two uses of one term would never be the same pointer. `Ord Expression`
-takes it too, so the memo of firings, keyed by their normal forms, finds a
-firing without walking its forms as trees.
+stands (#2458). So does `stayed` of `Lambdas.hs`, within one call, so a
+`stay` line over an argument an object holds twice costs its parts (#2518).
+The walk and every other cache of terms rest on the pointer shortcut of
+`Eq Expression`, which `identical` of `Pointer.hs` takes; that module is
+built with `-fno-hpc`, since a coverage build wraps every use of a variable
+in a fresh thunk and two uses of one term would never be the same pointer.
+`Ord Expression` takes it too, so the memo of firings, keyed by their normal
+forms, finds a firing without walking its forms as trees.
 
 A formation a join fabricates binds `left🌵` and `right🌵` to names of its
 sides, `𝑛·1` and `𝑛·2`, not to the sides themselves (`Sides.hs`, `_sides` of
