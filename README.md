@@ -265,7 +265,7 @@ $ cat two.phi
 $ phino dataize --symbolic=atoms.yaml --sweet --hide-rho two.phi
 40-45-00-00-00-00-00-00
 $ phino morph --symbolic=atoms.yaml --locator=Q.φ --sweet --hide-rho two.phi
-⟦ x ↦ 7.0, λ ⤍ L_number_plus ⟧
+⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧
 ```
 
 The inner `5.plus( x ↦ 6 )` fires, because `.plus` is dispatched on its
@@ -327,7 +327,7 @@ $ cat down.txt
 𝕄(Φ.y):
   remembered 𝑛·0·1 ≡ Φ.down  # ⟦ x ↦ ∅, λ ⤍ L_down ⟧
   𝑛·0·2 ≔ Φ.down( x ↦ 𝜎1:λ )
-  𝑛·0·3 ≔ ⟦ x ↦ 𝜎1:λ, λ ⤍ L_down ⟧
+  𝑛·0·3 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎1:λ ⟧
   remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ 𝜎1:λ )
   𝔼(L_down):
     𝔻(ξ.x):
@@ -336,7 +336,7 @@ $ cat down.txt
     𝑛·1·1 ≔ Φ.down( x ↦ 𝜎2:λ )  # 𝑛 of L_down
     𝕄(𝑛·1·1):
       𝑛·1·2 ≔ Φ.down( x ↦ 𝜎2:λ )
-      𝑛·1·3 ≔ ⟦ x ↦ 𝜎2:λ, λ ⤍ L_down ⟧
+      𝑛·1·3 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎2:λ ⟧
       remembered 𝑛·1·3 ≡ 𝑛·0·1( x ↦ 𝜎2:λ )
       morphed 𝑛·1·4 ≔ 𝑛·1·3
     𝑛·1·5 ≔ 𝑛·1·3  # 𝕄(𝑛·1·1)
@@ -717,7 +717,8 @@ This is the list of supported meta variables:
                 form (ranges over `𝒦 ⊆ 𝒩`); behaves like `!e`/`𝑒` but only
                 binds an absolute sub-expression, so no explicit `absolute:`
                 or `nf:` guard is needed
-* `!B` || `𝐵` - list of bindings
+* `!B` || `𝐵` - list of bindings, at most one in a formation, which has
+                no order, unless `rewrite --preserve-order`
 * `!d` || `𝛿` - bytes in meta delta binding
 * `!F` || `𝑓` - function name in meta lambda binding
 * `!S` || `𝜎` - a symbol standing where a λ name stands (see
