@@ -39,7 +39,7 @@ protocol: |
       𝕄(ξ.r):
         remembered 𝑛·1·2 ≡ Φ.wrap  # ⟦ x ↦ ∅, λ ⤍ L_wrap ⟧
         𝑛·1·3 ≔ Φ.wrap( x ↦ L_throw:λ )
-        𝑛·1·4 ≔ ⟦ x ↦ L_throw:λ, λ ⤍ L_wrap ⟧
+        𝑛·1·4 ≔ ⟦ λ ⤍ L_wrap, x ↦ L_throw:λ ⟧
         remembered 𝑛·1·4 ≡ 𝑛·1·2( x ↦ L_throw:λ )
         𝔼(L_wrap):
           𝑛·2·1 ≔ ⊥

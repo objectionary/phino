@@ -2,5 +2,5 @@
 # SPDX-License-Identifier: MIT
 ---
 name: stay
-pattern: ⟦𝐵1, ρ ↦ 𝑒1, 𝐵2⟧(ρ ↦ 𝑒2)
-result: ⟦𝐵1, ρ ↦ 𝑒1, 𝐵2⟧
+pattern: ⟦𝐵1, ρ ↦ 𝑒1⟧(ρ ↦ 𝑒2)
+result: ⟦𝐵1, ρ ↦ 𝑒1⟧

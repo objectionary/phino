@@ -226,3 +226,8 @@ spec = do
     it "names a formation by its path in the world" $
       nameIn (Just (ExFormation [BiTau (AtLabel "sd") (ExFormation [BiVoid (AtLabel "vy")])])) (ExFormation [BiVoid (AtLabel "vy")])
         `shouldBe` ExDispatch ExRoot (AtLabel "sd")
+    it "names a copy whose bindings stand in another order than in the world, with its arguments in the order of the world" $
+      nameIn
+        (Just (ExFormation [BiTau (AtLabel "pf") (ExFormation [BiVoid (AtLabel "ka"), BiVoid (AtLabel "wo"), BiVoid (AtLabel "zu")])]))
+        (ExFormation [BiTau (AtLabel "zu") ExTermination, BiVoid (AtLabel "wo"), BiTau (AtLabel "ka") ExRoot])
+        `shouldBe` ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "pf")) (ArTau (AtLabel "ka") ExRoot)) (ArTau (AtLabel "zu") ExTermination)

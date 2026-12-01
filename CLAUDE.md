@@ -132,6 +132,30 @@ Matching (`Matcher.hs`) produces `[Subst]` — a list of
 `Map Text MetaValue` — and conditions filter that list. `Builder.hs` then
 applies a substitution to a result template.
 
+The bindings of a formation have no order: a formation is a set (#2504).
+`matchBindings` of `Matcher.hs` finds every binding of a pattern anywhere
+among those of the term, trying each in turn (`picks`), and hands the rest to
+the one binding meta the formation may hold, so `⟦ 𝐵1, 𝜏1 ↦ ∅ ⟧` matches a
+void wherever it stands, and the result may put the bindings in another
+order. Two binding metas in one formation of a pattern have no single meaning
+then, so `crowded` refuses them in a rule of `--rule`, in a `rewrite` line of
+`--symbolic` and in the `--pattern` of `match`. Only the `rewrite` command
+given `--preserve-order` matches the rules of `--rule` by position, as before,
+with two binding metas allowed, since hone-maven-plugin fuses neighbours that
+way; it is refused with `--normalize`, since the built-in rules match as sets.
+Every comparison pairs bindings by attribute and not by place: `==`,
+`compare` and `hashExpression` of `Expression`, `within`, `alike`, `akin`
+and `bijection` of `AST.hs`, `pathOf` of `Builder.hs`, `joined` of
+`Forks.hs` and `copied` of `saveEvalXml`. `aligned` of `AST.hs` keeps two
+lists as they are where they spell the same attributes in the same order and
+sorts both by attribute (`arranged`) otherwise, so the common case costs
+nothing. Equality ignores order under `--preserve-order` too, so a rule that
+only reorders bindings changes nothing. An interpreted step reports a redex
+as the term spells it, the first site equal to the pattern it built, as the
+compiled one does. `ASTSpec.hs` shuffles the bindings of random terms and
+expects every comparison to answer the same, and the packs of 𝕄, 𝔻 and 𝔼
+run again over terms with the bindings of every formation reversed.
+
 ### Compiled rules
 
 `phino compile` (#1617) writes `compiled/generated/Compiled.hs`, which git
@@ -166,8 +190,10 @@ changed the term. The compiled engine finds them all in one walk over the term
 interpreted engine and the `rewrite` command name every step (`every` of
 `Rewriter.hs`), so each rule is tried as before (#1643). A rule the generated
 code could not run that way is refused with the reason: `having`, a `where`
-function other than `contextualize` and `named`, `matches`, `part-of`, a rule
-of the fast shape (`fast` of `Rewriter.hs`), and a pattern applying Φ to a ρ. A
+function other than `contextualize` and `named`, `matches`, `part-of`, a
+pattern holding two binding metas in one formation, and a pattern applying Φ to
+a ρ. The fast replacing of `fast` of `Rewriter.hs` needs two such metas, so
+only `--preserve-order` takes it. A
 compiled engine carries the texts of the built-in rules it was made from and
 the CLI refuses it once they changed (`fresh`). `CompiledSpec.hs` runs both
 engines over random terms and compares the chains, the normal-form test and 𝒞,
@@ -956,7 +982,9 @@ renamed in its first binding keeps the cells of all the others.
 ### Test pattern: YAML packs
 
 Most spec files load test cases from `test-resources/*-packs/*.yaml` at
-runtime via `runIO`. Each pack defines `input`/`output`/`rules`/`skip`.
+runtime via `runIO`. Each pack defines `input`/`output`/`rules`/`skip`, and a
+pack of `rewriter-packs` may say `preserve-order: true` to match as
+`--preserve-order` does.
 Test files map 1:1 with source modules (`RewriterSpec.hs` ↔ `Rewriter.hs`).
 
 `PrinterSpec.hs` also states the round trip of the printer and the parser as

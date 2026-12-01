@@ -31,7 +31,7 @@ where
 import AST
 import Builder (buildExpressionThrows)
 import Control.Exception (Exception, throwIO)
-import Control.Monad ((<$!>))
+import Control.Monad ((<$!>), (>=>))
 import Control.Monad.Trans.State.Strict (State, runState, state)
 import Data.Aeson (FromJSON (parseJSON), Key, Object, Value (Object, String), withObject, (.!=), (.:?))
 import qualified Data.Aeson.Key as Key
@@ -50,7 +50,7 @@ import qualified Data.Yaml as Yaml
 import Forks (Fabric (Fabric), fabric)
 import Language (Language, language, shared)
 import Logger (logDebug)
-import Matcher (substEmpty)
+import Matcher (crowded, substEmpty)
 import Metas (Metas (metas))
 import Parser (parseBinding, parseBytes, parseExpression)
 import Rule (RuleContext, matchExpressionWithRule')
@@ -242,7 +242,7 @@ instance FromJSON Lambda where
             case filter (`notElem` ["of", "rules"]) (map Key.toText (KeyMap.keys body)) of
               [] -> pure ()
               name : _ -> fail (printf "The key '%s' of the line '%s' of the 'rewrite' block of λ function '%s' is none of its keys: of, rules" (T.unpack name) (T.unpack meta) key)
-            Rewritten <$> expressionMeta meta <*> (required "of" >>= expressionMeta) <*> (required "rules" >>= mapM symbolless)
+            Rewritten <$> expressionMeta meta <*> (required "of" >>= expressionMeta) <*> (required "rules" >>= mapM (symbolless >=> uncrowded))
             where
               required :: FromJSON value => Key -> Yaml.Parser value
               required name = body .:? name >>= maybe (fail (printf "The line '%s' of the 'rewrite' block of λ function '%s' has no '%s' key" (T.unpack meta) key (Key.toString name))) pure
@@ -250,6 +250,10 @@ instance FromJSON Lambda where
           symbolless rule = case symbols rule.result of
             [] -> pure rule
             idx : _ -> fail (printf "The rule '%s' of the 'rewrite' block of λ function '%s' writes the symbol '𝜎%d' into its result, while only a firing mints a symbol" rule.name key idx)
+          uncrowded :: Y.Rule -> Yaml.Parser Y.Rule
+          uncrowded rule
+            | crowded rule.pattern = fail (printf "The rule '%s' of the 'rewrite' block of λ function '%s' holds two binding metas in one formation of its pattern, while the bindings of a formation have no order" rule.name key)
+            | otherwise = pure rule
       ordered :: String -> [Text] -> [Line] -> Yaml.Parser [Line]
       ordered key reduced waiting = mapM_ bound (concatMap sources waiting) >> go reduced waiting
         where

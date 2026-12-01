@@ -226,6 +226,7 @@ data OptsRewrite = OptsRewrite
   , _omitComments :: Bool
   , _depthSensitive :: Bool
   , _cheat :: Bool
+  , _preserveOrder :: Bool
   , _nonumber :: Bool
   , _inPlace :: Bool
   , _update :: Bool

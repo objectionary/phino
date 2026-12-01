@@ -1,18 +1,24 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TupleSections #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Grown (Grown (..)) where
+module Grown (Grown (..), Shuffled (..), reversed) where
 
 import AST
 import Bytes (numToBts, strToBts)
+import Data.Functor.Identity (Identity (..))
 import Data.List (nub)
 import Data.Text qualified as T
 import Test.QuickCheck (Arbitrary (..), Gen, chooseInt, elements, frequency, shrinkList, shuffle, sized, suchThat, vectorOf)
 
 newtype Grown = Grown Expression
+  deriving (Show)
+
+newtype Shuffled = Shuffled (Expression, Expression)
   deriving (Show)
 
 instance Arbitrary Grown where
@@ -81,3 +87,25 @@ instance Arbitrary Grown where
       held (ArTau _ inner) = inner
       argued :: Argument -> [Argument]
       argued (ArTau attr inner) = ArTau attr <$> smaller inner
+
+instance Arbitrary Shuffled where
+  arbitrary = do
+    Grown term <- arbitrary
+    Shuffled . (term,) <$> stirred shuffle term
+  shrink (Shuffled (term, _)) = [Shuffled (smaller, reversed smaller) | Grown smaller <- shrink (Grown term)]
+
+reversed :: Expression -> Expression
+reversed = runIdentity . stirred (Identity . reverse)
+
+stirred :: forall stir. (Monad stir) => ([Binding] -> stir [Binding]) -> Expression -> stir Expression
+stirred turn = goExpr
+  where
+    goExpr :: Expression -> stir Expression
+    goExpr = \case
+      ExFormation bds -> ExFormation <$> (mapM goBinding bds >>= turn)
+      ExDispatch inner attr -> (`ExDispatch` attr) <$> goExpr inner
+      ExApplication inner (ArTau attr arg) -> ExApplication <$> goExpr inner <*> (ArTau attr <$> goExpr arg)
+      term -> pure term
+    goBinding :: Binding -> stir Binding
+    goBinding (BiTau attr inner) = BiTau attr <$> goExpr inner
+    goBinding bd = pure bd

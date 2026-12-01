@@ -35,16 +35,16 @@ protocol: |
     normalized 𝑛·0·1 ≔ Φ.f( site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ 𝜎2:λ )  # Φ.loop
     remembered 𝑛·0·2 ≡ Φ.f  # ⟦ site🌵 ↦ ∅, on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
     𝑛·0·3 ≔ Φ.f( site🌵 ↦ 01-:Δ )
-    𝑛·0·4 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+    𝑛·0·4 ≔ ⟦ on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork, site🌵 ↦ 01-:Δ ⟧
     remembered 𝑛·0·4 ≡ 𝑛·0·2( site🌵 ↦ 01-:Δ )
     𝑛·0·5 ≔ 𝑛·0·3( on🌵 ↦ 𝜎1:λ )
-    𝑛·0·6 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+    𝑛·0·6 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ ⟧
     remembered 𝑛·0·6 ≡ 𝑛·0·4( on🌵 ↦ 𝜎1:λ )
     𝑛·0·7 ≔ 𝑛·0·5( left🌵 ↦ Φ.loop )
-    𝑛·0·8 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+    𝑛·0·8 ≔ ⟦ right🌵 ↦ ∅, λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop ⟧
     remembered 𝑛·0·8 ≡ 𝑛·0·6( left🌵 ↦ Φ.loop )
     𝑛·0·9 ≔ 𝑛·0·7( right🌵 ↦ 𝜎2:λ )
-    𝑛·0·10 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ 𝜎2:λ, λ ⤍ L_fork ⟧
+    𝑛·0·10 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ 𝜎2:λ ⟧
     remembered 𝑛·0·10 ≡ 𝑛·0·8( right🌵 ↦ 𝜎2:λ )
     𝔼(L_fork):
       𝔻(ξ.on🌵):
@@ -53,13 +53,13 @@ protocol: |
       𝕄(ξ.left🌵):
         normalized 𝑛·1·1 ≔ 𝑛·0·9  # Φ.loop
         𝑛·1·2 ≔ Φ.f( site🌵 ↦ 01-:Δ )
-        𝑛·1·3 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+        𝑛·1·3 ≔ ⟦ on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork, site🌵 ↦ 01-:Δ ⟧
         𝑛·1·4 ≔ 𝑛·1·2( on🌵 ↦ 𝜎1:λ )
-        𝑛·1·5 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+        𝑛·1·5 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ ⟧
         𝑛·1·6 ≔ 𝑛·1·4( left🌵 ↦ Φ.loop )
-        𝑛·1·7 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+        𝑛·1·7 ≔ ⟦ right🌵 ↦ ∅, λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop ⟧
         𝑛·1·8 ≔ 𝑛·1·6( right🌵 ↦ 𝜎2:λ )
-        𝑛·1·9 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ 𝜎2:λ, λ ⤍ L_fork ⟧
+        𝑛·1·9 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ 𝜎2:λ ⟧
         morphed 𝑛·1·10 ≔ 𝑛·1·9
       𝑛1·1 ≔ 𝑛·1·9  # 𝕄(ξ.left🌵)
       𝕄(ξ.right🌵):
@@ -80,13 +80,13 @@ protocol: |
       𝕄(𝑛·1·9.left🌵):
         normalized 𝑛·1·13 ≔ 𝑛·1·8  # Φ.loop
         𝑛·1·14 ≔ Φ.f( site🌵 ↦ 01-:Δ )
-        𝑛·1·15 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+        𝑛·1·15 ≔ ⟦ on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork, site🌵 ↦ 01-:Δ ⟧
         𝑛·1·16 ≔ 𝑛·1·14( on🌵 ↦ 𝜎1:λ )
-        𝑛·1·17 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+        𝑛·1·17 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ ⟧
         𝑛·1·18 ≔ 𝑛·1·16( left🌵 ↦ Φ.loop )
-        𝑛·1·19 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+        𝑛·1·19 ≔ ⟦ right🌵 ↦ ∅, λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop ⟧
         𝑛·1·20 ≔ 𝑛·1·18( right🌵 ↦ 𝜎2:λ )
-        𝑛·1·21 ≔ ⟦ site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ 𝜎2:λ, λ ⤍ L_fork ⟧
+        𝑛·1·21 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.loop, right🌵 ↦ 𝜎2:λ ⟧
         morphed 𝑛·1·22 ≔ 𝑛·1·21
       recalled 𝑛·0·10 ⇒ 𝑛·0·8( right🌵 ↦ 𝜎2:λ )
       recalled 𝑛·0·8 ⇒ 𝑛·0·6( left🌵 ↦ Φ.loop )

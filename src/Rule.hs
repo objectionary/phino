@@ -6,7 +6,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Rule (RuleContext (..), Step (..), isFormation, isNF, matchExpressionWithRule, matchExpressionWithRule', meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
+module Rule (RuleContext (..), Step (..), isFormation, isNF, matchExpressionInOrder, matchExpressionWithRule, matchExpressionWithRule', meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
 
 import AST
 import Builder
@@ -56,7 +56,7 @@ matchesAnyNormalizationRule expr ctx = matchesAnyNormalizationRule' expr normali
     matchesAnyNormalizationRule' :: Expression -> [Y.Rule] -> RuleContext -> Bool
     matchesAnyNormalizationRule' _ [] _ = False
     matchesAnyNormalizationRule' expr (rule : rules) ctx =
-      let matched = unsafePerformIO (admitted (deep rule) [substEmpty] expr rule ctx)
+      let matched = unsafePerformIO (admitted (deep Unordered rule) [substEmpty] expr rule ctx)
        in not (null matched) || matchesAnyNormalizationRule' expr rules ctx
 
 isNF :: Expression -> RuleContext -> Bool
@@ -367,11 +367,14 @@ metasWithPrefix prefix = nub . go
     goArgument (ArTau _ expr) = go expr
 
 matchExpressionWithRule :: Expression -> Y.Rule -> RuleContext -> IO [Subst]
-matchExpressionWithRule expr rule = matchExpressionBy (deep rule) [substEmpty] expr rule
+matchExpressionWithRule = matchExpressionInOrder Unordered
 
-deep :: Y.Rule -> MatchExpressionFunc
-deep rule ptn tgt
-  | reachable' (redex rule) ptn tgt = matchExpressionDeep' (redex rule) ptn tgt
+matchExpressionInOrder :: Order -> Expression -> Y.Rule -> RuleContext -> IO [Subst]
+matchExpressionInOrder order expr rule = matchExpressionBy (deep order rule) [substEmpty] expr rule
+
+deep :: Order -> Y.Rule -> MatchExpressionFunc
+deep order rule ptn tgt
+  | reachable' (redex rule) ptn tgt = matchExpressionDeep'' order (redex rule) ptn tgt
   | otherwise = []
 
 redex :: Y.Rule -> Bool

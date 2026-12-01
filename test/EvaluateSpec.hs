@@ -18,13 +18,14 @@ import Data.List (find, isInfixOf)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
-import Deps (Acyclic, Duration (..), Evaluation (EvRun), Judgment (Morphing), Term (TeExpression), certainty)
+import Deps (Acyclic, Duration (..), Evaluation (EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), certainty)
 import Encoding (Encoding (UNICODE))
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', withLambdas, withLambdasOf)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
-import Lambdas (readLambdas)
+import Grown (reversed)
+import Lambdas (Lambdas, readLambdas)
 import Lining (LineFormat (SINGLELINE))
 import Margin (defaultMargin)
 import Matcher (substEmpty)
@@ -59,7 +60,7 @@ instance FromJSON SymbolPack where
 
 testSymbols :: FilePath -> Expectation
 testSymbols pth = do
-  SymbolPack{..} <- Decode.decodeFileThrow pth
+  pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
   seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
@@ -67,24 +68,7 @@ testSymbols pth = do
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     (_, written) <- recorded' hidden $ \record -> do
-      let mode = named <$> acyclic
-      cells <- memoized mode
-      facts <- factual
-      tally <- tallied firings
-      base <- defaultReduceContext loc
-      let ctx =
-            base
-              { _partial = partial == Just True
-              , _acyclic = mode
-              , _maxLoops = fromMaybe 0 loops
-              , _memo = cells
-              , _facts = Just facts
-              , _steps = Steps (fromMaybe 250 steps) 0
-              , _tally = tally
-              , _symbolic = known
-              , _saveEval = record
-              , _opened = Just (1, Morphing, loc)
-              }
+      ctx <- contextOf pack loc known record
       record (EvRun Morphing (T.pack (printExpression loc)))
       started expr ctx
       case fails of
@@ -97,11 +81,51 @@ testSymbols pth = do
             spelled hidden morphed `shouldBe` spelled False expected
     written `shouldBe` protocol
   where
-    named :: String -> Acyclic
-    named mode = fromMaybe (error ("The pack names an unknown mode of acyclic: " ++ mode)) (find ((== mode) . certainty) [minBound .. maxBound])
     spelled :: Bool -> Expression -> String
     spelled hidden term =
       (if hidden then printExpressionHidingRho' else printExpression') term (SWEET, UNICODE, SINGLELINE, defaultMargin)
+
+testReversed :: FilePath -> Expectation
+testReversed pth = do
+  pack@SymbolPack{..} <- Decode.decodeFileThrow pth
+  expr <- parseExpressionThrows' MONOFORM input
+  seedTaus expr
+  loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
+  withLambdasOf (T.pack symbolic) $ \file -> do
+    known <- readLambdas file
+    let reduced :: Expression -> IO Expression
+        reduced term = fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> morphed) <$> morph term emptyState ctx))
+    case fails of
+      Just message -> reduced (reversed expr) `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
+      Nothing -> do
+        straight <- reduced expr
+        reduced (reversed expr) `shouldReturnAlike` straight
+  where
+    shouldReturnAlike :: IO Expression -> Expression -> Expectation
+    shouldReturnAlike action expected = action >>= (`shouldSatisfy` alike expected)
+
+contextOf :: SymbolPack -> Expression -> Lambdas -> SaveEvalFunc -> IO ReduceContext
+contextOf SymbolPack{..} loc known record = do
+  cells <- memoized mode
+  facts <- factual
+  tally <- tallied firings
+  base <- defaultReduceContext loc
+  pure
+    base
+      { _partial = partial == Just True
+      , _acyclic = mode
+      , _maxLoops = fromMaybe 0 loops
+      , _memo = cells
+      , _facts = Just facts
+      , _steps = Steps (fromMaybe 250 steps) 0
+      , _tally = tally
+      , _symbolic = known
+      , _saveEval = record
+      , _opened = Just (1, Morphing, loc)
+      }
+  where
+    mode :: Maybe Acyclic
+    mode = (\name -> fromMaybe (error ("The pack names an unknown mode of acyclic: " ++ name)) (find ((== name) . certainty) [minBound .. maxBound])) <$> acyclic
 
 testRecalls :: FilePath -> Expectation
 testRecalls pth = do
@@ -133,6 +157,11 @@ spec = do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testSymbols pth))
+
+  describe "evaluate with the λ functions of '--symbolic' over the bindings of every formation reversed" $ do
+    let resources = "test-resources/evaluate-packs"
+    packs <- runIO (allPathsIn resources)
+    forM_ packs (\pth -> it (makeRelative resources pth) (testReversed pth))
 
   describe "recalls only what the protocol of a pack remembered above" $ do
     let resources = "test-resources/evaluate-packs"

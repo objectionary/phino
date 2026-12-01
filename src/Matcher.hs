@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TupleSections #-}
 
@@ -18,6 +19,17 @@ data MetaValue
   | MvBindings [Binding]
   | MvFunction Function
   | MvExpression Expression
+  deriving (Show)
+
+instance Eq MetaValue where
+  MvAttribute left == MvAttribute right = left == right
+  MvBytes left == MvBytes right = left == right
+  MvBindings left == MvBindings right = ExFormation left == ExFormation right
+  MvFunction left == MvFunction right = left == right
+  MvExpression left == MvExpression right = left == right
+  _ == _ = False
+
+data Order = Unordered | Ordered
   deriving (Eq, Show)
 
 data Meta
@@ -74,27 +86,36 @@ named (Function _) = True
 named (FnSymbol _) = True
 named _ = False
 
-matchBinding :: Binding -> Binding -> [Subst]
-matchBinding (BiVoid pattr) (BiVoid tattr) = matchAttribute pattr tattr
-matchBinding (BiDelta (BtMeta meta)) (BiDelta tdata) = [substSingle meta (MvBytes tdata)]
-matchBinding (BiDelta (BtAny slot)) (BiDelta tdata) = [substSlot slot (MvBytes tdata)]
-matchBinding (BiDelta pdata) (BiDelta tdata)
+matchBinding :: Order -> Binding -> Binding -> [Subst]
+matchBinding _ (BiVoid pattr) (BiVoid tattr) = matchAttribute pattr tattr
+matchBinding _ (BiDelta (BtMeta meta)) (BiDelta tdata) = [substSingle meta (MvBytes tdata)]
+matchBinding _ (BiDelta (BtAny slot)) (BiDelta tdata) = [substSlot slot (MvBytes tdata)]
+matchBinding _ (BiDelta pdata) (BiDelta tdata)
   | pdata == tdata = [substEmpty]
   | otherwise = []
-matchBinding (BiLambda pFunc) (BiLambda tFunc) = matchFunction pFunc tFunc
-matchBinding (BiTau pattr pexp) (BiTau tattr texp) = combineMany (matchAttribute pattr tattr) (matchExpression' pexp texp)
-matchBinding _ _ = []
+matchBinding _ (BiLambda pFunc) (BiLambda tFunc) = matchFunction pFunc tFunc
+matchBinding order (BiTau pattr pexp) (BiTau tattr texp) = combineMany (matchAttribute pattr tattr) (matchExpression'' order pexp texp)
+matchBinding _ _ _ = []
 
-matchArgument :: Argument -> Argument -> [Subst]
-matchArgument (ArTau pattr pexp) (ArTau tattr texp) = combineMany (matchAttribute pattr tattr) (matchExpression' pexp texp)
+matchArgument :: Order -> Argument -> Argument -> [Subst]
+matchArgument order (ArTau pattr pexp) (ArTau tattr texp) = combineMany (matchAttribute pattr tattr) (matchExpression'' order pexp texp)
 
-matchBindings :: [Binding] -> [Binding] -> [Subst]
-matchBindings [] [] = [substEmpty]
-matchBindings [] _ = []
-matchBindings ((BiMeta name) : pbs) tbs = matchBindingsMeta (substSingle name) pbs tbs
-matchBindings ((BiAny slot) : pbs) tbs = matchBindingsMeta (substSlot slot) pbs tbs
-matchBindings (pb : pbs) (tb : tbs) = combineMany (matchBinding pb tb) (matchBindings pbs tbs)
-matchBindings _ _ = []
+matchBindings :: Order -> [Binding] -> [Binding] -> [Subst]
+matchBindings Unordered pbs tbs = go [pb | pb <- pbs, not (loose pb)] tbs
+  where
+    go :: [Binding] -> [Binding] -> [Subst]
+    go [] rest = case filter loose pbs of
+      [] | null rest -> [substEmpty]
+      [BiMeta name] -> [substSingle name (MvBindings rest)]
+      [BiAny slot] -> [substSlot slot (MvBindings rest)]
+      _ -> []
+    go (pb : others) pool = concat [combineMany (matchBinding Unordered pb tb) (go others rest) | (tb, rest) <- picks pool]
+matchBindings Ordered [] [] = [substEmpty]
+matchBindings Ordered [] _ = []
+matchBindings Ordered ((BiMeta name) : pbs) tbs = matchBindingsMeta (substSingle name) pbs tbs
+matchBindings Ordered ((BiAny slot) : pbs) tbs = matchBindingsMeta (substSlot slot) pbs tbs
+matchBindings Ordered (pb : pbs) (tb : tbs) = combineMany (matchBinding Ordered pb tb) (matchBindings Ordered pbs tbs)
+matchBindings Ordered _ _ = []
 
 matchBindingsMeta :: (MetaValue -> Subst) -> [Binding] -> [Binding] -> [Subst]
 matchBindingsMeta bind [] tbs = [bind (MvBindings tbs)]
@@ -102,27 +123,48 @@ matchBindingsMeta bind pbs tbs = go [] tbs
   where
     go :: [Binding] -> [Binding] -> [Subst]
     go before after =
-      catMaybes [combine (bind (MvBindings (reverse before))) subst | subst <- matchBindings pbs after]
+      catMaybes [combine (bind (MvBindings (reverse before))) subst | subst <- matchBindings Ordered pbs after]
         ++ case after of
           [] -> []
           (tb : rest) -> go (tb : before) rest
 
+loose :: Binding -> Bool
+loose (BiMeta _) = True
+loose (BiAny _) = True
+loose _ = False
+
+crowded :: Expression -> Bool
+crowded = \case
+  ExFormation bds -> length (filter loose bds) > 1 || any goBinding bds
+  ExDispatch expr _ -> crowded expr
+  ExApplication expr (ArTau _ arg) -> crowded expr || crowded arg
+  ExPhiMeet _ _ expr -> crowded expr
+  ExPhiAgain _ _ expr -> crowded expr
+  _ -> False
+  where
+    goBinding :: Binding -> Bool
+    goBinding (BiTau _ expr) = crowded expr
+    goBinding _ = False
+
 matchExpression' :: MatchExpressionFunc
-matchExpression' (ExMeta meta) tgt = [substSingle meta (MvExpression tgt)]
-matchExpression' (ExAny slot) tgt = [substSlot slot (MvExpression tgt)]
-matchExpression' ExXi ExXi = [substEmpty]
-matchExpression' ExRoot ExRoot = [substEmpty]
-matchExpression' ExTermination ExTermination = [substEmpty]
-matchExpression' (ExFormation pbs) (ExFormation tbs) = matchBindings pbs tbs
-matchExpression' (ExDispatch pexp pattr) (ExDispatch texp tattr) = combineMany (matchAttribute pattr tattr) (matchExpression' (pinned pattr tattr pexp) texp)
-matchExpression' (ExApplication pexp parg@(ArTau pattr _)) (ExApplication texp targ@(ArTau tattr _)) = combineMany (matchExpression' (pinned pattr tattr pexp) texp) (matchArgument parg targ)
-matchExpression' (ExPhiAgain prefix idx expr) (ExPhiAgain prefix' idx' expr')
-  | prefix == prefix' && idx == idx' = matchExpression' expr expr'
+matchExpression' = matchExpression'' Unordered
+
+matchExpression'' :: Order -> MatchExpressionFunc
+matchExpression'' _ (ExMeta meta) tgt = [substSingle meta (MvExpression tgt)]
+matchExpression'' _ (ExAny slot) tgt = [substSlot slot (MvExpression tgt)]
+matchExpression'' _ ExXi ExXi = [substEmpty]
+matchExpression'' _ ExRoot ExRoot = [substEmpty]
+matchExpression'' _ ExTermination ExTermination = [substEmpty]
+matchExpression'' order (ExFormation pbs) (ExFormation tbs) = matchBindings order pbs tbs
+matchExpression'' order (ExDispatch pexp pattr) (ExDispatch texp tattr) = combineMany (matchAttribute pattr tattr) (matchExpression'' order (pinned pattr tattr pexp) texp)
+matchExpression'' order (ExApplication pexp parg@(ArTau pattr _)) (ExApplication texp targ@(ArTau tattr _)) = combineMany (matchExpression'' order (pinned pattr tattr pexp) texp) (matchArgument order parg targ)
+matchExpression'' order (ExPhiAgain prefix idx expr) (ExPhiAgain prefix' idx' expr')
+  | prefix == prefix' && idx == idx' = matchExpression'' order expr expr'
   | otherwise = []
-matchExpression' (ExPhiMeet prefix idx expr) (ExPhiMeet prefix' idx' expr')
-  | prefix == prefix' && idx == idx' = matchExpression' expr expr'
+matchExpression'' order (ExPhiMeet prefix idx expr) (ExPhiMeet prefix' idx' expr')
+  | prefix == prefix' && idx == idx' = matchExpression'' order expr expr'
   | otherwise = []
-matchExpression' _ _ = []
+matchExpression'' _ _ _ = []
 
 pinned :: Attribute -> Attribute -> Expression -> Expression
 pinned (AtMeta meta) tattr = goExpr
@@ -146,12 +188,15 @@ matchExpressionDeep :: MatchExpressionFunc
 matchExpressionDeep = matchExpressionDeep' False
 
 matchExpressionDeep' :: Bool -> MatchExpressionFunc
-matchExpressionDeep' redex ptn tgt = go tgt []
+matchExpressionDeep' = matchExpressionDeep'' Unordered
+
+matchExpressionDeep'' :: Order -> Bool -> MatchExpressionFunc
+matchExpressionDeep'' order redex ptn tgt = go tgt []
   where
     go :: Expression -> [Subst] -> [Subst]
     go expr rest
       | redex && inert expr = rest
-      | fitting ptn expr = matchExpression' ptn expr ++ below expr rest
+      | fitting ptn expr = matchExpression'' order ptn expr ++ below expr rest
       | otherwise = below expr rest
     below :: Expression -> [Subst] -> [Subst]
     below (ExFormation bds) rest = foldr inside rest bds
@@ -199,10 +244,6 @@ fitting = go
     go (ExPhiAgain{}) (ExPhiAgain{}) = True
     go (ExPhiMeet{}) (ExPhiMeet{}) = True
     go _ _ = False
-    loose :: Binding -> Bool
-    loose (BiMeta _) = True
-    loose (BiAny _) = True
-    loose _ = False
     kin :: Binding -> Binding -> Bool
     kin (BiTau pattr _) (BiTau tattr _) = same pattr tattr
     kin (BiVoid pattr) (BiVoid tattr) = same pattr tattr
@@ -250,11 +291,9 @@ hits rules universe tgt = go [tgt] rules
     inside (BiTau _ expr) rest = expr : rest
     inside _ rest = rest
 
-splits :: [Binding] -> [([Binding], [Binding])]
-splits = go []
+picks :: [Binding] -> [(Binding, [Binding])]
+picks = go []
   where
-    go :: [Binding] -> [Binding] -> [([Binding], [Binding])]
-    go before after =
-      (reverse before, after) : case after of
-        [] -> []
-        (bd : rest) -> go (bd : before) rest
+    go :: [Binding] -> [Binding] -> [(Binding, [Binding])]
+    go _ [] = []
+    go before (bd : after) = (bd, reverse before ++ after) : go (bd : before) after

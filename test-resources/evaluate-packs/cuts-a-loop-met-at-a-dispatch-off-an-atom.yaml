@@ -31,14 +31,14 @@ protocol: |
     normalized 𝑛·0·1 ≔ Φ.times( b ↦ Φ.dataized( target ↦ Φ.x.q ) )  # Φ.x
     remembered 𝑛·0·2 ≡ Φ.times  # ⟦ b ↦ ∅, λ ⤍ L_times ⟧
     𝑛·0·3 ≔ Φ.times( b ↦ Φ.dataized( target ↦ Φ.x.q ) )
-    𝑛·0·4 ≔ ⟦ b ↦ Φ.dataized( target ↦ Φ.x.q ), λ ⤍ L_times ⟧
+    𝑛·0·4 ≔ ⟦ λ ⤍ L_times, b ↦ Φ.dataized( target ↦ Φ.x.q ) ⟧
     remembered 𝑛·0·4 ≡ 𝑛·0·2( b ↦ Φ.dataized( target ↦ Φ.x.q ) )
     𝔼(L_times):
       𝔻(ξ.b):
         𝕄(ξ.b):
           remembered 𝑛·1·1 ≡ Φ.dataized  # ⟦ target ↦ ∅, λ ⤍ L_dataized ⟧
           𝑛·1·2 ≔ Φ.dataized( target ↦ Φ.x.q )
-          𝑛·1·3 ≔ ⟦ target ↦ Φ.x.q, λ ⤍ L_dataized ⟧
+          𝑛·1·3 ≔ ⟦ λ ⤍ L_dataized, target ↦ Φ.x.q ⟧
           remembered 𝑛·1·3 ≡ 𝑛·1·1( target ↦ Φ.x.q )
           morphed 𝑛·1·4 ≔ 𝑛·1·3
         𝔼(L_dataized):
@@ -46,7 +46,7 @@ protocol: |
             𝕄(ξ.target):
               normalized 𝑛·2·1 ≔ 𝑛·0·3  # Φ.x
               𝑛·2·2 ≔ Φ.times( b ↦ 𝑛·1·2 )
-              𝑛·2·3 ≔ ⟦ b ↦ 𝑛·1·2, λ ⤍ L_times ⟧
+              𝑛·2·3 ≔ ⟦ λ ⤍ L_times, b ↦ 𝑛·1·2 ⟧
               recalled 𝑛·0·4 ⇒ 𝑛·0·2( b ↦ Φ.dataized( target ↦ Φ.x.q ) )
               recalled 𝑛·0·2 ⇒ Φ.times
               looped 𝜎1 ≔ 𝑛·2·2.q  # plausible, repeats 𝑛·2·3

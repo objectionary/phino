@@ -633,7 +633,7 @@ traced (Just (Facts facts lodgings _)) form = do
         distances :: Store Int
         distances = spread 0 matched (Map.fromListWith (++) [(hashExpression node, [(node, 0)]) | node <- matched])
         matched :: [Expression]
-        matched = [node | node@(ExFormation inner) <- Map.findWithDefault [] (shaped bds) shapes, rholess inner == rholess bds]
+        matched = [node | node@(ExFormation inner) <- Map.findWithDefault [] (shaped bds) shapes, ExFormation (rholess inner) == ExFormation (rholess bds)]
         spread :: Int -> [Expression] -> Store Int -> Store Int
         spread _ [] reached = reached
         spread depth frontier reached = uncurry (spread (succ depth)) (List.foldl' (climbed (succ depth)) ([], reached) [parent | node <- frontier, (parent, _) <- lodging node])

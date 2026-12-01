@@ -45,16 +45,16 @@ protocol: |
       𝕄(ξ.a🌵):
         remembered 𝑛·2·1 ≡ Φ.hx  # ⟦ ke ↦ ∅, φ ↦ ke ⟧
         𝑛·2·2 ≔ Φ.hx( ke ↦ 𝜎2:λ )
-        𝑛·2·3 ≔ ⟦ ke ↦ 𝜎2:λ, φ ↦ ke ⟧
+        𝑛·2·3 ≔ ⟦ φ ↦ ke, ke ↦ 𝜎2:λ ⟧
         remembered 𝑛·2·3 ≡ 𝑛·2·1( ke ↦ 𝜎2:λ )
         morphed 𝑛·2·4 ≔ 𝑛·2·3
       𝕄(ξ.b🌵):
         𝑛·2·5 ≔ Φ.hx( ke ↦ 𝜎3:λ )
-        𝑛·2·6 ≔ ⟦ ke ↦ 𝜎3:λ, φ ↦ ke ⟧
+        𝑛·2·6 ≔ ⟦ φ ↦ ke, ke ↦ 𝜎3:λ ⟧
         remembered 𝑛·2·6 ≡ 𝑛·2·1( ke ↦ 𝜎3:λ )
         morphed 𝑛·2·7 ≔ 𝑛·2·6
       joined 𝜎4 ≔ 𝛿1·2 ? 𝜎2 : 𝜎3
-      𝑛·2·8 ≔ ⟦ ke ↦ 𝜎4:λ, φ ↦ ke ⟧
+      𝑛·2·8 ≔ ⟦ φ ↦ ke, ke ↦ 𝜎4:λ ⟧
       evaluated 𝑛·2·9 ≔ 𝑛·2·8  # ⟦ λ ⤍ L_fork, c🌵 ↦ 𝜎1:λ, a🌵 ↦ ρ.a🌵.φ, b🌵 ↦ ρ.b🌵.φ ⟧
     normalized 𝑛·0·2 ≔ 𝜎4:λ  # 𝑛·2·9.φ
     morphed 𝑛·0·3 ≔ 𝑛·0·2
