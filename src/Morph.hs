@@ -11,7 +11,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Kindred, ReductionFunc, adopted, kindle, kindred, minting, placed, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, coined, counted, declared, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, factual, memoized, morph, noted, remembering, morph', morphing, normalized, onward, opening, parking, recalled, refused, remember, remembered, repeats, retained, settled, severing, starved, tallied, timed, universed, unparked, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Kindred, ReductionFunc, adopted, kindle, kindred, minting, placed, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, coined, counted, declared, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, factual, memoized, morph, noted, remembering, morph', morphing, normalized, onward, opening, parking, recalled, refused, remember, remembered, repeats, retained, settled, severing, shared, starved, tallied, timed, universed, unparked, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -1003,57 +1003,85 @@ onward seq state (In.Named step) univ expr ctx = case ctx._universe of
 onward seq state (In.Staged stage) _ expr ctx = morph' (expr, seq) stage state ctx
 
 shared :: ReduceContext -> Expression -> IO Expression
-shared ctx = go
+shared ctx whole = do
+  walked <- newIORef Map.empty
+  judged <- newIORef Map.empty
+  walk walked judged whole
   where
-    go :: Expression -> IO Expression
-    go term@(ExApplication head' arg) = do
-      head'' <- go head'
-      arg' <- goArgument arg
-      pure (if head'' == head' && arg' == arg then term else ExApplication head'' arg')
-    go term@(ExDispatch inner attr) = do
-      inner' <- go inner
-      pure (if inner' == inner then term else ExDispatch inner' attr)
-    go term = pure term
-    goArgument :: Argument -> IO Argument
-    goArgument arg@(ArTau AtRho _) = pure arg
-    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> (goValue =<< go expr)
-    goValue :: Expression -> IO Expression
-    goValue value@(ExMeta _) = pure value
-    goValue value@(ExApplication inner (ArTau AtRho _))
-      | closed value && growing value = do
+    walk :: IORef (Store (Maybe Expression)) -> IORef (Store (Bool, Bool)) -> Expression -> IO Expression
+    walk walked judged = go
+      where
+        go :: Expression -> IO Expression
+        go term = fromMaybe term <$> once walked changed term
+        changed :: Expression -> IO (Maybe Expression)
+        changed term = do
+          made <- nested term
+          pure (if made == term then Nothing else Just made)
+        nested :: Expression -> IO Expression
+        nested term@(ExApplication head' arg) = do
+          head'' <- go head'
+          arg' <- goArgument arg
+          pure (if head'' == head' && arg' == arg then term else ExApplication head'' arg')
+        nested term@(ExDispatch inner attr) = do
+          inner' <- go inner
+          pure (if inner' == inner then term else ExDispatch inner' attr)
+        nested term = pure term
+        goArgument :: Argument -> IO Argument
+        goArgument arg@(ArTau AtRho _) = pure arg
+        goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> (goValue =<< go expr)
+        goValue :: Expression -> IO Expression
+        goValue value@(ExMeta _) = pure value
+        goValue value@(ExApplication inner (ArTau AtRho _)) = do
+          worth <- worthy value
           look <- resolver ctx._sides
-          if dispatching look inner then goValue inner else kept value
-    goValue value = kept value
+          if worth && dispatching look inner then goValue inner else kept value
+        goValue value = kept value
+        kept :: Expression -> IO Expression
+        kept value = do
+          worth <- worthy value
+          if worth
+            then do
+              (name, fresh) <- minted ctx._sides value
+              when fresh (ctx._saveEval (EvShared ctx._nesting name value))
+              pure name
+            else pure value
+        worthy :: Expression -> IO Bool
+        worthy value = uncurry (&&) <$> traits value
+        traits :: Expression -> IO (Bool, Bool)
+        traits = once judged judge
+        judge :: Expression -> IO (Bool, Bool)
+        judge (ExApplication inner (ArTau _ arg)) = do
+          (closed, growing) <- traits inner
+          (closed', growing') <- traits arg
+          pure (closed && closed', growing || growing')
+        judge (ExDispatch inner _) = do
+          (closed, growing) <- traits inner
+          pure (closed, growing || not (path inner))
+        judge (ExMeta name) = pure (isName name, True)
+        judge term = pure (atomic term, False)
+    once :: IORef (Store answer) -> (Expression -> IO answer) -> Expression -> IO answer
+    once table work term = do
+      done <- readIORef table
+      case lookup term (Map.findWithDefault [] (hashExpression term) done) of
+        Just again -> pure again
+        Nothing -> do
+          made <- evaluate =<< work term
+          made <$ modifyIORef' table (Map.insertWith (++) (hashExpression term) [(term, made)])
     dispatching :: (T.Text -> Maybe Expression) -> Expression -> Bool
     dispatching _ (ExDispatch _ _) = True
     dispatching look (ExApplication inner _) = dispatching look inner
     dispatching look (ExMeta name) = maybe False (dispatching look) (look name)
     dispatching _ _ = False
-    kept :: Expression -> IO Expression
-    kept value
-      | closed value && growing value = do
-          (name, fresh) <- minted ctx._sides value
-          when fresh (ctx._saveEval (EvShared ctx._nesting name value))
-          pure name
-      | otherwise = pure value
-    growing :: Expression -> Bool
-    growing (ExMeta _) = True
-    growing (ExDispatch inner _) = not (path inner) || growing inner
-    growing (ExApplication inner (ArTau _ arg)) = growing inner || growing arg
-    growing _ = False
     path :: Expression -> Bool
     path (ExDispatch inner _) = path inner
     path ExRoot = True
     path _ = False
-    closed :: Expression -> Bool
-    closed (ExApplication inner (ArTau _ arg)) = closed inner && closed arg
-    closed (ExDispatch inner _) = closed inner
-    closed (ExFormation _) = True
-    closed ExRoot = True
-    closed (ExBytes _) = True
-    closed ExTermination = True
-    closed (ExMeta name) = isName name
-    closed _ = False
+    atomic :: Expression -> Bool
+    atomic (ExFormation _) = True
+    atomic ExRoot = True
+    atomic (ExBytes _) = True
+    atomic ExTermination = True
+    atomic _ = False
 
 leadsTo :: NonEmpty Rewritten -> (Judgment, String) -> Expression -> ReduceContext -> IO (NonEmpty Rewritten)
 leadsTo ((current, _) :| rest) rule expr ReduceContext{..} = do

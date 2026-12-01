@@ -963,7 +963,11 @@ name the run writes `shared 𝑛·1 ≔ …` (`EvShared`), and the markup `<shar
 meta="𝑛·1">`. Unlike the name of a side, the name of an argument is spelled back
 in what `morph` and `dataize` print, the result and the residue of `--partial`
 alike (`spelled` of `Sides.hs`), so the output parses again. The firings stay as
-many as before: the memo still sees the same terms.
+many as before: the memo still sees the same terms. One call walks every
+distinct argument once and asks once per distinct term whether it holds no ξ
+and something to name, keeping both answers in tables of its own, so an
+argument holding the level below it twice costs its objects and not its tree
+(#2506).
 
 The walks that copy a term to change it, `renamedTerm` and `abstracted` of
 `Morph.hs` and `stayed` and `symbolized` of `Lambdas.hs`, hand back every
