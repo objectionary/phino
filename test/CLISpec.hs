@@ -1634,6 +1634,15 @@ spec = do
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<joined symbol=\"𝜎6\" on=\"𝜎4\" left=\"𝜎1\" right=\"𝜎2\"/>"]
 
+    it "writes the symbol a renamed answer joins to the XML protocol with the sides of its own firing" $
+      withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+        hClose stream
+        withLambdasOf (T.pack "- λ: L_fork\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  evaluate: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  join: {'on': 𝛿1, left: 𝑛3, right: 𝑛4, otherwise: L_fork}\n- λ: L_and\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+          withStdin "⟦ f ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅ ⟧, and ↦ ⟦ λ ⤍ L_and, a ↦ ∅, b ↦ ∅ ⟧, app ↦ Φ.and( a ↦ Φ.f( on🌵 ↦ ⟦ Δ ⤍ 01- ⟧, left🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, right🌵 ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), b ↦ Φ.f( on🌵 ↦ ⟦ Δ ⤍ 01- ⟧, left🌵 ↦ ⟦ λ ⤍ 𝜎3 ⟧, right🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧ ) ) ⟧" $
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
+        protocol <- readProtocol path
+        map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<joined symbol=\"𝜎6\" on=\"01-\" left=\"𝜎3\" right=\"𝜎4\"/>"]
+
     it "writes the symbol a renamed answer joins with a terminator of its own to the XML protocol" $
       withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
         hClose stream
