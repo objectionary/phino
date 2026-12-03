@@ -396,7 +396,7 @@ adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic
 adopt :: ReduceContext -> Renaming -> Firing -> Expression -> Expression -> Answer -> Maybe Expression -> IO Answer
 adopt ctx renaming@(Renaming table _ visiting _) firing key form answer target = do
   modifyIORef' visiting (Set.insert firing)
-  firing' <- refired ctx renaming firing
+  firing'@(Firing _ operands _) <- refired ctx renaming firing
   existing <- remembered ctx._memo firing'
   look <- resolver ctx._sides
   case existing >>= \(first', answer') -> (first',answer',) <$> bijection' look (ended answer) (ended answer') of
@@ -415,6 +415,7 @@ adopt ctx renaming@(Renaming table _ visiting _) firing key form answer target =
       forM_ [idx | idx <- own, Map.notMember idx known] $ \idx -> do
         fresh <- coined ctx
         modifyIORef' table (Map.insert idx fresh)
+        ctx._saveEval (EvMinted (ctx._nesting + 1) fresh operands)
       answer' <- reanswered answer
       form' <- maybe (renamedTerm ctx renaming form) pure target
       remember ctx._memo firing' form' answer'
