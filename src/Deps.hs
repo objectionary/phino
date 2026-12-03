@@ -590,12 +590,12 @@ saveEval handle cursor printed printed' profile report = do
       origin <- render term
       pure (protocol, Just (indented at (printf "opaque %s ≔ %s" fresh origin)))
     written at (EvJoined _ condition symbol (left, right) bottom raised) protocol = do
-      on <- either (pure . labelled protocol) salted condition
+      on <- weighed protocol condition
       termination <- render ExTermination
       raiser <- traverse salted raised
       pure (protocol, Just (indented at (remarked (printf "joined %s ≔ %s ? %s : %s" (printFunction (FnSymbol symbol)) on (printFunction (FnSymbol left)) (printFunction (FnSymbol right))) [printf "where %s is %s%s" (printFunction (FnSymbol idx)) termination (maybe "" (printf " raised by %s") raiser :: String) | Just idx <- [bottom], idx `elem` [left, right]])))
     written at (EvGuarded _ condition left right side raised) protocol = do
-      on <- either (pure . labelled protocol) salted condition
+      on <- weighed protocol condition
       one <- sided protocol left
       two <- sided protocol right
       termination <- render ExTermination
@@ -653,6 +653,11 @@ saveEval handle cursor printed printed' profile report = do
         amount :: Int -> String -> String -> String
         amount 1 one _ = "1 " ++ one
         amount many _ several = show many ++ " " ++ several
+    weighed :: Protocol -> Either T.Text Expression -> IO String
+    weighed protocol (Left spelling) = pure (labelled protocol spelling)
+    weighed _ (Right (ExFormation [BiLambda (FnSymbol symbol)])) = pure (printFunction (FnSymbol symbol))
+    weighed _ (Right (ExFormation [BiDelta bytes])) = render (ExBytes bytes)
+    weighed _ (Right path) = salted path
     spelt :: Either Int Bytes -> IO String
     spelt (Left symbol) = printf "𝔻(%s)" <$> render (standing symbol)
     spelt (Right bytes) = render (ExBytes bytes)

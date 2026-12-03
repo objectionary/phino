@@ -920,7 +920,11 @@ the firing that minted a symbol the answer holds, and writes `renamed
 markup `<renamed … from="…">` holding an `<as symbol by/>` per symbol,
 after a `<minted>` with the operands of the firing renamed per fresh symbol
 standing for one the kept firing minted from its `𝑛`, as the memo keeps them
-(`struck`), and none for one a line such as `symbolize` made (#2520). So a
+(`struck`), and none for one a line such as `symbolize` made (#2520). A
+fresh symbol standing for one the kept firing joined gets a `joined` record
+of its own, the sides and the condition renamed, a condition read off a meta
+spelled by the symbol or the datum it came down to, as
+`joined 𝜎6 ≔ 𝜎4 ? 𝜎1 : 𝜎2` (`Joint` of `Coin`, #2522). So a
 mutual recursion whose rounds differ only in the symbols of their positions
 costs firings linear in its depth, not exponential, while the cut still
 counts every round that is running (#2374). `abstracted` of `Morph.hs`,
