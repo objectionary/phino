@@ -1001,7 +1001,9 @@ it whether the node holds no meta either, not even a name, which `pathOf` of
 Most spec files load test cases from `test-resources/*-packs/*.yaml` at
 runtime via `runIO`. Each pack defines `input`/`output`/`rules`/`skip`, and a
 pack of `rewriter-packs` may say `preserve-order: true` to match as
-`--preserve-order` does.
+`--preserve-order` does. A pack of `evaluate-packs` may hold under `markup`
+the whole XML protocol it expects beside the text one under `protocol`, since
+some records, such as `<minted>`, have no line in the text (#2520).
 Test files map 1:1 with source modules (`RewriterSpec.hs` ↔ `Rewriter.hs`).
 
 `PrinterSpec.hs` also states the round trip of the printer and the parser as
