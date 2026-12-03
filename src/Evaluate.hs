@@ -15,6 +15,7 @@ import Builder (buildExpressionThrows)
 import Control.Exception (Exception, catch, throwIO, try)
 import Control.Monad (foldM, unless, when)
 import Data.Bool (bool)
+import Data.Either (fromRight)
 import Data.IORef (readIORef, writeIORef)
 import Data.List (partition)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -26,7 +27,7 @@ import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, matched, minted, rewritten, sited, stayed, symbolized, thrown)
 import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, argued, awaited, called, charged, coined, counted, deeper, ended, expired, fired, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, recalled, remember, remembered, remembering, repeats, retained, settled, starved, struck, unparked, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, argued, awaited, called, charged, coined, counted, deeper, ended, expired, fired, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, recalled, remember, remembered, remembering, repeats, retained, settled, starved, struck, unparked, voided)
 import Printer (printExpression, printFunction)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
@@ -402,7 +403,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       (fresh, spent) <- minted template <$> readIORef ctx._minted
       writeIORef ctx._minted spent
       mapM_ (\idx -> ctx._saveEval (EvMinted ctx._nesting idx operands)) [idx | (_, FnSymbol idx) <- fresh]
-      struck ctx._memo [idx | (_, FnSymbol idx) <- fresh]
+      struck ctx._memo [(idx, Stamped) | (_, FnSymbol idx) <- fresh]
       symbolic <- foldM mint bound fresh
       built <- buildExpressionThrows template symbolic
       ctx._saveEval (EvBuilt ctx._nesting built)
@@ -426,6 +427,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         Right (term, made, bottom, spent') -> do
           writeIORef ctx._minted spent'
           mapM_ (\(fresh, pair) -> ctx._saveEval (EvJoined ctx._nesting (either (Left . _spelling) Right on) fresh pair bottom raised)) made
+          struck ctx._memo [(fresh, Joint (fromRight (ExFormation [either (BiLambda . FnSymbol) BiDelta condition]) on) pair bottom raised) | (fresh, pair) <- made]
           mapM_ (\side -> ctx._saveEval (if side == Lefthand then EvAssumed ctx._nesting (left, one) (right, two) else EvAssumed ctx._nesting (right, two) (left, one))) (bared (stopped one) (stopped two))
           mapM_ (\side -> ctx._saveEval (EvGuarded ctx._nesting (either (Left . _spelling) Right on) (left, one) (right, two) side raised)) [side | null made, term /= ExTermination, (side, ExTermination) <- [(Lefthand, stopped one), (Righthand, stopped two)]]
           ctx._saveEval (EvTaken ctx._nesting term)

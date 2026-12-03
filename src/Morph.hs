@@ -11,7 +11,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Kindred, ReductionFunc, adopted, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, coined, counted, declared, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, factual, memoized, morph, noted, remembering, morph', morphing, normalized, onward, opening, parking, recalled, refused, remember, remembered, repeats, retained, settled, severing, shared, starved, tallied, timed, universed, unparked, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, coined, counted, declared, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, factual, memoized, morph, noted, remembering, morph', morphing, normalized, onward, opening, parking, recalled, refused, remember, remembered, repeats, retained, settled, severing, shared, starved, tallied, timed, universed, unparked, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -73,7 +73,9 @@ data Deadline = Deadline
 
 data Memo = Memo (IORef (Store (Int, Kept))) (IORef (Map.Map Firing (Expression, Answer))) (IORef Int) (IORef Int) Kin (IORef Searched)
 
-data Kin = Kin (IORef Spots) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Set.Set Int))
+data Kin = Kin (IORef Spots) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin))
+
+data Coin = Stamped | Joint Expression (Int, Int) (Maybe Int) (Maybe Expression)
 
 data Spots = Spots (Store Int) (Map.Map Int Expression)
 
@@ -258,7 +260,7 @@ awaited ctx action = case ctx._deadline of
     maybe (expired ctx cap) pure =<< timeout (ceiling (min (fromIntegral (maxBound `div` 2 :: Int)) (max 0 (due - now) * 1000000))) action
 
 memoized :: Maybe Acyclic -> IO (Maybe Memo)
-memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef Map.empty <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Spots Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Set.empty) <*> newIORef Map.empty)
+memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef Map.empty <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Spots Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty) <*> newIORef Map.empty)
 memoized _ = pure Nothing
 
 recalled :: Maybe Memo -> Expression -> Int -> IO (Maybe Kept)
@@ -369,8 +371,8 @@ minting (Just (Memo _ _ _ _ (Kin _ _ minters _) _)) firing@(Firing _ operands no
     inputs = lefts operands ++ concatMap symbols normals
 minting _ _ _ = pure ()
 
-struck :: Maybe Memo -> [Int] -> IO ()
-struck (Just (Memo _ _ _ _ (Kin _ _ _ coins) _)) fresh = modifyIORef' coins (Set.union (Set.fromList fresh))
+struck :: Maybe Memo -> [(Int, Coin)] -> IO ()
+struck (Just (Memo _ _ _ _ (Kin _ _ _ coins) _)) fresh = modifyIORef' coins (Map.union (Map.fromList fresh))
 struck Nothing _ = pure ()
 
 answered :: Answer -> [Int]
@@ -420,9 +422,7 @@ adopt ctx renaming@(Renaming table _ visiting _) firing key form answer target =
       forM_ [idx | idx <- own, Map.notMember idx known] $ \idx -> do
         fresh <- coined ctx
         modifyIORef' table (Map.insert idx fresh)
-        when (Set.member idx stamps) $ do
-          ctx._saveEval (EvMinted (ctx._nesting + 1) fresh operands)
-          struck ctx._memo [fresh]
+        forM_ (Map.lookup idx stamps) (recoined operands fresh)
       answer' <- reanswered answer
       form' <- maybe (renamedTerm ctx renaming form) pure target
       remember ctx._memo firing' form' answer'
@@ -440,9 +440,26 @@ adopt ctx renaming@(Renaming table _ visiting _) firing key form answer target =
     held :: Maybe Memo -> IO (Map.Map Int Firing)
     held (Just (Memo _ _ _ _ (Kin _ _ minters _) _)) = readIORef minters
     held Nothing = pure Map.empty
-    coins :: Maybe Memo -> IO (Set.Set Int)
+    coins :: Maybe Memo -> IO (Map.Map Int Coin)
     coins (Just (Memo _ _ _ _ (Kin _ _ _ stamps) _)) = readIORef stamps
-    coins Nothing = pure Set.empty
+    coins Nothing = pure Map.empty
+    recoined :: [Either Int Bytes] -> Int -> Coin -> IO ()
+    recoined operands fresh Stamped = do
+      ctx._saveEval (EvMinted (ctx._nesting + 1) fresh operands)
+      struck ctx._memo [(fresh, Stamped)]
+    recoined _ fresh (Joint condition (left, right) bottom raised) = do
+      forM_ bottom $ \idx -> do
+        known <- readIORef table
+        when (Map.notMember idx known) (coined ctx >>= modifyIORef' table . Map.insert idx)
+      condition' <- reconditioned condition
+      pair <- (,) <$> renamedSymbol ctx renaming left <*> renamedSymbol ctx renaming right
+      bottom' <- traverse (renamedSymbol ctx renaming) bottom
+      raised' <- traverse (renamedTerm ctx renaming) raised
+      ctx._saveEval (EvJoined (ctx._nesting + 1) (Right condition') fresh pair bottom' raised')
+      struck ctx._memo [(fresh, Joint condition' pair bottom' raised')]
+    reconditioned :: Expression -> IO Expression
+    reconditioned (ExFormation [BiLambda (FnSymbol idx)]) = (\idx' -> ExFormation [BiLambda (FnSymbol idx')]) <$> renamedSymbol ctx renaming idx
+    reconditioned term = pure term
     minted' :: Maybe Memo -> Firing -> [Int] -> IO ()
     minted' (Just (Memo _ _ _ _ (Kin _ _ minters _) _)) firing' fresh = modifyIORef' minters (\known -> List.foldl' (\kept idx -> Map.insert idx firing' kept) known fresh)
     minted' Nothing _ _ = pure ()
