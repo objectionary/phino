@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+name: fuse-neighbours
+pattern: ⟦ 𝐵1, ke ↦ 𝑒1, wu ↦ 𝑒2, 𝐵2 ⟧
+result: ⟦ 𝐵1, kw ↦ 𝑒1, 𝐵2 ⟧

@@ -82,6 +82,7 @@ library
     Morph
     Must
     Parser
+    Pointer
     Printer
     Random
     Regexp
@@ -90,6 +91,7 @@ library
     Rewriter
     Rule
     Sides
+    Sodg
     Slots
     Sugar
     Tau
@@ -203,6 +205,8 @@ test-suite spec
     ReplacerSpec
     RewriterSpec
     RuleSpec
+    SidesSpec
+    SodgSpec
     Spec
     SugarSpec
     TauSpec

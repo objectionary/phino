@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+input: '⟦ ρ ↦ ∅, φ ↦ ξ.ρ ⟧'
+output: |
+  F η0 ρ φ
+  D η1 η0 ρ
+  P η0 φ η1

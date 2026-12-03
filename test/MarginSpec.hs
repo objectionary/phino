@@ -109,7 +109,7 @@ spec = do
       let leaf = EX_GLOBAL Φ
           nested = iterate call leaf !! 10000
           call :: EXPRESSION -> EXPRESSION
-          call inner = EX_APPLICATION inner NO_SPACE EOL (TAB 1) (AA_EXPRS (APP_ARG leaf AAS_EMPTY)) EOL (TAB 0) 1
+          call inner = EX_APPLICATION inner NO_SPACE EOL (TAB 1) (AA_TAUS (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leaf) (BDS_EMPTY NO_TAB) NO_TAB)) EOL (TAB 0) 1
       result <- timeout 5000000 (evaluate (T.count "(" (render (withMargin 80 nested))))
       result `shouldBe` Just 10000
 
@@ -176,31 +176,17 @@ spec = do
       ]
       (\(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected))
 
-  describe "withMargin on positional (AA_EXPRS) application arguments" $
+  describe "withMargin on several application arguments" $
     forM_
-      [ (100, "Φ.x( ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ, ρ ↦ Φ ⟧ )")
+      [ (100, "Φ.x( a ↦ Φ, bq ↦ ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ, ρ ↦ Φ ⟧ )")
       ,
         ( 1
-        , "Φ.x(\n  ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
+        , "Φ.x(\n  a ↦ Φ,\n  bq ↦ ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
         )
       ]
       ( \(margin, expected) ->
           it ("margin " ++ show margin) $
-            let ex = ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArAlpha (Alpha 0) (ExFormation [BiTau bigLabel ExRoot, BiTau AtRho ExRoot]))
-             in render (withMargin margin (expressionToCST ex)) `shouldBe` expected
-      )
-
-  describe "withMargin on mixed tau/alpha (AA_TAUS with PA_ALPHA) application arguments" $
-    forM_
-      [ (100, "Φ.x( a ↦ Φ, α5 ↦ ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ, ρ ↦ Φ ⟧ )")
-      ,
-        ( 1
-        , "Φ.x(\n  a ↦ Φ,\n  α5 ↦ ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
-        )
-      ]
-      ( \(margin, expected) ->
-          it ("margin " ++ show margin) $
-            let ex = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "a") ExRoot)) (ArAlpha (Alpha 5) bigFormation)
+            let ex = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "a") ExRoot)) (ArTau (AtLabel "bq") bigFormation)
              in render (withMargin margin (expressionToCST ex)) `shouldBe` expected
       )
 
@@ -279,33 +265,33 @@ spec = do
         it ("wraps " ++ desc ++ " at margin " ++ show margin ++ " as the margin pass does") $
           withLines MULTILINE margin (expressionToCST expression)
             `shouldBe` withMargin margin (expressionToCST expression)
-  describe "withMargin measures the last line of a call by display width"
-    $ it "breaks the argument of a call whose callee ends in wide characters"
-    $ rows wide `shouldBe` rows narrow
+  describe "withMargin measures the last line of a call by display width" $
+    it "breaks the argument of a call whose callee ends in wide characters" $
+      rows wide `shouldBe` rows narrow
 
-  describe "withMargin measures every wide character as two columns"
-    $ it "wraps a string of wide characters the way it wraps the same count of CJK ones"
-    $ rows blocks `shouldBe` rows wideStringFormation
+  describe "withMargin measures every wide character as two columns" $
+    it "wraps a string of wide characters the way it wraps the same count of CJK ones" $
+      rows blocks `shouldBe` rows wideStringFormation
 
   describe "withMargin gives a zero-width character no column" $ do
     it "keeps a string of combining marks on one line, as its precomposed twin stays" $
       rows marks `shouldBe` rows precomposed
     it "keeps that string on one line within the margin" $
       rows marks `shouldBe` 1
-  describe "withMargin counts the comma after a binding"
-    $ it "wraps a binding that fits only without its trailing comma"
-    $ render (withMargin 30 (expressionToCST commaFormation))
-      `shouldBe` "⟦\n  a ↦ Φ.f(\n    x ↦ Φ.xxxxxxxxxxx\n  ),\n  b ↦ ⊥\n⟧"
+  describe "withMargin counts the comma after a binding" $
+    it "wraps a binding that fits only without its trailing comma" $
+      render (withMargin 30 (expressionToCST commaFormation))
+        `shouldBe` "⟦\n  a ↦ Φ.f(\n    x ↦ Φ.xxxxxxxxxxx\n  ),\n  b ↦ ⊥\n⟧"
 
-  describe "withMargin counts the attribute after a dispatch"
-    $ it "wraps a call that does not fit with its attribute"
-    $ render (withMargin 30 (expressionToCST dispatchedHead))
-      `shouldBe` "Φ.fff(\n  aaaaa ↦ Φ.ccccc\n).dddddd"
+  describe "withMargin counts the attribute after a dispatch" $
+    it "wraps a call that does not fit with its attribute" $
+      render (withMargin 30 (expressionToCST dispatchedHead))
+        `shouldBe` "Φ.fff(\n  aaaaa ↦ Φ.ccccc\n).dddddd"
 
-  describe "withMargin counts the opening parenthesis of a split argument"
-    $ it "keeps every line of a chain of calls within the margin"
-    $ all ((<= 40) . T.length) (T.lines (render (withMargin 40 (expressionToCST chained))))
-      `shouldBe` True
+  describe "withMargin counts the opening parenthesis of a split argument" $
+    it "keeps every line of a chain of calls within the margin" $
+      all ((<= 40) . T.length) (T.lines (render (withMargin 40 (expressionToCST chained))))
+        `shouldBe` True
   where
     terms :: [(String, Expression)]
     terms =

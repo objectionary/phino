@@ -4,7 +4,7 @@
 ---
 latex: |-
   \phinoNormalizationRule{dl}
-    { [[ B_1, L> f, B_2 ]] }
+    { [[ B, L> f ]] }
     { T }
-    { D \in \lparen B_1 \cup B_2 \rparen }
+    { D \in B }
     { }
