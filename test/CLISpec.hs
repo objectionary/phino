@@ -1625,6 +1625,15 @@ spec = do
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<minted symbol=\"𝜎4\">𝜎2</minted>"]
 
+    it "writes no minted record for a symbol a renamed answer holds in place of a datum it symbolized" $
+      withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+        hClose stream
+        withLambdasOf (T.pack "- λ: L_not\n  dataize: {𝛿1: $.x}\n  morph: {𝑛1: $.y}\n  symbolize: {𝑛2: 𝑛1}\n  𝑛: ⟦ φ ↦ 𝑛2 ⟧\n- λ: L_and\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+          withStdin "⟦ not ↦ ⟦ λ ⤍ L_not, x ↦ ∅, y ↦ ⟦ φ ↦ 01-:Δ ⟧ ⟧, and ↦ ⟦ λ ⤍ L_and, a ↦ ∅, b ↦ ∅ ⟧, app ↦ Φ.and( a ↦ Φ.not( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), b ↦ Φ.not( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ) ⟧" $
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
+        protocol <- readProtocol path
+        filter ("<minted symbol=\"𝜎4\"" `isPrefixOf`) (map (dropWhile (== ' ')) (lines protocol)) `shouldBe` []
+
     it "fails to dataize an empty object, which dataizes the terminator ⊥" $
       withStdin "[[ ]]" $
         testCLIFailed ["dataize"] ["terminator ⊥"]

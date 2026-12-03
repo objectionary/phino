@@ -918,11 +918,12 @@ symbol the kept firing minted (`minting`) to a fresh one, renaming in turn
 the firing that minted a symbol the answer holds, and writes `renamed
 𝑛·1·10 ⇛ 𝜎5:λ  # from 𝑛·1·3, 𝜎1 as 𝜎2, 𝜎3 as 𝜎5` (`EvRenamed`), and the
 markup `<renamed … from="…">` holding an `<as symbol by/>` per symbol,
-after a `<minted>` per fresh symbol with the operands of the firing renamed,
-as an ordinary firing writes it (#2520). So a mutual recursion whose rounds
-differ only in the symbols of their positions costs firings linear in its
-depth, not exponential, while the cut still counts every round that is
-running (#2374). `abstracted` of `Morph.hs`,
+after a `<minted>` with the operands of the firing renamed per fresh symbol
+standing for one the kept firing minted from its `𝑛`, as the memo keeps them
+(`struck`), and none for one a line such as `symbolize` made (#2520). So a
+mutual recursion whose rounds differ only in the symbols of their positions
+costs firings linear in its depth, not exponential, while the cut still
+counts every round that is running (#2374). `abstracted` of `Morph.hs`,
 which makes the key of both, walks every distinct term once, keeping what
 it made of it by `hashExpression`, and a node keeps its `hashShape` beside
 its hash once asked, since a term reaching the value below it twice through
