@@ -15,13 +15,13 @@ import Control.Exception (SomeException)
 import Control.Monad
 import Data.Aeson (FromJSON (parseJSON), camelTo2, defaultOptions, fieldLabelModifier, genericParseJSON)
 import Data.List (find, isInfixOf)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Deps (Acyclic, Duration (..), Evaluation (EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), certainty)
 import Encoding (Encoding (UNICODE))
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', withLambdas, withLambdasOf)
+import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedXml, withLambdas, withLambdasOf)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
@@ -49,6 +49,7 @@ data SymbolPack = SymbolPack
   , steps :: Maybe Int
   , firings :: Maybe Int
   , protocol :: String
+  , markup :: Maybe String
   , result :: Maybe String
   , fails :: Maybe String
   , hideRho :: Maybe Bool
@@ -84,6 +85,21 @@ testSymbols pth = do
     spelled :: Bool -> Expression -> String
     spelled hidden term =
       (if hidden then printExpressionHidingRho' else printExpression') term (SWEET, UNICODE, SINGLELINE, defaultMargin)
+
+testMarkup :: FilePath -> Expectation
+testMarkup pth = do
+  pack@SymbolPack{..} <- Decode.decodeFileThrow pth
+  expr <- parseExpressionThrows' MONOFORM input
+  seedTaus expr
+  loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
+  withLambdasOf (T.pack symbolic) $ \file -> do
+    known <- readLambdas file
+    (_, written) <- recordedXml $ \record -> do
+      ctx <- contextOf pack loc known record
+      record (EvRun Morphing (T.pack (printExpression loc)))
+      started expr ctx
+      morph expr emptyState ctx
+    written `shouldBe` fromMaybe "" markup
 
 testReversed :: FilePath -> Expectation
 testReversed pth = do
@@ -162,6 +178,11 @@ spec = do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testReversed pth))
+
+  describe "evaluate with the λ functions of '--symbolic' into the XML protocol" $ do
+    let resources = "test-resources/evaluate-packs"
+    packs <- runIO (allPathsIn resources >>= filterM (fmap (isJust . markup) . Decode.decodeFileThrow))
+    forM_ packs (\pth -> it (makeRelative resources pth) (testMarkup pth))
 
   describe "recalls only what the protocol of a pack remembered above" $ do
     let resources = "test-resources/evaluate-packs"

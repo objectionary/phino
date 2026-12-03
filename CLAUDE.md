@@ -917,7 +917,10 @@ answer with every symbol renamed, a paired symbol to its partner and a
 symbol the kept firing minted (`minting`) to a fresh one, renaming in turn
 the firing that minted a symbol the answer holds, and writes `renamed
 𝑛·1·10 ⇛ 𝜎5:λ  # from 𝑛·1·3, 𝜎1 as 𝜎2, 𝜎3 as 𝜎5` (`EvRenamed`), and the
-markup `<renamed … from="…">` holding an `<as symbol by/>` per symbol. So a
+markup `<renamed … from="…">` holding an `<as symbol by/>` per symbol,
+after a `<minted>` with the operands of the firing renamed per fresh symbol
+standing for one the kept firing minted from its `𝑛`, as the memo keeps them
+(`struck`), and none for one a line such as `symbolize` made (#2520). So a
 mutual recursion whose rounds differ only in the symbols of their positions
 costs firings linear in its depth, not exponential, while the cut still
 counts every round that is running (#2374). `abstracted` of `Morph.hs`,
@@ -998,7 +1001,9 @@ it whether the node holds no meta either, not even a name, which `pathOf` of
 Most spec files load test cases from `test-resources/*-packs/*.yaml` at
 runtime via `runIO`. Each pack defines `input`/`output`/`rules`/`skip`, and a
 pack of `rewriter-packs` may say `preserve-order: true` to match as
-`--preserve-order` does.
+`--preserve-order` does. A pack of `evaluate-packs` may hold under `markup`
+the whole XML protocol it expects beside the text one under `protocol`, since
+some records, such as `<minted>`, have no line in the text (#2520).
 Test files map 1:1 with source modules (`RewriterSpec.hs` ↔ `Rewriter.hs`).
 
 `PrinterSpec.hs` also states the round trip of the printer and the parser as
