@@ -397,7 +397,8 @@ A protocol may hold these lines:
 * `recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ ⟦⟧ )` is a fact or a memo entry used again,
   spelled as its `remembered` or `memoized` line spelled it.
 * `looped …` is where `--acyclic` cut a loop, and `looped 𝜎1 ≔ …` names
-  the call of the object it answered with that symbol, when a fact names it.
+  the call of the object it answered with that symbol, when a fact names it,
+  or else the copy itself.
 * `passed 𝑛·1·2 ≔ …` is where an operand came to an object `--acyclic`
   takes for a loop, handed on as it is.
 * `starved …`, `spent …`, `timeout …`, `oversized …` and `blown …` are
