@@ -664,8 +664,13 @@ repeats, follows the facts back to a path or a call of `Φ`, and writes one
 `recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ ⟦⟧ )` (`EvRecalled`, `recited` of `Morph.hs`)
 per fact it followed before the cut, so the cut is named after that
 call, as `looped 𝜎1 ≔ Φ.cyc( x ↦ 𝑛·0·9 )`. A formation no fact leads to the
-world from, such as a fork written in place, is cut by its symbol alone, as
-`looped 𝜎7  # …`, since nothing guesses which object it stands for.
+world from, such as a fork written in place or a copy of an object whose φ is
+void, is named after itself, as `looped 𝜎2 ≔ 𝑛·1·5  # …`, with the attribute
+taken off it on top, as `𝑛·1·7.q`, since nothing guesses which object it
+stands for (`severed` of `Morph.hs`, issue #2528). The markup names it in
+`object` too, after a `<formed>` record spelling it out where no line named
+it, so a `<looped>` holding a symbol always holds an `object`, and holds no
+`<with>` where the call takes no argument.
 `traced` never walks a fact: `noted` files every formation inside the term
 of a new fact once, by its bindings without ρ, with the formations holding
 it (`Lodgings` of `Morph.hs`), and `traced` climbs from the formation cut to

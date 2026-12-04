@@ -33,7 +33,7 @@ protocol: |
               morphed 𝑛·2·2 ≔ L_loop:λ
             𝑛·2·3 ≔ L_loop:λ  # 𝕄(𝑛·2·1)
             evaluated 𝑛·2·4 ≔ L_loop:λ  # L_loop:λ
-          looped 𝜎1  # proven, repeats L_loop:λ
+          looped 𝜎1 ≔ L_loop:λ.foo  # proven, repeats L_loop:λ
           morphed 𝑛·1·1 ≔ 𝜎1:λ
         𝛿·1·1 ≔ 𝔻(𝜎1:λ)
       𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.arg)
