@@ -1214,7 +1214,7 @@ saveEvalXml handle cursor printed report = do
     called :: Int -> Expression -> Naming (String, String)
     called depth term = do
       path <- leaf depth object
-      given <- mapM passed arguments
+      given <- mapM (passed depth) arguments
       pure (path, printf "<with>%s</with>" (concat given))
       where
         object :: Expression
@@ -1235,15 +1235,14 @@ saveEvalXml handle cursor printed report = do
         applied :: Expression -> (Expression, [(Attribute, Expression)])
         applied (ExApplication term (ArTau attr value)) = second (++ [(attr, value)]) (applied term)
         applied term = (term, [])
-    passed :: (Attribute, Expression) -> Naming String
-    passed (attr, value) = valued value >>= lift . attributed (printAttribute attr)
-    valued :: Expression -> Naming Expression
-    valued value = do
+    passed :: Int -> (Attribute, Expression) -> Naming String
+    passed depth (attr, value) = valued depth value >>= lift . attributed (printAttribute attr)
+    valued :: Int -> Expression -> Naming Expression
+    valued depth value = do
       (nesting, _) <- get
       case (namedLookup value nesting._objects, symbolic value) of
-        (Just aliased, _) -> pure aliased
         (Nothing, Just symbol) -> pure (standing symbol)
-        (Nothing, Nothing) -> opaque value
+        _ -> titled depth value
     symbolic :: Expression -> Maybe Int
     symbolic (ExFormation [BiLambda (FnSymbol idx)]) = Just idx
     symbolic (ExFormation bds) = listToMaybe [body | BiTau AtPhi body <- bds] >>= symbolic
