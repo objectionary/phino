@@ -15,6 +15,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Lining (LineFormat (MULTILINE))
+import Matcher (Order (Unordered))
 import Parser (Form (MONOFORM, POLYFORM))
 import Sugar (SugarType (SWEET))
 import System.Directory (createDirectoryIfMissing, getTemporaryDirectory, removeDirectoryRecursive)
@@ -71,7 +72,7 @@ spec = do
 
   describe "getRules" $
     it "deduplicates the same --rule file listed twice" $ do
-      rules <- getRules False False ["test-resources/cli/rules/simple.yaml", "test-resources/cli/rules/simple.yaml"]
+      rules <- getRules Unordered False False ["test-resources/cli/rules/simple.yaml", "test-resources/cli/rules/simple.yaml"]
       length rules `shouldBe` 1
 
   describe "readInput" $ do

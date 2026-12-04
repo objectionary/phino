@@ -16,9 +16,9 @@ rules:
   custom:
     - name: remove void
       pattern: |
-        [[ !B1, !t1 -> ?, !B2 ]]
+        [[ !B1, !t1 -> ? ]]
       result: |
-        [[ !B1, !B2 ]]
+        [[ !B1 ]]
     - name: empty to filled
       pattern: |
         [[ ]]

@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -Wno-incomplete-uni-patterns #-}
 
@@ -14,7 +15,7 @@ import Data.List qualified as List
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import GHC.Clock (getMonotonicTime)
-import Grown (Grown (..))
+import Grown (Grown (..), Shuffled (..))
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldReturn, shouldSatisfy)
 import Test.Hspec.QuickCheck (prop)
@@ -29,25 +30,6 @@ spec = do
       ]
       ( \(desc, attr, expected) ->
           it desc $ show attr `shouldBe` expected
-      )
-
-  describe "Attribute Show instance renders AtAlpha" $
-    forM_
-      [ ("zero index", Alpha 0, "α0")
-      , ("positive index", Alpha 42, "α42")
-      , ("large index", Alpha 999, "α999")
-      ]
-      ( \(desc, attr, expected) ->
-          it desc $ show attr `shouldBe` expected
-      )
-
-  describe "Alpha Eq instance compares same constructors" $
-    forM_
-      [ ("alphas equal", Alpha 1, Alpha 1, True)
-      , ("alphas differ", Alpha 1, Alpha 2, False)
-      ]
-      ( \(desc, lhs, rhs, expected) ->
-          it desc $ (lhs == rhs) `shouldBe` expected
       )
 
   describe "Attribute Show instance renders special attributes" $
@@ -213,6 +195,16 @@ spec = do
       timeout 10000000 (evaluate (compare (ExApplication deep (ArTau (AtLabel "ve") deep)) (ExApplication deep (ArTau (AtLabel "ve") deep))))
         `shouldReturn` Just EQ
 
+  describe "Expression Eq instance over two copies holding the level below them twice" $
+    it "tells two copies built apart are equal without walking them as trees" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "wu") inner]
+          left :: Expression
+          left = ExApplication (iterate doubled (ExFormation [BiLambda (FnSymbol 7)]) !! 60) (ArTau (AtLabel "ko") ExRoot)
+          right :: Expression
+          right = ExApplication (iterate doubled (ExFormation (reverse [BiLambda (FnSymbol 7)])) !! 60) (ArTau (AtLabel "ko") ExRoot)
+      timeout 10000000 (evaluate (left == right)) `shouldReturn` Just True
+
   describe "countNodes counts ExFormation with non-tau bindings" $
     forM_
       [ ("Q", ExRoot, 1)
@@ -231,7 +223,7 @@ spec = do
       , ("deeply nested dispatch", ExDispatch (ExDispatch ExRoot (AtLabel "a")) (AtLabel "b"), 5)
       , ("formation with dispatch inside", ExFormation [BiTau AtRho (ExDispatch ExRoot (AtLabel "x"))], 7)
       , ("application with tau argument", ExApplication ExRoot (ArTau AtRho ExRoot), 6)
-      , ("application with alpha argument", ExApplication ExRoot (ArAlpha (Alpha 0) ExRoot), 6)
+      , ("application with a named argument", ExApplication ExRoot (ArTau (AtLabel "kx") ExRoot), 6)
       , ("phi-meet wraps its inner count", ExPhiMeet Nothing 1 (ExDispatch ExRoot (AtLabel "x")), 3)
       , ("phi-meet with label wraps its inner count", ExPhiMeet (Just "m") 2 ExRoot, 1)
       , ("phi-again wraps its inner count", ExPhiAgain Nothing 1 (ExDispatch ExRoot (AtLabel "x")), 3)
@@ -243,7 +235,7 @@ spec = do
       )
 
   describe "hashExpression" $ do
-    it "hashes every Expression/Binding/Bytes/Attribute/Argument/Alpha/Function constructor without collisions" $
+    it "hashes every Expression/Binding/Bytes/Attribute/Argument/Function constructor without collisions" $
       let exprs =
             [ ExFormation []
             , ExFormation [BiTau AtRho ExRoot]
@@ -259,8 +251,8 @@ spec = do
             , ExRoot
             , ExTermination
             , ExApplication ExRoot (ArTau AtRho ExXi)
-            , ExApplication ExRoot (ArAlpha (Alpha 3) ExXi)
-            , ExApplication ExRoot (ArAlpha (AlMeta "A") ExXi)
+            , ExApplication ExRoot (ArTau (AtLabel "x") ExXi)
+            , ExApplication ExRoot (ArTau (AtMeta "A") ExXi)
             , ExDispatch ExRoot (AtLabel "x")
             , ExDispatch ExRoot AtPhi
             , ExDispatch ExRoot AtRho
@@ -390,8 +382,14 @@ spec = do
           depths :: Map.Map T.Text Int
           depths = List.foldl' (\kept (name, term) -> Map.insert name (deepness look (`Map.lookup` kept) term) kept) Map.empty (Map.toAscList terms)
           whole :: Expression
-          whole = ExApplication three (ArAlpha (Alpha 0) (ExMeta "n·2"))
+          whole = ExApplication three (ArTau (AtLabel "arg") (ExMeta "n·2"))
        in deepness look (`Map.lookup` depths) whole `shouldBe` deepness look (const Nothing) whole
+    it "measures a term holding the level below it twice without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ko")) (ArTau (AtLabel "ve") inner)) (ArTau (AtLabel "zu") inner)
+          deep :: Expression
+          deep = iterate doubled (ExDispatch (ExMeta "n·7") (AtLabel "ib")) !! 60
+      timeout 10000000 (evaluate (deepness (const Nothing) (const Nothing) deep)) `shouldReturn` Just 121
 
   describe "reaches" $ do
     prop "tells a term reaches a depth exactly where it measures at least that deep" $ \(Grown one) ->
@@ -421,6 +419,12 @@ spec = do
           call arg = ExApplication (ExDispatch ExRoot (AtLabel "g")) (ArTau (AtLabel "x") arg)
       found <- timeout 1000000 (evaluate (akin' look (const Nothing) (call (ExFormation [BiTau AtRho (named 64)])) (call ExRoot)))
       found `shouldBe` Just False
+    it "tells a term holding the level below it twice does not reach a depth without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "wa") inner, BiTau (AtLabel "py") inner]
+          deep :: Expression
+          deep = iterate doubled (ExDispatch ExXi (AtLabel "ol")) !! 60
+      timeout 10000000 (evaluate (reaches (const Nothing) (const Nothing) 500 deep)) `shouldReturn` Just False
 
   describe "hashSkeleton" $ do
     it "does not tell apart two formations that bind other terms to the same attributes" $
@@ -502,19 +506,6 @@ spec = do
             )
         , Just (BtOne "05")
         )
-      ,
-        ( "matches the legacy positional (alpha0) form on both layers"
-        , ExApplication
-            (ExDispatch ExRoot (AtLabel "number"))
-            ( ArAlpha
-                (Alpha 0)
-                ( ExApplication
-                    (ExDispatch ExRoot (AtLabel "bytes"))
-                    (ArAlpha (Alpha 0) (ExFormation [BiDelta (BtOne "05")]))
-                )
-            )
-        , Just (BtOne "05")
-        )
       ]
       ( \(desc, expr, expected) ->
           it desc $
@@ -584,13 +575,66 @@ spec = do
     it "does not take a dispatch on a formation for inert" $
       inert (ExDispatch (ExFormation [BiTau (AtLabel "hm") ExRoot]) (AtLabel "hm")) `shouldBe` False
     it "does not take an application of ⊥ for inert" $
-      inert (ExApplication ExTermination (ArAlpha (Alpha 2) ExXi)) `shouldBe` False
+      inert (ExApplication ExTermination (ArTau (AtLabel "zwei") ExXi)) `shouldBe` False
     it "does not take a formation holding both λ and Δ for inert" $
       inert (ExFormation [BiDelta (BtOne "3F"), BiVoid AtRho, BiLambda (Function "L_ep")]) `shouldBe` False
     it "does not take a formation holding a redex deep inside for inert" $
       inert (ExFormation [BiTau (AtLabel "ix") (ExFormation [BiTau (AtLabel "gu") (ExDispatch ExTermination (AtLabel "sa"))])]) `shouldBe` False
     it "does not take a formation holding a binding meta for inert" $
       inert (ExFormation [BiVoid (AtLabel "ro"), BiMeta "B4"]) `shouldBe` False
+
+  describe "xiFree" $ do
+    let walked :: Expression -> Bool
+        walked = \case
+          ExFormation _ -> True
+          ExRoot -> True
+          ExTermination -> True
+          ExMeta meta -> isName meta
+          ExApplication expr (ArTau _ arg) -> walked expr && walked arg
+          ExDispatch expr _ -> walked expr
+          _ -> False
+    prop "tells a term holds no ξ as a walk over the whole term does" $ \(Grown term) ->
+      xiFree term `shouldBe` walked term
+    forM_
+      [ ("takes a dispatch off a name for free of ξ", ExDispatch (ExMeta "n·7") (AtLabel "zo"), True)
+      , ("takes a dispatch off a formation holding ξ for free of ξ", ExDispatch (ExFormation [BiTau (AtLabel "wy") ExXi]) (AtLabel "wy"), True)
+      , ("does not take an argument of a meta other than a name for free of ξ", ExApplication ExRoot (ArTau (AtLabel "ku") (ExMeta "e3")), False)
+      , ("does not take an argument of bytes for free of ξ", ExApplication (ExDispatch ExRoot (AtLabel "qo")) (ArTau (AtLabel "ma") (ExBytes (BtOne "1F"))), False)
+      , ("does not take a dispatch off a φ meet for free of ξ", ExDispatch (ExPhiMeet Nothing 2 ExRoot) (AtLabel "ib"), False)
+      ]
+      (\(desc, term, expected) -> it desc (xiFree term `shouldBe` expected))
+    it "tells a term holding the level below it twice holds no ξ without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "pw")) (ArTau (AtLabel "ty") inner)) (ArTau (AtLabel "ga") inner)
+          deep :: Expression
+          deep = iterate doubled (ExDispatch (ExMeta "n·4") (AtLabel "ri")) !! 60
+      timeout 10000000 (evaluate (xiFree deep)) `shouldReturn` Just True
+
+  describe "ground" $ do
+    let walked :: Expression -> Bool
+        walked = \case
+          ExFormation _ -> True
+          ExRoot -> True
+          ExTermination -> True
+          ExApplication expr (ArTau _ arg) -> walked expr && walked arg
+          ExDispatch expr _ -> walked expr
+          _ -> False
+    prop "tells a term holds no ξ and no meta as a walk over the whole term does" $ \(Grown term) ->
+      ground term `shouldBe` walked term
+    forM_
+      [ ("takes a call of a path with a formation for ground", ExApplication (ExDispatch ExRoot (AtLabel "vu")) (ArTau (AtLabel "ef") (ExFormation [BiTau (AtLabel "ix") ExXi])), True)
+      , ("does not take a name for ground", ExMeta "n·3", False)
+      , ("does not take a dispatch off a name for ground", ExDispatch (ExMeta "n·5") (AtLabel "go"), False)
+      , ("does not take an argument holding ξ for ground", ExApplication ExRoot (ArTau (AtLabel "yo") (ExDispatch ExXi (AtLabel "pa"))), False)
+      , ("does not take a dispatch off bytes for ground", ExDispatch (ExBytes (BtOne "2C")) (AtLabel "du"), False)
+      ]
+      (\(desc, term, expected) -> it desc (ground term `shouldBe` expected))
+    it "tells a term holding the level below it twice is ground without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "xe")) (ArTau (AtLabel "um") inner)) (ArTau (AtLabel "sy") inner)
+          deep :: Expression
+          deep = iterate doubled (ExDispatch ExTermination (AtLabel "oj")) !! 60
+      timeout 10000000 (evaluate (ground deep)) `shouldReturn` Just True
 
   describe "distinct" $ do
     it "takes a formation of different attributes for distinct" $
@@ -626,8 +670,8 @@ spec = do
 
   describe "Expression Show instance" $
     it "does not show what a node carries besides its parts" $
-      show (ExApplication (ExDispatch ExXi (AtLabel "yb")) (ArAlpha (Alpha 0) (ExFormation [BiVoid AtRho])))
-        `shouldBe` "ExApplication (ExDispatch ExXi yb) (ArAlpha α0 (ExFormation [BiVoid ρ]))"
+      show (ExApplication (ExDispatch ExXi (AtLabel "yb")) (ArTau (AtLabel "kl") (ExFormation [BiVoid AtRho])))
+        `shouldBe` "ExApplication (ExDispatch ExXi yb) (ArTau kl (ExFormation [BiVoid ρ]))"
 
   describe "lifted" $ do
     it "raises every symbol above the floor by the offset" $
@@ -658,3 +702,20 @@ spec = do
     it "fails where the walk fails" $
       suffixed (\item -> if item == BiVoid (AtLabel "os") then Nothing else Just item) [BiVoid (AtLabel "ig"), BiVoid (AtLabel "os")]
         `shouldBe` Nothing
+  describe "a term with the bindings of every formation shuffled" $ do
+    prop "is equal to the term" $ \(Shuffled (one, two)) ->
+      one `shouldBe` two
+    prop "is ordered as equal to the term" $ \(Shuffled (one, two)) ->
+      compare one two `shouldBe` EQ
+    prop "hashes as the term does" $ \(Shuffled (one, two)) ->
+      hashExpression one `shouldBe` hashExpression two
+    prop "hashes its shape as the term does" $ \(Shuffled (one, two)) ->
+      hashShape one `shouldBe` hashShape two
+    prop "is alike the term" $ \(Shuffled (one, two)) ->
+      alike one two `shouldBe` True
+    prop "pairs its symbols with those of the term as the term pairs them with itself" $ \(Shuffled (one, two)) ->
+      bijection one two `shouldBe` bijection one one
+    prop "holds the term within it" $ \(Shuffled (one, two)) ->
+      within one two `shouldBe` True
+    prop "is akin to the term" $ \(Shuffled (one, two)) ->
+      akin one two `shouldBe` True
