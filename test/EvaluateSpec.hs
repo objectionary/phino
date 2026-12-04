@@ -10,27 +10,31 @@ module EvaluateSpec (spec) where
 
 import AST
 import CLI.Helpers (started)
+import Control.Applicative ((<|>))
 import Control.Exception (SomeException)
 import Control.Monad
 import Data.Aeson (FromJSON (parseJSON), camelTo2, defaultOptions, fieldLabelModifier, genericParseJSON)
 import Data.List (find, isInfixOf)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
-import Deps (Acyclic, Evaluation (EvRun), Judgment (Morphing), Term (TeExpression), certainty)
+import Deps (Acyclic, Duration (..), Evaluation (EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), certainty)
 import Encoding (Encoding (UNICODE))
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', withLambdas, withLambdasOf)
+import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedXml, withLambdas, withLambdasOf)
+import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
-import Lambdas (readLambdas)
+import Grown (reversed)
+import Lambdas (Lambdas, readLambdas)
 import Lining (LineFormat (SINGLELINE))
 import Margin (defaultMargin)
 import Matcher (substEmpty)
-import Morph (ReduceContext (..), Steps (..), emptyState, execBuildTerm, memoized, morph, tallied)
+import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBuildTerm, factual, memoized, morph, tallied)
 import Parser (Form (MONOFORM), parseExpressionThrows')
 import Printer (printExpression, printExpression', printExpressionHidingRho')
 import Sugar (SugarType (SWEET))
 import System.FilePath (makeRelative)
+import System.Timeout (timeout)
 import Tau (seedTaus)
 import Test.Hspec
 import Yaml (ExtraArgument (..))
@@ -41,9 +45,11 @@ data SymbolPack = SymbolPack
   , input :: String
   , partial :: Maybe Bool
   , acyclic :: Maybe String
+  , loops :: Maybe Int
   , steps :: Maybe Int
   , firings :: Maybe Int
   , protocol :: String
+  , markup :: Maybe String
   , result :: Maybe String
   , fails :: Maybe String
   , hideRho :: Maybe Bool
@@ -55,7 +61,7 @@ instance FromJSON SymbolPack where
 
 testSymbols :: FilePath -> Expectation
 testSymbols pth = do
-  SymbolPack{..} <- Decode.decodeFileThrow pth
+  pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
   seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
@@ -63,21 +69,7 @@ testSymbols pth = do
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     (_, written) <- recorded' hidden $ \record -> do
-      let mode = named <$> acyclic
-      cells <- memoized mode
-      tally <- tallied firings
-      base <- defaultReduceContext loc
-      let ctx =
-            base
-              { _partial = partial == Just True
-              , _acyclic = mode
-              , _memo = cells
-              , _steps = Steps (fromMaybe 250 steps) 0
-              , _tally = tally
-              , _symbolic = known
-              , _saveEval = record
-              , _opened = Just (1, Morphing, loc)
-              }
+      ctx <- contextOf pack loc known record
       record (EvRun Morphing (T.pack (printExpression loc)))
       started expr ctx
       case fails of
@@ -90,11 +82,88 @@ testSymbols pth = do
             spelled hidden morphed `shouldBe` spelled False expected
     written `shouldBe` protocol
   where
-    named :: String -> Acyclic
-    named mode = fromMaybe (error ("The pack names an unknown mode of acyclic: " ++ mode)) (find ((== mode) . certainty) [minBound .. maxBound])
     spelled :: Bool -> Expression -> String
     spelled hidden term =
       (if hidden then printExpressionHidingRho' else printExpression') term (SWEET, UNICODE, SINGLELINE, defaultMargin)
+
+testMarkup :: FilePath -> Expectation
+testMarkup pth = do
+  pack@SymbolPack{..} <- Decode.decodeFileThrow pth
+  expr <- parseExpressionThrows' MONOFORM input
+  seedTaus expr
+  loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
+  withLambdasOf (T.pack symbolic) $ \file -> do
+    known <- readLambdas file
+    (_, written) <- recordedXml $ \record -> do
+      ctx <- contextOf pack loc known record
+      record (EvRun Morphing (T.pack (printExpression loc)))
+      started expr ctx
+      morph expr emptyState ctx
+    written `shouldBe` fromMaybe "" markup
+
+testReversed :: FilePath -> Expectation
+testReversed pth = do
+  pack@SymbolPack{..} <- Decode.decodeFileThrow pth
+  expr <- parseExpressionThrows' MONOFORM input
+  seedTaus expr
+  loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
+  withLambdasOf (T.pack symbolic) $ \file -> do
+    known <- readLambdas file
+    let reduced :: Expression -> IO Expression
+        reduced term = fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> morphed) <$> morph term emptyState ctx))
+    case fails of
+      Just message -> reduced (reversed expr) `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
+      Nothing -> do
+        straight <- reduced expr
+        reduced (reversed expr) `shouldReturnAlike` straight
+  where
+    shouldReturnAlike :: IO Expression -> Expression -> Expectation
+    shouldReturnAlike action expected = action >>= (`shouldSatisfy` alike expected)
+
+contextOf :: SymbolPack -> Expression -> Lambdas -> SaveEvalFunc -> IO ReduceContext
+contextOf SymbolPack{..} loc known record = do
+  cells <- memoized mode
+  facts <- factual
+  tally <- tallied firings
+  base <- defaultReduceContext loc
+  pure
+    base
+      { _partial = partial == Just True
+      , _acyclic = mode
+      , _maxLoops = fromMaybe 0 loops
+      , _memo = cells
+      , _facts = Just facts
+      , _steps = Steps (fromMaybe 250 steps) 0
+      , _tally = tally
+      , _symbolic = known
+      , _saveEval = record
+      , _opened = Just (1, Morphing, loc)
+      }
+  where
+    mode :: Maybe Acyclic
+    mode = (\name -> fromMaybe (error ("The pack names an unknown mode of acyclic: " ++ name)) (find ((== name) . certainty) [minBound .. maxBound])) <$> acyclic
+
+testRecalls :: FilePath -> Expectation
+testRecalls pth = do
+  pack <- Decode.decodeFileThrow pth
+  orphans (map (dropWhile (== ' ')) (lines (protocol (pack :: SymbolPack)))) [] `shouldBe` []
+  where
+    orphans :: [String] -> [(String, String)] -> [String]
+    orphans [] _ = []
+    orphans (line : rest) facts = case (T.stripPrefix "remembered " (T.pack line) <|> T.stripPrefix "memoized " (T.pack line) <|> T.stripPrefix "renamed " (T.pack line), T.stripPrefix "recalled " (T.pack line)) of
+      (Just fact, _) -> orphans rest ([paired arrow (fst (T.breakOn "  # " fact)) | arrow <- [" ≡ ", " ⇛ "], arrow `T.isInfixOf` fact] ++ facts)
+      (_, Just recall)
+        | paired " ⇒ " recall `elem` facts -> orphans rest facts
+        | otherwise -> line : orphans rest facts
+      _ -> orphans rest (applied line rest ++ facts)
+    applied :: String -> [String] -> [(String, String)]
+    applied line (next : _)
+      | " ≔ " `T.isInfixOf` T.pack line && " ≔ " `T.isInfixOf` T.pack next = [(named line, named next)]
+    applied _ _ = []
+    named :: String -> String
+    named = T.unpack . fst . T.breakOn " ≔ " . T.pack
+    paired :: T.Text -> T.Text -> (String, String)
+    paired arrow text = let (left, right) = T.breakOn arrow text in (T.unpack left, T.unpack (T.drop (T.length arrow) right))
 
 spec :: Spec
 spec = do
@@ -104,6 +173,21 @@ spec = do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testSymbols pth))
+
+  describe "evaluate with the λ functions of '--symbolic' over the bindings of every formation reversed" $ do
+    let resources = "test-resources/evaluate-packs"
+    packs <- runIO (allPathsIn resources)
+    forM_ packs (\pth -> it (makeRelative resources pth) (testReversed pth))
+
+  describe "evaluate with the λ functions of '--symbolic' into the XML protocol" $ do
+    let resources = "test-resources/evaluate-packs"
+    packs <- runIO (allPathsIn resources >>= filterM (fmap (isJust . markup) . Decode.decodeFileThrow))
+    forM_ packs (\pth -> it (makeRelative resources pth) (testMarkup pth))
+
+  describe "recalls only what the protocol of a pack remembered above" $ do
+    let resources = "test-resources/evaluate-packs"
+    packs <- runIO (allPathsIn resources)
+    forM_ packs (\pth -> it (makeRelative resources pth) (testRecalls pth))
 
   describe "execBuildTerm 'evaluate'" $ do
     let univ = ExFormation []
@@ -133,7 +217,7 @@ spec = do
         let stuck = ctx{_saveEval = record}
             fire = execBuildTerm univ stuck "evaluate" [ArgExpression (ExFormation [BiLambda (FnSymbol 1)]), ArgExpression univ] substEmpty
         fire `shouldThrow` (\e -> "No entry of --symbolic answers the λ function '𝜎1'" `isInfixOf` show (e :: SomeException))
-      written `shouldBe` "  unanswered 𝜎1  # 𝕄(𝜎1:λ)\n"
+      written `shouldBe` "  opaque 𝜎1  # 𝕄(𝜎1:λ)\n"
 
     it "throws when the formation carries more than one λ binding" $
       runEvaluate [ArgExpression (ExFormation [BiLambda (Function "L_one"), BiLambda (Function "L_two")]), ArgExpression univ]
@@ -159,3 +243,29 @@ spec = do
       case result of
         TeExpression expr -> expr `shouldBe` ExFormation [BiDelta (BtOne "FF")]
         _ -> expectationFailure "expected TeExpression"
+
+  describe "stops a line by the clock of --max-seconds" $
+    it "fails a rewrite line that outlasts the deadline" $ do
+      let wide = iterate (\half -> ExFormation [BiTau (AtLabel "lo") half, BiTau (AtLabel "hi") half]) (ExFormation []) !! 18
+          program = ExFormation [BiTau (AtLabel "y") (ExDispatch (ExFormation [BiTau (AtLabel "x") wide, BiLambda (Function "L_wide")]) AtPhi)]
+      table <- withLambdasOf ("- λ: L_wide\n  morph:\n    𝑛1: $.x\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n      rules:\n" <> T.concat (map (\idx -> "        - name: never" <> T.pack (show idx) <> "\n          pattern: 𝑒1.qz\n          result: 𝑒1\n") [1 .. 2000 :: Int]) <> "  𝑛: 𝑛2\n") readLambdas
+      due <- (+ 0.2) <$> getMonotonicTime
+      ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "y"))
+      timeout 10000000 (morph program emptyState ctx{_deadline = Just (Deadline (Duration "37" 37) due)})
+        `shouldThrow` (\e -> "--max-seconds=37" `isInfixOf` show (e :: SomeException))
+
+  describe "fabricates a formation of two sides of different shapes" $
+    it "binds the sides by the names the run gave them, not by the sides themselves" $ do
+      let program = "⟦ y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎1 ⟧, a ↦ ⟦ φ ↦ Φ.hx, ke ↦ Φ.ty ⟧, b ↦ ⟦ φ ↦ Φ.zu ⟧, λ ⤍ L_fork ⟧.ke ⟧"
+      expr <- parseExpressionThrows' MONOFORM program
+      table <- withLambdasOf "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  join:\n    on: 𝛿1\n    left: $.a\n    right: $.b\n    otherwise: L_join\n" readLambdas
+      ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "y"))
+      (morphed, _, _) <- morph expr emptyState ctx
+      sides morphed `shouldSatisfy` (\found -> length found == 2 && all named' found)
+  where
+    sides :: Expression -> [Expression]
+    sides (ExFormation bds) = [side | BiTau AtRho (ExFormation fabricated) <- bds, BiTau (AtLabel label) side <- fabricated, label `elem` ["left🌵", "right🌵"]]
+    sides _ = []
+    named' :: Expression -> Bool
+    named' (ExMeta meta) = isName meta
+    named' _ = False

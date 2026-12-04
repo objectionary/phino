@@ -1,0 +1,150 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The memo of '--acyclic=plausible' takes the second firing of 'not', on '𝜎2',
+# for a renaming of the first one, on '𝜎1': it fires nothing and coins '𝜎4'
+# for the '𝜎3' the first firing minted. The markup writes '𝜎4' as minted from
+# '𝜎2' right before 'renamed', the way it writes '𝜎3' as minted from '𝜎1', so
+# a reader learns what '𝜎4' stands for without following 'from' (#2520).
+symbolic: |
+  - λ: L_not
+    dataize:
+      𝛿1: $.x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_and
+    dataize:
+      𝛿1: $.a
+      𝛿2: $.b
+    𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
+location: 'Q.app'
+acyclic: plausible
+input: >
+  ⟦ not ↦ ⟦ λ ⤍ L_not, x ↦ ∅ ⟧,
+    and ↦ ⟦ λ ⤍ L_and, a ↦ ∅, b ↦ ∅ ⟧,
+    app ↦ Φ.and( a ↦ Φ.not( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), b ↦ Φ.not( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ).φ ⟧
+result: '𝜎5:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.and  # ⟦ λ ⤍ L_and, a ↦ ∅, b ↦ ∅ ⟧
+    𝑛·0·2 ≔ Φ.and( a ↦ Φ.not( x ↦ 𝜎1:λ ) )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_and, b ↦ ∅, a ↦ Φ.not( x ↦ 𝜎1:λ ) ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( a ↦ Φ.not( x ↦ 𝜎1:λ ) )
+    𝑛·0·4 ≔ 𝑛·0·2( b ↦ Φ.not( x ↦ 𝜎2:λ ) )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_and, a ↦ Φ.not( x ↦ 𝜎1:λ ), b ↦ Φ.not( x ↦ 𝜎2:λ ) ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( b ↦ Φ.not( x ↦ 𝜎2:λ ) )
+    𝔼(L_and):
+      𝔻(ξ.a):
+        𝕄(ξ.a):
+          remembered 𝑛·1·1 ≡ Φ.not  # ⟦ λ ⤍ L_not, x ↦ ∅ ⟧
+          𝑛·1·2 ≔ Φ.not( x ↦ 𝜎1:λ )
+          𝑛·1·3 ≔ ⟦ λ ⤍ L_not, x ↦ 𝜎1:λ ⟧
+          remembered 𝑛·1·3 ≡ 𝑛·1·1( x ↦ 𝜎1:λ )
+          morphed 𝑛·1·4 ≔ 𝑛·1·3
+        𝔼(L_not):
+          𝔻(ξ.x):
+            𝛿·2·1 ≔ 𝔻(𝜎1:λ)
+          𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.x)
+          𝑛·2·1 ≔ 𝜎3:λ  # 𝑛 of L_not
+          𝕄(𝑛·2·1):
+            morphed 𝑛·2·2 ≔ 𝜎3:λ
+          𝑛·2·3 ≔ 𝑛·2·2  # 𝕄(𝑛·2·1)
+          memoized 𝑛·1·3 ⇛ 𝜎3:λ
+          evaluated 𝑛·2·4 ≔ 𝑛·2·3  # 𝑛·1·3
+        𝛿·1·1 ≔ 𝔻(𝜎3:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.a)
+      𝔻(ξ.b):
+        𝕄(ξ.b):
+          𝑛·1·5 ≔ Φ.not( x ↦ 𝜎2:λ )
+          𝑛·1·6 ≔ ⟦ λ ⤍ L_not, x ↦ 𝜎2:λ ⟧
+          remembered 𝑛·1·6 ≡ 𝑛·1·1( x ↦ 𝜎2:λ )
+          morphed 𝑛·1·7 ≔ 𝑛·1·6
+        𝔼(L_not):
+          renamed 𝑛·1·6 ⇛ 𝜎4:λ  # from 𝑛·1·3, 𝜎1 as 𝜎2, 𝜎3 as 𝜎4
+          𝑛·3·1 ≔ 𝜎4:λ  # 𝑛 of L_not
+          𝑛·3·2 ≔ 𝜎4:λ  # 𝕄(𝑛·3·1)
+          evaluated 𝑛·3·3 ≔ 𝑛·3·2  # 𝑛·1·6
+        𝛿·1·2 ≔ 𝔻(𝜎4:λ)
+      𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.b)
+      𝑛·1·8 ≔ 𝜎5:λ:φ  # 𝑛 of L_and
+      𝕄(𝑛·1·8):
+        morphed 𝑛·1·9 ≔ 𝜎5:λ:φ
+      𝑛·1·10 ≔ 𝑛·1·9  # 𝕄(𝑛·1·8)
+      remembered 𝑛·1·10 ≡ 𝑛·0·5
+      memoized 𝑛·0·5 ⇛ 𝑛·1·10
+      evaluated 𝑛·1·11 ≔ 𝑛·1·10  # 𝑛·0·5
+    normalized 𝑛·0·6 ≔ 𝜎5:λ  # 𝑛·1·11.φ
+    morphed 𝑛·0·7 ≔ 𝑛·0·6
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.and"/>
+    <applied meta="𝑒·0·1" of="Φ.not"><symbol attr="x">𝜎1</symbol></applied>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.and"><meta attr="a">𝑒·0·1</meta></applied>
+    <formed meta="𝑛·0·3" of="Φ.and"><meta attr="a">𝑒·0·1</meta></formed>
+    <applied meta="𝑒·0·2" of="𝑛·0·1"><meta attr="a">𝑒·0·1</meta></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·2"/>
+    <applied meta="𝑒·0·3" of="Φ.not"><symbol attr="x">𝜎2</symbol></applied>
+    <applied meta="𝑛·0·4" by="morph" at="Φ.app" of="𝑛·0·2"><meta attr="b">𝑒·0·3</meta></applied>
+    <formed meta="𝑛·0·5" of="Φ.and"><meta attr="a">𝑒·0·1</meta><meta attr="b">𝑒·0·3</meta></formed>
+    <applied meta="𝑒·0·4" of="𝑛·0·3"><meta attr="b">𝑒·0·3</meta></applied>
+    <remembered of="𝑛·0·5" as="𝑒·0·4"/>
+    <evaluate λ="L_and" by="morph" at="Φ.app">
+      <dataize at="ξ.a">
+        <morph at="ξ.a">
+          <remembered meta="𝑛·1·1" as="Φ.not"/>
+          <applied meta="𝑛·1·2" by="morph" at="ξ.a" of="Φ.not"><symbol attr="x">𝜎1</symbol></applied>
+          <formed meta="𝑛·1·3" of="Φ.not"><symbol attr="x">𝜎1</symbol></formed>
+          <applied meta="𝑒·1·1" of="𝑛·1·1"><symbol attr="x">𝜎1</symbol></applied>
+          <remembered of="𝑛·1·3" as="𝑒·1·1"/>
+          <morphed meta="𝑛·1·4">𝑛·1·3</morphed>
+        </morph>
+        <evaluate λ="L_not" by="dataize" at="ξ.a">
+          <dataize at="ξ.x">
+            <manufactured meta="𝛿·2·1">𝜎1</manufactured>
+          </dataize>
+          <bound meta="𝛿1·2">𝛿·2·1</bound>
+          <minted symbol="𝜎3">𝜎1</minted>
+          <built meta="𝑛·2·1">𝜎3</built>
+          <morph at="𝑛·2·1">
+            <morphed meta="𝑛·2·2">𝜎3</morphed>
+          </morph>
+          <answered meta="𝑛·2·3">𝜎3</answered>
+          <memoized of="𝑛·1·3" as="𝜎3"/>
+          <evaluated meta="𝑛·2·4" of="𝑛·1·3">𝜎3</evaluated>
+        </evaluate>
+        <manufactured meta="𝛿·1·1">𝜎3</manufactured>
+      </dataize>
+      <bound meta="𝛿1·1">𝛿·1·1</bound>
+      <dataize at="ξ.b">
+        <morph at="ξ.b">
+          <applied meta="𝑛·1·5" by="morph" at="ξ.b" of="Φ.not"><symbol attr="x">𝜎2</symbol></applied>
+          <formed meta="𝑛·1·6" of="Φ.not"><symbol attr="x">𝜎2</symbol></formed>
+          <applied meta="𝑒·1·2" of="𝑛·1·1"><symbol attr="x">𝜎2</symbol></applied>
+          <remembered of="𝑛·1·6" as="𝑒·1·2"/>
+          <morphed meta="𝑛·1·7">𝑛·1·6</morphed>
+        </morph>
+        <evaluate λ="L_not" by="dataize" at="ξ.b">
+          <minted symbol="𝜎4">𝜎2</minted>
+          <renamed of="𝑛·1·6" as="𝜎4" from="𝑛·1·3"><as symbol="𝜎1" by="𝜎2"/><as symbol="𝜎3" by="𝜎4"/></renamed>
+          <built meta="𝑛·3·1">𝜎4</built>
+          <answered meta="𝑛·3·2">𝜎4</answered>
+          <evaluated meta="𝑛·3·3" of="𝑛·1·6">𝜎4</evaluated>
+        </evaluate>
+        <manufactured meta="𝛿·1·2">𝜎4</manufactured>
+      </dataize>
+      <bound meta="𝛿2·1">𝛿·1·2</bound>
+      <minted symbol="𝜎5">𝜎3 𝜎4</minted>
+      <formed meta="𝑒·1·3"><symbol attr="φ">𝜎5</symbol></formed>
+      <built meta="𝑛·1·8">𝑒·1·3</built>
+      <morph at="𝑛·1·8">
+        <morphed meta="𝑛·1·9">𝑒·1·3</morphed>
+      </morph>
+      <answered meta="𝑛·1·10">𝑛·1·9</answered>
+      <remembered of="𝑛·1·10" as="𝑛·0·5"/>
+      <memoized of="𝑛·0·5" as="𝑛·1·10"/>
+      <evaluated meta="𝑛·1·11" of="𝑛·0·5">𝑛·1·10</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·6" of="𝑛·1·11.φ">𝜎5</normalized>
+    <morphed meta="𝑛·0·7">𝜎5</morphed>
+  </morph>

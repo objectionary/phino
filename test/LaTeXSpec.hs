@@ -155,7 +155,7 @@ spec = do
       )
 
     it "renders a non-finite double as a piped dispatch off the root" $ do
-      nan <- parseExpressionThrows "[[ x -> Q.number(Q.bytes([[ D> 7F-F8-00-00-00-00-00-00 ]])) ]]"
+      nan <- parseExpressionThrows "[[ x -> Q.number(@ -> Q.bytes(@ -> [[ D> 7F-F8-00-00-00-00-00-00 ]])) ]]"
       expressionToLaTeX nan defaultLatexContext
         `shouldBe` "\\begin{phiquation}\nQ . |nan| : |x|{.}\n\\end{phiquation}"
 
@@ -163,6 +163,11 @@ spec = do
       bts <- parseExpressionThrows "[[ D> !d7 ]]"
       expressionToLaTeX bts defaultLatexContext
         `shouldBe` "\\begin{phiquation}\n\\delta_7 : D{.}\n\\end{phiquation}"
+
+    it "renders a two-digit index of a meta as a whole subscript" $ do
+      metas <- parseExpressionThrows "[[ !B12, !B3, x -> !e10 ]]"
+      expressionToLaTeX metas defaultLatexContext
+        `shouldBe` "\\begin{phiquation}\n[[ B_{12}, B_3, |x| -> e_{10} ]]{.}\n\\end{phiquation}"
 
     it "escapes '@' and '^' in an attribute label, same as '$' and '_'" $ do
       let weird = ExFormation [BiTau (AtLabel "a@b^c") ExRoot]
@@ -303,6 +308,23 @@ spec = do
           , "\\phinoMeet{1}{ Q . |a| . |b| . |c| . |d| } : |x|"
           , "  \\phiNormalize \\phinoAgain{1} : |y| \\phiNormalize[\\nameref{r:r1}]"
           , "  \\phiNormalize \\phinoAgain{1} : |z| \\phiNormalize[\\nameref{r:r2}]{.}"
+          , "\\end{phiquation}"
+          ]
+
+    it "keeps the name of a function across the focused steps of a --sequence under --canonize" $ do
+      focus <- parseExpressionThrows "Q.a"
+      step1 <- parseExpressionThrows "[[ a -> [[ x -> [[ L> Fa ]], y -> [[ L> Fb ]] ]] ]]"
+      step2 <- parseExpressionThrows "[[ a -> [[ y -> [[ L> Fb ]] ]] ]]"
+      latex <-
+        rewrittensToLatex
+          ([(step1, Nothing), (step2, Just (Normalization, "drop"))], False)
+          defaultLatexContext{_focus = focus, _canonize = True}
+      latex
+        `shouldBe` intercalate
+          "\n"
+          [ "\\begin{phiquation}"
+          , "[[ |x| -> |Fn1| : L, |y| -> |Fn2| : L ]]"
+          , "  \\phiNormalize |Fn2| : L : |y| \\phiNormalize[\\nameref{r:drop}]{.}"
           , "\\end{phiquation}"
           ]
 

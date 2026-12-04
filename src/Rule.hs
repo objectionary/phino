@@ -6,22 +6,23 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Rule (RuleContext (..), Step (..), domainOf, isFormation, isNF, matchExpressionWithRule, matchExpressionWithRule', meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
+module Rule (RuleContext (..), Step (..), isFormation, isNF, matchExpressionInOrder, matchExpressionWithRule, matchExpressionWithRule', meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
 
 import AST
 import Builder
   ( buildAttribute
-  , buildBindingThrows
+  , buildBinding
   , buildBindingUnchecked
   , buildExpression
   , buildExpressionThrows
   )
 import Bytes (btsToUnescapedStr)
 import Control.Exception (Exception (displayException), throwIO)
-import Control.Exception.Base (SomeException, try)
+import Control.Exception.Base (SomeException, fromException, tryJust)
 import Control.Monad (when)
 import Data.Foldable (foldlM)
-import Data.List (foldl', intersect, nub)
+import Data.List (intersect, nub)
+import qualified Data.List as List
 import qualified Data.Map.Strict as M
 import Data.Maybe (catMaybes)
 import qualified Data.Text as T
@@ -32,7 +33,7 @@ import GHC.IO (unsafePerformIO)
 import Logger (logDebug)
 import Matcher
 import Printer
-import Regexp (match)
+import Regexp (RegexExecutionException, match)
 import Text.Printf (printf)
 import Yaml (normalizationRules)
 import qualified Yaml as Y
@@ -41,6 +42,7 @@ data RuleContext = RuleContext
   { _buildTerm :: BuildTermFunc
   , _universe :: Maybe Expression
   , _normal :: Expression -> Bool
+  , _cheat :: Bool
   }
 
 data Step = Step
@@ -54,14 +56,14 @@ matchesAnyNormalizationRule expr ctx = matchesAnyNormalizationRule' expr normali
     matchesAnyNormalizationRule' :: Expression -> [Y.Rule] -> RuleContext -> Bool
     matchesAnyNormalizationRule' _ [] _ = False
     matchesAnyNormalizationRule' expr (rule : rules) ctx =
-      let matched = unsafePerformIO (admitted (deep rule) [substEmpty] expr rule ctx)
+      let matched = unsafePerformIO (admitted (deep Unordered rule) [substEmpty] expr rule ctx)
        in not (null matched) || matchesAnyNormalizationRule' expr rules ctx
 
 isNF :: Expression -> RuleContext -> Bool
 isNF expr ctx = normalWith (`matchesAnyNormalizationRule` ctx) expr
 
 normal :: Expression -> Bool
-normal expr = isNF expr (RuleContext buildTerm Nothing normal)
+normal expr = isNF expr (RuleContext buildTerm Nothing (const True) False)
 
 normalWith :: (Expression -> Bool) -> Expression -> Bool
 normalWith _ ExXi = True
@@ -90,7 +92,7 @@ normalWith matching (ExFormation bds) = normalBindings bds || not (matching (ExF
 normalWith matching expr = not (matching expr)
 
 normalHeld :: (Expression -> Bool) -> Expression -> Bool
-normalHeld _ (ExMeta _) = False
+normalHeld _ (ExMeta meta) = isName meta
 normalHeld _ (ExAny _) = False
 normalHeld test expr = test expr
 
@@ -100,7 +102,7 @@ _or conds subst ctx = loop Nothing conds
     loop :: Maybe SomeException -> [Y.Condition] -> IO [Subst]
     loop raised [] = maybe (pure []) throwIO raised
     loop raised (cond : rest) = do
-      met <- try (meetCondition' cond subst ctx) :: IO (Either SomeException [Subst])
+      met <- tryJust recoverableConditionException (meetCondition' cond subst ctx) :: IO (Either SomeException [Subst])
       case met of
         Right [] -> loop raised rest
         Right mets -> pure mets
@@ -128,27 +130,11 @@ _in attrs bindings subst _ =
     (_, _) -> pure []
 
 numToInt :: Y.Number -> Subst -> Maybe Int
-numToInt (Y.MetaIndex meta) (Subst mp) = case M.lookup (Named meta) mp of
-  Just (MvIndex idx) -> Just idx
-  _ -> Nothing
 numToInt (Y.Length (BiMeta meta)) (Subst mp) = case M.lookup (Named meta) mp of
   Just (MvBindings bds) -> Just (length bds)
   _ -> Nothing
-numToInt (Y.Domain (BiMeta meta)) (Subst mp) = case M.lookup (Named meta) mp of
-  Just (MvBindings bds) -> Just (domainOf bds)
-  _ -> Nothing
 numToInt (Y.Literal num) _ = Just num
 numToInt _ _ = Nothing
-
-domainOf :: [Binding] -> Int
-domainOf = length . filter notAsset
-  where
-    notAsset :: Binding -> Bool
-    notAsset (BiDelta _) = False
-    notAsset (BiLambda _) = False
-    notAsset (BiVoid AtRho) = False
-    notAsset (BiTau AtRho _) = False
-    notAsset _ = True
 
 _eq :: Y.Comparable -> Y.Comparable -> Subst -> RuleContext -> IO [Subst]
 _eq (Y.CmpNum left) (Y.CmpNum right) subst _ = case (numToInt left subst, numToInt right subst) of
@@ -206,18 +192,9 @@ _absolute expr subst _ = do
   pure [subst | xiFree built]
 
 bound :: Expression -> Bool
-bound (ExMeta _) = False
+bound (ExMeta meta) = isName meta
 bound (ExAny _) = False
 bound _ = True
-
-xiFree :: Expression -> Bool
-xiFree (ExFormation _) = True
-xiFree ExRoot = True
-xiFree ExTermination = True
-xiFree (ExApplication e (ArTau _ te)) = xiFree e && xiFree te
-xiFree (ExApplication e (ArAlpha _ te)) = xiFree e && xiFree te
-xiFree (ExDispatch e _) = xiFree e
-xiFree _ = False
 
 _isFormation :: Expression -> Subst -> RuleContext -> IO [Subst]
 _isFormation (ExMeta meta) (Subst mp) ctx = case M.lookup (Named meta) mp of
@@ -233,17 +210,24 @@ _matches :: String -> Expression -> Subst -> RuleContext -> IO [Subst]
 _matches pat (ExMeta meta) (Subst mp) ctx = case M.lookup (Named meta) mp of
   Just (MvExpression expr) -> _matches pat expr (Subst mp) ctx
   _ -> pure []
-_matches pat expr subst ctx = do
-  (TeBytes tgt) <- _buildTerm ctx "dataize" [Y.ArgExpression expr] subst
-  matched <- match (T.encodeUtf8 (T.pack pat)) (T.encodeUtf8 (T.pack (btsToUnescapedStr tgt)))
-  pure [subst | matched]
+_matches pat expr subst ctx = case buildExpression expr subst of
+  Right built -> do
+    (TeBytes tgt) <- _buildTerm ctx "dataize" [Y.ArgExpression built] subst
+    matched <- match (T.encodeUtf8 (T.pack pat)) (T.encodeUtf8 (T.pack (btsToUnescapedStr tgt)))
+    pure [subst | matched]
+  Left err -> do
+    logDebug (printf "Condition matches(%s, %s) can't be built and was treated as not met: %s" (printExpression expr) pat err)
+    pure []
 
 _partOf :: Expression -> Binding -> Subst -> RuleContext -> IO [Subst]
-_partOf exp bd subst _ = do
-  exp' <- buildExpressionThrows exp subst
-  bds <- buildBindingThrows bd subst
-  pure [subst | partOf exp' bds]
+_partOf exp bd subst _ = case (buildExpression exp subst, buildBinding bd subst) of
+  (Right exp', Right bds) -> pure [subst | partOf exp' bds]
+  (_, Left err) -> unbuilt err
+  (Left err, _) -> unbuilt err
   where
+    unbuilt err = do
+      logDebug (printf "Condition part-of(%s, %s) can't be built and was treated as not met: %s" (printExpression exp) (printBinding bd) err)
+      pure []
     partOf :: Expression -> [Binding] -> Bool
     partOf _ [] = False
     partOf expr (BiTau _ (ExFormation bds) : rest) = expr == ExFormation bds || partOf expr bds || partOf expr rest
@@ -280,10 +264,15 @@ meetCondition' (Y.PartOf expr bd) = _partOf expr bd
 meetCondition' (Y.Disjoint attrs bds) = _disjoint attrs bds
 meetCondition' (Y.IsFormation expr) = _isFormation expr
 
+recoverableConditionException :: SomeException -> Maybe SomeException
+recoverableConditionException err = case fromException err :: Maybe RegexExecutionException of
+  Just _ -> Nothing
+  Nothing -> Just err
+
 meetCondition :: Y.Condition -> [Subst] -> RuleContext -> IO [Subst]
 meetCondition _ [] _ = pure []
 meetCondition cond (subst : rest) ctx = do
-  met <- try (meetCondition' cond subst ctx) :: IO (Either SomeException [Subst])
+  met <- tryJust recoverableConditionException (meetCondition' cond subst ctx) :: IO (Either SomeException [Subst])
   case met of
     Right first -> do
       next <- meetCondition cond rest ctx
@@ -367,14 +356,16 @@ metasWithPrefix prefix = nub . go
     goBinding _ = []
     goArgument :: Argument -> [Expression]
     goArgument (ArTau _ expr) = go expr
-    goArgument (ArAlpha _ expr) = go expr
 
 matchExpressionWithRule :: Expression -> Y.Rule -> RuleContext -> IO [Subst]
-matchExpressionWithRule expr rule = matchExpressionBy (deep rule) [substEmpty] expr rule
+matchExpressionWithRule = matchExpressionInOrder Unordered
 
-deep :: Y.Rule -> MatchExpressionFunc
-deep rule ptn tgt
-  | reachable' (redex rule) ptn tgt = matchExpressionDeep' (redex rule) ptn tgt
+matchExpressionInOrder :: Order -> Expression -> Y.Rule -> RuleContext -> IO [Subst]
+matchExpressionInOrder order expr rule = matchExpressionBy (deep order rule) [substEmpty] expr rule
+
+deep :: Order -> Y.Rule -> MatchExpressionFunc
+deep order rule ptn tgt
+  | reachable' (redex rule) ptn tgt = matchExpressionDeep'' order (redex rule) ptn tgt
   | otherwise = []
 
 redex :: Y.Rule -> Bool
@@ -396,7 +387,7 @@ redex rule = case rule.pattern of
     demanded bds (Y.In attrs metas)
       | all (\meta -> isMeta meta && meta `elem` bds) metas = attrs
     demanded bds (Y.And conds) = concatMap (demanded bds) conds
-    demanded bds (Y.Or (cond : conds)) = foldl' (\attrs cond' -> attrs `intersect` demanded bds cond') (demanded bds cond) conds
+    demanded bds (Y.Or (cond : conds)) = List.foldl' (\attrs cond' -> attrs `intersect` demanded bds cond') (demanded bds cond) conds
     demanded _ _ = []
     isMeta :: Binding -> Bool
     isMeta (BiMeta _) = True

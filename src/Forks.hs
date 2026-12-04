@@ -1,20 +1,31 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TupleSections #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Forks (Refusal (..), Side (..), forked, joined) where
+module Forks (Fabric (..), Refusal (..), Side (..), bared, fabric, forked, joined) where
 
-import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExPhiAgain, ExPhiMeet, ExXi), Function (FnSymbol), attributeFromBinding)
+import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExPhiAgain, ExPhiMeet, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, symbols)
+import Control.Monad.Trans.State.Strict (State, runState, state)
 import Data.Bifunctor (bimap, first)
 import Data.List (nub)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
-import Data.Text (Text)
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe, maybeToList)
+import Data.Set (Set)
+import qualified Data.Set as Set
 import qualified Data.Text as T
 
-type Joining = (Int, Map (Int, Int) Int, [(Int, (Int, Int))])
+type Joining = (Int, Maybe Int, Map (Int, Int) Int, [(Int, (Int, Int))])
+
+data Fabric = Fabric
+  { _fallback :: Function
+  , _weighing :: Attribute
+  , _leftward :: Attribute
+  , _rightward :: Attribute
+  }
+  deriving (Eq, Show)
 
 data Side = Lefthand | Righthand
   deriving (Eq, Show)
@@ -23,10 +34,18 @@ data Refusal
   = Unnamed
   | Unformed Side
   | Holding Side Attribute
+  | Unripe Side Attribute
   deriving (Eq, Show)
 
-joined :: Expression -> Expression -> Int -> Either [Attribute] (Expression, [(Int, (Int, Int))], Int)
-joined left right spent = (\(term, (spent', _, made)) -> (term, reverse made, spent')) <$> goExpr left right (spent, Map.empty, [])
+joined :: Expression -> Expression -> Int -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
+joined ExTermination right spent
+  | null (symbols right) = Right (right, [], Nothing, spent)
+joined left ExTermination spent
+  | null (symbols left) = Right (left, [], Nothing, spent)
+joined left right spent
+  | Just Lefthand <- bared left right = Right (right, [], Nothing, spent)
+  | Just Righthand <- bared left right = Right (left, [], Nothing, spent)
+joined left right spent = (\(term, (spent', bottom, _, made)) -> (term, reverse made, bottom, spent')) <$> goExpr left right (spent, Nothing, Map.empty, [])
   where
     goExpr :: Expression -> Expression -> Joining -> Either [Attribute] (Expression, Joining)
     goExpr (ExFormation one) (ExFormation two) joining = first ExFormation <$> goBindings one two joining
@@ -39,6 +58,9 @@ joined left right spent = (\(term, (spent', _, made)) -> (term, reverse made, sp
       | prefix == prefix' && idx == idx' = within (first (ExPhiMeet prefix idx) <$> goExpr one two joining)
     goExpr (ExPhiAgain prefix idx one) (ExPhiAgain prefix' idx' two) joining
       | prefix == prefix' && idx == idx' = within (first (ExPhiAgain prefix idx) <$> goExpr one two joining)
+    goExpr ExTermination ExTermination joining = Right (ExTermination, joining)
+    goExpr ExTermination two joining = faced (,) two joining
+    goExpr one ExTermination joining = faced (flip (,)) one joining
     goExpr one two joining = same one two joining
     goBinding :: Binding -> Binding -> Joining -> Either [Attribute] (Binding, Joining)
     goBinding (BiTau attr one) (BiTau attr' two) joining
@@ -49,46 +71,115 @@ joined left right spent = (\(term, (spent', _, made)) -> (term, reverse made, sp
     goArgument :: Argument -> Argument -> Joining -> Either [Attribute] (Argument, Joining)
     goArgument (ArTau attr one) (ArTau attr' two) joining
       | attr == attr' = first (ArTau attr) <$> goExpr one two joining
-    goArgument (ArAlpha alpha one) (ArAlpha alpha' two) joining
-      | alpha == alpha' = first (ArAlpha alpha) <$> goExpr one two joining
     goArgument one two joining = same one two joining
     goBindings :: [Binding] -> [Binding] -> Joining -> Either [Attribute] ([Binding], Joining)
-    goBindings [] [] joining = Right ([], joining)
-    goBindings (one : ones) (two : twos) joining
-      | attributeFromBinding one == attributeFromBinding two = do
-          (item, joining') <- goBinding one two joining
-          first (item :) <$> goBindings ones twos joining'
-    goBindings ones twos _ = Left (take 1 (absent ones twos ++ absent twos ones ++ mapMaybe attributeFromBinding ones))
+    goBindings ones twos joining = case absent ones twos ++ absent twos ones of
+      [] | length ones == length twos -> uncurry paired (aligned ones twos) joining
+      missing -> Left (take 1 (missing ++ mapMaybe attributeFromBinding ones))
+      where
+        paired :: [Binding] -> [Binding] -> Joining -> Either [Attribute] ([Binding], Joining)
+        paired (one : rest) (two : others) joining' = do
+          (item, joining'') <- goBinding one two joining'
+          first (item :) <$> paired rest others joining''
+        paired _ _ joining' = Right ([], joining')
     absent :: [Binding] -> [Binding] -> [Attribute]
-    absent bds others = [attr | Just attr <- map attributeFromBinding (take 1 bds), attr `notElem` mapMaybe attributeFromBinding others]
+    absent bds others = filter (`Set.notMember` Set.fromList (mapMaybe attributeFromBinding others)) (mapMaybe attributeFromBinding bds)
     within :: Either [Attribute] (Expression, Joining) -> Either [Attribute] (Expression, Joining)
     within = first (const [])
     same :: (Eq item) => item -> item -> Joining -> Either [Attribute] (item, Joining)
     same one two joining
       | one == two = Right (one, joining)
       | otherwise = Left []
+    faced :: (Int -> Int -> (Int, Int)) -> Expression -> Joining -> Either [Attribute] (Expression, Joining)
+    faced pair side joining@(spent', bottom, names, made)
+      | null (symbols side) = Left []
+      | otherwise = Right (runState (goFaced side) joining')
+      where
+        (termination, joining') = maybe (succ spent', (succ spent', Just (succ spent'), names, made)) (,joining) bottom
+        goFaced :: Expression -> State Joining Expression
+        goFaced (ExFormation bds) = ExFormation <$> mapM goFacedBinding bds
+        goFaced (ExApplication expr arg) = ExApplication <$> goFaced expr <*> goFacedArgument arg
+        goFaced (ExDispatch expr attr) = (`ExDispatch` attr) <$> goFaced expr
+        goFaced (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goFaced expr
+        goFaced (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goFaced expr
+        goFaced expr = pure expr
+        goFacedBinding :: Binding -> State Joining Binding
+        goFacedBinding (BiTau attr expr) = BiTau attr <$> goFaced expr
+        goFacedBinding (BiLambda (FnSymbol idx)) = BiLambda . FnSymbol <$> state (picked (pair termination idx))
+        goFacedBinding bd = pure bd
+        goFacedArgument :: Argument -> State Joining Argument
+        goFacedArgument (ArTau attr expr) = ArTau attr <$> goFaced expr
     picked :: (Int, Int) -> Joining -> (Int, Joining)
-    picked pair joining@(spent', names, made) = case Map.lookup pair names of
+    picked pair joining@(spent', bottom, names, made) = case Map.lookup pair names of
       Just name -> (name, joining)
-      Nothing -> (succ spent', (succ spent', Map.insert pair (succ spent') names, (succ spent', pair) : made))
+      Nothing -> (succ spent', (succ spent', bottom, Map.insert pair (succ spent') names, (succ spent', pair) : made))
 
-forked :: Function -> Either Int Bytes -> Expression -> Expression -> Either Refusal Expression
-forked func condition left right = fabricated <$> formed Lefthand left <*> formed Righthand right
+bared :: Expression -> Expression -> Maybe Side
+bared left right
+  | bare left && taken right = Just Lefthand
+  | bare right && taken left = Just Righthand
+  | otherwise = Nothing
+  where
+    bare :: Expression -> Bool
+    bare (ExFormation [BiLambda (FnSymbol _)]) = True
+    bare _ = False
+    taken :: Expression -> Bool
+    taken ExTermination = False
+    taken side = not (bare side)
+
+fabric :: Function -> Fabric
+fabric func = Fabric func (AtLabel "on🌵") (AtLabel "left🌵") (AtLabel "right🌵")
+
+forked :: Fabric -> Maybe Binding -> Either Int Bytes -> (Expression, Expression) -> (Expression, Expression) -> Either Refusal Expression
+forked (Fabric func onward lefty righty) site condition (leftName, left) (rightName, right) = do
+  one <- inlined <$> formed Lefthand left
+  two <- inlined <$> formed Righthand right
+  maybe (Right (fabricated one two)) Left (listToMaybe (unripe Lefthand one two ++ unripe Righthand two one))
   where
     formed :: Side -> Expression -> Either Refusal [Binding]
     formed side (ExFormation bds) = maybe (Right bds) (Left . Holding side) (listToMaybe [attr | Just attr <- map attributeFromBinding bds, attr == AtDelta || attr == AtLambda])
     formed side _ = Left (Unformed side)
     fabricated :: [Binding] -> [Binding] -> Expression
-    fabricated one two = ExFormation (map BiVoid voids ++ [copy "left🌵" left one, copy "right🌵" right two] ++ map branch (filter (`notElem` voids) (nub (attributes one ++ attributes two))))
+    fabricated one two = ExFormation (map BiVoid voids ++ [copy lefty leftName one, copy righty rightName two] ++ map branch (filter (`Set.notMember` vacated) (distinct (attributes one ++ attributes two))))
       where
         voids :: [Attribute]
-        voids = nub (vacant one ++ vacant two)
+        voids = distinct (vacant one ++ vacant two)
+        vacated :: Set Attribute
+        vacated = Set.fromList voids
+        heldOne :: Map Attribute [Attribute]
+        heldOne = held one
+        heldTwo :: Map Attribute [Attribute]
+        heldTwo = held two
         branch :: Attribute -> Binding
-        branch attr = BiTau attr (ExFormation ([BiVoid AtRho, BiLambda func] ++ map BiVoid (inner attr) ++ [BiTau (AtLabel "on🌵") (ExFormation [either (BiLambda . FnSymbol) BiDelta condition]), ask "left🌵" one attr, ask "right🌵" two attr]))
+        branch attr = BiTau attr (ExFormation ([BiVoid AtRho, BiLambda func] ++ map BiVoid (inner attr) ++ [bd | siting `notElem` map Just (inner attr), bd <- maybeToList site] ++ [weighing, ask lefty leftward heldOne attr, ask righty rightward heldTwo attr]))
+        weighing :: Binding
+        weighing = BiTau onward (ExFormation [either (BiLambda . FnSymbol) BiDelta condition])
+        leftward :: Expression
+        leftward = ExDispatch (ExDispatch ExXi AtRho) lefty
+        rightward :: Expression
+        rightward = ExDispatch (ExDispatch ExXi AtRho) righty
         inner :: Attribute -> [Attribute]
-        inner attr = nub (concat (mapMaybe (`held` attr) [one, two]))
-        ask :: Text -> [Binding] -> Attribute -> Binding
-        ask name bds attr = BiTau (AtLabel name) (applied (ExDispatch (ExDispatch (ExDispatch ExXi AtRho) (AtLabel name)) attr) (fromMaybe (inner attr) (held bds attr)))
+        inner attr = nub (concat (mapMaybe (Map.lookup attr) [heldOne, heldTwo]))
+        ask :: Attribute -> Expression -> Map Attribute [Attribute] -> Attribute -> Binding
+        ask name side holding attr = BiTau name (applied (ExDispatch side attr) (fromMaybe (inner attr) (Map.lookup attr holding)))
+    inlined :: [Binding] -> [Binding]
+    inlined bds = map goBinding bds
+      where
+        bodies :: Map Attribute Expression
+        bodies = firsts [(label, bound) | BiTau label bound <- bds]
+        goBinding :: Binding -> Binding
+        goBinding (BiTau attr term) = BiTau attr (fromMaybe term (goTerm [attr] term))
+        goBinding bd = bd
+        goTerm :: [Attribute] -> Expression -> Maybe Expression
+        goTerm seen term@(ExDispatch ExXi name)
+          | name `elem` seen = Nothing
+          | otherwise = maybe (Just term) (goTerm (name : seen)) (Map.lookup name bodies)
+        goTerm _ term = Just term
+    unripe :: Side -> [Binding] -> [Binding] -> [Refusal]
+    unripe side bds others = [Unripe side attr | attr <- vacant bds, attr `Set.member` bound]
+      where
+        bound :: Set Attribute
+        bound = Set.fromList [label | BiTau label _ <- others]
     vacant :: [Binding] -> [Attribute]
     vacant bds = [attr | BiVoid attr <- bds, own attr]
     attributes :: [Binding] -> [Attribute]
@@ -96,9 +187,21 @@ forked func condition left right = fabricated <$> formed Lefthand left <*> forme
     own :: Attribute -> Bool
     own (AtLabel label) = not ("🌵" `T.isSuffixOf` label)
     own attr = attr `notElem` [AtRho, AtLambda, AtDelta]
-    copy :: Text -> Expression -> [Binding] -> Binding
-    copy name side bds = BiTau (AtLabel name) (applied side (vacant bds))
+    copy :: Attribute -> Expression -> [Binding] -> Binding
+    copy name side bds = BiTau name (applied side (vacant bds))
     applied :: Expression -> [Attribute] -> Expression
     applied = foldl (\term attr -> ExApplication term (ArTau attr (ExDispatch ExXi attr)))
-    held :: [Binding] -> Attribute -> Maybe [Attribute]
-    held bds attr = listToMaybe [vacant inside | BiTau label (ExFormation inside) <- bds, label == attr]
+    held :: [Binding] -> Map Attribute [Attribute]
+    held bds = firsts [(label, vacant inside ++ [name | Just name <- [siting], BiVoid name `elem` inside]) | BiTau label (ExFormation inside) <- bds]
+    siting :: Maybe Attribute
+    siting = site >>= attributeFromBinding
+    firsts :: [(Attribute, value)] -> Map Attribute value
+    firsts = Map.fromListWith (\_ earlier -> earlier)
+    distinct :: [Attribute] -> [Attribute]
+    distinct = go Set.empty
+      where
+        go :: Set Attribute -> [Attribute] -> [Attribute]
+        go _ [] = []
+        go seen (attr : rest)
+          | attr `Set.member` seen = go seen rest
+          | otherwise = attr : go (Set.insert attr seen) rest

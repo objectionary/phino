@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 ---
 name: dl
-pattern: ⟦𝐵1, λ ⤍ 𝑓, 𝐵2⟧
+pattern: ⟦𝐵1, λ ⤍ 𝑓⟧
 result: ⊥
 when:
   in:
     - Δ
-    - [𝐵1, 𝐵2]
+    - [𝐵1]

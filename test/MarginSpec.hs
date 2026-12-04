@@ -8,11 +8,13 @@ module MarginSpec where
 import AST
 import Bytes (numToBts, strToBts)
 import CST
+import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.Text qualified as T
 import Lining (LineFormat (..), toSingleLine)
 import Margin (withLines, withMargin)
 import Render (render)
+import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe)
 import Text.Printf (printf)
 
@@ -95,6 +97,22 @@ precomposed =
 
 spec :: Spec
 spec = do
+  describe "withMargin on deep overflowing subtrees" $ do
+    it "lays out nested formations without rendering every overflowing ancestor" $ do
+      let leaf = EX_GLOBAL Φ
+          nested = iterate nest leaf !! 10000
+          nest :: EXPRESSION -> EXPRESSION
+          nest inner = EX_FORMATION LSB EOL (TAB 1) (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW inner) (BDS_EMPTY NO_TAB) NO_TAB) EOL (TAB 0) RSB
+      result <- timeout 5000000 (evaluate (T.count "⟦" (render (withMargin 80 nested))))
+      result `shouldBe` Just 10000
+    it "lays out nested callees without rendering their preceding lines again" $ do
+      let leaf = EX_GLOBAL Φ
+          nested = iterate call leaf !! 10000
+          call :: EXPRESSION -> EXPRESSION
+          call inner = EX_APPLICATION inner NO_SPACE EOL (TAB 1) (AA_TAUS (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leaf) (BDS_EMPTY NO_TAB) NO_TAB)) EOL (TAB 0) 1
+      result <- timeout 5000000 (evaluate (T.count "(" (render (withMargin 80 nested))))
+      result `shouldBe` Just 10000
+
   describe "withMargin on EX_FORMATION" $ do
     it "leaves an empty formation untouched at any margin" $
       withMargin 0 (expressionToCST (ExFormation [])) `shouldBe` expressionToCST (ExFormation [])
@@ -158,31 +176,17 @@ spec = do
       ]
       (\(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected))
 
-  describe "withMargin on positional (AA_EXPRS) application arguments" $
+  describe "withMargin on several application arguments" $
     forM_
-      [ (100, "Φ.x( ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ, ρ ↦ Φ ⟧ )")
+      [ (100, "Φ.x( a ↦ Φ, bq ↦ ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ, ρ ↦ Φ ⟧ )")
       ,
         ( 1
-        , "Φ.x(\n  ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
+        , "Φ.x(\n  a ↦ Φ,\n  bq ↦ ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
         )
       ]
       ( \(margin, expected) ->
           it ("margin " ++ show margin) $
-            let ex = ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArAlpha (Alpha 0) (ExFormation [BiTau bigLabel ExRoot, BiTau AtRho ExRoot]))
-             in render (withMargin margin (expressionToCST ex)) `shouldBe` expected
-      )
-
-  describe "withMargin on mixed tau/alpha (AA_TAUS with PA_ALPHA) application arguments" $
-    forM_
-      [ (100, "Φ.x( a ↦ Φ, α5 ↦ ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ, ρ ↦ Φ ⟧ )")
-      ,
-        ( 1
-        , "Φ.x(\n  a ↦ Φ,\n  α5 ↦ ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
-        )
-      ]
-      ( \(margin, expected) ->
-          it ("margin " ++ show margin) $
-            let ex = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "a") ExRoot)) (ArAlpha (Alpha 5) bigFormation)
+            let ex = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "a") ExRoot)) (ArTau (AtLabel "bq") bigFormation)
              in render (withMargin margin (expressionToCST ex)) `shouldBe` expected
       )
 
@@ -302,7 +306,7 @@ spec = do
       , ("a string literal", DataString (strToBts "hello"))
       ]
     margins :: [Int]
-    margins = [0, 1, 40, 80, 1000]
+    margins = [-1, 0, 1, 40, 80, 1000, maxBound]
 
     commaFormation :: Expression
     commaFormation =

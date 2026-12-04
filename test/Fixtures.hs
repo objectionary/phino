@@ -18,6 +18,7 @@ module Fixtures
   , recorded'
   , recordedWhole
   , recordedXml
+  , recording
   , withLambdas
   , withLambdasOf
   , withTemp
@@ -40,13 +41,14 @@ import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import Data.Yaml qualified as Yaml
 import Dataize (reduction)
-import Deps (Judgment (..), SaveEvalFunc, dontSaveEval, dontSaveStep)
+import Deps (Duration (..), Judgment (..), SaveEvalFunc, dontSaveEval, dontSaveStep)
 import Engine (Engine, building, yaml)
 import Evaluate (evaluation)
 import GHC.Clock (getMonotonicTime)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Lining (LineFormat (MULTILINE))
 import Morph (Deadline (..), ReduceContext (..), Steps (..))
+import Sides (sides)
 import Sugar (SugarType (SWEET))
 import System.Directory (getTemporaryDirectory, removePathForcibly)
 import System.FilePath (takeExtension)
@@ -56,7 +58,8 @@ import XMIR (defaultXmirContext)
 defaultReduceContext :: Expression -> IO ReduceContext
 defaultReduceContext loc = do
   minted <- newIORef 0
-  pure (ReduceContext loc loc Nothing 25 25 (Steps 250 0) Nothing minted Nothing Nothing 1 Nothing False True False Nothing 0 Morphing [] Map.empty emptyLambdas (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+  named <- sides
+  pure (ReduceContext loc loc Nothing 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False Nothing 0 Morphing [] Map.empty Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
 
 linked :: Engine
 linked = fromMaybe yaml compiled
@@ -74,7 +77,7 @@ loopingLambdas :: (FilePath -> IO a) -> IO a
 loopingLambdas = withLambdasOf "- λ: L_loop\n  𝑛: ⟦ λ ⤍ L_loop ⟧\n"
 
 overdue :: Int -> IO Deadline
-overdue cap = Deadline cap . subtract 1 <$> getMonotonicTime
+overdue cap = Deadline (Duration (show cap) (fromIntegral cap)) . subtract 1 <$> getMonotonicTime
 
 withLambdasOf :: T.Text -> (FilePath -> IO a) -> IO a
 withLambdasOf lambdas = withTemp "phino-symbolic-.yaml" (encodeUtf8 lambdas)
@@ -99,7 +102,7 @@ primitives src =
     , "    times -> [[ ^ -> ?, x -> ?, L> L_number_times ]],"
     , "    div -> [[ ^ -> ?, x -> ?, L> L_number_div ]],"
     , "    gt -> [[ ^ -> ?, x -> ?, L> L_number_gt ]],"
-    , "    eq -> [[ ^ -> ?, x -> ?, @ -> $.^.as-bytes.eq( x.as-bytes ) ]],"
+    , "    eq -> [[ ^ -> ?, x -> ?, @ -> $.^.as-bytes.eq( b -> x.as-bytes ) ]],"
     , "    nope -> [[ ^ -> ?, L> L_number_nope ]]"
     , "  ]],"
     , "  @ -> " ++ src
@@ -112,21 +115,21 @@ recorded = recorded' False
 recorded' :: Bool -> (SaveEvalFunc -> IO a) -> IO (a, String)
 recorded' hidden action =
   withTemp "phino-protocol-.txt" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) (printing hidden) action
+    answer <- withEvalFunc Nothing (Just path) False (printing hidden) action
     written <- withoutTotals <$> readUtf8 path
     pure (answer, written)
 
 recordedXml :: (SaveEvalFunc -> IO a) -> IO (a, String)
 recordedXml action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False (printing False) action
     written <- readProtocol path
     pure (answer, written)
 
 recordedWhole :: (SaveEvalFunc -> IO a) -> IO (a, String)
 recordedWhole action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False (printing False) action
     written <- readUtf8 path
     pure (answer, written)
 
@@ -171,13 +174,18 @@ readUtf8 path =
     _ <- evaluate (length content)
     pure content
 
+recording :: FilePath -> String
+recording path
+  | map toLower (takeExtension path) == ".xml" = "--protocol=" ++ path
+  | otherwise = "--minutes=" ++ path
+
 readProtocol :: FilePath -> IO String
 readProtocol path = sansTotals <$> readUtf8 path
   where
     sansTotals :: String -> String
-    sansTotals
-      | map toLower (takeExtension path) == ".xml" = withoutWrapper
-      | otherwise = withoutTotals . withoutHeader
+    sansTotals text
+      | "<?xml" `isPrefixOf` text = withoutWrapper text
+      | otherwise = withoutTotals (withoutHeader text)
 
 withoutHeader :: String -> String
 withoutHeader text = case span ("# " `isPrefixOf`) (lines text) of

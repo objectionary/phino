@@ -55,12 +55,6 @@ number =
         _ <- rparen
         return (Y.Length bd)
     , do
-        _ <- symbol "domain" >> lparen
-        bd <- _binding phiParser
-        _ <- rparen
-        return (Y.Domain bd)
-    , either Y.AnyIndex Y.MetaIndex <$> _index phiParser
-    , do
         sign <- optional (choice [char '-', char '+'])
         unsigned <- lexeme L.decimal
         let signed = if sign == Just '-' then negate unsigned else unsigned :: Integer
@@ -160,7 +154,7 @@ parseCondition input = do
           "condition"
           input
   case parsed of
-    Right parsed' -> Right parsed'
+    Right parsed' -> parsed' <$ Y.wellCompared parsed'
     Left err -> Left (errorBundlePretty err)
 
 parseConditionThrows :: String -> IO Y.Condition

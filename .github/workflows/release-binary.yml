@@ -29,7 +29,7 @@ jobs:
         uses: haskell-actions/setup@v2.12.1
         with:
           ghc-version: '9.6.7'
-          cabal-version: '3.12.1.0'
+          cabal-version: '3.18.2.0'
           # The step below refreshes the index once the cache is restored,
           # which is the only moment a refresh is worth anything here
           cabal-update: false
@@ -59,7 +59,7 @@ jobs:
           make compiled
           make binary
       - name: Upload phino binary to Amazon S3
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           aws-access-key-id: ${{ secrets.S3_KEY }}
           aws-secret-access-key: ${{ secrets.S3_SECRET }}
