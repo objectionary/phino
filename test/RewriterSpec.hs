@@ -9,7 +9,7 @@
 
 module RewriterSpec where
 
-import AST (Argument (ArTau), Attribute (AtLabel, AtRho), Binding (BiMeta, BiTau, BiVoid), Expression (ExApplication, ExDispatch, ExFormation, ExRoot, ExTermination, ExXi))
+import AST (Argument (ArTau), Attribute (AtLabel, AtRho), Binding (BiMeta, BiTau, BiVoid), Expression (ExApplication, ExDispatch, ExFormation, ExRoot, ExTermination, ExXi), attributeFromBinding)
 import Control.Exception (IOException, SomeException, throw)
 import Control.Monad (forM_, unless)
 import Data.Aeson
@@ -25,11 +25,12 @@ import Files (allPathsIn, ensuredFile)
 import Fixtures (linked)
 import Functions (buildTerm)
 import GHC.Generics
+import Matcher (Order (..))
 import Must (Must (..))
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Printer (printExpression)
-import Rewriter (RewriteContext (RewriteContext), direct, every, fast, rewrite)
-import Rule (RuleContext (RuleContext), Step (Step, _applied))
+import Rewriter (RewriteContext (RewriteContext), cheating, direct, every, fast, interpreted', rewrite)
+import Rule (RuleContext (RuleContext), Step (Step, _applied, _name))
 import System.FilePath (makeRelative, replaceExtension, (</>))
 import Tau (seedTaus)
 import Test.Hspec (Spec, describe, expectationFailure, it, pending, runIO, shouldBe, shouldReturn, shouldSatisfy, shouldThrow)
@@ -50,6 +51,7 @@ data YamlPack = YamlPack
   , repeat_ :: Maybe Int
   , must :: Maybe Int
   , normalize :: Maybe Bool
+  , preserveOrder :: Maybe Bool
   }
   deriving (Generic, Show)
 
@@ -59,6 +61,7 @@ instance FromJSON YamlPack where
       defaultOptions
         { fieldLabelModifier = \case
             "repeat_" -> "repeat"
+            "preserveOrder" -> "preserve-order"
             other -> other
         }
 
@@ -279,7 +282,7 @@ spec = do
                   if normalize'
                     then pure normalizationRules
                     else pure []
-              let steps = map (stepOf linked) rules'
+              let steps = map (if preserveOrder pack == Just True then interpreted' Ordered else stepOf linked) rules'
               (rewrittens, _) <-
                 rewrite
                   expr
@@ -319,19 +322,43 @@ spec = do
     it "names each of the steps it is handed" $
       every [Step "wd" (\_ _ -> pure Nothing), Step "ok" (\_ _ -> pure Nothing), Step "wd" (\_ _ -> pure Nothing)] Nothing (ExDispatch ExXi (AtLabel "pz"))
         `shouldBe` Set.fromList [0, 1, 2]
+  describe "interpreted'" $
+    it "tells the place it rewrote with the bindings in the order the term holds them" $ do
+      copy <- maybe (fail "no rule copy") pure (lookup "copy" [(title, rule) | rule@(Y.Rule title _ _ _ _ _ _ _) <- normalizationRules])
+      term <- parseExpressionThrows "⟦ ka ↦ ∅, wo ↦ Φ, ux ↦ ξ ⟧( ka ↦ Φ.qe )"
+      fmap (map (\(place, _) -> [attributeFromBinding bd | ExApplication (ExFormation bds) _ <- [place], bd <- bds]) . snd)
+        <$> _applied (interpreted' Unordered copy) (RuleContext buildTerm Nothing (const True) False) term
+        `shouldReturn` Just [[Just (AtLabel "ka"), Just (AtLabel "wo"), Just (AtLabel "ux")]]
   describe "direct" $ do
     it "rewrites every place the function matches at" $
-      fmap fst <$> _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True)) (ExDispatch (ExApplication ExXi (ArTau (AtLabel "o") ExXi)) (AtLabel "m"))
+      fmap fst <$> _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExDispatch (ExApplication ExXi (ArTau (AtLabel "o") ExXi)) (AtLabel "m"))
         `shouldReturn` Just (ExDispatch (ExApplication ExRoot (ArTau (AtLabel "o") ExRoot)) (AtLabel "m"))
     it "tells every place it rewrote, beside what it rewrote it to" $
-      fmap snd <$> _applied (direct "tq" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True)) (ExApplication ExXi (ArTau (AtLabel "ё") ExXi))
+      fmap snd <$> _applied (direct "tq" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExApplication ExXi (ArTau (AtLabel "ё") ExXi))
         `shouldReturn` Just [(ExXi, ExRoot), (ExXi, ExRoot)]
     it "tells it matched nowhere" $
-      _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True)) (ExDispatch ExTermination (AtLabel "m"))
+      _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExDispatch ExTermination (AtLabel "m"))
         `shouldReturn` Nothing
     it "hands the world to the function" $
-      fmap fst <$> _applied (direct "tw" False (\universe expr -> [world | ExXi <- [expr], Just world <- [universe]])) (RuleContext buildTerm (Just ExTermination) (const True)) ExXi
+      fmap fst <$> _applied (direct "tw" False (\universe expr -> [world | ExXi <- [expr], Just world <- [universe]])) (RuleContext buildTerm (Just ExTermination) (const True) False) ExXi
         `shouldReturn` Just ExTermination
+  describe "cheating" $ do
+    it "drops the ρ a rule applies to a term that already ends with one" $ do
+      dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
+      term <- parseExpressionThrows "⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
+      fmap fst <$> _applied (cheating dot) (RuleContext buildTerm Nothing (const True) False) term
+        `shouldReturn` Just (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau AtRho (ExFormation [])))
+    it "keeps both ρ when it is not asked to cheat" $ do
+      dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
+      term <- parseExpressionThrows "⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
+      fmap fst <$> _applied dot (RuleContext buildTerm Nothing (const True) False) term
+        `shouldReturn` Just (ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau AtRho (ExFormation []))) (ArTau AtRho (ExFormation [BiTau (AtLabel "a") (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau AtRho (ExFormation []))), BiTau (AtLabel "b") (ExFormation [])])))
+    it "drops the ρ a compiled step applies to a term that already ends with one" $
+      fmap snd <$> _applied (cheating (direct "rr" False (\_ expr -> [ExApplication (ExApplication ExRoot (ArTau AtRho ExXi)) (ArTau AtRho ExRoot) | ExXi <- [expr]]))) (RuleContext buildTerm Nothing (const True) False) ExXi
+        `shouldReturn` Just [(ExXi, ExApplication ExRoot (ArTau AtRho ExXi))]
+    it "keeps a ρ applied to a term ending with another argument" $
+      fmap fst <$> _applied (cheating (direct "ro" False (\_ expr -> [ExApplication (ExApplication ExRoot (ArTau (AtLabel "o") ExXi)) (ArTau AtRho ExRoot) | ExXi <- [expr]]))) (RuleContext buildTerm Nothing (const True) False) ExXi
+        `shouldReturn` Just (ExApplication (ExApplication ExRoot (ArTau (AtLabel "o") ExXi)) (ArTau AtRho ExRoot))
   describe "fast" $ do
     it "holds for a formation rewritten between the same two meta bindings" $
       fast (ExFormation [BiMeta "B1", BiVoid (AtLabel "j"), BiMeta "B2"]) (ExFormation [BiMeta "B1", BiVoid (AtLabel "k"), BiMeta "B2"])

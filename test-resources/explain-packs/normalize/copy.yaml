@@ -4,7 +4,7 @@
 ---
 latex: |-
   \phinoNormalizationRule{copy}
-    { [[ B_1, \tau -> ?, B_2 ]] ( \tau -> k ) }
-    { [[ B_1, \tau -> k, B_2 ]] }
+    { [[ B, \tau -> ? ]] ( \tau -> k ) }
+    { [[ B, \tau -> k ]] }
     { }
     { }

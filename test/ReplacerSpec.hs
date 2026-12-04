@@ -6,8 +6,11 @@
 module ReplacerSpec where
 
 import AST
+import Control.Exception (evaluate)
 import Control.Monad (forM_)
+import Data.Text qualified as T
 import Replacer
+import System.Timeout (timeout)
 import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, describe, it, shouldBe)
 
 test :: ReplaceExpressionFunc -> [(String, Expression, [Expression], [Expression], Expression)] -> SpecWith (Arg Expectation)
@@ -170,11 +173,11 @@ spec = do
         , ExXi
         )
       ,
-        ( "Q -> Q.a(α0 -> Q.c) => ([Q.a, Q.c], [$, T]) => Q -> $(α0 -> T)"
-        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArAlpha (Alpha 0) (ExDispatch ExRoot (AtLabel "c")))
+        ( "Q -> Q.a(k -> Q.c) => ([Q.a, Q.c], [$, T]) => Q -> $(k -> T)"
+        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArTau (AtLabel "k") (ExDispatch ExRoot (AtLabel "c")))
         , [ExDispatch ExRoot (AtLabel "a"), ExDispatch ExRoot (AtLabel "c")]
         , [ExXi, ExTermination]
-        , ExApplication ExXi (ArAlpha (Alpha 0) ExTermination)
+        , ExApplication ExXi (ArTau (AtLabel "k") ExTermination)
         )
       ,
         ( "Q -> Q.x => ([Q.x], []) => Q -> Q.x (replacements exhausted before patterns)"
@@ -322,11 +325,11 @@ spec = do
         , ExFormation [BiLambda (Function "Код")]
         )
       ,
-        ( "Q -> Q.a(α0 -> [[c -> ?]]) => ([[c -> ?]], [[c -> T]]) => Q -> Q.a(α0 -> [[c -> T]])"
-        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArAlpha (Alpha 0) (ExFormation [BiVoid (AtLabel "c")]))
+        ( "Q -> Q.a(k -> [[c -> ?]]) => ([[c -> ?]], [[c -> T]]) => Q -> Q.a(k -> [[c -> T]])"
+        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArTau (AtLabel "k") (ExFormation [BiVoid (AtLabel "c")]))
         , [ExFormation [BiVoid (AtLabel "c")]]
         , [ExFormation [BiTau (AtLabel "c") ExTermination]]
-        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArAlpha (Alpha 0) (ExFormation [BiTau (AtLabel "c") ExTermination]))
+        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArTau (AtLabel "k") (ExFormation [BiTau (AtLabel "c") ExTermination]))
         )
       ,
         ( "Q -> [[a -> ?]] => ([[a -> ?]], []) => Q -> [[a -> ?]] (replacements exhausted before patterns)"
@@ -374,3 +377,12 @@ spec = do
         , ExFormation [BiTau (AtLabel "vt") (ExDispatch ExXi (AtLabel "ek")), BiTau (AtLabel "te") ExRoot]
         )
       ]
+
+  describe "replace expression around a shared inert term" $
+    it "does not walk an inert term for the sites a replaced site may hold" $ do
+      let shared = iterate (\inner -> ExFormation [BiTau (AtLabel "l") inner, BiTau (AtLabel "r") inner]) ExRoot !! 20
+          nested = ExDispatch (ExFormation []) (AtLabel "go")
+          site = ExDispatch (ExFormation (BiTau (AtLabel "h") shared : [BiTau (AtLabel (T.pack ("n" ++ show idx))) nested | idx <- [1 .. 1000 :: Int]])) (AtLabel "go")
+          expr = ExFormation [BiTau (AtLabel "a") site, BiTau (AtLabel "b") nested]
+      replaced <- timeout 5000000 (evaluate (replaceExpression (expr, site : replicate 1001 nested, map const (ExRoot : replicate 1001 ExXi)) == ExFormation [BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "b") ExXi]))
+      replaced `shouldBe` Just True

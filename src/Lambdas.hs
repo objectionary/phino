@@ -18,6 +18,7 @@ module Lambdas
   , matched
   , minted
   , readLambdas
+  , sited
   , rewritten
   , sized
   , stayed
@@ -30,25 +31,27 @@ where
 import AST
 import Builder (buildExpressionThrows)
 import Control.Exception (Exception, throwIO)
-import Control.Monad ((<$!>))
-import Control.Monad.Trans.State.Strict (State, runState, state)
-import Data.Aeson (FromJSON (parseJSON), Key, Object, withObject, (.!=), (.:?))
+import Control.Monad ((<$!>), (>=>))
+import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', runState, state)
+import Data.Aeson (FromJSON (parseJSON), Key, Object, Value (Object, String), withObject, (.!=), (.:?))
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Aeson.Types (JSONPathElement (Key), (<?>))
 import Data.Char (isDigit)
 import Data.Either (partitionEithers)
-import Data.List (find, sortOn)
+import qualified Data.IntMap.Strict as IntMap
+import Data.List (find, nub, sortOn)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Text.Encoding (encodeUtf8)
 import qualified Data.Yaml as Yaml
+import Forks (Fabric (Fabric), fabric)
 import Language (Language, language, shared)
 import Logger (logDebug)
-import Matcher (substEmpty)
+import Matcher (crowded, substEmpty)
 import Metas (Metas (metas))
 import Parser (parseBinding, parseBytes, parseExpression)
 import Rule (RuleContext, matchExpressionWithRule')
@@ -77,7 +80,7 @@ data Line
 
 data Ending
   = Answering Expression
-  | Joining (Either Meta Expression) Expression Expression (Maybe Function)
+  | Joining (Either Meta Expression) Expression Expression (Maybe Fabric)
 
 data Lambda = Lambda
   { _key :: Text
@@ -86,6 +89,7 @@ data Lambda = Lambda
   , _undressed :: [(Meta, Expression)]
   , _lines :: [Line]
   , _terminators :: [Text]
+  , _located :: Maybe Attribute
   , _ending :: Ending
   }
 
@@ -111,6 +115,7 @@ instance FromJSON Lambda where
       Lambda key dataized morphed undressed
         <$> (written (T.unpack key) entry >>= ordered (T.unpack key) (map (_name . fst) (morphed ++ undressed)) . ((weighing ++ reading ++ peeling) ++))
         <*> entry .:? "terminators" .!= []
+        <*> (entry .:? "site" >>= traverse (located (T.unpack key)))
         <*> pure ending
     once (T.unpack key) lambda
     mapM_ (metaless (T.unpack key) "dataize" "a path from '$' or a meta alone") lambda._dataized
@@ -125,7 +130,11 @@ instance FromJSON Lambda where
         name : _ -> fail (printf "The key '%s' of λ function '%s' is none of the keys an entry reads: %s" (T.unpack name) key (T.unpack (T.intercalate ", " known)))
         where
           known :: [Text]
-          known = ["λ", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "𝑛"]
+          known = ["λ", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "site", "𝑛"]
+      located :: String -> Text -> Yaml.Parser Attribute
+      located key spelling = case parseExpression (T.unpack spelling) of
+        Right (ExDispatch ExXi attr@(AtLabel _)) -> pure attr
+        _ -> fail (printf "The 'site' of λ function '%s' is '%s', while it must be a path of one attribute from '$', such as '$.site🌵'" key (T.unpack spelling))
       concluded :: String -> [(Meta, Expression)] -> Object -> Yaml.Parser Ending
       concluded key dataized entry = do
         answer <- entry .:? "𝑛"
@@ -159,8 +168,29 @@ instance FromJSON Lambda where
           side name term = case metas term of
             [] -> pure term
             meta : _ -> fail (printf "The side '%s' of the 'join' block of λ function '%s' reads the meta '%s' inside a term, while a side is a path from '$' or a meta alone" name key (T.unpack meta))
-          fallback :: Text -> Yaml.Parser Function
-          fallback spelling = case parseBinding (printf "λ ⤍ %s" (T.unpack spelling)) of
+          fallback :: Value -> Yaml.Parser Fabric
+          fallback (String spelling) = fabric <$> function spelling
+          fallback (Object names) = do
+            case filter (`notElem` ["λ", "on", "left", "right"]) (map Key.toText (KeyMap.keys names)) of
+              [] -> pure ()
+              name : _ -> fail (printf "The key '%s' of the 'otherwise' of the 'join' block of λ function '%s' is none of its keys: λ, on, left, right" (T.unpack name) key)
+            func <- names .:? "λ" >>= maybe (fail (printf "The 'otherwise' of the 'join' block of λ function '%s' has no 'λ' key" key)) function
+            onward <- label "on" "on🌵"
+            lefty <- label "left" "left🌵"
+            righty <- label "right" "right🌵"
+            if length (nub [onward, lefty, righty]) < 3
+              then fail (printf "The 'otherwise' of the 'join' block of λ function '%s' gives one name to two of 'on', 'left' and 'right', while each of them names an attribute of its own" key)
+              else pure (Fabric func onward lefty righty)
+            where
+              label :: Key -> Text -> Yaml.Parser Attribute
+              label name spelling = names .:? name >>= maybe (pure (AtLabel spelling)) (attribute name)
+              attribute :: Key -> Text -> Yaml.Parser Attribute
+              attribute name spelling = case parseExpression (printf "ξ.%s" (T.unpack spelling)) of
+                Right (ExDispatch ExXi attr@(AtLabel text)) | "🌵" `T.isSuffixOf` text -> pure attr
+                _ -> fail (printf "The '%s' of the 'otherwise' of the 'join' block of λ function '%s' is '%s', while it must name an attribute ending with '🌵', such as 'on🌵'" (Key.toString name) key (T.unpack spelling))
+          fallback _ = fail (printf "The 'otherwise' of the 'join' block of λ function '%s' is neither a λ name nor a mapping with the keys λ, on, left, right" key)
+          function :: Text -> Yaml.Parser Function
+          function spelling = case parseBinding (printf "λ ⤍ %s" (T.unpack spelling)) of
             Right (BiLambda func@(Function _)) -> pure func
             _ -> fail (printf "The 'otherwise' of the 'join' block of λ function '%s' is '%s', while it must name a λ function, such as 'L_join'" key (T.unpack spelling))
       reductions :: Text -> (Text -> Yaml.Parser Meta) -> (Meta -> Meta -> Line) -> Object -> Key -> Yaml.Parser [Either (Meta, Expression) Line]
@@ -213,7 +243,7 @@ instance FromJSON Lambda where
             case filter (`notElem` ["of", "rules"]) (map Key.toText (KeyMap.keys body)) of
               [] -> pure ()
               name : _ -> fail (printf "The key '%s' of the line '%s' of the 'rewrite' block of λ function '%s' is none of its keys: of, rules" (T.unpack name) (T.unpack meta) key)
-            Rewritten <$> expressionMeta meta <*> (required "of" >>= expressionMeta) <*> (required "rules" >>= mapM symbolless)
+            Rewritten <$> expressionMeta meta <*> (required "of" >>= expressionMeta) <*> (required "rules" >>= mapM (symbolless >=> uncrowded))
             where
               required :: FromJSON value => Key -> Yaml.Parser value
               required name = body .:? name >>= maybe (fail (printf "The line '%s' of the 'rewrite' block of λ function '%s' has no '%s' key" (T.unpack meta) key (Key.toString name))) pure
@@ -221,6 +251,10 @@ instance FromJSON Lambda where
           symbolless rule = case symbols rule.result of
             [] -> pure rule
             idx : _ -> fail (printf "The rule '%s' of the 'rewrite' block of λ function '%s' writes the symbol '𝜎%d' into its result, while only a firing mints a symbol" rule.name key idx)
+          uncrowded :: Y.Rule -> Yaml.Parser Y.Rule
+          uncrowded rule
+            | crowded rule.pattern = fail (printf "The rule '%s' of the 'rewrite' block of λ function '%s' holds two binding metas in one formation of its pattern, while the bindings of a formation have no order" rule.name key)
+            | otherwise = pure rule
       ordered :: String -> [Text] -> [Line] -> Yaml.Parser [Line]
       ordered key reduced waiting = mapM_ bound (concatMap sources waiting) >> go reduced waiting
         where
@@ -350,7 +384,6 @@ computes = goExpr
     goBinding _ = False
     goArgument :: Argument -> Bool
     goArgument (ArTau _ expr) = goExpr expr
-    goArgument (ArAlpha _ expr) = goExpr expr
     goBytes :: Bytes -> Bool
     goBytes (BtMeta _) = True
     goBytes (BtAny _) = True
@@ -416,6 +449,13 @@ readLambdas path = do
 matched :: Lambdas -> Text -> Maybe Lambda
 matched (Lambdas entries) func = snd <$> find (\(key, _) -> matchTest key (encodeUtf8 func)) entries
 
+sited :: Lambdas -> [Binding] -> Maybe (Text, Binding)
+sited known bds = case [name | BiLambda (Function name) <- bds] of
+  [name] -> do
+    attr <- matched known name >>= _located
+    listToMaybe [(name, bd) | bd@(BiTau attr' _) <- bds, attr' == attr]
+  _ -> Nothing
+
 minted :: Expression -> Int -> ([(Slot, Function)], Int)
 minted answer spent = (zip fresh [FnSymbol idx | idx <- [spent + 1 ..]], spent + length fresh)
   where
@@ -430,24 +470,38 @@ thrown _ _ = False
 taken :: Expression -> Int
 taken program = maximum (0 : symbols program)
 
+type Staying = State (IntMap.IntMap [(Expression, Expression)])
+
 stayed :: Expression -> Expression
-stayed = goExpr
+stayed whole = evalState (goExpr whole) IntMap.empty
   where
-    goExpr :: Expression -> Expression
-    goExpr term@(ExFormation bds) = intact bds term ExFormation (map goBinding bds)
-    goExpr term@(ExApplication expr arg) = case (goExpr expr, arg) of
-      (target, ArTau AtRho _) | dispatched target -> target
-      (target, _) -> intact (expr, arg) term (uncurry ExApplication) (target, goArgument arg)
-    goExpr term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) (goExpr expr)
-    goExpr (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx (goExpr expr)
-    goExpr (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx (goExpr expr)
-    goExpr expr = expr
-    goBinding :: Binding -> Binding
-    goBinding bd@(BiTau attr expr) = intact expr bd (BiTau attr) (goExpr expr)
-    goBinding bd = bd
-    goArgument :: Argument -> Argument
-    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) (goExpr expr)
-    goArgument arg@(ArAlpha alpha expr) = intact expr arg (ArAlpha alpha) (goExpr expr)
+    goExpr :: Expression -> Staying Expression
+    goExpr term@(ExFormation _) = kept term
+    goExpr term@(ExApplication _ _) = kept term
+    goExpr term@(ExDispatch _ _) = kept term
+    goExpr term@(ExPhiMeet{}) = kept term
+    goExpr term@(ExPhiAgain{}) = kept term
+    goExpr expr = pure expr
+    kept :: Expression -> Staying Expression
+    kept term =
+      gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
+        >>= maybe (walked term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, made)])) pure
+    walked :: Expression -> Staying Expression
+    walked term@(ExFormation bds) = intact bds term ExFormation <$> mapM goBinding bds
+    walked term@(ExApplication expr arg) = do
+      target <- goExpr expr
+      case arg of
+        ArTau AtRho _ | dispatched target -> pure target
+        _ -> intact (expr, arg) term (uncurry ExApplication) . (,) target <$> goArgument arg
+    walked term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) <$> goExpr expr
+    walked (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goExpr expr
+    walked (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goExpr expr
+    walked expr = pure expr
+    goBinding :: Binding -> Staying Binding
+    goBinding bd@(BiTau attr expr) = intact expr bd (BiTau attr) <$> goExpr expr
+    goBinding bd = pure bd
+    goArgument :: Argument -> Staying Argument
+    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
     dispatched :: Expression -> Bool
     dispatched (ExDispatch _ _) = True
     dispatched (ExApplication expr _) = dispatched expr
@@ -496,25 +550,30 @@ rewritten ctx rules = goExpr
     goBinding bd = pure bd
     goArgument :: Argument -> IO Argument
     goArgument (ArTau attr expr) = ArTau attr <$> goExpr expr
-    goArgument (ArAlpha alpha expr) = ArAlpha alpha <$> goExpr expr
 
 type Minting = (Int, [(Int, Bytes)])
 
-symbolized :: Expression -> Int -> (Expression, [(Int, Bytes)], Int)
-symbolized term spent = case runState (goExpr term) (spent, []) of
+symbolized :: Lambdas -> Expression -> Int -> (Expression, [(Int, Bytes)], Int)
+symbolized registered term spent = case runState (goExpr term) (spent, []) of
   (masked, (spent', known)) -> (masked, reverse known, spent')
   where
     goExpr :: Expression -> State Minting Expression
-    goExpr whole@(ExFormation bds) = intact bds whole ExFormation <$> mapM (goBinding (Just AtLambda `elem` map attributeFromBinding bds)) bds
+    goExpr whole@(ExFormation bds) = intact bds whole ExFormation <$> mapM (spared (snd <$> sited registered bds) (goBinding (Just AtLambda `elem` map attributeFromBinding bds))) bds
     goExpr whole@(ExApplication expr arg) = intact (expr, arg) whole (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
     goExpr whole@(ExDispatch expr attr) = intact expr whole (`ExDispatch` attr) <$> goExpr expr
     goExpr (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goExpr expr
     goExpr (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goExpr expr
     goExpr expr = pure expr
+    spared :: Maybe Binding -> (Binding -> State Minting Binding) -> Binding -> State Minting Binding
+    spared (Just site) _ bd | bd == site = pure bd
+    spared _ walk bd = walk bd
     goBinding :: Bool -> Binding -> State Minting Binding
     goBinding _ (BiDelta bts) = state (\(count, known) -> (BiLambda (FnSymbol (succ count)), (succ count, (succ count, bts) : known)))
     goBinding atom bd@(BiTau attr expr) | atom || attr == AtPhi = intact expr bd (BiTau attr) <$> goExpr expr
     goBinding _ bd = pure bd
     goArgument :: Argument -> State Minting Argument
-    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
-    goArgument arg@(ArAlpha alpha expr) = intact expr arg (ArAlpha alpha) <$> goExpr expr
+    goArgument arg@(ArTau attr expr)
+      | attr `elem` sites = pure arg
+      | otherwise = intact expr arg (ArTau attr) <$> goExpr expr
+    sites :: [Attribute]
+    sites = case registered of Lambdas entries -> mapMaybe (_located . snd) entries

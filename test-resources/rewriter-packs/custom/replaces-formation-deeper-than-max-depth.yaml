@@ -23,6 +23,6 @@ rules:
   custom:
     - name: void target
       pattern: |
-        [[ !B1, target -> !e1, !B2 ]]
+        [[ !B1, target -> !e1 ]]
       result: |
-        [[ !B1, target -> ?, !B2 ]]
+        [[ !B1, target -> ? ]]
