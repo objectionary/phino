@@ -14,24 +14,21 @@ concurrency:
 
 jobs:
   codecov:
-    runs-on: macos-26
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.ghcup
-            ~/.cabal/packages
-            ~/.cabal/store
-            ~/.ghc
-            dist-newstyle
-          key: ${{ runner.os }}-codecov-${{ hashFiles('**/*.cabal') }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
-          restore-keys: ${{ runner.os }}-codecov-
-      - uses: haskell-actions/setup@v2.12.1
+      - id: setup
+        uses: ./.github/actions/ghc
         with:
           ghc-version: '9.6.7'
           cabal-version: '3.18.2.0'
-      - run: brew install libxml2
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ steps.setup.outputs.cabal-store }}
+            dist-newstyle
+          key: ${{ runner.os }}-codecov-${{ hashFiles('**/*.cabal') }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          restore-keys: ${{ runner.os }}-codecov-
       - run: cabal update
       - run: cabal build all --enable-coverage
       - run: cabal test all --enable-coverage
