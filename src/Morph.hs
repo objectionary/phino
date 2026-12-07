@@ -808,7 +808,7 @@ repeats mode form ctx = do
     repeated look _ _ Proven before kept = (alike' look form before, kept)
     repeated look depth kin Plausible before kept
       | Just site <- siting form = (siting before == Just site && not (shrunk look before) && not (descended look before), kept)
-      | kin before && not (atomic form) = (True, kept)
+      | kin before && not (atomic form) && not (shrunk look before) = (True, kept)
       | kin before && ctx._judgment /= Morphing && not (shrunk look before) = (True, kept)
       | atomic form = akin'' look depth kept before form
       | otherwise = within'' look kept before form

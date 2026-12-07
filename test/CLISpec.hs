@@ -1947,6 +1947,10 @@ spec = do
           records <- readProtocol path
           lines records `shouldNotSatisfy` any (isInfixOf "looped")
 
+      it "dont cut copies of one object nested inside each other with an argument the copy above holds" $
+        withStdin "⟦ f(c, n) ↦ n:φ, app ↦ Φ.f( c ↦ 01-:Δ, n ↦ Φ.f( c ↦ 02-:Δ, n ↦ Φ.f( c ↦ 03-:Δ, n ↦ Φ.f( c ↦ 04-:Δ, n ↦ 2A-:Δ ) ) ) ) ⟧" $
+          testCLISucceeded ["dataize", "--locator=Q.app", "--acyclic=plausible", "--max-loops=0", "--partial"] ["2A-"]
+
       it "refuses a negative count" $
         withStdin once $
           testCLIFailed ["dataize", "--locator=Q.t", "--acyclic=plausible", "--max-loops=-1"] ["--max-loops must be >= 0"]

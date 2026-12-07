@@ -718,7 +718,10 @@ the facts lead back to the same object of the world as the earlier one, the
 way `Φ.f( x ↦ Φ.a2 )` leads to `Φ.f` as `Φ.f( x ↦ Φ.a1 )` does, whatever
 their arguments, since a recursion handing a new argument every round, such
 as one walking a ring of objects, never embeds one round in the next
-(`origins` of `repeats`, #2462). Every fact of a formation counts, not the
+(`origins` of `repeats`, #2462), unless an argument it binds anew is held
+inside the formation above, as in calls nested by hand, such as
+`Φ.f( n ↦ Φ.f( n ↦ 2A-:Δ ) )`, whose arguments shrink (`shrunk`,
+issue #2533). Every fact of a formation counts, not the
 newest alone, so a copy an atom gives back as its φ, which gains a fact
 naming the place of the atom, still leads back to its object (#2467).
 A copy of an atom, a
