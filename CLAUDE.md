@@ -745,6 +745,10 @@ earlier one and holds it as `within` lets it, so a recursion handing its
 own growing call to an atom, as `Φ.go( x ↦ Φ.seq( i ↦ i.next ).ok )`, is cut
 too, while nested calls whose arguments shrink, such as five `or` in each other,
 are not (#2428).
+A symbol in the later formation stands, for `within`, for any term holding no
+symbol, but not for a call not made yet, a dispatch off anything other than a
+path of `Φ` (`pending`), since a firing answers such a call with a symbol, and a
+copy holding the answer repeats no copy holding the call (#2535).
 Where `within'` says no at such a pair, `matching` stops there, since nothing
 below can match where the looser search found nothing (#2438). The depth of a
 call is measured once per name, since the sides of nested forks share their

@@ -566,8 +566,20 @@ within'' look start before after = coupled (opened before) (opened after) start
     digests :: Expression -> Expression -> (Int, Int)
     digests inner outer = (hashExpression inner, hashExpression outer)
     general :: Expression -> Expression -> Bool
-    general inner (ExFormation [BiLambda (FnSymbol _)]) = plain inner
+    general inner (ExFormation [BiLambda (FnSymbol _)]) = plain inner && not (pending inner)
     general _ _ = False
+    pending :: Expression -> Bool
+    pending (ExMeta name) = maybe False pending (look name)
+    pending (ExApplication expr (ArTau AtRho _)) = pending expr
+    pending (ExApplication expr (ArTau _ arg)) = pending expr || pending arg
+    pending (ExDispatch expr _) = not (rooted expr)
+    pending (ExPhiMeet _ _ expr) = pending expr
+    pending (ExPhiAgain _ _ expr) = pending expr
+    pending _ = False
+    rooted :: Expression -> Bool
+    rooted (ExDispatch expr _) = rooted expr
+    rooted ExRoot = True
+    rooted _ = False
     plain :: Expression -> Bool
     plain (ExFormation bds) = all plainBinding bds
     plain (ExApplication expr (ArTau AtRho _)) = plain expr
