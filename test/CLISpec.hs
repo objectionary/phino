@@ -1951,6 +1951,15 @@ spec = do
         withStdin "⟦ f(c, n) ↦ n:φ, app ↦ Φ.f( c ↦ 01-:Δ, n ↦ Φ.f( c ↦ 02-:Δ, n ↦ Φ.f( c ↦ 03-:Δ, n ↦ Φ.f( c ↦ 04-:Δ, n ↦ 2A-:Δ ) ) ) ) ⟧" $
           testCLISucceeded ["dataize", "--locator=Q.app", "--acyclic=plausible", "--max-loops=0", "--partial"] ["2A-"]
 
+      it "dont cut nested calls whose copy of an object an atom answers in place of the call below" $
+        withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_add\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.b\n  𝑛: Φ.num( φ ↦ Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ) )\n") $ \file ->
+            withStdin "⟦ bits(φ) ↦ ⟦ ⟧, num(φ) ↦ ⟦ add(ρ, b) ↦ L_add:λ, sub(ρ, b) ↦ ρ.add( b ↦ Φ.num( φ ↦ b ) ):φ ⟧, app ↦ Φ.num( φ ↦ 01-:Δ ).sub( b ↦ Φ.num( φ ↦ 02-:Δ ).sub( b ↦ Φ.num( φ ↦ 03-:Δ ).sub( b ↦ Φ.num( φ ↦ 04-:Δ ).sub( b ↦ Φ.num( φ ↦ 05-:Δ ) ) ) ) ) ⟧" $
+              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--max-loops=2", "--partial", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
+          records <- readProtocol path
+          lines records `shouldNotSatisfy` any (isInfixOf "looped")
+
       it "refuses a negative count" $
         withStdin once $
           testCLIFailed ["dataize", "--locator=Q.t", "--acyclic=plausible", "--max-loops=-1"] ["--max-loops must be >= 0"]

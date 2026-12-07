@@ -327,6 +327,10 @@ spec = do
       within (call 3 (ExFormation [BiDelta (BtOne "5C"), BiTau AtRho (call 2 ExRoot)])) (call 3 (ExFormation [BiLambda (FnSymbol 4)])) `shouldBe` True
     it "does not find a round holding a symbol inside one holding a bare symbol in its place" $
       within (call 8 (pair (ExFormation [BiLambda (FnSymbol 2)]))) (call 8 (ExFormation [BiLambda (FnSymbol 6)])) `shouldBe` False
+    it "does not find a round holding a method call inside one holding a symbol in its place" $
+      within (call 4 (ExApplication (ExDispatch (pair (ExFormation [BiDelta (BtOne "6B")])) (AtLabel "sub")) (ArTau (AtLabel "b") (pair (ExFormation [BiDelta (BtOne "D2")]))))) (call 4 (ExFormation [BiLambda (FnSymbol 3)])) `shouldBe` False
+    it "does not find a round holding a method call inside one wrapping a symbol in its place" $
+      within (call 9 (ExApplication (ExDispatch (pair (ExFormation [BiDelta (BtOne "E1")])) (AtLabel "sub")) (ArTau (AtLabel "b") (pair (ExFormation [BiDelta (BtOne "37")]))))) (call 9 (pair (ExFormation [BiLambda (FnSymbol 8)]))) `shouldBe` False
     it "does not find a term inside a bare symbol at the top" $
       within (ExFormation [BiDelta (BtOne "3E")]) (ExFormation [BiLambda (FnSymbol 5)]) `shouldBe` False
 
