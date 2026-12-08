@@ -1026,6 +1026,12 @@ pack of `rewriter-packs` may say `preserve-order: true` to match as
 `--preserve-order` does. A pack of `evaluate-packs` may hold under `markup`
 the whole XML protocol it expects beside the text one under `protocol`, since
 some records, such as `<minted>`, have no line in the text (#2520).
+
+IMPORTANT: Always cover a bug with a YAML pack that reproduces it, whenever
+a pack format can express it. Shrink the example of the issue until a pack
+holds it, and see the pack fail before the fix and pass after it. A test
+written in Haskell alone is only for what no pack can hold.
+
 Test files map 1:1 with source modules (`RewriterSpec.hs` ↔ `Rewriter.hs`).
 
 `PrinterSpec.hs` also states the round trip of the printer and the parser as
