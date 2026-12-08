@@ -327,8 +327,13 @@ its outer ρ aside, held in a binding that the entry of the one above never
 reads (`unread` of `Lambdas.hs`), such as the `b` a branch fabricated for
 `add` takes, since then it comes from an argument and not from a side, and
 the one above stops counting for the chain that goes on from it
-(`sifted`, #2539). `digest` files such a formation by its λ and its site
-alone, so two of other shapes meet. `forked` of `Forks.hs` gives every
+(`sifted`, #2539). A binding counts as read where the entry reads it, where a
+read binding names it as `ξ.x`, and where a read binding passes it as
+`x ↦ ξ.x` in an application that also passes the site, such as the
+`v🌵left` and `v🌵right` a branch fabricated for `if` hands on to its sides
+with `site🌵 ↦ ξ.site🌵`, since they are the sides of that `if` and not
+arguments. `digest` files such a formation by its λ and its site alone, so
+two of other shapes meet. `forked` of `Forks.hs` gives every
 branch the site binding of the formation fired, unless a side binds the
 attribute of the branch to a formation leaving the site void, a fork of its
 own place: then the branch leaves it void too and hands it on to the sides,

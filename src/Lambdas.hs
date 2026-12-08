@@ -459,7 +459,7 @@ sited known bds = case [name | BiLambda (Function name) <- bds] of
 
 unread :: Lambdas -> [Binding] -> [Expression]
 unread known bds = case [name | BiLambda (Function name) <- bds] of
-  [name] | Just entry <- matched known name -> [body | BiTau attr body <- bds, attr /= AtRho, Just attr /= entry._located, attr `notElem` aliased (readings entry)]
+  [name] | Just entry <- matched known name -> [body | BiTau attr body <- bds, attr /= AtRho, Just attr /= entry._located, attr `notElem` aliased entry._located (readings entry)]
   _ -> []
   where
     readings :: Lambda -> [Attribute]
@@ -471,10 +471,21 @@ unread known bds = case [name | BiLambda (Function name) <- bds] of
     leading (ExDispatch ExXi attr) = [attr]
     leading (ExDispatch inner _) = leading inner
     leading _ = []
-    aliased :: [Attribute] -> [Attribute]
-    aliased attrs = case nub [target | BiTau attr (ExDispatch ExXi target) <- bds, attr `elem` attrs, target `notElem` attrs] of
+    aliased :: Maybe Attribute -> [Attribute] -> [Attribute]
+    aliased site attrs = case nub [target | BiTau attr body <- bds, attr `elem` attrs, target <- named body ++ handed site body, target `notElem` attrs] of
       [] -> attrs
-      more -> aliased (attrs ++ more)
+      more -> aliased site (attrs ++ more)
+    named :: Expression -> [Attribute]
+    named (ExDispatch ExXi target) = [target]
+    named _ = []
+    handed :: Maybe Attribute -> Expression -> [Attribute]
+    handed site body
+      | any ((== site) . Just . fst) (passed body) = concatMap (named . snd) (passed body)
+      | otherwise = []
+    passed :: Expression -> [(Attribute, Expression)]
+    passed (ExApplication inner (ArTau attr arg)) = (attr, arg) : passed inner
+    passed (ExDispatch inner _) = passed inner
+    passed _ = []
 
 minted :: Expression -> Int -> ([(Slot, Function)], Int)
 minted answer spent = (zip fresh [FnSymbol idx | idx <- [spent + 1 ..]], spent + length fresh)
