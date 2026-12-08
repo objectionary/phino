@@ -34,7 +34,7 @@ import Engine (Engine (..))
 import GHC.Clock (getMonotonicTime)
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats, getRTSStatsEnabled)
 import qualified Inference as In
-import Lambdas (Lambdas, sited, stayed, thrown)
+import Lambdas (Lambdas, sited, stayed, thrown, unread)
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty)
 import Must (Must (..))
@@ -785,18 +785,31 @@ admitted :: Expression -> ReduceContext -> IO (Either (Acyclic, Expression) Redu
 admitted form ctx = maybe (pure (Right ctx)) remembered ctx._acyclic
   where
     remembered :: Acyclic -> IO (Either (Acyclic, Expression) ReduceContext)
-    remembered mode = maybe (Right ctx{_entered = seenInsert (digest ctx mode form) form ctx._entered}) (\before -> Left (mode, before)) . listToMaybe . drop ctx._maxLoops <$> repeats mode form ctx
+    remembered mode = do
+      (hits, owed) <- sifted mode form ctx
+      pure (maybe (Right ctx{_entered = seenInsert (digest ctx mode form) form (Map.adjust (filter (`notElem` owed)) (digest ctx mode form) ctx._entered)}) (\before -> Left (mode, before)) (listToMaybe (drop ctx._maxLoops hits)))
 
 repeats :: Acyclic -> Expression -> ReduceContext -> IO [Expression]
-repeats mode form ctx = do
+repeats mode form ctx = fst <$> sifted mode form ctx
+
+sifted :: Acyclic -> Expression -> ReduceContext -> IO ([Expression], [Expression])
+sifted mode form ctx = do
   look <- resolver ctx._sides
   depth <- gauge ctx._sides
   start <- maybe (pure Map.empty) readIORef (searching ctx._memo)
   known <- maybe (pure Map.empty) (\(Facts facts _ _) -> readIORef facts) ctx._facts
-  (hits, kept) <- awaited ctx (evaluate (forced (goHits look depth (sibling known (origins known form)) start (succ ctx._maxLoops) (Map.findWithDefault [] (digest ctx mode form) ctx._entered))))
+  (hits, kept) <- awaited ctx (evaluate (forced (goHits look depth (sibling known (origins known form)) start (succ ctx._maxLoops) stack)))
   mapM_ (\ref -> writeIORef ref (bounded kept)) (searching ctx._memo)
-  pure hits
+  (,) hits <$> awaited ctx (evaluate (whole (owing look)))
   where
+    stack :: [Expression]
+    stack = Map.findWithDefault [] (digest ctx mode form) ctx._entered
+    owing :: (T.Text -> Maybe Expression) -> [Expression]
+    owing look = case (mode, siting form) of
+      (Plausible, Just site) -> [before | before <- stack, siting before == Just site, lent look before]
+      _ -> []
+    whole :: [Expression] -> [Expression]
+    whole found = length found `seq` found
     goHits :: (T.Text -> Maybe Expression) -> (T.Text -> Maybe Int) -> (Expression -> Bool) -> Searched -> Int -> [Expression] -> ([Expression], Searched)
     goHits _ _ _ kept 0 _ = ([], kept)
     goHits _ _ _ kept _ [] = ([], kept)
@@ -814,7 +827,7 @@ repeats mode form ctx = do
     repeated :: (T.Text -> Maybe Expression) -> (T.Text -> Maybe Int) -> (Expression -> Bool) -> Acyclic -> Expression -> Searched -> (Bool, Searched)
     repeated look _ _ Proven before kept = (alike' look form before, kept)
     repeated look depth kin Plausible before kept
-      | Just site <- siting form = (siting before == Just site && not (shrunk look before) && not (descended look before), kept)
+      | Just site <- siting form = (siting before == Just site && not (shrunk look before) && not (descended look before) && not (lent look before), kept)
       | kin before && not (atomic form) && not (shrunk look before) = (True, kept)
       | kin before && ctx._judgment /= Morphing && not (shrunk look before) = (True, kept)
       | atomic form = akin'' look depth kept before form
@@ -822,6 +835,12 @@ repeats mode form ctx = do
     shrunk :: (T.Text -> Maybe Expression) -> Expression -> Bool
     shrunk look (ExFormation above) = any (held look [body | BiTau attr body <- above, attr /= AtRho]) (changed above form)
     shrunk _ _ = False
+    lent :: (T.Text -> Maybe Expression) -> Expression -> Bool
+    lent look (ExFormation above) = any (held look (unread ctx._symbolic above) . peeled) (changed above form)
+    lent _ _ = False
+    peeled :: Expression -> Expression
+    peeled (ExApplication inner (ArTau AtRho _)) = peeled inner
+    peeled term = term
     changed :: [Binding] -> Expression -> [Expression]
     changed above (ExFormation bds) = [body | BiTau attr body <- bds, attr /= AtRho, BiTau attr body `notElem` above]
     changed _ _ = []
