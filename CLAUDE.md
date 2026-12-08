@@ -924,8 +924,14 @@ reached through two histories is one input to an entry. Each firing that
 answers is kept beside its formation with every known position replaced by
 its symbol (`kindle`), and a later firing the memo of formations misses is
 looked up the same way and matched up to a renaming of symbols (`kindred`,
-`bijection` of `AST.hs`). A match fires nothing: `adopted` takes the kept
-answer with every symbol renamed, a paired symbol to its partner and a
+`bijection` of `AST.hs`). A term that came down to two symbols, such as
+one a cut answered inside a fork and that later came down to the symbol of
+that fork, stands for no single value, so `placed` keeps the first symbol
+but marks the term (`contested`), and a formation holding it is neither
+kept by `kindle` nor looked up by `kindred`: its kin would read the first
+symbol where the firing read the second (#2537). A match fires nothing:
+`adopted` takes the kept answer with every symbol renamed, a paired symbol
+to its partner and a
 symbol the kept firing minted (`minting`) to a fresh one, renaming in turn
 the firing that minted a symbol the answer holds, and writes `renamed
 𝑛·1·10 ⇛ 𝜎5:λ  # from 𝑛·1·3, 𝜎1 as 𝜎2, 𝜎3 as 𝜎5` (`EvRenamed`), and the
@@ -1020,6 +1026,12 @@ pack of `rewriter-packs` may say `preserve-order: true` to match as
 `--preserve-order` does. A pack of `evaluate-packs` may hold under `markup`
 the whole XML protocol it expects beside the text one under `protocol`, since
 some records, such as `<minted>`, have no line in the text (#2520).
+
+IMPORTANT: Always cover a bug with a YAML pack that reproduces it, whenever
+a pack format can express it. Shrink the example of the issue until a pack
+holds it, and see the pack fail before the fix and pass after it. A test
+written in Haskell alone is only for what no pack can hold.
+
 Test files map 1:1 with source modules (`RewriterSpec.hs` ↔ `Rewriter.hs`).
 
 `PrinterSpec.hs` also states the round trip of the printer and the parser as
