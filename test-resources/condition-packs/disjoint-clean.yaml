@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 ---
 expression: '[[ a -> [[ ]], x -> [[ ]], b -> [[ ]] ]]'
-pattern: '[[ !B1, x -> !e1, !B2 ]]'
+pattern: '[[ !B1, x -> !e1 ]]'
 condition:
   disjoint:
     - [Δ, λ]
-    - [𝐵1, 𝐵2]
+    - [𝐵1]
