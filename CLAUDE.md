@@ -322,8 +322,18 @@ binding that site for a repeat of one above with the same λ and the same
 site, all others aside, unless `shrunk` lets it through, or the formation in
 its ρ is held inside a part of the formation in the ρ of the one above
 (`descended`), since then it walks down a chain of fabricated formations
-that already exists. `digest` files such a formation by its λ and its site
-alone, so two of other shapes meet. `forked` of `Forks.hs` gives every
+that already exists. Nor does it repeat one above it binds an argument of,
+its outer ρ aside, held in a binding that the entry of the one above never
+reads (`unread` of `Lambdas.hs`), such as the `b` a branch fabricated for
+`add` takes, since then it comes from an argument and not from a side, and
+the one above stops counting for the chain that goes on from it
+(`sifted`, #2539). A binding counts as read where the entry reads it, where a
+read binding names it as `ξ.x`, and where a read binding passes it as
+`x ↦ ξ.x` in an application that also passes the site, such as the
+`v🌵left` and `v🌵right` a branch fabricated for `if` hands on to its sides
+with `site🌵 ↦ ξ.site🌵`, since they are the sides of that `if` and not
+arguments. `digest` files such a formation by its λ and its site alone, so
+two of other shapes meet. `forked` of `Forks.hs` gives every
 branch the site binding of the formation fired, unless a side binds the
 attribute of the branch to a formation leaving the site void, a fork of its
 own place: then the branch leaves it void too and hands it on to the sides,
@@ -664,8 +674,13 @@ repeats, follows the facts back to a path or a call of `Φ`, and writes one
 `recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ ⟦⟧ )` (`EvRecalled`, `recited` of `Morph.hs`)
 per fact it followed before the cut, so the cut is named after that
 call, as `looped 𝜎1 ≔ Φ.cyc( x ↦ 𝑛·0·9 )`. A formation no fact leads to the
-world from, such as a fork written in place, is cut by its symbol alone, as
-`looped 𝜎7  # …`, since nothing guesses which object it stands for.
+world from, such as a fork written in place or a copy of an object whose φ is
+void, is named after itself, as `looped 𝜎2 ≔ 𝑛·1·5  # …`, with the attribute
+taken off it on top, as `𝑛·1·7.q`, since nothing guesses which object it
+stands for (`severed` of `Morph.hs`, issue #2528). The markup names it in
+`object` too, after a `<formed>` record spelling it out where no line named
+it, so a `<looped>` holding a symbol always holds an `object`, and holds no
+`<with>` where the call takes no argument.
 `traced` never walks a fact: `noted` files every formation inside the term
 of a new fact once, by its bindings without ρ, with the formations holding
 it (`Lodgings` of `Morph.hs`), and `traced` climbs from the formation cut to
@@ -713,7 +728,10 @@ the facts lead back to the same object of the world as the earlier one, the
 way `Φ.f( x ↦ Φ.a2 )` leads to `Φ.f` as `Φ.f( x ↦ Φ.a1 )` does, whatever
 their arguments, since a recursion handing a new argument every round, such
 as one walking a ring of objects, never embeds one round in the next
-(`origins` of `repeats`, #2462). Every fact of a formation counts, not the
+(`origins` of `repeats`, #2462), unless an argument it binds anew is held
+inside the formation above, as in calls nested by hand, such as
+`Φ.f( n ↦ Φ.f( n ↦ 2A-:Δ ) )`, whose arguments shrink (`shrunk`,
+issue #2533). Every fact of a formation counts, not the
 newest alone, so a copy an atom gives back as its φ, which gains a fact
 naming the place of the atom, still leads back to its object (#2467).
 A copy of an atom, a
@@ -737,6 +755,10 @@ earlier one and holds it as `within` lets it, so a recursion handing its
 own growing call to an atom, as `Φ.go( x ↦ Φ.seq( i ↦ i.next ).ok )`, is cut
 too, while nested calls whose arguments shrink, such as five `or` in each other,
 are not (#2428).
+A symbol in the later formation stands, for `within`, for any term holding no
+symbol, but not for a call not made yet, a dispatch off anything other than a
+path of `Φ` (`pending`), since a firing answers such a call with a symbol, and a
+copy holding the answer repeats no copy holding the call (#2535).
 Where `within'` says no at such a pair, `matching` stops there, since nothing
 below can match where the looser search found nothing (#2438). The depth of a
 call is measured once per name, since the sides of nested forks share their
@@ -912,8 +934,14 @@ reached through two histories is one input to an entry. Each firing that
 answers is kept beside its formation with every known position replaced by
 its symbol (`kindle`), and a later firing the memo of formations misses is
 looked up the same way and matched up to a renaming of symbols (`kindred`,
-`bijection` of `AST.hs`). A match fires nothing: `adopted` takes the kept
-answer with every symbol renamed, a paired symbol to its partner and a
+`bijection` of `AST.hs`). A term that came down to two symbols, such as
+one a cut answered inside a fork and that later came down to the symbol of
+that fork, stands for no single value, so `placed` keeps the first symbol
+but marks the term (`contested`), and a formation holding it is neither
+kept by `kindle` nor looked up by `kindred`: its kin would read the first
+symbol where the firing read the second (#2537). A match fires nothing:
+`adopted` takes the kept answer with every symbol renamed, a paired symbol
+to its partner and a
 symbol the kept firing minted (`minting`) to a fresh one, renaming in turn
 the firing that minted a symbol the answer holds, and writes `renamed
 𝑛·1·10 ⇛ 𝜎5:λ  # from 𝑛·1·3, 𝜎1 as 𝜎2, 𝜎3 as 𝜎5` (`EvRenamed`), and the
@@ -1008,6 +1036,12 @@ pack of `rewriter-packs` may say `preserve-order: true` to match as
 `--preserve-order` does. A pack of `evaluate-packs` may hold under `markup`
 the whole XML protocol it expects beside the text one under `protocol`, since
 some records, such as `<minted>`, have no line in the text (#2520).
+
+IMPORTANT: Always cover a bug with a YAML pack that reproduces it, whenever
+a pack format can express it. Shrink the example of the issue until a pack
+holds it, and see the pack fail before the fix and pass after it. A test
+written in Haskell alone is only for what no pack can hold.
+
 Test files map 1:1 with source modules (`RewriterSpec.hs` ↔ `Rewriter.hs`).
 
 `PrinterSpec.hs` also states the round trip of the printer and the parser as

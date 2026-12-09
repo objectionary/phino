@@ -25,6 +25,7 @@ module Lambdas
   , symbolized
   , taken
   , thrown
+  , unread
   )
 where
 
@@ -455,6 +456,36 @@ sited known bds = case [name | BiLambda (Function name) <- bds] of
     attr <- matched known name >>= _located
     listToMaybe [(name, bd) | bd@(BiTau attr' _) <- bds, attr' == attr]
   _ -> Nothing
+
+unread :: Lambdas -> [Binding] -> [Expression]
+unread known bds = case [name | BiLambda (Function name) <- bds] of
+  [name] | Just entry <- matched known name -> [body | BiTau attr body <- bds, attr /= AtRho, Just attr /= entry._located, attr `notElem` aliased entry._located (readings entry)]
+  _ -> []
+  where
+    readings :: Lambda -> [Attribute]
+    readings entry = concatMap (leading . snd) (entry._dataized ++ entry._morphed ++ entry._undressed) ++ ending entry._ending
+    ending :: Ending -> [Attribute]
+    ending (Joining on left right _) = concatMap leading (either (const []) pure on ++ [left, right])
+    ending (Answering _) = []
+    leading :: Expression -> [Attribute]
+    leading (ExDispatch ExXi attr) = [attr]
+    leading (ExDispatch inner _) = leading inner
+    leading _ = []
+    aliased :: Maybe Attribute -> [Attribute] -> [Attribute]
+    aliased site attrs = case nub [target | BiTau attr body <- bds, attr `elem` attrs, target <- named body ++ handed site body, target `notElem` attrs] of
+      [] -> attrs
+      more -> aliased site (attrs ++ more)
+    named :: Expression -> [Attribute]
+    named (ExDispatch ExXi target) = [target]
+    named _ = []
+    handed :: Maybe Attribute -> Expression -> [Attribute]
+    handed site body
+      | any ((== site) . Just . fst) (passed body) = concatMap (named . snd) (passed body)
+      | otherwise = []
+    passed :: Expression -> [(Attribute, Expression)]
+    passed (ExApplication inner (ArTau attr arg)) = (attr, arg) : passed inner
+    passed (ExDispatch inner _) = passed inner
+    passed _ = []
 
 minted :: Expression -> Int -> ([(Slot, Function)], Int)
 minted answer spent = (zip fresh [FnSymbol idx | idx <- [spent + 1 ..]], spent + length fresh)

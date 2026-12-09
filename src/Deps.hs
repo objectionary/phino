@@ -142,7 +142,7 @@ data Evaluation
   | EvBoxed Int Expression
   | EvShared Int Expression Expression
   | EvUndressed Int Expression
-  | EvLooped Int Judgment Acyclic Expression Expression (Maybe (Int, Maybe Expression))
+  | EvLooped Int Judgment Acyclic Expression Expression (Maybe (Int, Expression))
   | EvPassed Int Judgment Acyclic Expression Expression Expression (Maybe Expression)
   | EvStuck Int T.Text Judgment Expression
   | EvOpaque Int Int Judgment Expression
@@ -480,10 +480,13 @@ saveEval handle cursor printed printed' profile report = do
       (line, notes) <- maybe (pure (printf "looped %s" form, [])) (severed form) answered
       pure (protocol, Just (indented at (remarked line (remarks ++ certainty mode : notes))))
       where
-        severed :: String -> (Int, Maybe Expression) -> IO (String, [String])
+        severed :: String -> (Int, Expression) -> IO (String, [String])
         severed form (symbol, call) = do
-          made <- traverse (printed . abbreviatedInside protocol._made) call
-          pure (printf "looped %s%s" (printFunction (FnSymbol symbol)) (maybe "" (" ≔ " ++) made), [printf "repeats %s" form])
+          made <- stood call
+          pure (printf "looped %s ≔ %s" (printFunction (FnSymbol symbol)) made, [printf "repeats %s" form])
+        stood :: Expression -> IO String
+        stood call@(ExFormation _) = borrowed protocol call
+        stood call = printed (abbreviatedInside protocol._made call)
     written at (EvPassed _ judgment mode self site term call) protocol = do
       form <- render self
       remarks <- context protocol judgment site
@@ -868,17 +871,12 @@ saveEvalXml handle cursor printed report = do
         locator <- located depth site
         origin <- sole depth self
         pure (enclosed "looped" (printf "<looped by=\"%s\" match=\"%s\" at=\"%s\"" (opened judgment) (certainty mode) (escapeXML locator)) origin)
-    elements at (EvLooped depth judgment mode self site (Just (symbol, Nothing))) nesting =
-      placed at nesting $ do
-        locator <- located depth site
-        origin <- leaf depth self
-        pure (printf "<looped symbol=\"%s\" by=\"%s\" match=\"%s\" at=\"%s\" of=\"%s\"/>" (sigma symbol) (opened judgment) (certainty mode) (escapeXML locator) (escapeXML origin))
-    elements at (EvLooped depth judgment mode self site (Just (symbol, Just call))) nesting =
+    elements at (EvLooped depth judgment mode self site (Just (symbol, call))) nesting =
       placed at nesting $ do
         locator <- located depth site
         origin <- leaf depth self
         (object, given) <- called depth call
-        pure (printf "<looped symbol=\"%s\" by=\"%s\" match=\"%s\" at=\"%s\" of=\"%s\" object=\"%s\"%s>%s</looped>" (sigma symbol) (opened judgment) (certainty mode) (escapeXML locator) (escapeXML origin) (escapeXML object) (trailed call) given)
+        pure (printf "<looped symbol=\"%s\" by=\"%s\" match=\"%s\" at=\"%s\" of=\"%s\" object=\"%s\"%s%s" (sigma symbol) (opened judgment) (certainty mode) (escapeXML locator) (escapeXML origin) (escapeXML object) (trailed call) (closing "looped" given))
     elements at (EvPassed depth judgment mode self site term call) nesting =
       placed at nesting $ do
         locator <- located depth site
@@ -886,12 +884,7 @@ saveEvalXml handle cursor printed report = do
         (object, given) <- maybe ((,"") <$> leaf depth term) (called depth) call
         (naming, aliased) <- counted
         modify (first (\nesting' -> nesting'{_objects = namedFormation term aliased nesting'._objects}))
-        pure (printf "<passed meta=\"%s\" by=\"%s\" match=\"%s\" at=\"%s\" of=\"%s\" object=\"%s\"%s%s" (escapeXML naming) (opened judgment) (certainty mode) (escapeXML locator) (escapeXML origin) (escapeXML object) (maybe "" trailed call) (closing given))
-      where
-        closing :: String -> String
-        closing "" = "/>"
-        closing "<with></with>" = "/>"
-        closing given = printf ">%s</passed>" given
+        pure (printf "<passed meta=\"%s\" by=\"%s\" match=\"%s\" at=\"%s\" of=\"%s\" object=\"%s\"%s%s" (escapeXML naming) (opened judgment) (certainty mode) (escapeXML locator) (escapeXML origin) (escapeXML object) (maybe "" trailed call) (closing "passed" given))
     elements at (EvStuck depth key judgment self) nesting =
       placed at nesting (printf "<unanswered λ=\"%s\" by=\"%s\">%s</unanswered>" (quoted key) (opened judgment) . escapeXMLText <$> leaf depth self)
     elements at (EvOpaque depth symbol judgment self) nesting =
@@ -1214,12 +1207,16 @@ saveEvalXml handle cursor printed report = do
     called :: Int -> Expression -> Naming (String, String)
     called depth term = do
       path <- leaf depth object
-      given <- mapM passed arguments
+      given <- mapM (passed depth) arguments
       pure (path, printf "<with>%s</with>" (concat given))
       where
         object :: Expression
         arguments :: [(Attribute, Expression)]
         (object, arguments) = invoked term
+    closing :: String -> String -> String
+    closing _ "" = "/>"
+    closing _ "<with></with>" = "/>"
+    closing tag given = printf ">%s</%s>" given tag
     sole :: Int -> Expression -> Naming (String, String)
     sole depth term = (,"") <$> leaf depth term
     enclosed :: String -> String -> (String, String) -> String
@@ -1235,15 +1232,14 @@ saveEvalXml handle cursor printed report = do
         applied :: Expression -> (Expression, [(Attribute, Expression)])
         applied (ExApplication term (ArTau attr value)) = second (++ [(attr, value)]) (applied term)
         applied term = (term, [])
-    passed :: (Attribute, Expression) -> Naming String
-    passed (attr, value) = valued value >>= lift . attributed (printAttribute attr)
-    valued :: Expression -> Naming Expression
-    valued value = do
+    passed :: Int -> (Attribute, Expression) -> Naming String
+    passed depth (attr, value) = valued depth value >>= lift . attributed (printAttribute attr)
+    valued :: Int -> Expression -> Naming Expression
+    valued depth value = do
       (nesting, _) <- get
       case (namedLookup value nesting._objects, symbolic value) of
-        (Just aliased, _) -> pure aliased
         (Nothing, Just symbol) -> pure (standing symbol)
-        (Nothing, Nothing) -> opaque value
+        _ -> titled depth value
     symbolic :: Expression -> Maybe Int
     symbolic (ExFormation [BiLambda (FnSymbol idx)]) = Just idx
     symbolic (ExFormation bds) = listToMaybe [body | BiTau AtPhi body <- bds] >>= symbolic
