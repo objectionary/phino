@@ -3,8 +3,8 @@
 ---
 input: '⟦ a ↦ ⟦ b ↦ ⊥ ⟧ ⟧'
 output: |
-  F c0 a
-  F c1 b
-  T c2
-  P c1 b c2
-  P c0 a c1
+  F η0 a
+  F η1 b
+  T η2
+  P η1 b η2
+  P η0 a η1

@@ -17,20 +17,21 @@ import Data.Aeson (FromJSON)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (find, isInfixOf, nub)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
-import Deps (Acyclic (..), Evaluation (EvLooped, EvMorphed, EvNormalized, EvRecalled, EvWorld), Judgment (..), State, Term (TeExpression))
+import Deps (Acyclic (..), Duration (..), Evaluation (EvLooped, EvMorphed, EvNormalized, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
 import Engine (Engine (_normal))
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives)
+import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives, withLambdasOf)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
+import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
-import Lambdas (Lambdas, emptyLambdas)
+import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, voided)
+import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, shared, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
@@ -59,10 +60,10 @@ data MorphPack = MorphPack
   }
   deriving (Generic, Show, FromJSON)
 
-testMorph :: Lambdas -> FilePath -> Expectation
-testMorph known pth = do
+testMorph :: (Expression -> Expression) -> (Expression -> Expression -> Expectation) -> Lambdas -> FilePath -> Expectation
+testMorph turn check known pth = do
   MorphPack{..} <- Decode.decodeFileThrow pth
-  expr <- parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
+  expr <- turn <$> parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
   seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   base <- defaultReduceContext loc
@@ -75,7 +76,7 @@ testMorph known pth = do
     (Just res, Nothing) -> do
       expected <- parseExpressionThrows' MONOFORM res
       (morphed, _, _) <- morph expr emptyState ctx
-      morphed `shouldBe` expected
+      check morphed expected
     (Nothing, Just message) ->
       morph expr emptyState ctx `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
     _ -> expectationFailure "The pack holds neither a single 'result' nor a single 'fails'"
@@ -87,7 +88,8 @@ spec = do
   describe "morph" $ do
     let resources = "test-resources/morph-packs"
     packs <- runIO (allPathsIn resources)
-    forM_ packs (\pth -> it (makeRelative resources pth) (testMorph known pth))
+    forM_ packs (\pth -> it (makeRelative resources pth) (testMorph id shouldBe known pth))
+    forM_ packs (\pth -> it (makeRelative resources pth ++ " with the bindings of every formation reversed") (testMorph reversed (\morphed expected -> morphed `shouldSatisfy` alike expected) known pth))
 
     it "reports the chain of steps oldest first" $ do
       expr <- parseExpressionThrows "[[ D> 00- ]]"
@@ -171,12 +173,6 @@ spec = do
       ,
         ( "[[ x -> ? ]](x -> $.foo) => T"
         , ExApplication (ExFormation [BiVoid (AtLabel "x")]) (ArTau (AtLabel "x") (ExDispatch ExXi (AtLabel "foo")))
-        , ExRoot
-        , ExTermination
-        )
-      ,
-        ( "[[ ^ -> ? ]](α0 -> $.foo) => T"
-        , ExApplication (ExFormation [BiVoid AtRho]) (ArAlpha (Alpha 0) (ExDispatch ExXi (AtLabel "foo")))
         , ExRoot
         , ExTermination
         )
@@ -308,7 +304,7 @@ spec = do
       let formation :: Expression -> Int -> Expression
           formation base depth = ExFormation [BiTau (AtLabel "x") (iterate (`ExDispatch` AtLabel "w") base !! depth), BiTau AtPhi ExRoot]
       base <- defaultReduceContext ExRoot
-      ctx <- enter (formation ExRoot 1300) base{_acyclic = Just Plausible, _deadline = Just (Deadline 31 due)}
+      ctx <- enter (formation ExRoot 1300) base{_acyclic = Just Plausible, _deadline = Just (Deadline (Duration "31" 31) due)}
       timeout 10000000 (enter (formation ExXi 1700) ctx)
         `shouldThrow` (\e -> "--max-seconds=31" `isInfixOf` show (e :: SomeException))
 
@@ -347,6 +343,36 @@ spec = do
         evaluate (hashExpression (ended answer))
       renamed `shouldBe` Just (hashExpression (deep 2))
 
+  describe "keeps no kindred firing that read a term the memo saw come down to two symbols" $
+    it "finds no kin for a firing on another term" $ do
+      let foot = ExDispatch (ExDispatch ExRoot (AtLabel "rq")) (AtLabel "foot")
+          top = ExDispatch (ExDispatch ExRoot (AtLabel "rq")) (AtLabel "top")
+          form :: Expression -> Expression
+          form arg = ExFormation [BiTau (AtLabel "b") arg, BiLambda (Function "L_mul")]
+      memo <- memoized (Just Plausible)
+      ctx <- defaultReduceContext ExRoot
+      placed memo foot 16
+      placed memo top 9
+      placed memo top 24
+      kindle ctx._sides memo (form top) (Firing "L_mul" [Left 24] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+      kin <- kindred ctx{_memo = memo} (form foot)
+      isJust kin `shouldBe` False
+
+  describe "looks for no kindred firing of a term the memo saw come down to two symbols" $
+    it "finds no kin for a firing on that term" $ do
+      let foot = ExDispatch (ExDispatch ExRoot (AtLabel "wk")) (AtLabel "foot")
+          top = ExDispatch (ExDispatch ExRoot (AtLabel "wk")) (AtLabel "top")
+          form :: Expression -> Expression
+          form arg = ExFormation [BiTau (AtLabel "b") arg, BiLambda (Function "L_mul")]
+      memo <- memoized (Just Plausible)
+      ctx <- defaultReduceContext ExRoot
+      placed memo foot 16
+      kindle ctx._sides memo (form foot) (Firing "L_mul" [Left 16] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+      placed memo top 9
+      placed memo top 24
+      kin <- kindred ctx{_memo = memo} (form top)
+      isJust kin `shouldBe` False
+
   describe "names a cut by the facts however wide they are" $
     it "names a cut held at the end of a wide fact long before the deadline" $ do
       let looping :: Expression
@@ -358,10 +384,10 @@ spec = do
       base <- defaultReduceContext ExRoot
       noted base{_facts = Just facts} wide (ExDispatch ExRoot (AtLabel "cq"))
       due <- (+ 2) <$> getMonotonicTime
-      ctx <- enter looping base{_acyclic = Just Plausible, _maxLoops = 0, _facts = Just facts, _reckoning = True, _deadline = Just (Deadline 43 due), _saveEval = \record -> modifyIORef' told (record :)}
+      ctx <- enter looping base{_acyclic = Just Plausible, _maxLoops = 0, _facts = Just facts, _reckoning = True, _deadline = Just (Deadline (Duration "43" 43) due), _saveEval = \record -> modifyIORef' told (record :)}
       _ <- timeout 10000000 (fired ExRoot ctx ExRoot emptyState looping)
       records <- readIORef told
-      [answered | EvLooped _ _ _ _ _ (Just (_, answered)) <- records] `shouldBe` [Just (ExDispatch (ExDispatch ExRoot (AtLabel "cq")) (AtLabel "kq"))]
+      [answered | EvLooped _ _ _ _ _ (Just (_, answered)) <- records] `shouldBe` [ExDispatch (ExDispatch ExRoot (AtLabel "cq")) (AtLabel "kq")]
 
   describe "enters a formation again as many times as --max-loops allows" $ do
     it "enters a formation holding the one entered above it under --max-loops=1" $ do
@@ -391,6 +417,31 @@ spec = do
           formation = ExFormation [BiTau (AtLabel "ka") (ExDispatch ExRoot (AtLabel "mi")), BiLambda (Function "L_ru")]
       base <- defaultReduceContext ExRoot
       (enter formation =<< enter formation base{_acyclic = Just Plausible, _maxLoops = 0})
+        `shouldThrow` (\e -> "already inside" `isInfixOf` show (e :: SomeException))
+
+  describe "enters a fork by the site its entry names" $ do
+    let fork :: Binding -> Expression
+        fork rho = ExFormation [rho, BiLambda (Function "L_fk"), BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtOne "01")]), BiTau (AtLabel "on🌵") (ExFormation [BiLambda (FnSymbol 3)])]
+        inner :: Expression
+        inner = ExFormation [BiTau (AtLabel "ok") (ExFormation [BiLambda (FnSymbol 1)])]
+        outer :: Expression
+        outer = ExFormation [BiTau (AtLabel "left🌵") inner, BiTau (AtLabel "ok") (ExFormation [BiLambda (FnSymbol 2)])]
+        sited :: (ReduceContext -> IO a) -> IO a
+        sited act = withLambdasOf "- λ: L_fk\n  site: $.site🌵\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" $ \file -> do
+          entries <- readLambdas file
+          base <- defaultReduceContext ExRoot
+          act base{_symbolic = entries, _acyclic = Just Plausible, _maxLoops = 0}
+    it "enters a fork whose ρ is a part of the ρ of the fork above it" $ sited $ \base -> do
+      ctx <- enter (fork (BiTau AtRho inner)) =<< enter (fork (BiTau AtRho outer)) base
+      length (concat ctx._entered) `shouldBe` 2
+    it "cuts a fork whose ρ is the ρ of the fork above it" $ sited $ \base ->
+      (enter (fork (BiTau AtRho outer)) =<< enter (fork (BiTau AtRho outer)) base)
+        `shouldThrow` (\e -> "already inside" `isInfixOf` show (e :: SomeException))
+    it "cuts a fork whose ρ holds the ρ of the fork above it" $ sited $ \base ->
+      (enter (fork (BiTau AtRho outer)) =<< enter (fork (BiTau AtRho inner)) base)
+        `shouldThrow` (\e -> "already inside" `isInfixOf` show (e :: SomeException))
+    it "cuts a fork whose ρ is void" $ sited $ \base ->
+      (enter (fork (BiVoid AtRho)) =<< enter (fork (BiTau AtRho outer)) base)
         `shouldThrow` (\e -> "already inside" `isInfixOf` show (e :: SomeException))
 
   describe "places a formation among the objects of the world" $ do
@@ -445,3 +496,22 @@ spec = do
       base <- defaultReduceContext ExRoot
       fmap fst <$> declared (ExFormation [BiTau (AtLabel "kel") (ExFormation [BiTau AtPhi body])]) base{_facts = Just facts} (ExFormation [BiTau AtPhi body])
         `shouldReturn` Nothing
+
+  describe "shares the arguments of a term holding the level below it twice" $ do
+    it "walks every distinct argument once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "kv")) (ArTau (AtLabel "ra") inner)) (ArTau (AtLabel "zu") inner)
+          deep = iterate doubled (ExFormation [BiDelta (BtOne "3B")]) !! 60
+      ctx <- defaultReduceContext ExRoot
+      found <- timeout 10000000 (evaluate . hashExpression =<< shared ctx deep)
+      found `shouldBe` Just (hashExpression deep)
+    it "names every distinct argument once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "gw")) (ArTau (AtLabel "ob") inner)) (ArTau (AtLabel "ef") inner)
+          leaf = ExDispatch (ExApplication (ExDispatch ExRoot (AtLabel "yt")) (ArTau (AtLabel "hu") (ExFormation []))) (AtLabel "ik")
+          deep = ExApplication (ExDispatch ExRoot (AtLabel "pm")) (ArTau (AtLabel "ux") (iterate doubled leaf !! 60))
+      told <- newIORef []
+      ctx <- defaultReduceContext ExRoot
+      _ <- timeout 10000000 (shared ctx{_saveEval = \record -> modifyIORef' told (record :)} deep)
+      records <- readIORef told
+      length [name | EvShared _ name _ <- records] `shouldBe` 61
