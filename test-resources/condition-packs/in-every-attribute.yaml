@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 ---
 expression: '[[ L> Foo, x -> [[ ]], D> 00- ]]'
-pattern: '[[ !B1, x -> !e1, !B2 ]]'
+pattern: '[[ !B1, x -> !e1 ]]'
 condition:
   in:
     - [Δ, λ]
-    - [𝐵1, 𝐵2]
+    - [𝐵1]

@@ -6,7 +6,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Rule (RuleContext (..), Step (..), domainOf, isFormation, isNF, matchExpressionWithRule, matchExpressionWithRule', meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
+module Rule (RuleContext (..), Step (..), isFormation, isNF, matchExpressionInOrder, matchExpressionWithRule, matchExpressionWithRule', meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
 
 import AST
 import Builder
@@ -56,7 +56,7 @@ matchesAnyNormalizationRule expr ctx = matchesAnyNormalizationRule' expr normali
     matchesAnyNormalizationRule' :: Expression -> [Y.Rule] -> RuleContext -> Bool
     matchesAnyNormalizationRule' _ [] _ = False
     matchesAnyNormalizationRule' expr (rule : rules) ctx =
-      let matched = unsafePerformIO (admitted (deep rule) [substEmpty] expr rule ctx)
+      let matched = unsafePerformIO (admitted (deep Unordered rule) [substEmpty] expr rule ctx)
        in not (null matched) || matchesAnyNormalizationRule' expr rules ctx
 
 isNF :: Expression -> RuleContext -> Bool
@@ -130,27 +130,11 @@ _in attrs bindings subst _ =
     (_, _) -> pure []
 
 numToInt :: Y.Number -> Subst -> Maybe Int
-numToInt (Y.MetaIndex meta) (Subst mp) = case M.lookup (Named meta) mp of
-  Just (MvIndex idx) -> Just idx
-  _ -> Nothing
 numToInt (Y.Length (BiMeta meta)) (Subst mp) = case M.lookup (Named meta) mp of
   Just (MvBindings bds) -> Just (length bds)
   _ -> Nothing
-numToInt (Y.Domain (BiMeta meta)) (Subst mp) = case M.lookup (Named meta) mp of
-  Just (MvBindings bds) -> Just (domainOf bds)
-  _ -> Nothing
 numToInt (Y.Literal num) _ = Just num
 numToInt _ _ = Nothing
-
-domainOf :: [Binding] -> Int
-domainOf = length . filter notAsset
-  where
-    notAsset :: Binding -> Bool
-    notAsset (BiDelta _) = False
-    notAsset (BiLambda _) = False
-    notAsset (BiVoid AtRho) = False
-    notAsset (BiTau AtRho _) = False
-    notAsset _ = True
 
 _eq :: Y.Comparable -> Y.Comparable -> Subst -> RuleContext -> IO [Subst]
 _eq (Y.CmpNum left) (Y.CmpNum right) subst _ = case (numToInt left subst, numToInt right subst) of
@@ -211,16 +195,6 @@ bound :: Expression -> Bool
 bound (ExMeta meta) = isName meta
 bound (ExAny _) = False
 bound _ = True
-
-xiFree :: Expression -> Bool
-xiFree (ExFormation _) = True
-xiFree ExRoot = True
-xiFree ExTermination = True
-xiFree (ExMeta meta) = isName meta
-xiFree (ExApplication e (ArTau _ te)) = xiFree e && xiFree te
-xiFree (ExApplication e (ArAlpha _ te)) = xiFree e && xiFree te
-xiFree (ExDispatch e _) = xiFree e
-xiFree _ = False
 
 _isFormation :: Expression -> Subst -> RuleContext -> IO [Subst]
 _isFormation (ExMeta meta) (Subst mp) ctx = case M.lookup (Named meta) mp of
@@ -382,14 +356,16 @@ metasWithPrefix prefix = nub . go
     goBinding _ = []
     goArgument :: Argument -> [Expression]
     goArgument (ArTau _ expr) = go expr
-    goArgument (ArAlpha _ expr) = go expr
 
 matchExpressionWithRule :: Expression -> Y.Rule -> RuleContext -> IO [Subst]
-matchExpressionWithRule expr rule = matchExpressionBy (deep rule) [substEmpty] expr rule
+matchExpressionWithRule = matchExpressionInOrder Unordered
 
-deep :: Y.Rule -> MatchExpressionFunc
-deep rule ptn tgt
-  | reachable' (redex rule) ptn tgt = matchExpressionDeep' (redex rule) ptn tgt
+matchExpressionInOrder :: Order -> Expression -> Y.Rule -> RuleContext -> IO [Subst]
+matchExpressionInOrder order expr rule = matchExpressionBy (deep order rule) [substEmpty] expr rule
+
+deep :: Order -> Y.Rule -> MatchExpressionFunc
+deep order rule ptn tgt
+  | reachable' (redex rule) ptn tgt = matchExpressionDeep'' order (redex rule) ptn tgt
   | otherwise = []
 
 redex :: Y.Rule -> Bool

@@ -90,8 +90,8 @@ spec = do
     it "tells a normal form with no test of a normal form inside it" $
       fromRight "" (emitted Y.normalizationRules [] Y.contextualizationRules Y.morphingRules Y.dataizationRules current)
         `shouldSatisfy` ("nf = Ru.normalWith (not . null . matchingBy (const True) Nothing)" `isInfixOf`)
-    it "compiles a rule rewriting a formation into a formation the fast way, when it has a 'when' condition" $
-      fromRight "" (emitted [] [Y.Rule "fw" Nothing Nothing (ExFormation [BiMeta "B1", BiVoid (AtLabel "x"), BiMeta "B2"]) (ExFormation [BiMeta "B1", BiVoid (AtLabel "y"), BiMeta "B2"]) (Just (Y.In [AtLabel "z"] [BiMeta "B1"])) Nothing Nothing] [] [] [] [])
+    it "compiles a rule rewriting a formation into a formation, when it has a 'when' condition" $
+      fromRight "" (emitted [] [Y.Rule "fw" Nothing Nothing (ExFormation [BiMeta "B1", BiVoid (AtLabel "x")]) (ExFormation [BiMeta "B1", BiVoid (AtLabel "y")]) (Just (Y.In [AtLabel "z"] [BiMeta "B1"])) Nothing Nothing] [] [] [] [])
         `shouldSatisfy` ("stepFw ::" `isInfixOf`)
   describe "emitted refuses a rule of contextualization" $
     it "with a premise that is no contextualization" $
@@ -119,9 +119,9 @@ spec = do
         , "The rule 'hv' cannot be compiled, since it has a 'having' condition"
         )
       ,
-        ( "a rule rewriting a formation into a formation the fast way"
+        ( "a rule holding two binding metas in one formation of its pattern"
         , Y.Rule "fs" Nothing Nothing (ExFormation [BiMeta "B1", BiVoid (AtLabel "x"), BiMeta "B2"]) (ExFormation [BiMeta "B1", BiVoid (AtLabel "y"), BiMeta "B2"]) Nothing Nothing Nothing
-        , "The rule 'fs' cannot be compiled, since it rewrites a formation into a formation the fast way"
+        , "The rule 'fs' cannot be compiled, since its pattern holds a formation with two binding metas, which match bindings in no single way"
         )
       ,
         ( "a function of 'where' other than 'contextualize' and 'named'"
