@@ -35,7 +35,7 @@ runs:
         path: ${{ steps.place.outputs.path }}
         key: ghc-${{ steps.place.outputs.image }}-${{ runner.arch }}-${{ inputs.ghc-version }}
     - id: setup
-      uses: haskell-actions/setup@v2.12.1
+      uses: haskell-actions/setup@v2.13.0
       with:
         ghc-version: ${{ inputs.ghc-version }}
         cabal-version: ${{ inputs.cabal-version }}
