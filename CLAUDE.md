@@ -952,12 +952,16 @@ standing for one the kept firing minted from its `𝑛`, as the memo keeps them
 fresh symbol standing for one the kept firing joined gets a `joined` record
 of its own, the sides and the condition renamed, a condition read off a meta
 spelled by the symbol or the datum it came down to, as
-`joined 𝜎6 ≔ 𝜎4 ? 𝜎1 : 𝜎2` (`Joint` of `Coin`, #2522). A term of the
-kept answer that the memo names by a symbol becomes the term the later
-firing holds for the partner of that symbol, and where it holds none, the
-same term with its symbols renamed, never the bare partner, so
-`Φ.bits( φ ↦ 𝜎2 )` becomes `Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom
-taken off it still fires (#2544). So a
+`joined 𝜎6 ≔ 𝜎4 ? 𝜎1 : 𝜎2` (`Joint` of `Coin`, #2522). A kin keeps
+the positions the memo knew when its answer was kept and the terms its key
+holds a symbol for (`Spots` of `Kindred`), and `adopted` renames by those,
+never by what the memo learned since. A term of the kept answer is swapped
+only where the memo named it by a symbol then and the key holds that symbol
+in place of a term: for the term the later firing holds for the partner of
+the symbol, or for the bare partner where it holds none. Any other term is
+renamed inside, so a `Φ.bits( φ ↦ 𝜎2 )` brought down after the answer was
+kept, or one an entry put around a bare `𝜎2`, becomes `Φ.bits( φ ↦ 𝜎3 )`
+and a copy of an atom taken off it still fires (#2544). So a
 mutual recursion whose rounds differ only in the symbols of their positions
 costs firings linear in its depth, not exponential, while the cut still
 counts every round that is running (#2374). `abstracted` of `Morph.hs`,

@@ -3,11 +3,13 @@
 ---
 # yamllint disable rule:line-length
 # The fork of the second 'Φ.pad' takes the answer of the first one, with
-# '𝜎2' renamed to '𝜎3'. By then 'L_cat' has brought 'Φ.bits( φ ↦ 𝜎2 )'
-# down to '𝜎2', and the renaming used to put a bare '𝜎3' in place of that
-# term, since the second fork holds no such term for '𝜎3'. The '.cat' off
-# it was then no copy of 'L_cat', and phino wrote 'opaque' and 'fed' where
-# 'L_cat' had to fire. Now the renaming keeps 'Φ.bits( φ ↦ 𝜎3 )' (#2544).
+# '𝜎2' renamed to '𝜎3'. 'L_cat' brings 'Φ.bits( φ ↦ 𝜎2 )' down to '𝜎2'
+# only after that answer was kept, so its key holds the term as written.
+# The renaming used to read the memo as it was by then, and put a bare
+# '𝜎3' in place of the term. The '.cat' off it was then no copy of
+# 'L_cat', and phino wrote 'opaque' and 'fed' where 'L_cat' had to fire.
+# Now the renaming reads the memo as it was when the answer was kept, and
+# keeps 'Φ.bits( φ ↦ 𝜎3 )' (#2544).
 symbolic: |
   - λ: L_top
     dataize:

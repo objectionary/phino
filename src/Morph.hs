@@ -79,7 +79,7 @@ data Coin = Stamped | Joint Expression (Int, Int) (Maybe Int) (Maybe Expression)
 
 data Spots = Spots (Store Int) (Map.Map Int Expression) (Store ())
 
-data Kindred = Kindred Expression Expression Firing Answer
+data Kindred = Kindred Expression Expression Firing Answer Spots
 
 data Renaming = Renaming (IORef (Map.Map Int Int)) Spots (IORef (Set.Set Firing)) (IORef (Store Expression))
 
@@ -365,9 +365,9 @@ abstracted store spots form = do
 
 kindle :: Sides -> Maybe Memo -> Expression -> Firing -> Answer -> IO ()
 kindle store (Just (Memo _ _ _ _ (Kin places likes _ _) _)) form firing answer = do
-  spots <- readIORef places
+  spots@(Spots known _ torn) <- readIORef places
   (key, posed) <- abstracted store spots form
-  unless (any (contested spots . snd) posed) (modifyIORef' likes (Map.insertWith (++) (hashShape key) [Kindred key form firing answer]))
+  unless (any (contested spots . snd) posed) (modifyIORef' likes (Map.insertWith (++) (hashShape key) [Kindred key form firing answer (Spots known (Map.fromList posed) torn)]))
 kindle _ _ _ _ _ = pure ()
 
 minting :: Maybe Memo -> Firing -> Answer -> IO ()
@@ -393,17 +393,16 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _) _)} 
   known <- readIORef likes
   (key, posed) <- abstracted ctx._sides spots form
   look <- resolver ctx._sides
-  let found = listToMaybe [(kin, pairing, posed) | not (any (contested spots . snd) posed), kin@(Kindred before _ _ _) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key]]
+  let found = listToMaybe [(kin, pairing, posed) | not (any (contested spots . snd) posed), kin@(Kindred before _ _ _ _) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key]]
   awaited ctx (evaluate (isJust found `seq` found))
 kindred _ _ = pure Nothing
 
 adopted :: ReduceContext -> (Kindred, Map.Map Int Int, [(Int, Expression)]) -> Expression -> IO Answer
-adopted ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places _ _ _) _)} (Kindred key form firing answer, pairing, posed) target = do
+adopted ctx@ReduceContext{_memo = Just _} (Kindred key form firing answer (Spots known swapped torn), pairing, posed) target = do
   table <- newIORef pairing
   visiting <- newIORef Set.empty
   renamed <- newIORef Map.empty
-  Spots known _ torn <- readIORef places
-  adopt ctx (Renaming table (Spots known (Map.fromList [(idx, spelling) | idx <- symbols key, Just idx' <- [Map.lookup idx pairing], Just spelling <- [lookup idx' posed]]) torn) visiting renamed) firing key form answer (Just target)
+  adopt ctx (Renaming table (Spots known (Map.fromList [(idx, fromMaybe (ExFormation [BiLambda (FnSymbol idx')]) (lookup idx' posed)) | idx <- Map.keys swapped, Just idx' <- [Map.lookup idx pairing]]) torn) visiting renamed) firing key form answer (Just target)
 adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic=plausible")
 
 adopt :: ReduceContext -> Renaming -> Firing -> Expression -> Expression -> Answer -> Maybe Expression -> IO Answer
