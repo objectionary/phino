@@ -403,7 +403,7 @@ adopted ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places _ _ _) _)} (Kin
   visiting <- newIORef Set.empty
   renamed <- newIORef Map.empty
   Spots known _ torn <- readIORef places
-  adopt ctx (Renaming table (Spots known (Map.fromList [(idx, fromMaybe (ExFormation [BiLambda (FnSymbol idx')]) (lookup idx' posed)) | idx <- symbols key, Just idx' <- [Map.lookup idx pairing]]) torn) visiting renamed) firing key form answer (Just target)
+  adopt ctx (Renaming table (Spots known (Map.fromList [(idx, spelling) | idx <- symbols key, Just idx' <- [Map.lookup idx pairing], Just spelling <- [lookup idx' posed]]) torn) visiting renamed) firing key form answer (Just target)
 adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic=plausible")
 
 adopt :: ReduceContext -> Renaming -> Firing -> Expression -> Expression -> Answer -> Maybe Expression -> IO Answer
