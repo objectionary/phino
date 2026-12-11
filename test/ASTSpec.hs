@@ -723,3 +723,10 @@ spec = do
       within one two `shouldBe` True
     prop "is akin to the term" $ \(Shuffled (one, two)) ->
       akin one two `shouldBe` True
+  describe "placewise" $ do
+    it "pairs a bare symbol with a name standing for a bare symbol" $
+      placewise (\name -> if name == "n·7" then Just (ExFormation [BiLambda (FnSymbol 41)]) else Nothing) (\_ _ -> True) (ExFormation [BiLambda (FnSymbol 13)]) (ExMeta "n·7")
+        `shouldSatisfy` (/= Nothing)
+    it "refuses a term facing a name standing for a bare symbol" $
+      placewise (\name -> if name == "n·3" then Just (ExFormation [BiLambda (FnSymbol 29)]) else Nothing) (\_ _ -> True) (ExApplication (ExDispatch ExRoot (AtLabel "bits")) (ArTau AtPhi (ExFormation [BiLambda (FnSymbol 8)]))) (ExMeta "n·3")
+        `shouldBe` Nothing

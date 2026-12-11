@@ -321,7 +321,7 @@ spec = do
       found <- timeout 10000000 $ do
         kindle ctx._sides memo (deep "x") (Firing "L_f" [] []) (Joined (ExFormation [BiLambda (FnSymbol 2)]))
         kin <- kindred ctx{_memo = memo} (deep "y")
-        pure (maybe [] (\(_, _, posed) -> posed) kin)
+        pure (maybe [] (\(_, _, swaps) -> concat swaps) kin)
       found `shouldBe` Just []
 
   describe "takes the answer of a kindred firing holding the level below it twice" $

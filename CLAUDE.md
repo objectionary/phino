@@ -952,16 +952,24 @@ standing for one the kept firing minted from its `𝑛`, as the memo keeps them
 fresh symbol standing for one the kept firing joined gets a `joined` record
 of its own, the sides and the condition renamed, a condition read off a meta
 spelled by the symbol or the datum it came down to, as
-`joined 𝜎6 ≔ 𝜎4 ? 𝜎1 : 𝜎2` (`Joint` of `Coin`, #2522). A kin keeps
-the positions the memo knew when its answer was kept and the terms its key
-holds a symbol for (`Spots` of `Kindred`), and `adopted` renames by those,
-never by what the memo learned since. A term of the kept answer is swapped
-only where the memo named it by a symbol then and the key holds that symbol
-in place of a term: for the term the later firing holds for the partner of
-the symbol, or for the bare partner where it holds none. Any other term is
-renamed inside, so a `Φ.bits( φ ↦ 𝜎2 )` brought down after the answer was
-kept, or one an entry put around a bare `𝜎2`, becomes `Φ.bits( φ ↦ 𝜎3 )`
-and a copy of an atom taken off it still fires (#2544). So a
+`joined 𝜎6 ≔ 𝜎4 ? 𝜎1 : 𝜎2` (`Joint` of `Coin`, #2522). A kin keeps the
+positions the memo knew when its answer was kept (`Spots` of `Kindred`). Once
+the keys match, `placewise` of `AST.hs` walks the form the kin fired beside
+the form of the later firing and pairs them place by place: where the kept
+positions name a term of the first form by a symbol, the current ones a term
+of the later form, or either holds a bare symbol, the two terms standing there
+make a pair, and `adopted` hands the pairs to `renamedTerm`, which swaps a
+term of the kept answer for its partner before it renames anything inside.
+Where a term of the first form would pair with two terms of the later one, the
+firing takes no kin, since two terms may come down to one symbol, and neither
+where a bare symbol faces any other term: a bare symbol of a kept answer may be
+the operand itself or the symbol it came down to, such as the `on🌵` a join
+writes, and an entry may answer a bare operand in another shape, as `joined`
+and `bared` do. Such a firing fires anew and is kept in turn, so it costs one
+firing per shape (#2545). Any other term is renamed inside, so a
+`Φ.bits( φ ↦ 𝜎2 )` brought down after the answer was kept, or one an entry put
+around a bare `𝜎2`, becomes `Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom taken off
+it still fires (#2544). So a
 mutual recursion whose rounds differ only in the symbols of their positions
 costs firings linear in its depth, not exponential, while the cut still
 counts every round that is running (#2374). `abstracted` of `Morph.hs`,

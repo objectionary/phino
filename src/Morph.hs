@@ -77,11 +77,11 @@ data Kin = Kin (IORef Spots) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int
 
 data Coin = Stamped | Joint Expression (Int, Int) (Maybe Int) (Maybe Expression)
 
-data Spots = Spots (Store Int) (Map.Map Int Expression) (Store ())
+data Spots = Spots (Store Int) (Store ())
 
 data Kindred = Kindred Expression Expression Firing Answer Spots
 
-data Renaming = Renaming (IORef (Map.Map Int Int)) Spots (IORef (Set.Set Firing)) (IORef (Store Expression))
+data Renaming = Renaming (IORef (Map.Map Int Int)) (IORef (Set.Set Firing)) (IORef (Store Expression))
 
 data Answer
   = Answer Expression Expression
@@ -260,7 +260,7 @@ awaited ctx action = case ctx._deadline of
     maybe (expired ctx cap) pure =<< timeout (ceiling (min (fromIntegral (maxBound `div` 2 :: Int)) (max 0 (due - now) * 1000000))) action
 
 memoized :: Maybe Acyclic -> IO (Maybe Memo)
-memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef Map.empty <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Spots Map.empty Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty) <*> newIORef Map.empty)
+memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef Map.empty <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Spots Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty) <*> newIORef Map.empty)
 memoized _ = pure Nothing
 
 recalled :: Maybe Memo -> Expression -> Int -> IO (Maybe Kept)
@@ -306,10 +306,10 @@ placed (Just (Memo _ _ _ _ (Kin places _ _ _) _)) term idx
   | not (bare term) = modifyIORef' places (\spots -> List.foldl' spot spots (List.nub [term, stayed term]))
   where
     spot :: Spots -> Expression -> Spots
-    spot spots@(Spots known spelt torn) spelling = case spotted spots spelling of
-      Nothing -> Spots (Map.insertWith (++) (hashExpression spelling) [(spelling, idx)] known) (Map.insertWith (\_ old -> old) idx spelling spelt) torn
+    spot spots@(Spots known torn) spelling = case spotted spots spelling of
+      Nothing -> Spots (Map.insertWith (++) (hashExpression spelling) [(spelling, idx)] known) torn
       Just old
-        | old /= idx && not (contested spots spelling) -> Spots known spelt (Map.insertWith (++) (hashExpression spelling) [(spelling, ())] torn)
+        | old /= idx && not (contested spots spelling) -> Spots known (Map.insertWith (++) (hashExpression spelling) [(spelling, ())] torn)
         | otherwise -> spots
     bare :: Expression -> Bool
     bare (ExFormation [BiLambda (FnSymbol _)]) = True
@@ -317,10 +317,10 @@ placed (Just (Memo _ _ _ _ (Kin places _ _ _) _)) term idx
 placed _ _ _ = pure ()
 
 spotted :: Spots -> Expression -> Maybe Int
-spotted (Spots known _ _) term = lookup term (Map.findWithDefault [] (hashExpression term) known)
+spotted (Spots known _) term = lookup term (Map.findWithDefault [] (hashExpression term) known)
 
 contested :: Spots -> Expression -> Bool
-contested (Spots _ _ torn) term = isJust (lookup term (Map.findWithDefault [] (hashExpression term) torn))
+contested (Spots _ torn) term = isJust (lookup term (Map.findWithDefault [] (hashExpression term) torn))
 
 type Abstraction = (Expression, Map.Map Int Expression)
 
@@ -365,9 +365,9 @@ abstracted store spots form = do
 
 kindle :: Sides -> Maybe Memo -> Expression -> Firing -> Answer -> IO ()
 kindle store (Just (Memo _ _ _ _ (Kin places likes _ _) _)) form firing answer = do
-  spots@(Spots known _ torn) <- readIORef places
+  spots <- readIORef places
   (key, posed) <- abstracted store spots form
-  unless (any (contested spots . snd) posed) (modifyIORef' likes (Map.insertWith (++) (hashShape key) [Kindred key form firing answer (Spots known (Map.fromList posed) torn)]))
+  unless (any (contested spots . snd) posed) (modifyIORef' likes (Map.insertWith (++) (hashShape key) [Kindred key form firing answer spots]))
 kindle _ _ _ _ _ = pure ()
 
 minting :: Maybe Memo -> Firing -> Answer -> IO ()
@@ -387,26 +387,30 @@ answered (Answer built normal) = List.nub (symbols built ++ symbols normal)
 answered (Joined normal) = List.nub (symbols normal)
 answered Raised = []
 
-kindred :: ReduceContext -> Expression -> IO (Maybe (Kindred, Map.Map Int Int, [(Int, Expression)]))
+kindred :: ReduceContext -> Expression -> IO (Maybe (Kindred, Map.Map Int Int, Store Expression))
 kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _) _)} form = do
   spots <- readIORef places
   known <- readIORef likes
   (key, posed) <- abstracted ctx._sides spots form
   look <- resolver ctx._sides
-  let found = listToMaybe [(kin, pairing, posed) | not (any (contested spots . snd) posed), kin@(Kindred before _ _ _ _) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key]]
+  let found = listToMaybe [(kin, pairing, swaps) | not (any (contested spots . snd) posed), kin@(Kindred before first _ _ kept) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key], Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]]
   awaited ctx (evaluate (isJust found `seq` found))
+  where
+    place :: Spots -> Expression -> Bool
+    place _ (ExFormation [BiLambda (FnSymbol _)]) = True
+    place spots term = isJust (spotted spots term)
 kindred _ _ = pure Nothing
 
-adopted :: ReduceContext -> (Kindred, Map.Map Int Int, [(Int, Expression)]) -> Expression -> IO Answer
-adopted ctx@ReduceContext{_memo = Just _} (Kindred key form firing answer (Spots known swapped torn), pairing, posed) target = do
+adopted :: ReduceContext -> (Kindred, Map.Map Int Int, Store Expression) -> Expression -> IO Answer
+adopted ctx@ReduceContext{_memo = Just _} (Kindred key form firing answer _, pairing, swaps) target = do
   table <- newIORef pairing
   visiting <- newIORef Set.empty
-  renamed <- newIORef Map.empty
-  adopt ctx (Renaming table (Spots known (Map.fromList [(idx, fromMaybe (ExFormation [BiLambda (FnSymbol idx')]) (lookup idx' posed)) | idx <- Map.keys swapped, Just idx' <- [Map.lookup idx pairing]]) torn) visiting renamed) firing key form answer (Just target)
+  renamed <- newIORef swaps
+  adopt ctx (Renaming table visiting renamed) firing key form answer (Just target)
 adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic=plausible")
 
 adopt :: ReduceContext -> Renaming -> Firing -> Expression -> Expression -> Answer -> Maybe Expression -> IO Answer
-adopt ctx renaming@(Renaming table _ visiting _) firing key form answer target = do
+adopt ctx renaming@(Renaming table visiting _) firing key form answer target = do
   modifyIORef' visiting (Set.insert firing)
   firing'@(Firing _ operands _) <- refired ctx renaming firing
   existing <- remembered ctx._memo firing'
@@ -478,7 +482,7 @@ refired ctx renaming (Firing func operands normals) = Firing func <$> mapM opera
     operand bytes = pure bytes
 
 renamedTerm :: ReduceContext -> Renaming -> Expression -> IO Expression
-renamedTerm ctx renaming@(Renaming _ spots@(Spots _ spelt _) _ renamed) = goExpr
+renamedTerm ctx renaming@(Renaming _ _ renamed) = goExpr
   where
     goExpr :: Expression -> IO Expression
     goExpr expr = do
@@ -486,10 +490,8 @@ renamedTerm ctx renaming@(Renaming _ spots@(Spots _ spelt _) _ renamed) = goExpr
       case lookup expr (Map.findWithDefault [] (hashExpression expr) done) of
         Just again -> pure again
         Nothing -> do
-          made <- evaluate =<< maybe (nested expr) (spot expr) (spotted spots expr)
+          made <- evaluate =<< nested expr
           made <$ modifyIORef' renamed (Map.insertWith (++) (hashExpression expr) [(expr, made)])
-    spot :: Expression -> Int -> IO Expression
-    spot expr idx = maybe (nested expr) pure (Map.lookup idx spelt)
     nested :: Expression -> IO Expression
     nested expr@(ExMeta name)
       | isName name = do
@@ -507,7 +509,7 @@ renamedTerm ctx renaming@(Renaming _ spots@(Spots _ spelt _) _ renamed) = goExpr
     goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
 
 renamedSymbol :: ReduceContext -> Renaming -> Int -> IO Int
-renamedSymbol ctx renaming@(Renaming table _ visiting _) idx = do
+renamedSymbol ctx renaming@(Renaming table visiting _) idx = do
   known <- readIORef table
   maybe unknown pure (Map.lookup idx known)
   where
