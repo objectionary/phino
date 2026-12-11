@@ -4,10 +4,11 @@
 # yamllint disable rule:line-length
 # The first 'Φ.seq' brings 'Φ.bits( φ ↦ 𝜎2 )' down to '𝜎2' before its
 # answer is kept, so the key of that answer holds '𝜎2' in place of the
-# term. The second 'Φ.seq' holds a bare '𝜎3' there and takes the answer
-# of the first one, with '𝜎2' renamed to '𝜎3'. The renamed answer must
-# hold the bare '𝜎3', since the second firing never wrote a 'Φ.bits'
-# around it, and the '.cat' off it stays 'opaque' (#2544).
+# term. The second 'Φ.seq' holds a bare '𝜎3' there, so its key matches the
+# first one, but a bare symbol pairs only with a bare symbol, so it fires
+# anew (#2545). Its answer holds the bare '𝜎3', since the second firing
+# never wrote a 'Φ.bits' around it, and the '.cat' off it stays 'opaque'
+# (#2544).
 symbolic: |
   - λ: L_top
     dataize:
@@ -26,12 +27,14 @@ symbolic: |
     𝑛: 𝑛1
 location: 'Q.app'
 acyclic: plausible
-input: >
-  ⟦ top ↦ ⟦ λ ⤍ L_top, v ↦ ∅ ⟧,
+input: |
+  ⟦
+    top ↦ ⟦ λ ⤍ L_top, v ↦ ∅ ⟧,
     seq ↦ ⟦ λ ⤍ L_seq, first ↦ ∅, then ↦ ∅ ⟧,
     bits ↦ ⟦ φ ↦ ∅, cat ↦ ⟦ λ ⤍ L_cat, ρ ↦ ∅, b ↦ ∅ ⟧ ⟧,
     main ↦ Φ.seq( first ↦ Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), then ↦ ⟦ φ ↦ Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ⟧ ).cat( b ↦ Φ.seq( first ↦ ⟦ λ ⤍ 𝜎3 ⟧, then ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ⟧ ).cat( b ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ),
-    app ↦ Φ.top( v ↦ Φ.main ).φ ⟧
+    app ↦ Φ.top( v ↦ Φ.main ).φ
+  ⟧
 result: '𝜎7:λ'
 protocol: |
   𝕄(Φ.app):
@@ -97,11 +100,20 @@ protocol: |
               𝑛·3·8 ≔ ⟦ λ ⤍ L_seq, first ↦ 𝜎3:λ, then ↦ 𝜎3:λ:φ ⟧
               remembered 𝑛·3·8 ≡ 𝑛·3·6( then ↦ 𝜎3:λ:φ )
               𝔼(L_seq):
-                renamed 𝑛·3·8 ⇛ 𝜎3:λ:φ  # from 𝑛·1·6, 𝜎2 as 𝜎3
-                𝑛·4·1 ≔ 𝜎3:λ:φ  # 𝑛 of L_seq
-                𝑛·4·2 ≔ 𝜎3:λ:φ  # 𝕄(𝑛·4·1)
-                evaluated 𝑛·4·3 ≔ 𝑛·4·2  # 𝑛·3·8
-              normalized 𝑛·3·9 ≔ 𝜎3:λ.cat  # 𝑛·4·3.φ.cat
+                𝔻(ξ.first):
+                  𝛿·4·1 ≔ 𝔻(𝜎3:λ)
+                𝛿1·4 ≔ 𝛿·4·1  # 𝔻(ξ.first)
+                𝕄(ξ.then):
+                  morphed 𝑛·4·1 ≔ 𝜎3:λ:φ
+                𝑛1·4 ≔ 𝑛·4·1  # 𝕄(ξ.then)
+                𝑛·4·2 ≔ 𝑛1·4  # 𝑛 of L_seq
+                𝕄(𝑛·4·2):
+                  morphed 𝑛·4·3 ≔ 𝑛1·4
+                𝑛·4·4 ≔ 𝑛1·4  # 𝕄(𝑛·4·2)
+                remembered 𝑛·4·4 ≡ 𝑛·3·8
+                memoized 𝑛·3·8 ⇛ 𝑛·4·4
+                evaluated 𝑛·4·5 ≔ 𝑛·4·4  # 𝑛·3·8
+              normalized 𝑛·3·9 ≔ 𝜎3:λ.cat  # 𝑛·4·5.φ.cat
               opaque 𝜎4:λ ≔ 𝜎3:λ.cat
               fed 𝜎5:λ ≔ 𝜎4:λ( b ↦ 𝜎1:λ )
               morphed 𝑛·3·10 ≔ 𝜎5:λ

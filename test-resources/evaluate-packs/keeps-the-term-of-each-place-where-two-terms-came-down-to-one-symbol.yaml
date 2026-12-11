@@ -1,0 +1,177 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 'L_top' brings 'Φ.bits( φ ↦ 𝜎2 )' and 'Φ.bytes( φ ↦ 𝜎2 )' down to
+# '𝜎2', and 'Φ.bits( φ ↦ 𝜎3 )' and 'Φ.bytes( φ ↦ 𝜎3 )' down to '𝜎3'.
+# The second 'Φ.seq' takes the answer of the first one. Its answer must
+# hold the 'Φ.bytes( φ ↦ 𝜎3 )' the second firing holds in the place where
+# the first one held 'Φ.bytes( φ ↦ 𝜎2 )', not the 'Φ.bits' that came down
+# to the same symbol, so the '.cat' off it stays 'opaque' (#2545).
+symbolic: |
+  - λ: L_top
+    dataize:
+      𝛿1: $.w1
+      𝛿2: $.w2
+      𝛿3: $.w3
+      𝛿4: $.w4
+      𝛿5: $.u
+      𝛿6: $.v
+    𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
+  - λ: L_cat
+    dataize:
+      𝛿1: $.ρ
+      𝛿2: $.b
+    𝑛: Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )
+  - λ: L_seq
+    dataize:
+      𝛿1: $.first
+    morph:
+      𝑛1: $.then
+    𝑛: 𝑛1
+location: 'Q.app'
+acyclic: plausible
+input: |
+  ⟦
+    top ↦ ⟦ λ ⤍ L_top, w1 ↦ ∅, w2 ↦ ∅, w3 ↦ ∅, w4 ↦ ∅, u ↦ ∅, v ↦ ∅ ⟧,
+    seq ↦ ⟦ λ ⤍ L_seq, first ↦ ∅, then ↦ ∅ ⟧,
+    bits ↦ ⟦ φ ↦ ∅, cat ↦ ⟦ λ ⤍ L_cat, ρ ↦ ∅, b ↦ ∅ ⟧ ⟧,
+    bytes ↦ ⟦ φ ↦ ∅ ⟧,
+    app ↦ Φ.top(
+      w1 ↦ Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ),
+      w2 ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ),
+      w3 ↦ Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ),
+      w4 ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ),
+      u ↦ Φ.seq( first ↦ Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), then ↦ ⟦ φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ⟧ ),
+      v ↦ Φ.seq( first ↦ Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), then ↦ ⟦ φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ) ⟧ ).cat( b ↦ ⟦ λ ⤍ 𝜎1 ⟧ )
+    ).φ
+  ⟧
+result: '𝜎6:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.top  # ⟦ λ ⤍ L_top, w1 ↦ ∅, w2 ↦ ∅, w3 ↦ ∅, w4 ↦ ∅, u ↦ ∅, v ↦ ∅ ⟧
+    𝑛·0·2 ≔ Φ.top( w1 ↦ Φ.bits( φ ↦ 𝜎2:λ ) )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_top, w2 ↦ ∅, w3 ↦ ∅, w4 ↦ ∅, u ↦ ∅, v ↦ ∅, w1 ↦ Φ.bits( φ ↦ 𝜎2:λ ) ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( w1 ↦ Φ.bits( φ ↦ 𝜎2:λ ) )
+    𝑛·0·4 ≔ 𝑛·0·2( w2 ↦ Φ.bytes( φ ↦ 𝜎2:λ ) )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_top, w3 ↦ ∅, w4 ↦ ∅, u ↦ ∅, v ↦ ∅, w1 ↦ Φ.bits( φ ↦ 𝜎2:λ ), w2 ↦ Φ.bytes( φ ↦ 𝜎2:λ ) ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( w2 ↦ Φ.bytes( φ ↦ 𝜎2:λ ) )
+    𝑛·0·6 ≔ 𝑛·0·4( w3 ↦ Φ.bits( φ ↦ 𝜎3:λ ) )
+    𝑛·0·7 ≔ ⟦ λ ⤍ L_top, w4 ↦ ∅, u ↦ ∅, v ↦ ∅, w1 ↦ Φ.bits( φ ↦ 𝜎2:λ ), w2 ↦ Φ.bytes( φ ↦ 𝜎2:λ ), w3 ↦ Φ.bits( φ ↦ 𝜎3:λ ) ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( w3 ↦ Φ.bits( φ ↦ 𝜎3:λ ) )
+    𝑛·0·8 ≔ 𝑛·0·6( w4 ↦ Φ.bytes( φ ↦ 𝜎3:λ ) )
+    𝑛·0·9 ≔ ⟦ λ ⤍ L_top, u ↦ ∅, v ↦ ∅, w1 ↦ Φ.bits( φ ↦ 𝜎2:λ ), w2 ↦ Φ.bytes( φ ↦ 𝜎2:λ ), w3 ↦ Φ.bits( φ ↦ 𝜎3:λ ), w4 ↦ Φ.bytes( φ ↦ 𝜎3:λ ) ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( w4 ↦ Φ.bytes( φ ↦ 𝜎3:λ ) )
+    𝑛·0·10 ≔ 𝑛·0·8( u ↦ Φ.seq( first ↦ Φ.bits( φ ↦ 𝜎2:λ ), then ↦ Φ.bytes( φ ↦ 𝜎2:λ ):φ ) )
+    𝑛·0·11 ≔ ⟦ λ ⤍ L_top, v ↦ ∅, w1 ↦ Φ.bits( φ ↦ 𝜎2:λ ), w2 ↦ Φ.bytes( φ ↦ 𝜎2:λ ), w3 ↦ Φ.bits( φ ↦ 𝜎3:λ ), w4 ↦ Φ.bytes( φ ↦ 𝜎3:λ ), u ↦ Φ.seq( first ↦ Φ.bits( φ ↦ 𝜎2:λ ), then ↦ Φ.bytes( φ ↦ 𝜎2:λ ):φ ) ⟧
+    remembered 𝑛·0·11 ≡ 𝑛·0·9( u ↦ Φ.seq( first ↦ Φ.bits( φ ↦ 𝜎2:λ ), then ↦ Φ.bytes( φ ↦ 𝜎2:λ ):φ ) )
+    shared 𝑛·1 ≔ Φ.seq( first ↦ Φ.bits( φ ↦ 𝜎3:λ ), then ↦ Φ.bytes( φ ↦ 𝜎3:λ ):φ ).cat( b ↦ 𝜎1:λ )
+    𝑛·0·12 ≔ 𝑛·0·10( v ↦ 𝑛·1 )
+    𝑛·0·13 ≔ ⟦ λ ⤍ L_top, w1 ↦ Φ.bits( φ ↦ 𝜎2:λ ), w2 ↦ Φ.bytes( φ ↦ 𝜎2:λ ), w3 ↦ Φ.bits( φ ↦ 𝜎3:λ ), w4 ↦ Φ.bytes( φ ↦ 𝜎3:λ ), u ↦ Φ.seq( first ↦ Φ.bits( φ ↦ 𝜎2:λ ), then ↦ Φ.bytes( φ ↦ 𝜎2:λ ):φ ), v ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·13 ≡ 𝑛·0·11( v ↦ 𝑛·1 )
+    𝔼(L_top):
+      𝔻(ξ.w1):
+        𝕄(ξ.w1):
+          normalized 𝑛·1·1 ≔ ⟦ φ ↦ ∅, cat(b) ↦ L_cat:λ ⟧  # Φ.bits
+          𝑛·1·2 ≔ Φ.bits( φ ↦ 𝜎2:λ )
+          𝑛·1·3 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎2:λ ⟧
+          morphed 𝑛·1·4 ≔ 𝑛·1·3
+        boxed 𝑛·1·5 ≔ 𝑛·1·4.φ
+        normalized 𝑛·1·6 ≔ 𝜎2:λ  # 𝑛·1·5
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.w1)
+      𝔻(ξ.w2):
+        𝕄(ξ.w2):
+          normalized 𝑛·1·7 ≔ ∅:φ  # Φ.bytes
+          𝑛·1·8 ≔ Φ.bytes( φ ↦ 𝜎2:λ )
+          𝑛·1·9 ≔ 𝜎2:λ:φ
+          morphed 𝑛·1·10 ≔ 𝑛·1·9
+        boxed 𝑛·1·11 ≔ 𝑛·1·10.φ
+        𝛿·1·2 ≔ 𝔻(𝜎2:λ)
+      𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.w2)
+      𝔻(ξ.w3):
+        𝕄(ξ.w3):
+          𝑛·1·12 ≔ Φ.bits( φ ↦ 𝜎3:λ )
+          𝑛·1·13 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎3:λ ⟧
+          morphed 𝑛·1·14 ≔ 𝑛·1·13
+        boxed 𝑛·1·15 ≔ 𝑛·1·14.φ
+        normalized 𝑛·1·16 ≔ 𝜎3:λ  # 𝑛·1·15
+        𝛿·1·3 ≔ 𝔻(𝜎3:λ)
+      𝛿3·1 ≔ 𝛿·1·3  # 𝔻(ξ.w3)
+      𝔻(ξ.w4):
+        𝕄(ξ.w4):
+          𝑛·1·17 ≔ Φ.bytes( φ ↦ 𝜎3:λ )
+          𝑛·1·18 ≔ 𝜎3:λ:φ
+          morphed 𝑛·1·19 ≔ 𝑛·1·18
+        boxed 𝑛·1·20 ≔ 𝑛·1·19.φ
+        𝛿·1·4 ≔ 𝔻(𝜎3:λ)
+      𝛿4·1 ≔ 𝛿·1·4  # 𝔻(ξ.w4)
+      𝔻(ξ.u):
+        𝕄(ξ.u):
+          remembered 𝑛·1·21 ≡ Φ.seq  # ⟦ λ ⤍ L_seq, first ↦ ∅, then ↦ ∅ ⟧
+          𝑛·1·22 ≔ Φ.seq( first ↦ 𝑛·1·2 )
+          𝑛·1·23 ≔ ⟦ λ ⤍ L_seq, then ↦ ∅, first ↦ 𝑛·1·2 ⟧
+          remembered 𝑛·1·23 ≡ 𝑛·1·21( first ↦ 𝑛·1·2 )
+          𝑛·1·24 ≔ 𝑛·1·22( then ↦ 𝑛·1·8:φ )
+          𝑛·1·25 ≔ ⟦ λ ⤍ L_seq, first ↦ 𝑛·1·2, then ↦ 𝑛·1·8:φ ⟧
+          remembered 𝑛·1·25 ≡ 𝑛·1·23( then ↦ 𝑛·1·8:φ )
+          morphed 𝑛·1·26 ≔ 𝑛·1·25
+        𝔼(L_seq):
+          𝔻(ξ.first):
+            𝕄(ξ.first):
+              𝑛·2·1 ≔ Φ.bits( φ ↦ 𝜎2:λ )
+              𝑛·2·2 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎2:λ ⟧
+              morphed 𝑛·2·3 ≔ 𝑛·2·2
+            boxed 𝑛·2·4 ≔ 𝑛·2·3.φ
+            𝛿·2·1 ≔ 𝔻(𝜎2:λ)
+          𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.first)
+          𝕄(ξ.then):
+            morphed 𝑛·2·5 ≔ 𝑛·1·8:φ
+          𝑛1·2 ≔ 𝑛·2·5  # 𝕄(ξ.then)
+          𝑛·2·6 ≔ 𝑛1·2  # 𝑛 of L_seq
+          𝕄(𝑛·2·6):
+            morphed 𝑛·2·7 ≔ 𝑛1·2
+          𝑛·2·8 ≔ 𝑛1·2  # 𝕄(𝑛·2·6)
+          remembered 𝑛·2·8 ≡ 𝑛·1·25
+          memoized 𝑛·1·25 ⇛ 𝑛·2·8
+          evaluated 𝑛·2·9 ≔ 𝑛·2·8  # 𝑛·1·25
+        boxed 𝑛·1·27 ≔ 𝑛·2·9.φ
+        normalized 𝑛·1·28 ≔ 𝑛·1·8  # 𝑛·1·27
+        𝕄(𝑛·1·27):
+          𝑛·1·29 ≔ Φ.bytes( φ ↦ 𝜎2:λ )
+          𝑛·1·30 ≔ 𝜎2:λ:φ
+          morphed 𝑛·1·31 ≔ 𝑛·1·30
+        boxed 𝑛·1·32 ≔ 𝑛·1·31.φ
+        𝛿·1·5 ≔ 𝔻(𝜎2:λ)
+      𝛿5·1 ≔ 𝛿·1·5  # 𝔻(ξ.u)
+      𝔻(ξ.v):
+        𝕄(ξ.v):
+          𝑛·1·33 ≔ Φ.seq( first ↦ 𝑛·1·12 )
+          𝑛·1·34 ≔ ⟦ λ ⤍ L_seq, then ↦ ∅, first ↦ 𝑛·1·12 ⟧
+          remembered 𝑛·1·34 ≡ 𝑛·1·21( first ↦ 𝑛·1·12 )
+          𝑛·1·35 ≔ 𝑛·1·33( then ↦ 𝑛·1·17:φ )
+          𝑛·1·36 ≔ ⟦ λ ⤍ L_seq, first ↦ 𝑛·1·12, then ↦ 𝑛·1·17:φ ⟧
+          remembered 𝑛·1·36 ≡ 𝑛·1·34( then ↦ 𝑛·1·17:φ )
+          𝔼(L_seq):
+            renamed 𝑛·1·36 ⇛ 𝑛·1·17:φ  # from 𝑛·1·25, 𝜎2 as 𝜎3
+            𝑛·3·1 ≔ 𝑛·1·17:φ  # 𝑛 of L_seq
+            𝑛·3·2 ≔ 𝑛·1·17:φ  # 𝕄(𝑛·3·1)
+            evaluated 𝑛·3·3 ≔ 𝑛·3·2  # 𝑛·1·36
+          normalized 𝑛·1·37 ≔ 𝑛·1·17.cat  # 𝑛·3·3.φ.cat
+          𝑛·1·38 ≔ Φ.bytes( φ ↦ 𝜎3:λ )
+          𝑛·1·39 ≔ 𝜎3:λ:φ
+          normalized 𝑛·1·40 ≔ 𝜎3:λ.cat  # 𝑛·1·20.cat
+          opaque 𝜎4:λ ≔ 𝜎3:λ.cat
+          fed 𝜎5:λ ≔ 𝜎4:λ( b ↦ 𝜎1:λ )
+          morphed 𝑛·1·41 ≔ 𝜎5:λ
+        𝛿·1·6 ≔ 𝔻(𝜎5:λ)
+      𝛿6·1 ≔ 𝛿·1·6  # 𝔻(ξ.v)
+      𝑛·1·42 ≔ 𝜎6:λ:φ  # 𝑛 of L_top
+      𝕄(𝑛·1·42):
+        morphed 𝑛·1·43 ≔ 𝜎6:λ:φ
+      𝑛·1·44 ≔ 𝑛·1·43  # 𝕄(𝑛·1·42)
+      remembered 𝑛·1·44 ≡ 𝑛·0·13
+      memoized 𝑛·0·13 ⇛ 𝑛·1·44
+      evaluated 𝑛·1·45 ≔ 𝑛·1·44  # 𝑛·0·13
+    normalized 𝑛·0·14 ≔ 𝜎6:λ  # 𝑛·1·45.φ
+    morphed 𝑛·0·15 ≔ 𝑛·0·14

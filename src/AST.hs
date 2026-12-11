@@ -31,6 +31,7 @@ module AST
   , alike'
   , bijection
   , bijection'
+  , placewise
   , akin
   , akin'
   , akin''
@@ -467,6 +468,23 @@ bijection = bijection' (const Nothing)
 
 bijection' :: (Text -> Maybe Expression) -> Expression -> Expression -> Maybe (Map.Map Int Int)
 bijection' look one two = fst <$> fst (matching look strict () one two)
+
+placewise :: (Text -> Maybe Expression) -> (Expression -> Expression -> Bool) -> Expression -> Expression -> Maybe (Map.Map Int [(Expression, Expression)])
+placewise look place one two = case matching look loose Map.empty one two of
+  (Just _, swaps) -> Just swaps
+  (Nothing, _) -> Nothing
+  where
+    loose :: Expression -> Expression -> Map.Map Int [(Expression, Expression)] -> (Maybe Bool, Map.Map Int [(Expression, Expression)])
+    loose left right swaps
+      | bare left /= bare right = (Just False, swaps)
+      | place left right = case lookup left (Map.findWithDefault [] (hashExpression left) swaps) of
+          Nothing -> (Just True, Map.insertWith (++) (hashExpression left) [(left, right)] swaps)
+          Just right' -> (Just (right' == right), swaps)
+      | otherwise = (Nothing, swaps)
+    bare :: Expression -> Bool
+    bare (ExFormation [BiLambda (FnSymbol _)]) = True
+    bare (ExMeta name) = maybe False bare (look name)
+    bare _ = False
 
 likened :: (Text -> Maybe Expression) -> Expression -> Expression -> Bool
 likened look one two = isJust (fst (matching look strict () one two))
