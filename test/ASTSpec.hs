@@ -327,6 +327,10 @@ spec = do
       within (call 3 (ExFormation [BiDelta (BtOne "5C"), BiTau AtRho (call 2 ExRoot)])) (call 3 (ExFormation [BiLambda (FnSymbol 4)])) `shouldBe` True
     it "does not find a round holding a symbol inside one holding a bare symbol in its place" $
       within (call 8 (pair (ExFormation [BiLambda (FnSymbol 2)]))) (call 8 (ExFormation [BiLambda (FnSymbol 6)])) `shouldBe` False
+    it "does not find a round holding a method call inside one holding a symbol in its place" $
+      within (call 4 (ExApplication (ExDispatch (pair (ExFormation [BiDelta (BtOne "6B")])) (AtLabel "sub")) (ArTau (AtLabel "b") (pair (ExFormation [BiDelta (BtOne "D2")]))))) (call 4 (ExFormation [BiLambda (FnSymbol 3)])) `shouldBe` False
+    it "does not find a round holding a method call inside one wrapping a symbol in its place" $
+      within (call 9 (ExApplication (ExDispatch (pair (ExFormation [BiDelta (BtOne "E1")])) (AtLabel "sub")) (ArTau (AtLabel "b") (pair (ExFormation [BiDelta (BtOne "37")]))))) (call 9 (pair (ExFormation [BiLambda (FnSymbol 8)]))) `shouldBe` False
     it "does not find a term inside a bare symbol at the top" $
       within (ExFormation [BiDelta (BtOne "3E")]) (ExFormation [BiLambda (FnSymbol 5)]) `shouldBe` False
 
@@ -719,3 +723,10 @@ spec = do
       within one two `shouldBe` True
     prop "is akin to the term" $ \(Shuffled (one, two)) ->
       akin one two `shouldBe` True
+  describe "placewise" $ do
+    it "pairs a bare symbol with a name standing for a bare symbol" $
+      placewise (\name -> if name == "n·7" then Just (ExFormation [BiLambda (FnSymbol 41)]) else Nothing) (\_ _ -> True) (ExFormation [BiLambda (FnSymbol 13)]) (ExMeta "n·7")
+        `shouldSatisfy` (/= Nothing)
+    it "refuses a term facing a name standing for a bare symbol" $
+      placewise (\name -> if name == "n·3" then Just (ExFormation [BiLambda (FnSymbol 29)]) else Nothing) (\_ _ -> True) (ExApplication (ExDispatch ExRoot (AtLabel "bits")) (ArTau AtPhi (ExFormation [BiLambda (FnSymbol 8)]))) (ExMeta "n·3")
+        `shouldBe` Nothing

@@ -34,7 +34,7 @@ import Engine (Engine (..))
 import GHC.Clock (getMonotonicTime)
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats, getRTSStatsEnabled)
 import qualified Inference as In
-import Lambdas (Lambdas, sited, stayed, thrown)
+import Lambdas (Lambdas, sited, stayed, thrown, unread)
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty)
 import Must (Must (..))
@@ -77,11 +77,11 @@ data Kin = Kin (IORef Spots) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int
 
 data Coin = Stamped | Joint Expression (Int, Int) (Maybe Int) (Maybe Expression)
 
-data Spots = Spots (Store Int) (Map.Map Int Expression)
+data Spots = Spots (Store Int) (Store ())
 
-data Kindred = Kindred Expression Expression Firing Answer
+data Kindred = Kindred Expression Expression Firing Answer Spots
 
-data Renaming = Renaming (IORef (Map.Map Int Int)) Spots (IORef (Set.Set Firing)) (IORef (Store Expression))
+data Renaming = Renaming (IORef (Map.Map Int Int)) (IORef (Set.Set Firing)) (IORef (Store Expression))
 
 data Answer
   = Answer Expression Expression
@@ -306,7 +306,11 @@ placed (Just (Memo _ _ _ _ (Kin places _ _ _) _)) term idx
   | not (bare term) = modifyIORef' places (\spots -> List.foldl' spot spots (List.nub [term, stayed term]))
   where
     spot :: Spots -> Expression -> Spots
-    spot spots@(Spots known spelt) spelling = maybe (Spots (Map.insertWith (++) (hashExpression spelling) [(spelling, idx)] known) (Map.insertWith (\_ old -> old) idx spelling spelt)) (const spots) (spotted spots spelling)
+    spot spots@(Spots known torn) spelling = case spotted spots spelling of
+      Nothing -> Spots (Map.insertWith (++) (hashExpression spelling) [(spelling, idx)] known) torn
+      Just old
+        | old /= idx && not (contested spots spelling) -> Spots known (Map.insertWith (++) (hashExpression spelling) [(spelling, ())] torn)
+        | otherwise -> spots
     bare :: Expression -> Bool
     bare (ExFormation [BiLambda (FnSymbol _)]) = True
     bare _ = False
@@ -314,6 +318,9 @@ placed _ _ _ = pure ()
 
 spotted :: Spots -> Expression -> Maybe Int
 spotted (Spots known _) term = lookup term (Map.findWithDefault [] (hashExpression term) known)
+
+contested :: Spots -> Expression -> Bool
+contested (Spots _ torn) term = isJust (lookup term (Map.findWithDefault [] (hashExpression term) torn))
 
 type Abstraction = (Expression, Map.Map Int Expression)
 
@@ -359,8 +366,8 @@ abstracted store spots form = do
 kindle :: Sides -> Maybe Memo -> Expression -> Firing -> Answer -> IO ()
 kindle store (Just (Memo _ _ _ _ (Kin places likes _ _) _)) form firing answer = do
   spots <- readIORef places
-  key <- fst <$> abstracted store spots form
-  modifyIORef' likes (Map.insertWith (++) (hashShape key) [Kindred key form firing answer])
+  (key, posed) <- abstracted store spots form
+  unless (any (contested spots . snd) posed) (modifyIORef' likes (Map.insertWith (++) (hashShape key) [Kindred key form firing answer spots]))
 kindle _ _ _ _ _ = pure ()
 
 minting :: Maybe Memo -> Firing -> Answer -> IO ()
@@ -380,27 +387,30 @@ answered (Answer built normal) = List.nub (symbols built ++ symbols normal)
 answered (Joined normal) = List.nub (symbols normal)
 answered Raised = []
 
-kindred :: ReduceContext -> Expression -> IO (Maybe (Kindred, Map.Map Int Int, [(Int, Expression)]))
+kindred :: ReduceContext -> Expression -> IO (Maybe (Kindred, Map.Map Int Int, Store Expression))
 kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _) _)} form = do
   spots <- readIORef places
   known <- readIORef likes
   (key, posed) <- abstracted ctx._sides spots form
   look <- resolver ctx._sides
-  let found = listToMaybe [(kin, pairing, posed) | kin@(Kindred before _ _ _) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key]]
+  let found = listToMaybe [(kin, pairing, swaps) | not (any (contested spots . snd) posed), kin@(Kindred before first _ _ kept) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key], Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]]
   awaited ctx (evaluate (isJust found `seq` found))
+  where
+    place :: Spots -> Expression -> Bool
+    place _ (ExFormation [BiLambda (FnSymbol _)]) = True
+    place spots term = isJust (spotted spots term)
 kindred _ _ = pure Nothing
 
-adopted :: ReduceContext -> (Kindred, Map.Map Int Int, [(Int, Expression)]) -> Expression -> IO Answer
-adopted ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places _ _ _) _)} (Kindred key form firing answer, pairing, posed) target = do
+adopted :: ReduceContext -> (Kindred, Map.Map Int Int, Store Expression) -> Expression -> IO Answer
+adopted ctx@ReduceContext{_memo = Just _} (Kindred key form firing answer _, pairing, swaps) target = do
   table <- newIORef pairing
   visiting <- newIORef Set.empty
-  renamed <- newIORef Map.empty
-  Spots known _ <- readIORef places
-  adopt ctx (Renaming table (Spots known (Map.fromList [(idx, fromMaybe (ExFormation [BiLambda (FnSymbol idx')]) (lookup idx' posed)) | idx <- symbols key, Just idx' <- [Map.lookup idx pairing]])) visiting renamed) firing key form answer (Just target)
+  renamed <- newIORef swaps
+  adopt ctx (Renaming table visiting renamed) firing key form answer (Just target)
 adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic=plausible")
 
 adopt :: ReduceContext -> Renaming -> Firing -> Expression -> Expression -> Answer -> Maybe Expression -> IO Answer
-adopt ctx renaming@(Renaming table _ visiting _) firing key form answer target = do
+adopt ctx renaming@(Renaming table visiting _) firing key form answer target = do
   modifyIORef' visiting (Set.insert firing)
   firing'@(Firing _ operands _) <- refired ctx renaming firing
   existing <- remembered ctx._memo firing'
@@ -472,7 +482,7 @@ refired ctx renaming (Firing func operands normals) = Firing func <$> mapM opera
     operand bytes = pure bytes
 
 renamedTerm :: ReduceContext -> Renaming -> Expression -> IO Expression
-renamedTerm ctx renaming@(Renaming _ spots@(Spots _ spelt) _ renamed) = goExpr
+renamedTerm ctx renaming@(Renaming _ _ renamed) = goExpr
   where
     goExpr :: Expression -> IO Expression
     goExpr expr = do
@@ -480,10 +490,8 @@ renamedTerm ctx renaming@(Renaming _ spots@(Spots _ spelt) _ renamed) = goExpr
       case lookup expr (Map.findWithDefault [] (hashExpression expr) done) of
         Just again -> pure again
         Nothing -> do
-          made <- evaluate =<< maybe (nested expr) (spot expr) (spotted spots expr)
+          made <- evaluate =<< nested expr
           made <$ modifyIORef' renamed (Map.insertWith (++) (hashExpression expr) [(expr, made)])
-    spot :: Expression -> Int -> IO Expression
-    spot expr idx = maybe (nested expr) pure (Map.lookup idx spelt)
     nested :: Expression -> IO Expression
     nested expr@(ExMeta name)
       | isName name = do
@@ -501,7 +509,7 @@ renamedTerm ctx renaming@(Renaming _ spots@(Spots _ spelt) _ renamed) = goExpr
     goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
 
 renamedSymbol :: ReduceContext -> Renaming -> Int -> IO Int
-renamedSymbol ctx renaming@(Renaming table _ visiting _) idx = do
+renamedSymbol ctx renaming@(Renaming table visiting _) idx = do
   known <- readIORef table
   maybe unknown pure (Map.lookup idx known)
   where
@@ -571,8 +579,7 @@ sever taken form univ state ctx = admitted form ctx >>= either cut (pure . Right
 
 severed :: Maybe Attribute -> Expression -> ReduceContext -> State -> Expression -> [Binding] -> (Acyclic, Expression) -> IO Expression
 severed taken univ ctx state form bds (mode, before) = do
-  call <- tracing ctx form before
-  reckoned <- traverse (spelled taken) call
+  reckoned <- spelled taken . fromMaybe form =<< tracing ctx form before
   fresh <- coined ctx
   ctx._saveEval (EvLooped ctx._nesting ctx._judgment mode before ctx._site (Just (fresh, reckoned)))
   pure (ExFormation [BiLambda (FnSymbol fresh)])
@@ -779,18 +786,31 @@ admitted :: Expression -> ReduceContext -> IO (Either (Acyclic, Expression) Redu
 admitted form ctx = maybe (pure (Right ctx)) remembered ctx._acyclic
   where
     remembered :: Acyclic -> IO (Either (Acyclic, Expression) ReduceContext)
-    remembered mode = maybe (Right ctx{_entered = seenInsert (digest ctx mode form) form ctx._entered}) (\before -> Left (mode, before)) . listToMaybe . drop ctx._maxLoops <$> repeats mode form ctx
+    remembered mode = do
+      (hits, owed) <- sifted mode form ctx
+      pure (maybe (Right ctx{_entered = seenInsert (digest ctx mode form) form (Map.adjust (filter (`notElem` owed)) (digest ctx mode form) ctx._entered)}) (\before -> Left (mode, before)) (listToMaybe (drop ctx._maxLoops hits)))
 
 repeats :: Acyclic -> Expression -> ReduceContext -> IO [Expression]
-repeats mode form ctx = do
+repeats mode form ctx = fst <$> sifted mode form ctx
+
+sifted :: Acyclic -> Expression -> ReduceContext -> IO ([Expression], [Expression])
+sifted mode form ctx = do
   look <- resolver ctx._sides
   depth <- gauge ctx._sides
   start <- maybe (pure Map.empty) readIORef (searching ctx._memo)
   known <- maybe (pure Map.empty) (\(Facts facts _ _) -> readIORef facts) ctx._facts
-  (hits, kept) <- awaited ctx (evaluate (forced (goHits look depth (sibling known (origins known form)) start (succ ctx._maxLoops) (Map.findWithDefault [] (digest ctx mode form) ctx._entered))))
+  (hits, kept) <- awaited ctx (evaluate (forced (goHits look depth (sibling known (origins known form)) start (succ ctx._maxLoops) stack)))
   mapM_ (\ref -> writeIORef ref (bounded kept)) (searching ctx._memo)
-  pure hits
+  (,) hits <$> awaited ctx (evaluate (whole (owing look)))
   where
+    stack :: [Expression]
+    stack = Map.findWithDefault [] (digest ctx mode form) ctx._entered
+    owing :: (T.Text -> Maybe Expression) -> [Expression]
+    owing look = case (mode, siting form) of
+      (Plausible, Just site) -> [before | before <- stack, siting before == Just site, lent look before]
+      _ -> []
+    whole :: [Expression] -> [Expression]
+    whole found = length found `seq` found
     goHits :: (T.Text -> Maybe Expression) -> (T.Text -> Maybe Int) -> (Expression -> Bool) -> Searched -> Int -> [Expression] -> ([Expression], Searched)
     goHits _ _ _ kept 0 _ = ([], kept)
     goHits _ _ _ kept _ [] = ([], kept)
@@ -808,14 +828,20 @@ repeats mode form ctx = do
     repeated :: (T.Text -> Maybe Expression) -> (T.Text -> Maybe Int) -> (Expression -> Bool) -> Acyclic -> Expression -> Searched -> (Bool, Searched)
     repeated look _ _ Proven before kept = (alike' look form before, kept)
     repeated look depth kin Plausible before kept
-      | Just site <- siting form = (siting before == Just site && not (shrunk look before) && not (descended look before), kept)
-      | kin before && not (atomic form) = (True, kept)
+      | Just site <- siting form = (siting before == Just site && not (shrunk look before) && not (descended look before) && not (lent look before), kept)
+      | kin before && not (atomic form) && not (shrunk look before) = (True, kept)
       | kin before && ctx._judgment /= Morphing && not (shrunk look before) = (True, kept)
       | atomic form = akin'' look depth kept before form
       | otherwise = within'' look kept before form
     shrunk :: (T.Text -> Maybe Expression) -> Expression -> Bool
     shrunk look (ExFormation above) = any (held look [body | BiTau attr body <- above, attr /= AtRho]) (changed above form)
     shrunk _ _ = False
+    lent :: (T.Text -> Maybe Expression) -> Expression -> Bool
+    lent look (ExFormation above) = any (held look (unread ctx._symbolic above) . peeled) (changed above form)
+    lent _ _ = False
+    peeled :: Expression -> Expression
+    peeled (ExApplication inner (ArTau AtRho _)) = peeled inner
+    peeled term = term
     changed :: [Binding] -> Expression -> [Expression]
     changed above (ExFormation bds) = [body | BiTau attr body <- bds, attr /= AtRho, BiTau attr body `notElem` above]
     changed _ _ = []

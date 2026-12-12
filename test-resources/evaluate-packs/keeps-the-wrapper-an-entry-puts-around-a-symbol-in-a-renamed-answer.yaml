@@ -1,0 +1,152 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 'L_top' brings 'Φ.bits( φ ↦ 𝜎2 )' down to '𝜎2' first. Then the first
+# 'Φ.wrap' holds a bare '𝜎2', and its entry answers with a 'Φ.bits'
+# around it. The second 'Φ.wrap' holds a bare '𝜎3' and takes that
+# answer, with '𝜎2' renamed to '𝜎3'. The key of the first firing holds
+# '𝜎2' in place of no term, so the renamed answer must keep the wrapper,
+# as 'Φ.bits( φ ↦ 𝜎3 )', and 'L_cat' fires off it (#2544).
+symbolic: |
+  - λ: L_top
+    dataize:
+      𝛿1: $.w
+      𝛿2: $.v
+    𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
+  - λ: L_cat
+    dataize:
+      𝛿1: $.ρ
+      𝛿2: $.b
+    𝑛: Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )
+  - λ: L_wrap
+    morph:
+      𝑛1: $.x
+    𝑛: ⟦ φ ↦ Φ.bits( φ ↦ 𝑛1 ) ⟧
+location: 'Q.app'
+acyclic: plausible
+input: >
+  ⟦ top ↦ ⟦ λ ⤍ L_top, w ↦ ∅, v ↦ ∅ ⟧,
+    wrap ↦ ⟦ λ ⤍ L_wrap, x ↦ ∅ ⟧,
+    bits ↦ ⟦ φ ↦ ∅, cat ↦ ⟦ λ ⤍ L_cat, ρ ↦ ∅, b ↦ ∅ ⟧ ⟧,
+    main ↦ Φ.wrap( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ).cat( b ↦ Φ.wrap( x ↦ ⟦ λ ⤍ 𝜎3 ⟧ ).cat( b ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ),
+    app ↦ Φ.top( w ↦ Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), v ↦ Φ.main ).φ ⟧
+result: '𝜎6:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.top  # ⟦ λ ⤍ L_top, w ↦ ∅, v ↦ ∅ ⟧
+    𝑛·0·2 ≔ Φ.top( w ↦ Φ.bits( φ ↦ 𝜎2:λ ) )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_top, v ↦ ∅, w ↦ Φ.bits( φ ↦ 𝜎2:λ ) ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( w ↦ Φ.bits( φ ↦ 𝜎2:λ ) )
+    𝑛·0·4 ≔ 𝑛·0·2( v ↦ Φ.main )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_top, w ↦ Φ.bits( φ ↦ 𝜎2:λ ), v ↦ Φ.main ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( v ↦ Φ.main )
+    𝔼(L_top):
+      𝔻(ξ.w):
+        𝕄(ξ.w):
+          normalized 𝑛·1·1 ≔ ⟦ φ ↦ ∅, cat(b) ↦ L_cat:λ ⟧  # Φ.bits
+          𝑛·1·2 ≔ Φ.bits( φ ↦ 𝜎2:λ )
+          𝑛·1·3 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎2:λ ⟧
+          morphed 𝑛·1·4 ≔ 𝑛·1·3
+        boxed 𝑛·1·5 ≔ 𝑛·1·4.φ
+        normalized 𝑛·1·6 ≔ 𝜎2:λ  # 𝑛·1·5
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.w)
+      𝔻(ξ.v):
+        𝕄(ξ.v):
+          normalized 𝑛·1·7 ≔ Φ.wrap( x ↦ 𝜎2:λ ).cat( b ↦ Φ.wrap( x ↦ 𝜎3:λ ).cat( b ↦ 𝜎1:λ ) )  # Φ.main
+          remembered 𝑛·1·8 ≡ Φ.wrap  # ⟦ λ ⤍ L_wrap, x ↦ ∅ ⟧
+          𝑛·1·9 ≔ Φ.wrap( x ↦ 𝜎2:λ )
+          𝑛·1·10 ≔ ⟦ λ ⤍ L_wrap, x ↦ 𝜎2:λ ⟧
+          remembered 𝑛·1·10 ≡ 𝑛·1·8( x ↦ 𝜎2:λ )
+          𝔼(L_wrap):
+            𝕄(ξ.x):
+              morphed 𝑛·2·1 ≔ 𝑛·1·6
+            𝑛1·2 ≔ 𝑛·1·6  # 𝕄(ξ.x)
+            𝑛·2·2 ≔ 𝑛·1·2:φ  # 𝑛 of L_wrap
+            𝕄(𝑛·2·2):
+              morphed 𝑛·2·3 ≔ 𝑛·1·2:φ
+            𝑛·2·4 ≔ 𝑛·2·3  # 𝕄(𝑛·2·2)
+            remembered 𝑛·2·4 ≡ 𝑛·1·10
+            memoized 𝑛·1·10 ⇛ 𝑛·2·4
+            evaluated 𝑛·2·5 ≔ 𝑛·2·4  # 𝑛·1·10
+          normalized 𝑛·1·11 ≔ 𝑛·1·2.cat  # 𝑛·2·5.φ.cat
+          𝑛·1·12 ≔ Φ.bits( φ ↦ 𝜎2:λ )
+          𝑛·1·13 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎2:λ ⟧
+          normalized 𝑛·1·14 ≔ ⟦ λ ⤍ L_cat, b ↦ ∅ ⟧  # 𝑛·1·13.cat
+          shared 𝑛·1 ≔ Φ.wrap( x ↦ 𝜎3:λ ).cat( b ↦ 𝜎1:λ )
+          𝑛·1·15 ≔ 𝑛·1·12.cat( b ↦ 𝑛·1 )
+          𝑛·1·16 ≔ ⟦ λ ⤍ L_cat, b ↦ 𝑛·1 ⟧
+          morphed 𝑛·1·17 ≔ 𝑛·1·16
+        𝔼(L_cat):
+          𝔻(ξ.ρ):
+            𝕄(ξ.ρ):
+              𝑛·3·1 ≔ Φ.bits( φ ↦ 𝜎2:λ )
+              𝑛·3·2 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎2:λ ⟧
+              morphed 𝑛·3·3 ≔ 𝑛·3·2
+            boxed 𝑛·3·4 ≔ 𝑛·3·3.φ
+            𝛿·3·1 ≔ 𝔻(𝜎2:λ)
+          𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.ρ)
+          𝔻(ξ.b):
+            𝕄(ξ.b):
+              𝑛·3·5 ≔ Φ.wrap( x ↦ 𝜎3:λ )
+              𝑛·3·6 ≔ ⟦ λ ⤍ L_wrap, x ↦ 𝜎3:λ ⟧
+              remembered 𝑛·3·6 ≡ 𝑛·1·8( x ↦ 𝜎3:λ )
+              𝔼(L_wrap):
+                renamed 𝑛·3·6 ⇛ Φ.bits( φ ↦ 𝜎3:λ ):φ  # from 𝑛·1·10, 𝜎2 as 𝜎3
+                𝑛·4·1 ≔ Φ.bits( φ ↦ 𝜎3:λ ):φ  # 𝑛 of L_wrap
+                𝑛·4·2 ≔ Φ.bits( φ ↦ 𝜎3:λ ):φ  # 𝕄(𝑛·4·1)
+                evaluated 𝑛·4·3 ≔ 𝑛·4·2  # 𝑛·3·6
+              normalized 𝑛·3·7 ≔ Φ.bits( φ ↦ 𝜎3:λ ).cat  # 𝑛·4·3.φ.cat
+              𝑛·3·8 ≔ Φ.bits( φ ↦ 𝜎3:λ )
+              𝑛·3·9 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎3:λ ⟧
+              normalized 𝑛·3·10 ≔ ⟦ λ ⤍ L_cat, b ↦ ∅ ⟧  # 𝑛·3·9.cat
+              𝑛·3·11 ≔ 𝑛·3·8.cat( b ↦ 𝜎1:λ )
+              𝑛·3·12 ≔ ⟦ λ ⤍ L_cat, b ↦ 𝜎1:λ ⟧
+              morphed 𝑛·3·13 ≔ 𝑛·3·12
+            𝔼(L_cat):
+              𝔻(ξ.ρ):
+                𝕄(ξ.ρ):
+                  𝑛·5·1 ≔ Φ.bits( φ ↦ 𝜎3:λ )
+                  𝑛·5·2 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎3:λ ⟧
+                  morphed 𝑛·5·3 ≔ 𝑛·5·2
+                boxed 𝑛·5·4 ≔ 𝑛·5·3.φ
+                normalized 𝑛·5·5 ≔ 𝜎3:λ  # 𝑛·5·4
+                𝛿·5·1 ≔ 𝔻(𝜎3:λ)
+              𝛿1·5 ≔ 𝛿·5·1  # 𝔻(ξ.ρ)
+              𝔻(ξ.b):
+                𝛿·5·2 ≔ 𝔻(𝜎1:λ)
+              𝛿2·5 ≔ 𝛿·5·2  # 𝔻(ξ.b)
+              𝑛·5·6 ≔ Φ.bits( φ ↦ 𝜎4:λ )  # 𝑛 of L_cat
+              𝕄(𝑛·5·6):
+                𝑛·5·7 ≔ Φ.bits( φ ↦ 𝜎4:λ )
+                𝑛·5·8 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎4:λ ⟧
+                morphed 𝑛·5·9 ≔ 𝑛·5·8
+              𝑛·5·10 ≔ 𝑛·5·9  # 𝕄(𝑛·5·6)
+              memoized 𝑛·3·12 ⇛ 𝑛·5·10
+              evaluated 𝑛·5·11 ≔ 𝑛·5·10  # 𝑛·3·12
+            boxed 𝑛·3·14 ≔ 𝑛·5·11.φ
+            normalized 𝑛·3·15 ≔ 𝜎4:λ  # 𝑛·3·14
+            𝛿·3·2 ≔ 𝔻(𝜎4:λ)
+          𝛿2·3 ≔ 𝛿·3·2  # 𝔻(ξ.b)
+          𝑛·3·16 ≔ Φ.bits( φ ↦ 𝜎5:λ )  # 𝑛 of L_cat
+          𝕄(𝑛·3·16):
+            𝑛·3·17 ≔ Φ.bits( φ ↦ 𝜎5:λ )
+            𝑛·3·18 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎5:λ ⟧
+            morphed 𝑛·3·19 ≔ 𝑛·3·18
+          𝑛·3·20 ≔ 𝑛·3·19  # 𝕄(𝑛·3·16)
+          memoized 𝑛·1·16 ⇛ 𝑛·3·20
+          evaluated 𝑛·3·21 ≔ 𝑛·3·20  # 𝑛·1·16
+        boxed 𝑛·1·18 ≔ 𝑛·3·21.φ
+        normalized 𝑛·1·19 ≔ 𝜎5:λ  # 𝑛·1·18
+        𝛿·1·2 ≔ 𝔻(𝜎5:λ)
+      𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.v)
+      𝑛·1·20 ≔ 𝜎6:λ:φ  # 𝑛 of L_top
+      𝕄(𝑛·1·20):
+        morphed 𝑛·1·21 ≔ 𝜎6:λ:φ
+      𝑛·1·22 ≔ 𝑛·1·21  # 𝕄(𝑛·1·20)
+      remembered 𝑛·1·22 ≡ 𝑛·0·5
+      memoized 𝑛·0·5 ⇛ 𝑛·1·22
+      evaluated 𝑛·1·23 ≔ 𝑛·1·22  # 𝑛·0·5
+    normalized 𝑛·0·6 ≔ 𝜎6:λ  # 𝑛·1·23.φ
+    morphed 𝑛·0·7 ≔ 𝑛·0·6

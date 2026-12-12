@@ -17,7 +17,7 @@ import Data.Aeson (FromJSON)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (find, isInfixOf, nub)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
@@ -321,7 +321,7 @@ spec = do
       found <- timeout 10000000 $ do
         kindle ctx._sides memo (deep "x") (Firing "L_f" [] []) (Joined (ExFormation [BiLambda (FnSymbol 2)]))
         kin <- kindred ctx{_memo = memo} (deep "y")
-        pure (maybe [] (\(_, _, posed) -> posed) kin)
+        pure (maybe [] (\(_, _, swaps) -> concat swaps) kin)
       found `shouldBe` Just []
 
   describe "takes the answer of a kindred firing holding the level below it twice" $
@@ -343,6 +343,36 @@ spec = do
         evaluate (hashExpression (ended answer))
       renamed `shouldBe` Just (hashExpression (deep 2))
 
+  describe "keeps no kindred firing that read a term the memo saw come down to two symbols" $
+    it "finds no kin for a firing on another term" $ do
+      let foot = ExDispatch (ExDispatch ExRoot (AtLabel "rq")) (AtLabel "foot")
+          top = ExDispatch (ExDispatch ExRoot (AtLabel "rq")) (AtLabel "top")
+          form :: Expression -> Expression
+          form arg = ExFormation [BiTau (AtLabel "b") arg, BiLambda (Function "L_mul")]
+      memo <- memoized (Just Plausible)
+      ctx <- defaultReduceContext ExRoot
+      placed memo foot 16
+      placed memo top 9
+      placed memo top 24
+      kindle ctx._sides memo (form top) (Firing "L_mul" [Left 24] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+      kin <- kindred ctx{_memo = memo} (form foot)
+      isJust kin `shouldBe` False
+
+  describe "looks for no kindred firing of a term the memo saw come down to two symbols" $
+    it "finds no kin for a firing on that term" $ do
+      let foot = ExDispatch (ExDispatch ExRoot (AtLabel "wk")) (AtLabel "foot")
+          top = ExDispatch (ExDispatch ExRoot (AtLabel "wk")) (AtLabel "top")
+          form :: Expression -> Expression
+          form arg = ExFormation [BiTau (AtLabel "b") arg, BiLambda (Function "L_mul")]
+      memo <- memoized (Just Plausible)
+      ctx <- defaultReduceContext ExRoot
+      placed memo foot 16
+      kindle ctx._sides memo (form foot) (Firing "L_mul" [Left 16] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+      placed memo top 9
+      placed memo top 24
+      kin <- kindred ctx{_memo = memo} (form top)
+      isJust kin `shouldBe` False
+
   describe "names a cut by the facts however wide they are" $
     it "names a cut held at the end of a wide fact long before the deadline" $ do
       let looping :: Expression
@@ -357,7 +387,7 @@ spec = do
       ctx <- enter looping base{_acyclic = Just Plausible, _maxLoops = 0, _facts = Just facts, _reckoning = True, _deadline = Just (Deadline (Duration "43" 43) due), _saveEval = \record -> modifyIORef' told (record :)}
       _ <- timeout 10000000 (fired ExRoot ctx ExRoot emptyState looping)
       records <- readIORef told
-      [answered | EvLooped _ _ _ _ _ (Just (_, answered)) <- records] `shouldBe` [Just (ExDispatch (ExDispatch ExRoot (AtLabel "cq")) (AtLabel "kq"))]
+      [answered | EvLooped _ _ _ _ _ (Just (_, answered)) <- records] `shouldBe` [ExDispatch (ExDispatch ExRoot (AtLabel "cq")) (AtLabel "kq")]
 
   describe "enters a formation again as many times as --max-loops allows" $ do
     it "enters a formation holding the one entered above it under --max-loops=1" $ do

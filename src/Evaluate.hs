@@ -77,7 +77,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     known <- recalled caller._memo form caller._steps._spent
     maybe (kindred caller form >>= maybe (made entry) adopting) told known
   where
-    adopting :: (Kindred, Map.Map Int Int, [(Int, Expression)]) -> IO (Expression, State)
+    adopting :: (Kindred, Map.Map Int Int, Map.Map Int [(Expression, Expression)]) -> IO (Expression, State)
     adopting kin = do
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       answer <- adopted caller kin form
