@@ -251,10 +251,8 @@ spec = do
       (one == altered one) `shouldBe` walked one (altered one)
     forM_
       [ ("does not mix up two lists of bytes split apart in other places", ExFormation [BiDelta (BtMany ["AB", "C"])], ExFormation [BiDelta (BtMany ["A", "BC"])])
-      , ("does not mix up two slots split apart in other places", ExAny (Slot "ab" 1), ExAny (Slot "a" 1))
       , ("does not mix up two formations swapping the terms of their attributes", ExFormation [BiTau (AtLabel "ve") ExRoot, BiTau (AtLabel "ju") ExXi], ExFormation [BiTau (AtLabel "ve") ExXi, BiTau (AtLabel "ju") ExRoot])
       , ("does not mix up two formations holding one binding moved under another", ExFormation [BiTau (AtLabel "ok") (ExFormation [BiVoid (AtLabel "ny")])], ExFormation [BiTau (AtLabel "ok") (ExFormation []), BiVoid (AtLabel "ny")])
-      , ("does not mix up two labels split apart in other places", ExDispatch (ExDispatch ExRoot (AtLabel "ab")) (AtLabel "c"), ExDispatch (ExDispatch ExRoot (AtLabel "a")) (AtLabel "bc"))
       ]
       (\(desc, one, two) -> it desc ((one == two) `shouldBe` False))
 

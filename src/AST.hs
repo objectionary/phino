@@ -276,13 +276,13 @@ hashSkeleton =
 data Lane = Lane (Int -> Int -> Int) (Int -> Int -> Int) (Int -> Int)
 
 quick :: Lane
-quick = Lane (\h x -> (h `xor` x) * 1099511628211) const id
+quick = Lane (\hash word -> (hash `xor` word) * 1099511628211) const id
 
 sturdy :: Lane
 sturdy = Lane stir stir mixed
   where
     stir :: Int -> Int -> Int
-    stir h x = mixed (h `xor` x)
+    stir hash word = mixed (hash `xor` word)
     mixed :: Int -> Int
     mixed = fromIntegral . avalanche . (fromIntegral :: Int -> Word64)
     avalanche :: Word64 -> Word64
@@ -297,63 +297,63 @@ layer (Lane step close seal) symbol child = seal . goExpr offset
     offset :: Int
     offset = 14695981039
     hashText :: Int -> Text -> Int
-    hashText h t = close (T.foldl' (\h' c -> step h' (fromEnum c)) h t) (T.length t)
+    hashText hash text = close (T.foldl' (\hash' char -> step hash' (fromEnum char)) hash text) (T.length text)
     hashString :: Int -> String -> Int
-    hashString h s = close (List.foldl' (\h' c -> step h' (fromEnum c)) h s) (length s)
+    hashString hash chars = close (List.foldl' (\hash' char -> step hash' (fromEnum char)) hash chars) (length chars)
     goSlot :: Int -> Slot -> Int
-    goSlot h (Slot kind idx) = step (hashText h kind) idx
+    goSlot hash (Slot kind idx) = step (hashText hash kind) idx
     hashMaybeString :: Int -> Maybe String -> Int
-    hashMaybeString h Nothing = step h 0
-    hashMaybeString h (Just s) = hashString (step h 1) s
+    hashMaybeString hash Nothing = step hash 0
+    hashMaybeString hash (Just chars) = hashString (step hash 1) chars
     goExpr :: Int -> Expression -> Int
-    goExpr h = \case
-      ExFormation bds -> close (step (step h 1) (List.foldl' (\total bd -> total + seal (goBinding offset bd)) 0 bds)) (length bds)
-      ExXi -> step h 2
-      ExRoot -> step h 3
-      ExTermination -> step h 4
-      ExApplication ex arg -> goArgument (step (step h 5) (child ex)) arg
-      ExDispatch ex at -> goAttribute (step (step h 6) (child ex)) at
-      ExMeta t
-        | isName t -> step (step h 40) (symbol (hashText offset t))
-        | otherwise -> hashText (step h 7) t
-      ExAny slot -> goSlot (step h 32) slot
-      ExPhiMeet ms i ex -> step (hashMaybeString (step (step h 9) i) ms) (child ex)
-      ExPhiAgain ms i ex -> step (hashMaybeString (step (step h 10) i) ms) (child ex)
-      ExBytes bts -> goBytes (step h 8) bts
+    goExpr hash = \case
+      ExFormation bds -> close (step (step hash 1) (List.foldl' (\total bd -> total + seal (goBinding offset bd)) 0 bds)) (length bds)
+      ExXi -> step hash 2
+      ExRoot -> step hash 3
+      ExTermination -> step hash 4
+      ExApplication expr arg -> goArgument (step (step hash 5) (child expr)) arg
+      ExDispatch expr attr -> goAttribute (step (step hash 6) (child expr)) attr
+      ExMeta text
+        | isName text -> step (step hash 40) (symbol (hashText offset text))
+        | otherwise -> hashText (step hash 7) text
+      ExAny slot -> goSlot (step hash 32) slot
+      ExPhiMeet prefix idx expr -> step (hashMaybeString (step (step hash 9) idx) prefix) (child expr)
+      ExPhiAgain prefix idx expr -> step (hashMaybeString (step (step hash 10) idx) prefix) (child expr)
+      ExBytes bts -> goBytes (step hash 8) bts
     goBinding :: Int -> Binding -> Int
-    goBinding h = \case
-      BiTau at ex -> step (goAttribute (step h 11) at) (child ex)
-      BiDelta bts -> goBytes (step h 12) bts
-      BiVoid at -> goAttribute (step h 13) at
-      BiLambda fn -> goFunction (step h 14) fn
-      BiMeta t -> hashText (step h 15) t
-      BiAny slot -> goSlot (step h 33) slot
+    goBinding hash = \case
+      BiTau attr expr -> step (goAttribute (step hash 11) attr) (child expr)
+      BiDelta bts -> goBytes (step hash 12) bts
+      BiVoid attr -> goAttribute (step hash 13) attr
+      BiLambda func -> goFunction (step hash 14) func
+      BiMeta text -> hashText (step hash 15) text
+      BiAny slot -> goSlot (step hash 33) slot
     goBytes :: Int -> Bytes -> Int
-    goBytes h = \case
-      BtEmpty -> step h 17
-      BtOne s -> hashString (step h 18) s
-      BtMany ss -> close (List.foldl' hashString (step h 19) ss) (length ss)
-      BtMeta t -> hashText (step h 20) t
-      BtAny slot -> goSlot (step h 34) slot
+    goBytes hash = \case
+      BtEmpty -> step hash 17
+      BtOne chars -> hashString (step hash 18) chars
+      BtMany parts -> close (List.foldl' hashString (step hash 19) parts) (length parts)
+      BtMeta text -> hashText (step hash 20) text
+      BtAny slot -> goSlot (step hash 34) slot
     goAttribute :: Int -> Attribute -> Int
-    goAttribute h = \case
-      AtLabel t -> hashText (step h 21) t
-      AtPhi -> step h 23
-      AtRho -> step h 24
-      AtLambda -> step h 25
-      AtDelta -> step h 26
-      AtMeta t -> hashText (step h 27) t
-      AtAny slot -> goSlot (step h 35) slot
+    goAttribute hash = \case
+      AtLabel text -> hashText (step hash 21) text
+      AtPhi -> step hash 23
+      AtRho -> step hash 24
+      AtLambda -> step hash 25
+      AtDelta -> step hash 26
+      AtMeta text -> hashText (step hash 27) text
+      AtAny slot -> goSlot (step hash 35) slot
     goArgument :: Int -> Argument -> Int
-    goArgument h = \case
-      ArTau at ex -> step (goAttribute (step h 22) at) (child ex)
+    goArgument hash = \case
+      ArTau attr expr -> step (goAttribute (step hash 22) attr) (child expr)
     goFunction :: Int -> Function -> Int
-    goFunction h = \case
-      Function t -> hashText (step h 16) t
-      FnMeta t -> hashText (step h 29) t
-      FnAny slot -> goSlot (step h 37) slot
-      FnSymbol idx -> step (step h 38) (symbol idx)
-      FnFresh slot -> goSlot (step h 39) slot
+    goFunction hash = \case
+      Function text -> hashText (step hash 16) text
+      FnMeta text -> hashText (step hash 29) text
+      FnAny slot -> goSlot (step hash 37) slot
+      FnSymbol idx -> step (step hash 38) (symbol idx)
+      FnFresh slot -> goSlot (step hash 39) slot
 
 alike :: Expression -> Expression -> Bool
 alike = alike' (const Nothing)
