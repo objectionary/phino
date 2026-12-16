@@ -211,6 +211,11 @@ Once it replaced a site, `replaceExpression` drops the sites that one held
 for a site, so it never walks into an inert term for a site that is not inert.
 A site holds its parent under ρ, which a tree counts again at every place it
 stands, and walking it all cost a step seconds (#2451).
+`replaceExpression` hands back as it was every node it replaced nothing
+under, and keeps for one call every pair of a part and a pattern it found no
+site of in that part, so a part the term holds twice is walked once and stays
+one object; `swallowed` counts the sites in a part once per pair the same way
+(#2561).
 Every walk looking for a rule that is a redex, as every built-in rule of
 normalization is, skips a part `inert` of `AST.hs` takes for one no such
 rule matches inside, in either engine: `hits`, `sites`, `spot` and the deep
