@@ -191,6 +191,11 @@ Once it replaced a site, `replaceExpression` drops the sites that one held
 for a site, so it never walks into an inert term for a site that is not inert.
 A site holds its parent under ρ, which a tree counts again at every place it
 stands, and walking it all cost a step seconds (#2451).
+Every walk looking for a rule that is a redex, as every built-in rule of
+normalization is, skips a part `inert` of `AST.hs` takes for one no such
+rule matches inside, in either engine: `hits`, `sites`, `spot` and the deep
+matcher. A name is inert, since no redex matches a name and normalization
+never opens one (#2553).
 `rewrite'` tries only the steps `_matching` names, asked again only once a step
 changed the term. The compiled engine finds them all in one walk over the term
 (`hits` of `Matcher.hs`) and builds its normal-form test on the same walk; the
