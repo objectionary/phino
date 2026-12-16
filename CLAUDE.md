@@ -601,11 +601,11 @@ call and its copy, instead of copying it again (#2343). The line names the call,
 and the line right after it, `𝑛·1·2 ≔ ⟦ … ⟧`, names the object the call made,
 abridged as any formation is, each by a name of its own counted with `built` and
 `answer` of the innermost open firing, which both writers keep as a stack every
-record prunes by its depth (`tier`), and from then on `abbreviated` writes each
+record prunes by its depth (`tier`), and from then on `lettered` writes each
 by its name wherever a later line holds it whole (#2165). The markup writes the
 object as a `<formed>` record with that name right after the `<applied>` one
 (`made` of `saveEvalXml`), so both formats count the same names.
-Either line goes through `abbreviatedInside`, which names the head and each
+Either line goes through `letteredInside`, which names the head and each
 argument of a call, or each binding of an object, and never the term as a
 whole, so an application made again is spelled out again, and so is the object
 it made (#1756). Both writers name the formation an answer binds
@@ -1038,16 +1038,16 @@ a run `--partial` parks spells its residue at once (#2456). So does
 stands (#2458). So does `stayed` of `Lambdas.hs`, within one call, so a
 `stay` line over an argument an object holds twice costs its parts (#2518).
 So do `rewritten` of `Lambdas.hs`, so a `rewrite` line tries its rules once
-per distinct part, and `abbreviated` and `abbreviatedInside` of `Deps.hs`,
-so a protocol line naming a term holding a part twice costs its parts
+per distinct part, and `abbreviated` of `Deps.hs`, which the markup names
+parts with, so a record naming a term holding a part twice costs its parts
 (#2552). A changed part equal to one met earlier in the call, its bindings
 in another order, is spelled as that earlier part came out.
 The text of `--minutes` names parts with `lettered` and `letteredInside` of
 `Deps.hs` instead, which build the named term lazily, as the printer reads
 it, so an abridged line costs what it prints and no digest of a rebuilt part
-is ever asked; only the names of lines that left their term as it was go
-through `abbreviated` first, since a name the writer gave may hold one
-(#2564).
+is ever asked, and each part is spelled in its own order; only the names of
+lines that left their term as it was go through `abbreviated` first, since a
+name the writer gave may hold one (#2564).
 `joined` of `Forks.hs` passes over two equal parts at once, keeps for one
 call every pair of parts it joined, and keeps every part of a side facing ⊥
 it walked, so the sides of a fork holding a part twice cost their parts and

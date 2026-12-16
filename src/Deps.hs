@@ -293,11 +293,6 @@ abbreviated names term
   | Map.null names = term
   | otherwise = evalState (shortened names term) IntMap.empty
 
-abbreviatedInside :: Named Expression -> Expression -> Expression
-abbreviatedInside names term
-  | Map.null names = term
-  | otherwise = evalState (shortenedInside names term) IntMap.empty
-
 lettered :: Named Expression -> Expression -> Expression
 lettered names term
   | Map.null names = term

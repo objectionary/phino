@@ -15,7 +15,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Time (LocalTime (LocalTime), TimeOfDay (TimeOfDay), ZonedTime (ZonedTime), fromGregorian, hoursToTimeZone)
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import Deps (Acyclic (Proven), Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, abbreviatedInside, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
+import Deps (Acyclic (Proven), Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
 import Encoding (Encoding (UNICODE))
 import Fixtures (readUtf8, recorded, recordedWhole, recordedXml)
 import Forks (Refusal (..), Side (..))
@@ -121,18 +121,12 @@ spec = do
       captured <- hCapture_ [stderr] (progressed cursor 0 (const (pure "Φ.q")) dontSaveEval (EvRun Morphing "Φ.k"))
       captured `shouldBe` ""
 
-  describe "abbreviated" $ do
+  describe "abbreviated" $
     it "names every place a named formation stands in a term holding the level below it twice without walking it as a tree" $ do
       let doubled :: Expression -> Expression
           doubled half = ExApplication (ExDispatch ExRoot (AtLabel "ву")) (ArTau (AtLabel "жо") (ExFormation [BiTau (AtLabel "ак") half, BiTau (AtLabel "ип") half]))
           names = namedInsert (ExFormation [BiTau (AtLabel "эм") ExRoot]) (ExMeta "n·3·7") Map.empty
       timeout 10000000 (evaluate (abbreviated names (iterate doubled (ExFormation [BiTau (AtLabel "эм") ExRoot]) !! 60) == iterate doubled (ExMeta "n·3·7") !! 60))
-        `shouldReturn` Just True
-    it "names every part of a term holding the level below it twice, never the term itself, without walking it as a tree" $ do
-      let doubled :: Expression -> Expression
-          doubled half = ExFormation [BiTau (AtLabel "ок") half, BiTau (AtLabel "ры") half]
-          names = namedInsert (iterate doubled (ExDispatch ExRoot (AtLabel "юг")) !! 60) (ExMeta "n·1·2") (namedInsert (ExDispatch ExRoot (AtLabel "юг")) (ExMeta "n·2·9") Map.empty)
-      timeout 10000000 (evaluate (abbreviatedInside names (iterate doubled (ExDispatch ExRoot (AtLabel "юг")) !! 60) == iterate doubled (ExMeta "n·2·9") !! 60))
         `shouldReturn` Just True
   describe "lettered" $
     it "names the top of a wide term as far as an abridged printer reads it, never walking the parts below" $ do
