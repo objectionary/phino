@@ -715,8 +715,9 @@ application of a copy it knows, and every firing of one, writes `remembered
 `_facts` of `ReduceContext`, a mapping of a term to the term it came from.
 The answer a firing came to is a fact too, `remembered 𝑛·1·5 ≡ 𝑛·0·3`, the
 answer and the formation fired. `traced` of
-`Morph.hs` looks for a fact whose term holds the formation cut, or the one it
-repeats, follows the facts back to a path or a call of `Φ`, and writes one
+`Morph.hs` looks for a fact whose term holds the formation cut, never the one
+it repeats, whose call may take another receiver (#2574), follows the facts
+back to a path or a call of `Φ`, and writes one
 `recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ ⟦⟧ )` (`EvRecalled`, `recited` of `Morph.hs`)
 per fact it followed before the cut, so the cut is named after that
 call, as `looped 𝜎1 ≔ Φ.cyc( x ↦ 𝑛·0·9 )`. A formation no fact leads to the

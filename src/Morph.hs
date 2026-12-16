@@ -580,7 +580,7 @@ sever taken form univ state ctx = admitted form ctx >>= either cut (pure . Right
 
 severed :: Maybe Attribute -> Expression -> ReduceContext -> State -> Expression -> [Binding] -> (Acyclic, Expression) -> IO Expression
 severed taken univ ctx state form bds (mode, before) = do
-  reckoned <- spelled taken . fromMaybe form =<< tracing ctx form before
+  reckoned <- spelled taken . fromMaybe form =<< tracing ctx form
   fresh <- coined ctx
   ctx._saveEval (EvLooped ctx._nesting ctx._judgment mode before ctx._site (Just (fresh, reckoned)))
   pure (ExFormation [BiLambda (FnSymbol fresh)])
@@ -593,12 +593,12 @@ severed taken univ ctx state form bds (mode, before) = do
 
 passing :: ReduceContext -> Expression -> (Acyclic, Expression) -> IO ()
 passing ctx form (mode, before) = do
-  call <- tracing ctx form before
+  call <- tracing ctx form
   ctx._saveEval (EvPassed ctx._nesting ctx._judgment mode before ctx._site form call)
 
-tracing :: ReduceContext -> Expression -> Expression -> IO (Maybe Expression)
-tracing ctx form before = do
-  call <- awaited ctx (evaluate =<< ((<|>) <$> traced ctx._facts form <*> traced ctx._facts before))
+tracing :: ReduceContext -> Expression -> IO (Maybe Expression)
+tracing ctx form = do
+  call <- awaited ctx (evaluate =<< traced ctx._facts form)
   forM_ call (recited ctx . snd)
   pure (fst <$> call)
 
