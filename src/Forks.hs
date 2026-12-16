@@ -18,6 +18,8 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Data.Text as T
 
+type Facing = (Joining, IntMap.IntMap [(Expression, Expression)])
+
 data Joining = Joining
   { _spent :: !Int
   , _bottom :: !(Maybe Int)
@@ -57,8 +59,10 @@ joined left right spent = (\(term, joining) -> (term, reverse (_made joining), _
     goExpr :: Expression -> Expression -> Joining -> Either [Attribute] (Expression, Joining)
     goExpr one two joining
       | one == two = Right (one, joining)
-      | Just term <- lookup (one, two) (IntMap.findWithDefault [] (hashExpression one) (_joints joining)) = Right (term, joining)
-      | otherwise = (\(term, joining') -> (term, joining'{_joints = IntMap.insertWith (++) (hashExpression one) [((one, two), term)] (_joints joining')})) <$> goParts one two joining
+      | Just term <- lookup (one, two) (IntMap.findWithDefault [] (keyed one two) (_joints joining)) = Right (term, joining)
+      | otherwise = (\(term, joining') -> (term, joining'{_joints = IntMap.insertWith (++) (keyed one two) [((one, two), term)] (_joints joining')})) <$> goParts one two joining
+    keyed :: Expression -> Expression -> Int
+    keyed one two = hashExpression one * 1099511628211 + hashExpression two
     goParts :: Expression -> Expression -> Joining -> Either [Attribute] (Expression, Joining)
     goParts (ExFormation one) (ExFormation two) joining = first ExFormation <$> goBindings one two joining
     goParts (ExApplication one arg) (ExApplication two arg') joining = within $ do
@@ -108,20 +112,20 @@ joined left right spent = (\(term, joining) -> (term, reverse (_made joining), _
       | otherwise = Right (evalState ((,) <$> goFaced side <*> gets fst) (joining', IntMap.empty))
       where
         (termination, joining') = maybe (succ (_spent joining), joining{_spent = succ (_spent joining), _bottom = Just (succ (_spent joining))}) (,joining) (_bottom joining)
-        goFaced :: Expression -> State (Joining, IntMap.IntMap [(Expression, Expression)]) Expression
+        goFaced :: Expression -> State Facing Expression
         goFaced expr = gets (lookup expr . IntMap.findWithDefault [] (hashExpression expr) . snd) >>= maybe (goFacedParts expr >>= \term -> term <$ modify' (second (IntMap.insertWith (++) (hashExpression expr) [(expr, term)]))) pure
-        goFacedParts :: Expression -> State (Joining, IntMap.IntMap [(Expression, Expression)]) Expression
+        goFacedParts :: Expression -> State Facing Expression
         goFacedParts (ExFormation bds) = ExFormation <$> mapM goFacedBinding bds
         goFacedParts (ExApplication expr arg) = ExApplication <$> goFaced expr <*> goFacedArgument arg
         goFacedParts (ExDispatch expr attr) = (`ExDispatch` attr) <$> goFaced expr
         goFacedParts (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goFaced expr
         goFacedParts (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goFaced expr
         goFacedParts expr = pure expr
-        goFacedBinding :: Binding -> State (Joining, IntMap.IntMap [(Expression, Expression)]) Binding
+        goFacedBinding :: Binding -> State Facing Binding
         goFacedBinding (BiTau attr expr) = BiTau attr <$> goFaced expr
         goFacedBinding (BiLambda (FnSymbol idx)) = BiLambda . FnSymbol <$> state (\(current, memo) -> (,memo) <$> picked (pair termination idx) current)
         goFacedBinding bd = pure bd
-        goFacedArgument :: Argument -> State (Joining, IntMap.IntMap [(Expression, Expression)]) Argument
+        goFacedArgument :: Argument -> State Facing Argument
         goFacedArgument (ArTau attr expr) = ArTau attr <$> goFaced expr
     picked :: (Int, Int) -> Joining -> (Int, Joining)
     picked pair joining = case Map.lookup pair (_names joining) of
