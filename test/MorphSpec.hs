@@ -304,7 +304,7 @@ spec = do
     it "fails a walk whose heap outgrows the limit before it finishes" $ do
       live <- gcdetails_live_bytes . gc <$> getRTSStats
       ctx <- defaultReduceContext ExRoot
-      timeout 20000000 (awaited ctx{_maxMemory = Just (fromIntegral live + 64000000)} (evaluate (Map.size (Map.fromList [(key, show key) | key <- [1 .. 4000000 :: Int]]))))
+      timeout 20000000 (awaited ctx{_maxMemory = Just (fromIntegral live + 64000000)} (evaluate (Map.size (Map.fromList [(key, show key) | key <- [1 .. 1500000 :: Int]]))))
         `shouldThrow` (\e -> "limit of memory" `isInfixOf` show (e :: SomeException))
 
   describe "stops an entrance by the clock of --max-seconds" $

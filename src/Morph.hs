@@ -273,27 +273,32 @@ expired ctx cap = do
   throwIO (OutOfSteps (Seconds cap))
 
 awaited :: ReduceContext -> IO a -> IO a
-awaited ctx action = case ctx._deadline of
-  Nothing -> watched ctx action
-  Just (Deadline cap due) -> do
-    now <- getMonotonicTime
-    maybe (expired ctx cap) pure =<< timeout (ceiling (min (fromIntegral (maxBound `div` 2 :: Int)) (max 0 (due - now) * 1000000))) (watched ctx action)
+awaited ctx action = watched ctx._maxMemory (limited ctx._deadline action) >>= either (blown ctx) (either (expired ctx) pure)
 
-watched :: ReduceContext -> IO a -> IO a
-watched ctx action = case ctx._maxMemory of
-  Nothing -> action
-  Just cap -> do
-    caller <- myThreadId
-    key <- newUnique
-    handleJust
-      (\(Overgrown thrown) -> if thrown == key then Just () else Nothing)
-      (const (blown ctx cap))
-      (bracket (forkIOWithUnmask (\unmask -> unmask (watch caller key cap))) (uninterruptibleMask_ . killThread) (const action))
+limited :: Maybe Deadline -> IO a -> IO (Either Duration a)
+limited Nothing action = Right <$> action
+limited (Just (Deadline cap due)) action = do
+  now <- getMonotonicTime
+  maybe (Left cap) Right <$> timeout (ceiling (min (fromIntegral (maxBound `div` 2 :: Int)) (max 0 (due - now) * 1000000))) action
+
+watched :: Maybe Int -> IO a -> IO (Either Int a)
+watched Nothing action = Right <$> action
+watched (Just cap) action = do
+  over <- swollen cap
+  if over
+    then pure (Left cap)
+    else do
+      caller <- myThreadId
+      key <- newUnique
+      handleJust
+        (\(Overgrown thrown) -> if thrown == key then Just cap else Nothing)
+        (pure . Left)
+        (Right <$> bracket (forkIOWithUnmask (\unmask -> unmask (watch caller key))) (uninterruptibleMask_ . killThread) (const action))
   where
-    watch :: ThreadId -> Unique -> Int -> IO ()
-    watch caller key cap = do
-      over <- swollen cap
-      if over then throwTo caller (Overgrown key) else threadDelay 50000 >> watch caller key cap
+    watch :: ThreadId -> Unique -> IO ()
+    watch caller key = do
+      grown <- swollen cap
+      if grown then throwTo caller (Overgrown key) else threadDelay 50000 >> watch caller key
 
 memoized :: Maybe Acyclic -> IO (Maybe Memo)
 memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef Map.empty <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Spots Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty) <*> newIORef Map.empty)
