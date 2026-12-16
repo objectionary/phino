@@ -163,6 +163,9 @@ then, so `crowded` refuses them in a rule of `--rule`, in a `rewrite` line of
 given `--preserve-order` matches the rules of `--rule` by position, as before,
 with two binding metas allowed, since hone-maven-plugin fuses neighbours that
 way; it is refused with `--normalize`, since the built-in rules match as sets.
+The `match` command given `--preserve-order` matches its `--pattern` by
+position the same way, so hone-maven-plugin checks what such a rule made with
+a pattern of the same kind (#2567).
 Every comparison pairs bindings by attribute and not by place: `==`,
 `compare` and `hashExpression` of `Expression`, `within`, `alike`, `akin`
 and `bijection` of `AST.hs`, `pathOf` of `Builder.hs`, `joined` of

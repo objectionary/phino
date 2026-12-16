@@ -42,7 +42,7 @@ import Parser (Form (POLYFORM), parseExpressionThrows)
 import qualified Printer as P
 import qualified Random as R
 import Rewriter
-import Rule (RuleContext (..), matchExpressionWithRule)
+import Rule (RuleContext (..), matchExpressionInOrder)
 import Sides (sides)
 import Slots (anonymous)
 import Sodg (printCommands, sodg, untested)
@@ -429,12 +429,12 @@ runMatch OptsMatch{..} = do
     then logDebug "The --pattern is not provided, no substitutions are built"
     else do
       ptn <- parseExpressionThrows (fromJust _pattern)
-      when (crowded ptn) (invalidCLIArguments "The --pattern holds two binding metas in one formation, while the bindings of a formation have no order")
+      when (crowded ptn && not _preserveOrder) (invalidCLIArguments "The --pattern holds two binding metas in one formation, while the bindings of a formation have no order unless --preserve-order is given")
       condition <- traverse parseConditionThrows _when
       traverse_ (throwIO . AnonymousMetaInCondition . T.unpack) (anonymous condition)
       traverse_ (throwIO . UnboundMetaInCondition . T.unpack) (listToMaybe (unboundMetas ptn condition))
       linked <- engine
-      substs <- matchExpressionWithRule expr (rule ptn condition) (RuleContext (building linked) Nothing linked._normal False)
+      substs <- matchExpressionInOrder (if _preserveOrder then Ordered else Unordered) expr (rule ptn condition) (RuleContext (building linked) Nothing linked._normal False)
       if null substs
         then throwIO EmptySubstsOnMatch
         else putStrLn (P.printSubsts' substs (_sugarType, UNICODE, _flat, defaultMargin))

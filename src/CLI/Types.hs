@@ -277,6 +277,7 @@ data OptsMatch = OptsMatch
   , _flat :: LineFormat
   , _pattern :: Maybe String
   , _when :: Maybe String
+  , _preserveOrder :: Bool
   , _inputFile :: Maybe FilePath
   , _seed :: Int
   }
