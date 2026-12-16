@@ -183,8 +183,11 @@ formation reversed.
 `phino compile` (#1617) writes `compiled/generated/Compiled.hs`, which git
 ignores: `Emit.hs` turns every rule of normalization, the built-in ones and
 those of `--rule`, into a list comprehension over the term it may match as a
-whole, 𝒞 into one function with an equation per rule, built on `concluded` of
-`Contextualize.hs`, and every rule of 𝕄 and 𝔻 into a list comprehension over
+whole, 𝒞 into one function with an equation per rule, run by `tabled` of
+`Contextualize.hs`, which the interpreted 𝒞 runs on too, so both keep what
+they concluded for every pair of a term and its context in one call and a
+part held twice comes out as one object (#2555), and every rule of 𝕄 and 𝔻
+into a list comprehension over
 the term and the universe (#1628). What runs the rules is an `Engine`
 (`Engine.hs`): the steps of normalization, the test of which of them match a
 term, a step per compiled rule keyed by the `show` text of the rule, the

@@ -29,6 +29,7 @@ import Parser (Form (MONOFORM), parseExpressionThrows')
 import Rewriter (RewriteContext (RewriteContext), rewrite)
 import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, matchExpressionWithRule')
 import System.Random (StdGen, mkStdGen, randomR)
+import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
 import Yaml qualified as Y
 
@@ -53,6 +54,13 @@ spec =
     it "normalizes random terms holding metas into the chains the rules of YAML make" $
       filterM (\seed -> (/=) <$> chain linked Nothing (term True seed) <*> chain yaml Nothing (term True seed)) [801 .. 1200]
         `shouldReturn` []
+    it "contextualizes every distinct part of a term holding the level below it twice once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "jy")) (ArTau (AtLabel "mo") inner)) (ArTau (AtLabel "qe") inner)
+          around :: Expression
+          around = ExFormation [BiVoid AtRho, BiTau (AtLabel "ub") ExXi]
+      timeout 10000000 (_contextualize linked (iterate doubled (ExDispatch ExXi (AtLabel "zi")) !! 60) around >>= evaluate . hashExpression)
+        `shouldReturn` Just (hashExpression (iterate doubled (ExDispatch around (AtLabel "zi")) !! 60))
     it "names every built-in rule matching somewhere in a random term" $
       filterM (\seed -> not . (`Set.isSubsetOf` _matching linked Nothing (term False seed)) <$> matched (term False seed)) [1 .. 3000]
         `shouldReturn` []

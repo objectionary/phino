@@ -121,11 +121,11 @@ emitted builtin custom contextual morphs dataizes sources = do
             , "-- The Contextualization function 𝒞, the conclusion of the one rule matching"
             , "-- the term and the context."
             , "contextualize :: Expression -> Expression -> Either C.ContextualizeException Expression"
-            , "contextualize term context ="
-            , "  C.concluded"
-            , "    term"
-            , "    ( concat"
-            , "        " ++ listed' 8 [printf "contextualize%s term context" name | name <- named (map (.name) contextual)]
+            , "contextualize ="
+            , "  C.tabled"
+            , "    ( \\recursion term context ->"
+            , "        concat"
+            , "          " ++ listed' 10 [printf "contextualize%s recursion term context" name | name <- named (map (.name) contextual)]
             , "    )"
             , ""
             ]
@@ -157,6 +157,7 @@ emitted builtin custom contextual morphs dataizes sources = do
                   , ("D.", "import qualified Deps as D")
                   , ("E.", "import qualified Control.Exception as E")
                   , ("En.", "import qualified Engine as En")
+                  , ("Ex.", "import qualified Control.Monad.Trans.Except as Ex")
                   , ("In.", "import qualified Inference as In")
                   , ("M.", "import qualified Matcher as M")
                   , ("Map.", "import qualified Data.Map.Strict as Map")
@@ -269,8 +270,8 @@ contextualizing name rule = do
   Right
     ( unlines
         [ printf "-- The contextualization rule '%s'." (unwords (lines rule.name))
-        , printf "contextualize%s :: Expression -> Expression -> [(String, Either C.ContextualizeException Expression)]" name
-        , printf "contextualize%s %s %s =" name (arg "term") (arg "context")
+        , printf "contextualize%s :: C.Recursion -> Expression -> Expression -> [(String, C.Known (Either C.ContextualizeException Expression))]" name
+        , printf "contextualize%s %s %s %s =" name (arg "recursion") (arg "term") (arg "context")
         , body
         ]
     )
@@ -282,13 +283,13 @@ contextualizing name rule = do
       inner' <- built True inner >>= maybe (refuse "a premise names a meta nothing binds") (pure . parens)
       outer' <- built True outer >>= maybe (refuse "a premise names a meta nothing binds") (pure . parens)
       var <- introduced result
-      pure (var, printf "contextualize %s %s" inner' outer')
+      pure (var, printf "C.premise recursion %s %s" inner' outer')
     premised premise = refuse (printf "its premise '%s' is not a contextualization" (T.unpack premise.result))
     conclusion :: [(String, String)] -> String -> String
-    conclusion [] result = printf "(%s, Right %s)" (show rule.name) (parens result)
+    conclusion [] result = printf "(%s, pure (Right %s))" (show rule.name) (parens result)
     conclusion premises result =
       printf
-        "(%s, do { %s; pure %s })"
+        "(%s, Ex.runExceptT (do { %s; pure %s }))"
         (show rule.name)
         (intercalate "; " [printf "%s <- %s" var call | (var, call) <- premises])
         (parens result)
