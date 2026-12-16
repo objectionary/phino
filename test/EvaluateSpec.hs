@@ -14,6 +14,7 @@ import Control.Applicative ((<|>))
 import Control.Exception (SomeException)
 import Control.Monad
 import Data.Aeson (FromJSON (parseJSON), camelTo2, defaultOptions, fieldLabelModifier, genericParseJSON)
+import Data.Char (isDigit)
 import Data.List (find, isInfixOf)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
@@ -165,6 +166,33 @@ testRecalls pth = do
     paired :: T.Text -> T.Text -> (String, String)
     paired arrow text = let (left, right) = T.breakOn arrow text in (T.unpack left, T.unpack (T.drop (T.length arrow) right))
 
+testShares :: FilePath -> Expectation
+testShares pth = do
+  pack <- Decode.decodeFileThrow pth
+  strays (map (T.strip . T.pack) (lines (protocol (pack :: SymbolPack)))) [] `shouldBe` []
+  where
+    strays :: [T.Text] -> [T.Text] -> [T.Text]
+    strays [] _ = []
+    strays (line : rest) known = case T.stripPrefix "shared " line of
+      Just definition ->
+        let (name, value) = T.breakOn " ≔ " definition
+         in strays' line value (name : known) rest
+      Nothing -> strays' line line known rest
+    strays' :: T.Text -> T.Text -> [T.Text] -> [T.Text] -> [T.Text]
+    strays' line body known rest = [line | any (`notElem` known) (names body)] ++ strays rest known
+    names :: T.Text -> [T.Text]
+    names body = concat (zipWith named pieces (drop 1 pieces))
+      where
+        pieces :: [T.Text]
+        pieces = T.splitOn "𝑛·" body
+    named :: T.Text -> T.Text -> [T.Text]
+    named prefix suffix
+      | T.null digits || "·" `T.isPrefixOf` T.drop (T.length digits) suffix || "🌵 ↦ " `T.isSuffixOf` prefix = []
+      | otherwise = ["𝑛·" <> digits]
+      where
+        digits :: T.Text
+        digits = T.takeWhile isDigit suffix
+
 spec :: Spec
 spec = do
   known <- runIO fixtureLambdas
@@ -188,6 +216,11 @@ spec = do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testRecalls pth))
+
+  describe "names only what a shared record of the protocol of a pack defined above" $ do
+    let resources = "test-resources/evaluate-packs"
+    packs <- runIO (allPathsIn resources)
+    forM_ packs (\pth -> it (makeRelative resources pth) (testShares pth))
 
   describe "execBuildTerm 'evaluate'" $ do
     let univ = ExFormation []
