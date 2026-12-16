@@ -293,10 +293,23 @@ abbreviated names term
   | Map.null names = term
   | otherwise = evalState (shortened names term) IntMap.empty
 
-abbreviatedInside :: Named Expression -> Expression -> Expression
-abbreviatedInside names term
+lettered :: Named Expression -> Expression -> Expression
+lettered names term
   | Map.null names = term
-  | otherwise = evalState (shortenedInside names term) IntMap.empty
+  | otherwise = fromMaybe (letteredInside names term) (namedLookup term names)
+
+letteredInside :: Named Expression -> Expression -> Expression
+letteredInside names term
+  | Map.null names = term
+  | otherwise = case term of
+      ExFormation bds -> ExFormation (map binding bds)
+      ExApplication expr (ArTau attr arg) -> ExApplication (lettered names expr) (ArTau attr (lettered names arg))
+      ExDispatch expr attr -> ExDispatch (lettered names expr) attr
+      _ -> term
+  where
+    binding :: Binding -> Binding
+    binding (BiTau attr expr) = BiTau attr (lettered names expr)
+    binding bd = bd
 
 shortened :: Named Expression -> Expression -> Shortening Expression
 shortened names term = case namedLookup term names of
@@ -409,11 +422,11 @@ saveEval handle cursor printed printed' profile report = do
     render :: Expression -> IO String
     render term = do
       protocol <- readIORef cursor
-      printed (abbreviated protocol._made term)
+      printed (lettered protocol._made term)
     located :: Protocol -> Expression -> IO String
     located protocol site = case [naming | (_, built, naming) <- protocol._answered, built == site] of
       naming : _ -> pure naming
-      [] -> salted (unwritten protocol site)
+      [] -> salted (held protocol) site
     context :: Protocol -> Judgment -> Expression -> IO [String]
     context protocol judgment site = do
       locator <- located protocol site
@@ -426,10 +439,10 @@ saveEval handle cursor printed printed' profile report = do
     remarked :: String -> [String] -> String
     remarked line [] = line
     remarked line remarks = printf "%s  # %s" line (intercalate ", " remarks)
-    salted :: Expression -> IO String
-    salted term = do
+    salted :: Named Expression -> Expression -> IO String
+    salted unwritten term = do
       protocol <- readIORef cursor
-      printed' (abbreviated protocol._made term)
+      printed' (lettered protocol._made (abbreviated unwritten term))
     saved :: String -> IO ()
     saved line = do
       hPutStrLn handle line
@@ -447,7 +460,7 @@ saveEval handle cursor printed printed' profile report = do
           let (index, counted) = numbered protocol
               naming :: String
               naming = printf "%s·%d" (labelled protocol answer) index
-          body <- printed (abbreviatedInside protocol._made object)
+          body <- printed (letteredInside protocol._made object)
           pure (counted{_made = namedInsert object (alias (opener protocol) index) counted._made, _stated = stated object source naming origin counted._stated}, Just (indented at (remarked (printf "%s %s %s %s" word naming arrow origin) (body : remarks))))
     written :: Int -> Evaluation -> Protocol -> IO (Protocol, Maybe String)
     written _ (EvRun judgment locator) protocol =
@@ -487,7 +500,7 @@ saveEval handle cursor printed printed' profile report = do
     written at (EvBoxed _ term) protocol = taking at "boxed" term protocol
     written at (EvShared _ name term) protocol = do
       label <- render name
-      value <- printed (abbreviatedInside protocol._made term)
+      value <- printed (letteredInside protocol._made term)
       pure (protocol, Just (indented at (printf "shared %s ≔ %s" label value)))
     written at (EvUndressed _ term) protocol = taking at "undressed" term protocol
     written at (EvLooped _ judgment mode self site answered) protocol = do
@@ -502,14 +515,14 @@ saveEval handle cursor printed printed' profile report = do
           pure (printf "looped %s ≔ %s" (printFunction (FnSymbol symbol)) made, [printf "repeats %s" form])
         stood :: Expression -> IO String
         stood call@(ExFormation _) = borrowed protocol call
-        stood call = printed (abbreviatedInside protocol._made call)
+        stood call = printed (letteredInside protocol._made call)
     written at (EvPassed _ judgment mode self site term call) protocol = do
       form <- render self
       remarks <- context protocol judgment site
       let (index, counted) = numbered protocol
           naming :: String
           naming = printf "%s·%d" (labelled protocol answer) index
-      value <- maybe (borrowed protocol term) (printed . abbreviatedInside protocol._made) call
+      value <- maybe (borrowed protocol term) (printed . letteredInside protocol._made) call
       pure (counted{_made = namedFormation term (alias (opener protocol) index) counted._made}, Just (indented at (remarked (printf "passed %s ≔ %s" naming value) (remarks ++ [certainty mode, printf "repeats %s" form]))))
     written at (EvStuck _ key judgment self) protocol = do
       form <- render self
@@ -553,7 +566,7 @@ saveEval handle cursor printed printed' profile report = do
     written at (EvReshaped _ spelling block source term) protocol = do
       let naming = labelled protocol spelling
       (protocol', value) <- inscribed protocol naming term
-      line <- printf "%s ≔ %s  # %s(%s)" naming value (T.unpack block) . owned protocol source <$> salted (unwritten protocol source)
+      line <- printf "%s ≔ %s  # %s(%s)" naming value (T.unpack block) . owned protocol source <$> salted (held protocol) source
       pure (protocol', Just (indented at line))
     written at (EvSymbolized _ symbol bytes) protocol = do
       datum <- render (ExBytes bytes)
@@ -566,7 +579,7 @@ saveEval handle cursor printed printed' profile report = do
       pure (protocol', Just (indented at (printf "cast %s ≔ %s  # %s up to %s" naming value one two)))
     written _ EvMinted{} protocol = pure (protocol, Nothing)
     written at (EvDeferred _ symbol judgment copy call site) protocol = do
-      form <- maybe (render copy) (printed . abbreviatedInside protocol._made) call
+      form <- maybe (render copy) (printed . letteredInside protocol._made) call
       remarks <- context protocol judgment site
       pure (protocol, Just (indented at (remarked (printf "deferred %s ≔ %s" (printFunction (FnSymbol symbol)) form) remarks)))
     written at (EvApplied _ judgment call object site) protocol = do
@@ -574,8 +587,8 @@ saveEval handle cursor printed printed' profile report = do
           (index', counted') = numbered counted
           stem :: String
           stem = labelled protocol answer
-      form <- printed (abbreviatedInside protocol._made call)
-      body <- printed (abbreviatedInside protocol._made object)
+      form <- printed (letteredInside protocol._made call)
+      body <- printed (letteredInside protocol._made object)
       remarks <- context protocol judgment site
       pure
         ( counted'{_made = namedInsert call (alias (opener protocol) index) (namedInsert object (alias (opener protocol) index') counted'._made)}
@@ -611,14 +624,14 @@ saveEval handle cursor printed printed' profile report = do
     written at (EvJoined _ condition symbol (left, right) bottom raised) protocol = do
       on <- weighed protocol condition
       termination <- render ExTermination
-      raiser <- traverse salted raised
+      raiser <- traverse (salted Map.empty) raised
       pure (protocol, Just (indented at (remarked (printf "joined %s ≔ %s ? %s : %s" (printFunction (FnSymbol symbol)) on (printFunction (FnSymbol left)) (printFunction (FnSymbol right))) [printf "where %s is %s%s" (printFunction (FnSymbol idx)) termination (maybe "" (printf " raised by %s") raiser :: String) | Just idx <- [bottom], idx `elem` [left, right]])))
     written at (EvGuarded _ condition left right side raised) protocol = do
       on <- weighed protocol condition
       one <- sided protocol left
       two <- sided protocol right
       termination <- render ExTermination
-      raiser <- traverse salted raised
+      raiser <- traverse (salted Map.empty) raised
       pure (protocol, Just (indented at (remarked (printf "guarded %s ? %s : %s" on one two) [printf "where %s is %s%s" (if side == Lefthand then one else two) termination (maybe "" (printf " raised by %s") raiser :: String)])))
     written at (EvAssumed _ symbol kept) protocol = do
       bare <- sided protocol symbol
@@ -636,7 +649,7 @@ saveEval handle cursor printed printed' profile report = do
     written at (EvFabricated _ left right names term) protocol = do
       one <- sided protocol left
       two <- sided protocol right
-      body <- printed (abbreviatedInside protocol._made (unnamed names term))
+      body <- printed (letteredInside protocol._made (unnamed names term))
       let (index, counted) = numbered protocol
       pure (counted{_made = namedInsert term (alias (opener protocol) index) counted._made}, Just (indented at (printf "fabricated %s·%d ≔ %s and %s  # %s" (labelled protocol answer) index one two body)))
     written at (EvTaken _ term) protocol = do
@@ -676,7 +689,7 @@ saveEval handle cursor printed printed' profile report = do
     weighed protocol (Left spelling) = pure (labelled protocol spelling)
     weighed _ (Right (ExFormation [BiLambda (FnSymbol symbol)])) = pure (printFunction (FnSymbol symbol))
     weighed _ (Right (ExFormation [BiDelta bytes])) = render (ExBytes bytes)
-    weighed _ (Right path) = salted path
+    weighed _ (Right path) = salted Map.empty path
     spelt :: Either Int Bytes -> IO String
     spelt (Left symbol) = printf "𝔻(%s)" <$> render (standing symbol)
     spelt (Right bytes) = render (ExBytes bytes)
@@ -713,17 +726,15 @@ saveEval handle cursor printed printed' profile report = do
     sided protocol (side@(ExMeta _), _) = spoken protocol side
     sided protocol (_, term) = borrowed protocol term
     spoken :: Protocol -> Expression -> IO String
-    spoken protocol meta = maybe (labelled protocol . T.pack <$> salted meta) (borrowed protocol) (namedLookup meta (held protocol))
+    spoken protocol meta = maybe (labelled protocol . T.pack <$> salted Map.empty meta) (borrowed protocol) (namedLookup meta (held protocol))
     commented :: Protocol -> String -> Judgment -> Expression -> IO String
-    commented protocol line judgment operand = printf "%s  # %s(%s)" line (letter judgment) . owned protocol operand <$> salted (unwritten protocol operand)
+    commented protocol line judgment operand = printf "%s  # %s(%s)" line (letter judgment) . owned protocol operand <$> salted (held protocol) operand
     owned :: Protocol -> Expression -> String -> String
-    owned protocol term spelling = case unwritten protocol term of
+    owned protocol term spelling = case fromMaybe term (namedLookup term (held protocol)) of
       ExMeta meta | not (T.any (== '·') meta) -> entered protocol spelling
       _ -> spelling
     entered :: Protocol -> String -> String
     entered protocol spelling = maybe spelling (printf "%s of %s" spelling . T.unpack) (Map.lookup (opener protocol) protocol._lambdas)
-    unwritten :: Protocol -> Expression -> Expression
-    unwritten protocol = abbreviated (held protocol)
     held :: Protocol -> Named Expression
     held protocol = Map.findWithDefault Map.empty (opener protocol) protocol._unwritten
     outer :: Int -> Protocol -> Protocol
@@ -756,7 +767,7 @@ saveEval handle cursor printed printed' profile report = do
     taking :: Int -> String -> Expression -> Protocol -> IO (Protocol, Maybe String)
     taking at word term protocol = do
       let (index, counted) = numbered protocol
-      taken <- printed (abbreviatedInside protocol._made term)
+      taken <- printed (letteredInside protocol._made term)
       pure (counted{_made = namedInsert term (alias (opener protocol) index) counted._made}, Just (indented at (printf "%s %s·%d ≔ %s" word (labelled protocol answer) index taken)))
 
 data Profile = Profile

@@ -5,19 +5,25 @@
 
 module DepsSpec where
 
-import AST (Argument (ArTau), Attribute (AtDelta, AtLabel, AtLambda, AtPhi, AtRho), Binding (BiDelta, BiLambda, BiTau, BiVoid), Bytes (BtMany, BtOne), Expression (ExApplication, ExBytes, ExDispatch, ExFormation, ExMeta, ExRoot, ExTermination, ExXi), Function (FnSymbol, Function))
+import AST (Argument (ArTau), Attribute (AtDelta, AtLabel, AtLambda, AtPhi, AtRho), Binding (BiDelta, BiLambda, BiTau, BiVoid), Bytes (BtMany, BtOne), Expression (ExApplication, ExBytes, ExDispatch, ExFormation, ExMeta, ExRoot, ExTermination, ExXi), Function (FnSymbol, Function), hashExpression)
+import Abridge (abridged)
 import Control.Exception (bracket, evaluate)
 import Control.Monad (replicateM_, when)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Data.Time (LocalTime (LocalTime), TimeOfDay (TimeOfDay), ZonedTime (ZonedTime), fromGregorian, hoursToTimeZone)
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import Deps (Acyclic (Proven), Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, abbreviatedInside, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, namedInsert, perSecond, progressed, resited, saveStep)
+import Deps (Acyclic (Proven), Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
+import Encoding (Encoding (UNICODE))
 import Fixtures (readUtf8, recorded, recordedWhole, recordedXml)
 import Forks (Refusal (..), Side (..))
 import GHC.Clock (getMonotonicTime)
+import Lining (LineFormat (SINGLELINE))
 import Logger (LogLevel (DEBUG, ERROR, INFO), setLogConfig)
+import Printer (printExpressionWith)
+import Sugar (SugarType (SWEET))
 import System.Directory
   ( createDirectoryIfMissing
   , doesDirectoryExist
@@ -115,19 +121,24 @@ spec = do
       captured <- hCapture_ [stderr] (progressed cursor 0 (const (pure "Φ.q")) dontSaveEval (EvRun Morphing "Φ.k"))
       captured `shouldBe` ""
 
-  describe "abbreviated" $ do
+  describe "abbreviated" $
     it "names every place a named formation stands in a term holding the level below it twice without walking it as a tree" $ do
       let doubled :: Expression -> Expression
           doubled half = ExApplication (ExDispatch ExRoot (AtLabel "ву")) (ArTau (AtLabel "жо") (ExFormation [BiTau (AtLabel "ак") half, BiTau (AtLabel "ип") half]))
           names = namedInsert (ExFormation [BiTau (AtLabel "эм") ExRoot]) (ExMeta "n·3·7") Map.empty
       timeout 10000000 (evaluate (abbreviated names (iterate doubled (ExFormation [BiTau (AtLabel "эм") ExRoot]) !! 60) == iterate doubled (ExMeta "n·3·7") !! 60))
         `shouldReturn` Just True
-    it "names every part of a term holding the level below it twice, never the term itself, without walking it as a tree" $ do
-      let doubled :: Expression -> Expression
-          doubled half = ExFormation [BiTau (AtLabel "ок") half, BiTau (AtLabel "ры") half]
-          names = namedInsert (iterate doubled (ExDispatch ExRoot (AtLabel "юг")) !! 60) (ExMeta "n·1·2") (namedInsert (ExDispatch ExRoot (AtLabel "юг")) (ExMeta "n·2·9") Map.empty)
-      timeout 10000000 (evaluate (abbreviatedInside names (iterate doubled (ExDispatch ExRoot (AtLabel "юг")) !! 60) == iterate doubled (ExMeta "n·2·9") !! 60))
-        `shouldReturn` Just True
+  describe "lettered" $
+    it "names the top of a wide term as far as an abridged printer reads it, never walking the parts below" $ do
+      let nested :: Int -> Expression
+          nested depth = foldr (\idx inner -> ExFormation [BiTau (AtLabel "жи") inner, BiTau (AtLabel "ша") (ExDispatch ExRoot (AtLabel (T.pack (show idx))))]) ExRoot [1 .. depth]
+          names = namedInsert (ExDispatch ExRoot (AtLabel "юр")) (ExMeta "n·4·1") Map.empty
+          forced :: String -> String
+          forced text = length text `seq` text
+      term <- evaluate (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "юр")), BiTau (AtLabel "жи") (nested 300000)])
+      _ <- evaluate (hashExpression term)
+      timeout 300000 (evaluate (forced (printExpressionWith (const (abridged True 40)) (lettered names term) (SWEET, UNICODE, SINGLELINE, 80))))
+        `shouldReturn` Just "⟦ φ ↦ 𝑛·4·1, +1 ⟧"
   describe "resited" $ do
     it "moves an application made at one site to another" $
       case resited (ExDispatch ExRoot (AtLabel "ёж")) ExXi (EvApplied 2 Morphing (ExFormation []) (ExFormation []) (ExDispatch ExRoot (AtLabel "ёж"))) of
