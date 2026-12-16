@@ -63,7 +63,8 @@ coverage:
 
 .SILENT:
 bench: benchmark/tmp/native.phi
-	cabal bench --enable-benchmarks
+	cabal run exe:phino -f -compiled -- compile
+	cabal bench --enable-benchmarks -f compiled --builddir=dist-compiled
 
 benchmark/tmp/native.phi: benchmark/tmp/Native.xmir
 	phino rewrite --input xmir --sweet benchmark/tmp/Native.xmir > benchmark/tmp/native.phi

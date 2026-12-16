@@ -3,7 +3,7 @@
 
 module Main where
 
-import AST (Attribute (AtLabel), Binding (BiTau), Expression (ExFormation, ExRoot), hashExpression)
+import AST (Attribute (AtLabel), Binding (BiTau), Expression (ExDispatch, ExFormation, ExRoot), hashExpression)
 import CLI.Helpers (started)
 import Compiled (compiled)
 import Control.Exception (evaluate)
@@ -11,11 +11,10 @@ import Control.Monad (replicateM, replicateM_)
 import Data.IORef (IORef, newIORef)
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe)
 import Data.String (fromString)
 import Data.Time.Clock
-import Dataize (reduction)
-import Deps (Acyclic (Plausible, Proven), Judgment (Morphing), dontSaveEval, dontSaveMade, dontSaveStep)
+import Dataize (Outcome (Dataized, Residual), dataize, reduction)
+import Deps (Acyclic (Plausible, Proven), Judgment (Dataization, Morphing), dontSaveEval, dontSaveMade, dontSaveStep)
 import Encoding (Encoding (UNICODE))
 import Engine (Engine (_matching, _normal), building, stepOf, yaml)
 import Evaluate (evaluation)
@@ -23,7 +22,7 @@ import Lambdas (Lambdas, readLambdas)
 import Lining (LineFormat (MULTILINE, SINGLELINE))
 import Margin (defaultMargin)
 import Merge (merge)
-import Morph (Facts, Memo, ReduceContext (ReduceContext), Steps (Steps), emptyState, factual, memoized, morph)
+import Morph (Facts, Memo, ReduceContext (..), Steps (Steps), emptyState, factual, memoized, morph)
 import Must (Must (MtDisabled))
 import Parser (parseExpressionThrows)
 import Printer (printExpression')
@@ -47,24 +46,24 @@ targetBatchMs = 20.0
 budget :: Double
 budget = 30.0 * 1e6
 
-rewriteCtx :: RewriteContext
-rewriteCtx =
+rewriteCtx :: Engine -> RewriteContext
+rewriteCtx engine =
   RewriteContext
     ExRoot
-    100
-    100
+    1000
+    1000
     False
     Nothing
-    (building linked)
-    (_normal linked)
-    (_matching linked)
+    (building engine)
+    (_normal engine)
+    (_matching engine)
     MtDisabled
     Nothing
     dontSaveStep
     dontSaveMade
 
-symbolicCtx :: Acyclic -> Maybe Memo -> Maybe Facts -> IORef Int -> Sides -> Lambdas -> Expression -> ReduceContext
-symbolicCtx acyclic memo facts minted named lambdas locator =
+symbolicCtx :: Engine -> Acyclic -> Int -> Maybe Memo -> Maybe Facts -> IORef Int -> Sides -> Lambdas -> Expression -> ReduceContext
+symbolicCtx engine acyclic loops memo facts minted named lambdas locator =
   ReduceContext
     locator
     locator
@@ -85,7 +84,7 @@ symbolicCtx acyclic memo facts minted named lambdas locator =
     False
     True
     (Just acyclic)
-    0
+    loops
     Morphing
     []
     Map.empty
@@ -94,15 +93,15 @@ symbolicCtx acyclic memo facts minted named lambdas locator =
     []
     False
     Nothing
-    (building linked)
+    (building engine)
     reduction
     evaluation
     dontSaveStep
     dontSaveEval
-    linked
+    engine
 
-linked :: Engine
-linked = fromMaybe yaml compiled
+engines :: [(String, Engine)]
+engines = ("symbolic", yaml) : maybe [] (\engine -> [("compiled", engine)]) compiled
 
 timeAction :: IO a -> IO Double
 timeAction action = do
@@ -159,7 +158,7 @@ main = do
   counters <- readLambdas "benchmark/accum.yaml"
   runBench "parse/phi" (parseExpressionThrows src)
   runBench "parse/xmir" (parseXMIRThrows xsrc >>= xmirToPhi)
-  runBench "rewrite/normalize" (hashExpression . fst . NE.last . fst <$> rewrite expr (map (stepOf linked) normalizationRules) rewriteCtx)
+  mapM_ (\(label, engine) -> runBench (normalizing label) (hashExpression . fst . NE.last . fst <$> rewrite nested (map (stepOf engine) normalizationRules) (rewriteCtx engine))) engines
   runBench
     "print/sweet/multiline"
     (evaluate (length (printExpression' expr (SWEET, UNICODE, MULTILINE, defaultMargin))))
@@ -169,24 +168,45 @@ main = do
   runBench
     "print/salty/multiline"
     (evaluate (length (printExpression' expr (SALTY, UNICODE, MULTILINE, defaultMargin))))
-  mapM_ (aimed "demo" demo lambdas) entries
-  aimed "native" merged lambdas probe
-  mapM_ (\count -> looped count (padded method count accum) counters) paddings
+  fsrc <- readFile "benchmark/fork.phi"
+  fork <- parseExpressionThrows fsrc
+  forks <- readLambdas "benchmark/fork.yaml"
+  mapM_
+    ( \(label, engine) -> do
+        mapM_ (aimed engine label "demo" demo lambdas) entries
+        aimed engine label "native" merged lambdas probe
+        mapM_ (\count -> looped engine label count (padded method count accum) counters) paddings
+        mapM_ (forked engine label fork forks) rounds
+    )
+    engines
   where
+    normalizing :: String -> String
+    normalizing "symbolic" = "rewrite/normalize"
+    normalizing label = printf "rewrite/%s/normalize" label
+    nested :: Expression
+    nested = iterate (`ExDispatch` AtLabel (fromString "x")) (iterate (\inner -> ExFormation [BiTau (AtLabel (fromString "x")) inner]) (ExFormation []) !! depth) !! depth
+    depth :: Int
+    depth = 200
+    rounds :: [Int]
+    rounds = [0, 12]
+    forked :: Engine -> String -> Expression -> Lambdas -> Int -> IO ()
+    forked engine label universe forks count = do
+      locator <- parseExpressionThrows "Φ.app"
+      runBench (printf "dataize/%s/fork/%d" label count) (dataized engine count universe forks locator)
     entries :: [String]
     entries = ["e1", "e2", "e3", "e4", "e5"]
     probe :: String
     probe = "e5"
-    aimed :: String -> Expression -> Lambdas -> String -> IO ()
-    aimed label universe lambdas name = do
+    aimed :: Engine -> String -> String -> Expression -> Lambdas -> String -> IO ()
+    aimed engine label world universe lambdas name = do
       locator <- parseExpressionThrows ("Φ.l🌵." ++ name)
-      runBench (printf "morph/symbolic/%s/%s" label name) (symbolic Proven universe lambdas locator)
+      runBench (printf "morph/%s/%s/%s" label world name) (symbolic engine Proven 0 universe lambdas locator)
     paddings :: [Int]
     paddings = [0, 400]
-    looped :: Int -> Expression -> Lambdas -> IO ()
-    looped count universe counters = do
+    looped :: Engine -> String -> Int -> Expression -> Lambdas -> IO ()
+    looped engine label count universe counters = do
       locator <- parseExpressionThrows "Φ.l🌵.e1"
-      runBench (printf "morph/symbolic/accum/%d" count) (symbolic Plausible universe counters locator)
+      runBench (printf "morph/%s/accum/%d" label count) (symbolic engine Plausible 0 universe counters locator)
     padded :: Expression -> Int -> Expression -> Expression
     padded method count (ExFormation bds) = ExFormation (map grown bds)
       where
@@ -198,14 +218,26 @@ main = do
         copy :: Int -> Binding
         copy index = BiTau (AtLabel (fromString (printf "m%d" index))) method
     padded _ _ universe = universe
-    symbolic :: Acyclic -> Expression -> Lambdas -> Expression -> IO Int
-    symbolic acyclic universe lambdas locator = do
+    symbolic :: Engine -> Acyclic -> Int -> Expression -> Lambdas -> Expression -> IO Int
+    symbolic engine acyclic loops universe lambdas locator = do
+      ctx <- prepared engine acyclic loops universe lambdas locator
+      (answer, _, _) <- morph universe emptyState ctx
+      pure (hashExpression answer)
+    dataized :: Engine -> Int -> Expression -> Lambdas -> Expression -> IO Int
+    dataized engine loops universe lambdas locator = do
+      ctx <- prepared engine Plausible loops universe lambdas locator
+      (outcome, _, _) <- dataize universe emptyState ctx{_judgment = Dataization, _opened = Just (1, Dataization, locator)}
+      pure
+        ( case outcome of
+            Dataized bts -> length (show bts)
+            Residual residue -> hashExpression residue
+        )
+    prepared :: Engine -> Acyclic -> Int -> Expression -> Lambdas -> Expression -> IO ReduceContext
+    prepared engine acyclic loops universe lambdas locator = do
       seedTaus universe
       memo <- memoized (Just acyclic)
       facts <- Just <$> factual
       minted <- newIORef 0
       named <- sides
-      let ctx = symbolicCtx acyclic memo facts minted named lambdas locator
-      started universe ctx
-      (answer, _, _) <- morph universe emptyState ctx
-      pure (hashExpression answer)
+      let ctx = symbolicCtx engine acyclic loops memo facts minted named lambdas locator
+      ctx <$ started universe ctx

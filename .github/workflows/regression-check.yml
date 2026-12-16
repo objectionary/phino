@@ -52,6 +52,8 @@ jobs:
         run: |
           set -e
           git checkout ${{ github.event.pull_request.base.sha }}
+          rm -f cabal.project.local
+          cabal run exe:phino -f -compiled -- compile
           if ! cabal build all --enable-benchmarks; then
             echo "::warning::bench does not build at the merge-base, so it is built there with benchmark/Main.hs of the PR head"
             git checkout ${{ github.event.pull_request.head.sha }} -- benchmark/Main.hs
@@ -69,6 +71,8 @@ jobs:
         run: |
           set -e
           git checkout ${{ github.event.pull_request.head.sha }}
+          rm -f cabal.project.local
+          cabal run exe:phino -f -compiled -- compile
           cabal build all --enable-benchmarks
           cp "$(cabal list-bin bench --enable-benchmarks)" /tmp/bench-head
           mkdir -p benchmark/tmp
