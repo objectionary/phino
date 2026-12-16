@@ -386,7 +386,10 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         reducible (ExApplication _ _) = True
         reducible _ = False
         reading :: ReduceContext
-        reading = ctx{_symbolic = emptyLambdas, _memo = Nothing, _tally = Nothing, _acyclic = Nothing, _saveStep = dontSaveStep, _saveEval = dontSaveEval}
+        reading = ctx{_symbolic = emptyLambdas, _memo = Nothing, _tally = Nothing, _acyclic = Nothing, _saveStep = dontSaveStep, _saveEval = sharing}
+        sharing :: Evaluation -> IO ()
+        sharing (EvShared _ name value) = ctx._saveEval (EvShared ctx._nesting name value)
+        sharing _ = pure ()
         postponed :: [Binding] -> IO Expression
         postponed known = do
           call <- called univ ctx (ExFormation bds) known >>= traverse (argued univ ctx state' site known)
