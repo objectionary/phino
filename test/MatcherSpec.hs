@@ -9,10 +9,14 @@ import AST
 import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
+import Grown (Grown (..))
 import Matcher
 import System.Timeout (timeout)
-import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, describe, it, shouldBe)
+import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, describe, it, shouldBe, shouldReturn, shouldSatisfy)
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (NonNegative (..))
 
 substs :: [[(T.Text, MetaValue)]] -> [Subst]
 substs = map (Subst . Map.mapKeys Named . Map.fromList)
@@ -713,6 +717,23 @@ spec = do
     it "never looks inside an inert term when the rule is a redex" $
       sites True (\expr -> [() | ExXi <- [expr]]) (ExFormation [BiTau (AtLabel "zk") (ExFormation [BiDelta (BtOne "1F")])])
         `shouldBe` []
+  describe "spot" $ do
+    prop "finds the first place equal to a part of the term, as sites does" $ \(Grown whole) (NonNegative idx) ->
+      let parts = map fst (sites False (const [()]) whole)
+          wanted = parts !! (idx `mod` length parts)
+       in spot False wanted whole `shouldBe` fmap fst (listToMaybe (sites False (\expr -> [() | expr == wanted]) whole))
+    prop "never finds a term inside an inert term when it looks for a redex, as sites does" $ \(Grown whole) (NonNegative idx) ->
+      let parts = map fst (sites False (const [()]) whole)
+          wanted = parts !! (idx `mod` length parts)
+       in spot True wanted whole `shouldBe` fmap fst (listToMaybe (sites True (\expr -> [() | expr == wanted]) whole))
+    it "spells the place as the term does, not as the term it looks for" $
+      spot False (ExFormation [BiVoid (AtLabel "yo"), BiTau (AtLabel "eb") ExRoot]) (ExDispatch (ExFormation [BiTau (AtLabel "eb") ExRoot, BiVoid (AtLabel "yo")]) (AtLabel "gu"))
+        `shouldSatisfy` (\found -> fmap show found == Just (show (ExFormation [BiTau (AtLabel "eb") ExRoot, BiVoid (AtLabel "yo")])))
+    it "finds a place after a part held twice at every level without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled half = ExApplication (ExDispatch ExXi (AtLabel "ri")) (ArTau (AtLabel "ow") (ExFormation [BiTau (AtLabel "fa") half, BiTau (AtLabel "ke") half]))
+      timeout 10000000 (evaluate (spot False (ExDispatch ExRoot (AtLabel "lu")) (ExFormation [BiTau (AtLabel "na") (iterate doubled ExXi !! 60), BiTau (AtLabel "pi") (ExDispatch ExRoot (AtLabel "lu"))])))
+        `shouldReturn` Just (Just (ExDispatch ExRoot (AtLabel "lu")))
   describe "hits" $ do
     it "finds every rule matching deep inside the term in the order one walk meets them" $
       hits [(7, False, \_ expr -> [() | ExTermination <- [expr]]), (3, False, \_ expr -> [() | ExRoot <- [expr]]), (5, False, \_ expr -> [() | ExXi <- [expr]])] Nothing (ExDispatch (ExApplication ExXi (ArTau (AtLabel "zw") ExTermination)) (AtLabel "y"))

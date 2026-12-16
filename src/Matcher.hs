@@ -8,6 +8,8 @@
 module Matcher where
 
 import AST
+import Control.Monad.Trans.State.Strict (State, evalState, gets, modify')
+import qualified Data.IntMap.Strict as IntMap
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (catMaybes)
@@ -270,6 +272,26 @@ sites redex rule tgt = go tgt []
     inside :: Binding -> [(Expression, a)] -> [(Expression, a)]
     inside (BiTau _ expr) rest = go expr rest
     inside _ rest = rest
+
+spot :: Bool -> Expression -> Expression -> Maybe Expression
+spot redex wanted whole = evalState (go whole) IntMap.empty
+  where
+    go :: Expression -> State (IntMap.IntMap [Expression]) (Maybe Expression)
+    go expr
+      | redex && inert expr = pure Nothing
+      | expr == wanted = pure (Just expr)
+      | otherwise =
+          gets (elem expr . IntMap.findWithDefault [] (hashExpression expr)) >>= \case
+            True -> pure Nothing
+            False -> modify' (IntMap.insertWith (++) (hashExpression expr) [expr]) >> first (below expr)
+    below :: Expression -> [Expression]
+    below (ExFormation bds) = [expr | BiTau _ expr <- bds]
+    below (ExDispatch expr _) = [expr]
+    below (ExApplication expr (ArTau _ arg)) = [expr, arg]
+    below _ = []
+    first :: [Expression] -> State (IntMap.IntMap [Expression]) (Maybe Expression)
+    first [] = pure Nothing
+    first (expr : rest) = go expr >>= maybe (first rest) (pure . Just)
 
 hits :: forall a. [(Int, Bool, Maybe Expression -> Expression -> [a])] -> Maybe Expression -> Expression -> [Int]
 hits rules universe tgt = go [tgt] rules

@@ -35,6 +35,11 @@ cabal v2-run spec -- --match "parse bytes"
 cabal v2-run spec -- --match "Rewriter"
 ```
 
+Never run `phino morph` or `phino dataize` by hand, to test, time or
+profile it, without `--max-memory`, such as `--max-memory=2G`, the limit
+the EO lowering runs within. The limit is off unless given, and a symbolic
+run may grow until it takes all the memory and swap of the machine.
+
 Benchmarks run 3 warmup iterations, auto-calibrate batch size to hit a
 ~20ms measurement window per batch, then run 10 batches and print total,
 avg, min, max, and std dev per operation. Batch size scales automatically
@@ -152,9 +157,11 @@ sorts both by attribute (`arranged`) otherwise, so the common case costs
 nothing. Equality ignores order under `--preserve-order` too, so a rule that
 only reorders bindings changes nothing. An interpreted step reports a redex
 as the term spells it, the first site equal to the pattern it built, as the
-compiled one does. `ASTSpec.hs` shuffles the bindings of random terms and
-expects every comparison to answer the same, and the packs of 𝕄, 𝔻 and 𝔼
-run again over terms with the bindings of every formation reversed.
+compiled one does, found by `spot` of `Matcher.hs`, which never searches a
+part it searched before in the same call (#2552). `ASTSpec.hs` shuffles the
+bindings of random terms and expects every comparison to answer the same,
+and the packs of 𝕄, 𝔻 and 𝔼 run again over terms with the bindings of every
+formation reversed.
 
 ### Compiled rules
 
@@ -984,6 +991,11 @@ a run `--partial` parks spells its residue at once (#2456). So does
 `symbols` of `AST.hs`, which names every symbol once, in the order it first
 stands (#2458). So does `stayed` of `Lambdas.hs`, within one call, so a
 `stay` line over an argument an object holds twice costs its parts (#2518).
+So do `rewritten` of `Lambdas.hs`, so a `rewrite` line tries its rules once
+per distinct part, and `abbreviated` and `abbreviatedInside` of `Deps.hs`,
+so a protocol line naming a term holding a part twice costs its parts
+(#2552). A changed part equal to one met earlier in the call, its bindings
+in another order, is spelled as that earlier part came out.
 The walk and every other cache of terms rest on the pointer shortcut of
 `Eq Expression`, which `identical` of `Pointer.hs` takes; that module is
 built with `-fno-hpc`, since a coverage build wraps every use of a variable

@@ -712,6 +712,19 @@ spec = do
       made <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate
       (==) <$> (makeStableName $! made) <*> (makeStableName $! term) `shouldReturn` True
 
+    it "walks a term holding the level below it twice, no rule matching, without walking it as a tree" $ do
+      term <- evaluate (iterate (\half -> ExFormation [BiTau (AtLabel "wo") half, BiTau (AtLabel "ty") half]) (ExDispatch ExRoot (AtLabel "uz")) !! 60)
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ Δ ⤍ 02- ⟧" <*> parseExpressionThrows "⟦ Δ ⤍ 03- ⟧"
+      timeout 10000000 (rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . (== term)) `shouldReturn` Just True
+
+    it "rewrites a term holding the level below it twice once per distinct part" $ do
+      let doubled :: Expression -> Expression
+          doubled half = ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ma") (ExFormation [BiTau (AtLabel "ap") half, BiTau (AtLabel "si") half]))
+      term <- evaluate (iterate doubled (ExDispatch ExRoot (AtLabel "true")) !! 60)
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "Φ.true" <*> parseExpressionThrows "Φ.vw"
+      timeout 10000000 (rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . (== iterate doubled (ExDispatch ExRoot (AtLabel "vw")) !! 60))
+        `shouldReturn` Just True
+
   describe "symbolized" $ do
     it "turns the datum of a formation into a fresh symbol" $ do
       term <- parseExpressionThrows "⟦ Δ ⤍ 4A-2C ⟧"

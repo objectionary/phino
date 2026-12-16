@@ -12,11 +12,13 @@ import AST
 import Bytes (btsSize, btsToNum)
 import Control.Monad (foldM, guard, unless, when, zipWithM, (>=>))
 import Control.Monad.Trans.Class (lift)
-import Control.Monad.Trans.State.Strict (StateT, get, modify, put, runStateT)
+import Control.Monad.Trans.State.Strict (StateT, evalState, get, gets, modify, modify', put, runStateT)
+import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (bimap, first, second)
 import Data.Char (isAlphaNum)
 import Data.Either (lefts, rights)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
+import qualified Data.IntMap.Strict as IntMap
 import Data.List (intercalate, sort, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, listToMaybe, mapMaybe, maybeToList)
@@ -284,20 +286,34 @@ namedFormation term@(ExFormation bds) naming names
   | all ((`notElem` [Just AtLambda, Just AtDelta]) . attributeFromBinding) bds = namedInsert term naming names
 namedFormation _ _ names = names
 
+type Shortening = Strict.State (IntMap.IntMap [(Expression, Expression)])
+
 abbreviated :: Named Expression -> Expression -> Expression
 abbreviated names term
   | Map.null names = term
-  | otherwise = fromMaybe (abbreviatedInside names term) (namedLookup term names)
+  | otherwise = evalState (shortened names term) IntMap.empty
 
 abbreviatedInside :: Named Expression -> Expression -> Expression
-abbreviatedInside names (ExFormation bds) = ExFormation (map binding bds)
+abbreviatedInside names term
+  | Map.null names = term
+  | otherwise = evalState (shortenedInside names term) IntMap.empty
+
+shortened :: Named Expression -> Expression -> Shortening Expression
+shortened names term = case namedLookup term names of
+  Just name -> pure name
+  Nothing ->
+    gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
+      >>= maybe (shortenedInside names term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, made)])) pure
+
+shortenedInside :: Named Expression -> Expression -> Shortening Expression
+shortenedInside names term@(ExFormation bds) = intact bds term ExFormation <$> mapM binding bds
   where
-    binding :: Binding -> Binding
-    binding (BiTau attr expr) = BiTau attr (abbreviated names expr)
-    binding bd = bd
-abbreviatedInside names (ExApplication expr (ArTau attr arg)) = ExApplication (abbreviated names expr) (ArTau attr (abbreviated names arg))
-abbreviatedInside names (ExDispatch expr attr) = ExDispatch (abbreviated names expr) attr
-abbreviatedInside _ term = term
+    binding :: Binding -> Shortening Binding
+    binding bd@(BiTau attr expr) = intact expr bd (BiTau attr) <$> shortened names expr
+    binding bd = pure bd
+shortenedInside names term@(ExApplication expr arg@(ArTau attr inner)) = intact (expr, arg) term (uncurry ExApplication) <$> ((,) <$> shortened names expr <*> (intact inner arg (ArTau attr) <$> shortened names inner))
+shortenedInside names term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) <$> shortened names expr
+shortenedInside _ term = pure term
 
 sized :: Int -> String
 sized bytes = fromMaybe (show bytes) (listToMaybe [printf "%d%c" (div bytes scale) unit | (unit, scale) <- reverse (zip "KMGT" (iterate (* 1024) 1024)), mod bytes scale == 0])
