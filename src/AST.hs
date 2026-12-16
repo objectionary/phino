@@ -57,7 +57,7 @@ where
 
 import Control.Monad (foldM, unless)
 import Control.Monad.Trans.State.Strict (State, evalState, gets, modify')
-import Data.Bits (xor)
+import Data.Bits (shiftR, xor)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
 import qualified Data.List as List
@@ -65,6 +65,7 @@ import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust, isNothing, listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
+import Data.Word (Word64)
 import GHC.Generics (Generic)
 import Pointer (identical)
 
@@ -84,7 +85,7 @@ data Expression
   | ExPhiAgain (Maybe String) Int Expression
   | ExBytes Bytes
 
-data Facts = Facts !Int Int !Int !Bool !Bool !Bool !Bool
+data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool
 
 {-# COMPLETE ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
 
@@ -128,59 +129,27 @@ known (Dispatched facts _ _) = facts
 known term = established term
 
 established :: Expression -> Facts
-established term = Facts (layer id hashExpression term) (layer (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term)
-
-type Proven = IntMap.IntMap [(Expression, Expression)]
+established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term)
 
 instance Eq Expression where
-  left == right = fst (equal left right IntMap.empty)
-    where
-      equal :: Expression -> Expression -> Proven -> (Bool, Proven)
-      equal one two proven
-        | identical one two = (True, proven)
-        | compound one && any (\(this, that) -> identical this one && identical that two) (IntMap.findWithDefault [] (hashExpression one) proven) = (True, proven)
-        | otherwise = case congruent one two proven of
-            (True, proven')
-              | compound one -> (True, IntMap.insertWith (++) (hashExpression one) [(one, two)] proven')
-            answer -> answer
-      compound :: Expression -> Bool
-      compound = \case
-        Formed{} -> True
-        Applied{} -> True
-        Dispatched{} -> True
+  left == right
+    | identical left right = True
+    | otherwise = case (left, right) of
+        (Formed facts _, Formed facts' _) -> sealed facts facts'
+        (Applied facts _ _, Applied facts' _ _) -> sealed facts facts'
+        (Dispatched facts _ _, Dispatched facts' _ _) -> sealed facts facts'
+        (ExPhiMeet prefix idx expr, ExPhiMeet prefix' idx' expr') -> prefix == prefix' && idx == idx' && expr == expr'
+        (ExPhiAgain prefix idx expr, ExPhiAgain prefix' idx' expr') -> prefix == prefix' && idx == idx' && expr == expr'
+        (ExXi, ExXi) -> True
+        (ExRoot, ExRoot) -> True
+        (ExTermination, ExTermination) -> True
+        (ExMeta meta, ExMeta meta') -> meta == meta'
+        (ExAny slot, ExAny slot') -> slot == slot'
+        (ExBytes bts, ExBytes bts') -> bts == bts'
         _ -> False
-      congruent :: Expression -> Expression -> Proven -> (Bool, Proven)
-      congruent (Formed facts bds) (Formed facts' bds') proven
-        | alongside facts facts' = uncurry bindings (aligned bds bds') proven
-      congruent (Applied facts expr (ArTau attr arg)) (Applied facts' expr' (ArTau attr' arg')) proven
-        | alongside facts facts' && attr == attr' = after (equal expr expr' proven) (equal arg arg')
-      congruent (Dispatched facts expr attr) (Dispatched facts' expr' attr') proven
-        | alongside facts facts' && attr == attr' = equal expr expr' proven
-      congruent (ExPhiMeet prefix idx expr) (ExPhiMeet prefix' idx' expr') proven
-        | prefix == prefix' && idx == idx' = equal expr expr' proven
-      congruent (ExPhiAgain prefix idx expr) (ExPhiAgain prefix' idx' expr') proven
-        | prefix == prefix' && idx == idx' = equal expr expr' proven
-      congruent one two proven = (plain one two, proven)
-      plain :: Expression -> Expression -> Bool
-      plain ExXi ExXi = True
-      plain ExRoot ExRoot = True
-      plain ExTermination ExTermination = True
-      plain (ExMeta meta) (ExMeta meta') = meta == meta'
-      plain (ExAny slot) (ExAny slot') = slot == slot'
-      plain (ExBytes bts) (ExBytes bts') = bts == bts'
-      plain _ _ = False
-      bindings :: [Binding] -> [Binding] -> Proven -> (Bool, Proven)
-      bindings (BiTau attr expr : rest) (BiTau attr' expr' : rest') proven
-        | attr == attr' = after (equal expr expr' proven) (bindings rest rest')
-      bindings (one : rest) (two : rest') proven
-        | one == two = bindings rest rest' proven
-      bindings [] [] proven = (True, proven)
-      bindings _ _ proven = (False, proven)
-      after :: (Bool, Proven) -> (Proven -> (Bool, Proven)) -> (Bool, Proven)
-      after (True, proven) next = next proven
-      after refuted _ = refuted
-      alongside :: Facts -> Facts -> Bool
-      alongside (Facts digest _ _ _ _ _ _) (Facts digest' _ _ _ _ _ _) = digest == digest'
+    where
+      sealed :: Facts -> Facts -> Bool
+      sealed (Facts digest seal _ _ _ _ _ _) (Facts digest' seal' _ _ _ _ _ _) = digest == digest' && seal == seal'
 
 instance Ord Expression where
   compare left right
@@ -277,11 +246,15 @@ instance Show Attribute where
 
 hashExpression :: Expression -> Int
 hashExpression term = case known term of
-  Facts digest _ _ _ _ _ _ -> digest
+  Facts digest _ _ _ _ _ _ _ -> digest
+
+hashSeal :: Expression -> Int
+hashSeal term = case known term of
+  Facts _ seal _ _ _ _ _ _ -> seal
 
 hashShape :: Expression -> Int
 hashShape term = case known term of
-  Facts _ shape _ _ _ _ _ -> shape
+  Facts _ _ shape _ _ _ _ _ -> shape
 
 isName :: Text -> Bool
 isName = T.isPrefixOf "n·"
@@ -300,72 +273,88 @@ hashSkeleton =
     bare (BiTau attr _) = BiTau attr ExXi
     bare binding = binding
 
-layer :: (Int -> Int) -> (Expression -> Int) -> Expression -> Int
-layer symbol child = goExpr fnvOffset
+data Lane = Lane (Int -> Int -> Int) (Int -> Int -> Int) (Int -> Int)
+
+quick :: Lane
+quick = Lane (\hash word -> (hash `xor` word) * 1099511628211) const id
+
+sturdy :: Lane
+sturdy = Lane stir stir mixed
   where
-    fnvPrime, fnvOffset :: Int
-    fnvPrime = 1099511628211
-    fnvOffset = 14695981039
-    step :: Int -> Int -> Int
-    step h x = (h `xor` x) * fnvPrime
+    stir :: Int -> Int -> Int
+    stir hash word = mixed (hash `xor` word)
+    mixed :: Int -> Int
+    mixed = fromIntegral . avalanche . (fromIntegral :: Int -> Word64)
+    avalanche :: Word64 -> Word64
+    avalanche word =
+      let once = (word `xor` (word `shiftR` 33)) * 0xff51afd7ed558ccd
+          twice = (once `xor` (once `shiftR` 33)) * 0xc4ceb9fe1a85ec53
+       in twice `xor` (twice `shiftR` 33)
+
+{-# INLINE layer #-}
+layer :: Lane -> (Int -> Int) -> (Expression -> Int) -> Expression -> Int
+layer (Lane step close seal) symbol child = seal . goExpr offset
+  where
+    offset :: Int
+    offset = 14695981039
     hashText :: Int -> Text -> Int
-    hashText = T.foldl' (\h c -> step h (fromEnum c))
+    hashText hash text = close (T.foldl' (\hash' char -> step hash' (fromEnum char)) hash text) (T.length text)
     hashString :: Int -> String -> Int
-    hashString = List.foldl' (\h c -> step h (fromEnum c))
+    hashString hash chars = close (List.foldl' (\hash' char -> step hash' (fromEnum char)) hash chars) (length chars)
     goSlot :: Int -> Slot -> Int
-    goSlot h (Slot kind idx) = step (hashText h kind) idx
+    goSlot hash (Slot kind idx) = step (hashText hash kind) idx
     hashMaybeString :: Int -> Maybe String -> Int
-    hashMaybeString h Nothing = step h 0
-    hashMaybeString h (Just s) = hashString (step h 1) s
+    hashMaybeString hash Nothing = step hash 0
+    hashMaybeString hash (Just chars) = hashString (step hash 1) chars
     goExpr :: Int -> Expression -> Int
-    goExpr h = \case
-      ExFormation bds -> step (step h 1) (List.foldl' (\total bd -> total + goBinding fnvOffset bd) 0 bds)
-      ExXi -> step h 2
-      ExRoot -> step h 3
-      ExTermination -> step h 4
-      ExApplication ex arg -> goArgument (step (step h 5) (child ex)) arg
-      ExDispatch ex at -> goAttribute (step (step h 6) (child ex)) at
-      ExMeta t
-        | isName t -> step (step h 40) (symbol (hashText fnvOffset t))
-        | otherwise -> hashText (step h 7) t
-      ExAny slot -> goSlot (step h 32) slot
-      ExPhiMeet ms i ex -> step (hashMaybeString (step (step h 9) i) ms) (child ex)
-      ExPhiAgain ms i ex -> step (hashMaybeString (step (step h 10) i) ms) (child ex)
-      ExBytes bts -> goBytes (step h 8) bts
+    goExpr hash = \case
+      ExFormation bds -> close (step (step hash 1) (List.foldl' (\total bd -> total + seal (goBinding offset bd)) 0 bds)) (length bds)
+      ExXi -> step hash 2
+      ExRoot -> step hash 3
+      ExTermination -> step hash 4
+      ExApplication expr arg -> goArgument (step (step hash 5) (child expr)) arg
+      ExDispatch expr attr -> goAttribute (step (step hash 6) (child expr)) attr
+      ExMeta text
+        | isName text -> step (step hash 40) (symbol (hashText offset text))
+        | otherwise -> hashText (step hash 7) text
+      ExAny slot -> goSlot (step hash 32) slot
+      ExPhiMeet prefix idx expr -> step (hashMaybeString (step (step hash 9) idx) prefix) (child expr)
+      ExPhiAgain prefix idx expr -> step (hashMaybeString (step (step hash 10) idx) prefix) (child expr)
+      ExBytes bts -> goBytes (step hash 8) bts
     goBinding :: Int -> Binding -> Int
-    goBinding h = \case
-      BiTau at ex -> step (goAttribute (step h 11) at) (child ex)
-      BiDelta bts -> goBytes (step h 12) bts
-      BiVoid at -> goAttribute (step h 13) at
-      BiLambda fn -> goFunction (step h 14) fn
-      BiMeta t -> hashText (step h 15) t
-      BiAny slot -> goSlot (step h 33) slot
+    goBinding hash = \case
+      BiTau attr expr -> step (goAttribute (step hash 11) attr) (child expr)
+      BiDelta bts -> goBytes (step hash 12) bts
+      BiVoid attr -> goAttribute (step hash 13) attr
+      BiLambda func -> goFunction (step hash 14) func
+      BiMeta text -> hashText (step hash 15) text
+      BiAny slot -> goSlot (step hash 33) slot
     goBytes :: Int -> Bytes -> Int
-    goBytes h = \case
-      BtEmpty -> step h 17
-      BtOne s -> hashString (step h 18) s
-      BtMany ss -> List.foldl' hashString (step h 19) ss
-      BtMeta t -> hashText (step h 20) t
-      BtAny slot -> goSlot (step h 34) slot
+    goBytes hash = \case
+      BtEmpty -> step hash 17
+      BtOne chars -> hashString (step hash 18) chars
+      BtMany parts -> close (List.foldl' hashString (step hash 19) parts) (length parts)
+      BtMeta text -> hashText (step hash 20) text
+      BtAny slot -> goSlot (step hash 34) slot
     goAttribute :: Int -> Attribute -> Int
-    goAttribute h = \case
-      AtLabel t -> hashText (step h 21) t
-      AtPhi -> step h 23
-      AtRho -> step h 24
-      AtLambda -> step h 25
-      AtDelta -> step h 26
-      AtMeta t -> hashText (step h 27) t
-      AtAny slot -> goSlot (step h 35) slot
+    goAttribute hash = \case
+      AtLabel text -> hashText (step hash 21) text
+      AtPhi -> step hash 23
+      AtRho -> step hash 24
+      AtLambda -> step hash 25
+      AtDelta -> step hash 26
+      AtMeta text -> hashText (step hash 27) text
+      AtAny slot -> goSlot (step hash 35) slot
     goArgument :: Int -> Argument -> Int
-    goArgument h = \case
-      ArTau at ex -> step (goAttribute (step h 22) at) (child ex)
+    goArgument hash = \case
+      ArTau attr expr -> step (goAttribute (step hash 22) attr) (child expr)
     goFunction :: Int -> Function -> Int
-    goFunction h = \case
-      Function t -> hashText (step h 16) t
-      FnMeta t -> hashText (step h 29) t
-      FnAny slot -> goSlot (step h 37) slot
-      FnSymbol idx -> step (step h 38) (symbol idx)
-      FnFresh slot -> goSlot (step h 39) slot
+    goFunction hash = \case
+      Function text -> hashText (step hash 16) text
+      FnMeta text -> hashText (step hash 29) text
+      FnAny slot -> goSlot (step hash 37) slot
+      FnSymbol idx -> step (step hash 38) (symbol idx)
+      FnFresh slot -> goSlot (step hash 39) slot
 
 alike :: Expression -> Expression -> Bool
 alike = alike' (const Nothing)
@@ -716,7 +705,7 @@ denoted = goExpr
 
 countNodes :: Expression -> Int
 countNodes term = case known term of
-  Facts _ _ size _ _ _ _ -> size
+  Facts _ _ _ size _ _ _ _ -> size
 
 tally :: Expression -> Int
 tally (ExFormation bds) = 1 + sum (map nodesInBinding bds) + length bds
@@ -734,19 +723,19 @@ tally _ = 1
 
 inert :: Expression -> Bool
 inert term = case known term of
-  Facts _ _ _ still _ _ _ -> still
+  Facts _ _ _ _ still _ _ _ -> still
 
 distinct :: Expression -> Bool
 distinct term = case known term of
-  Facts _ _ _ _ unique _ _ -> unique
+  Facts _ _ _ _ _ unique _ _ -> unique
 
 xiFree :: Expression -> Bool
 xiFree term = case known term of
-  Facts _ _ _ _ _ free _ -> free
+  Facts _ _ _ _ _ _ free _ -> free
 
 ground :: Expression -> Bool
 ground term = case known term of
-  Facts _ _ _ _ _ _ solid -> solid
+  Facts _ _ _ _ _ _ _ solid -> solid
 
 unrepeated :: Expression -> Bool
 unrepeated (ExFormation bds) = isNothing (repeated bds)

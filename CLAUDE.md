@@ -989,7 +989,14 @@ The walk and every other cache of terms rest on the pointer shortcut of
 built with `-fno-hpc`, since a coverage build wraps every use of a variable
 in a fresh thunk and two uses of one term would never be the same pointer.
 `Ord Expression` takes it too, so the memo of firings, keyed by their normal
-forms, finds a firing without walking its forms as trees.
+forms, finds a firing without walking its forms as trees. Two formations,
+applications or dispatches that are not one pointer are equal where both
+digests of their `Facts` are: `hashExpression`, an FNV sum that orders
+formations, and `hashSeal`, a second word that passes every node, binding
+and text through the `fmix64` finalizer of MurmurHash3 and ends every text
+and list with its length (`sturdy` of `AST.hs`). So `==` never walks a
+formation, an application or a dispatch, and a cache finding an equal term
+built apart pays nothing for its size (#2551).
 
 A formation a join fabricates binds `left🌵` and `right🌵` to names of its
 sides, `𝑛·1` and `𝑛·2`, not to the sides themselves (`Sides.hs`, `_sides` of

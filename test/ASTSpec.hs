@@ -205,6 +205,68 @@ spec = do
           right = ExApplication (iterate doubled (ExFormation (reverse [BiLambda (FnSymbol 7)])) !! 60) (ArTau (AtLabel "ko") ExRoot)
       timeout 10000000 (evaluate (left == right)) `shouldReturn` Just True
 
+  describe "Expression Eq instance against a walk over both terms" $ do
+    let walked :: Expression -> Expression -> Bool
+        walked one two = case (one, two) of
+          (ExFormation bds, ExFormation bds') -> length bds == length bds' && all (\bd -> any (paired bd) bds') bds
+          (ExApplication expr (ArTau attr arg), ExApplication expr' (ArTau attr' arg')) -> attr == attr' && walked expr expr' && walked arg arg'
+          (ExDispatch expr attr, ExDispatch expr' attr') -> attr == attr' && walked expr expr'
+          (ExPhiMeet prefix idx expr, ExPhiMeet prefix' idx' expr') -> prefix == prefix' && idx == idx' && walked expr expr'
+          (ExPhiAgain prefix idx expr, ExPhiAgain prefix' idx' expr') -> prefix == prefix' && idx == idx' && walked expr expr'
+          (ExXi, ExXi) -> True
+          (ExRoot, ExRoot) -> True
+          (ExTermination, ExTermination) -> True
+          (ExMeta meta, ExMeta meta') -> meta == meta'
+          (ExAny slot, ExAny slot') -> slot == slot'
+          (ExBytes bts, ExBytes bts') -> bts == bts'
+          _ -> False
+        paired :: Binding -> Binding -> Bool
+        paired (BiTau attr expr) (BiTau attr' expr') = attr == attr' && walked expr expr'
+        paired (BiTau _ _) _ = False
+        paired _ (BiTau _ _) = False
+        paired bd bd' = bd == bd'
+        rebuilt :: Expression -> Expression
+        rebuilt = \case
+          ExFormation bds -> ExFormation (reverse (map (\case BiTau attr expr -> BiTau attr (rebuilt expr); bd -> bd) bds))
+          ExApplication expr (ArTau attr arg) -> ExApplication (rebuilt expr) (ArTau attr (rebuilt arg))
+          ExDispatch expr attr -> ExDispatch (rebuilt expr) attr
+          ExPhiMeet prefix idx expr -> ExPhiMeet prefix idx (rebuilt expr)
+          ExPhiAgain prefix idx expr -> ExPhiAgain prefix idx (rebuilt expr)
+          term -> term
+        altered :: Expression -> Expression
+        altered = \case
+          ExFormation (BiTau attr expr : rest) -> ExFormation (BiTau attr (altered expr) : rest)
+          ExFormation bds -> ExFormation (BiVoid (AtLabel "qx🌵") : bds)
+          ExApplication expr (ArTau attr arg) -> ExApplication expr (ArTau attr (altered arg))
+          ExDispatch expr attr -> ExDispatch (altered expr) attr
+          ExPhiMeet prefix idx expr -> ExPhiMeet prefix idx (altered expr)
+          ExPhiAgain prefix idx expr -> ExPhiAgain prefix idx (altered expr)
+          ExRoot -> ExXi
+          _ -> ExRoot
+    prop "tells two random terms equal as the walk does" $ \(Grown one) (Grown two) ->
+      (one == two) `shouldBe` walked one two
+    prop "tells a term built again equal to it" $ \(Grown one) ->
+      (one == rebuilt one) `shouldBe` True
+    prop "tells a term changed at one deep leaf equal to it as the walk does" $ \(Grown one) ->
+      (one == altered one) `shouldBe` walked one (altered one)
+    forM_
+      [ ("does not mix up two lists of bytes split apart in other places", ExFormation [BiDelta (BtMany ["AB", "C"])], ExFormation [BiDelta (BtMany ["A", "BC"])])
+      , ("does not mix up two formations swapping the terms of their attributes", ExFormation [BiTau (AtLabel "ve") ExRoot, BiTau (AtLabel "ju") ExXi], ExFormation [BiTau (AtLabel "ve") ExXi, BiTau (AtLabel "ju") ExRoot])
+      , ("does not mix up two formations holding one binding moved under another", ExFormation [BiTau (AtLabel "ok") (ExFormation [BiVoid (AtLabel "ny")])], ExFormation [BiTau (AtLabel "ok") (ExFormation []), BiVoid (AtLabel "ny")])
+      ]
+      (\(desc, one, two) -> it desc ((one == two) `shouldBe` False))
+
+  describe "Expression Eq instance over two long chains built apart" $
+    it "tells them equal many times without walking them every time" $ do
+      let chain :: [Binding] -> Expression
+          chain bds = iterate (`ExDispatch` AtLabel "zo") (ExFormation bds) !! 20000
+          left :: Expression
+          left = chain [BiTau (AtLabel "ka") ExRoot, BiVoid AtRho]
+          right :: Expression
+          right = chain (reverse [BiTau (AtLabel "ka") ExRoot, BiVoid AtRho])
+      timeout 5000000 (evaluate (and [ExDispatch left (AtLabel (T.pack (show idx))) == ExDispatch right (AtLabel (T.pack (show idx))) | idx <- [1 .. 30000 :: Int]]))
+        `shouldReturn` Just True
+
   describe "countNodes counts ExFormation with non-tau bindings" $
     forM_
       [ ("Q", ExRoot, 1)
