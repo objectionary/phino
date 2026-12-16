@@ -37,7 +37,7 @@ cabal v2-run spec -- --match "Rewriter"
 
 Never run `phino morph` or `phino dataize` by hand, to test, time or
 profile it, without `--max-memory`, such as `--max-memory=2G`, the limit
-the lowering of EO passes. The limit is off unless given, and a symbolic
+the EO lowering runs within. The limit is off unless given, and a symbolic
 run may grow until it takes all the memory and swap of the machine.
 
 Benchmarks run 3 warmup iterations, auto-calibrate batch size to hit a
@@ -994,7 +994,8 @@ stands (#2458). So does `stayed` of `Lambdas.hs`, within one call, so a
 So do `rewritten` of `Lambdas.hs`, so a `rewrite` line tries its rules once
 per distinct part, and `abbreviated` and `abbreviatedInside` of `Deps.hs`,
 so a protocol line naming a term holding a part twice costs its parts
-(#2552).
+(#2552). A changed part equal to one met earlier in the call, its bindings
+in another order, is spelled as that earlier part came out.
 The walk and every other cache of terms rest on the pointer shortcut of
 `Eq Expression`, which `identical` of `Pointer.hs` takes; that module is
 built with `-fno-hpc`, since a coverage build wraps every use of a variable

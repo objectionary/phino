@@ -722,8 +722,10 @@ spec = do
       let parts = map fst (sites False (const [()]) whole)
           wanted = parts !! (idx `mod` length parts)
        in spot False wanted whole `shouldBe` fmap fst (listToMaybe (sites False (\expr -> [() | expr == wanted]) whole))
-    prop "never finds a term inside an inert term when it looks for a redex, as sites does" $ \(Grown whole) (Grown wanted) ->
-      spot True wanted whole `shouldBe` fmap fst (listToMaybe (sites True (\expr -> [() | expr == wanted]) whole))
+    prop "never finds a term inside an inert term when it looks for a redex, as sites does" $ \(Grown whole) (NonNegative idx) ->
+      let parts = map fst (sites False (const [()]) whole)
+          wanted = parts !! (idx `mod` length parts)
+       in spot True wanted whole `shouldBe` fmap fst (listToMaybe (sites True (\expr -> [() | expr == wanted]) whole))
     it "spells the place as the term does, not as the term it looks for" $
       spot False (ExFormation [BiVoid (AtLabel "yo"), BiTau (AtLabel "eb") ExRoot]) (ExDispatch (ExFormation [BiTau (AtLabel "eb") ExRoot, BiVoid (AtLabel "yo")]) (AtLabel "gu"))
         `shouldSatisfy` (\found -> fmap show found == Just (show (ExFormation [BiTau (AtLabel "eb") ExRoot, BiVoid (AtLabel "yo")])))
