@@ -365,3 +365,31 @@ spec = do
           expr = ExFormation [BiTau (AtLabel "a") site, BiTau (AtLabel "b") nested]
       replaced <- timeout 5000000 (evaluate (replaceExpression (expr, site : replicate 1001 nested, map const (ExRoot : replicate 1001 ExXi)) == ExFormation [BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "b") ExXi]))
       replaced `shouldBe` Just True
+
+  describe "replace expression past a part a term holds twice" $
+    it "walks every distinct part once, not once per place it stands" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "qu") inner, BiTau (AtLabel "vi") inner]
+          leaf :: Expression
+          leaf = ExDispatch (ExFormation [BiVoid (AtLabel "ob")]) (AtLabel "ze")
+          site :: Expression
+          site = ExDispatch ExTermination (AtLabel "wy")
+          expr :: Expression
+          expr = ExFormation [BiTau (AtLabel "ha") (iterate doubled leaf !! 60), BiTau (AtLabel "ko") site]
+      replaced <- timeout 10000000 (evaluate (replaceExpression (expr, [site], [const ExRoot]) == ExFormation [BiTau (AtLabel "ha") (iterate doubled leaf !! 60), BiTau (AtLabel "ko") ExRoot]))
+      replaced `shouldBe` Just True
+
+  describe "replace expression at a site holding a part twice" $
+    it "counts the sites a replaced site holds over every distinct part once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "ny") inner, BiTau (AtLabel "pe") inner]
+          leaf :: Expression
+          leaf = ExDispatch (ExFormation [BiVoid (AtLabel "ug")]) (AtLabel "si")
+          site :: Expression
+          site = ExDispatch (iterate doubled leaf !! 60) (AtLabel "ro")
+          other :: Expression
+          other = ExDispatch ExTermination (AtLabel "fa")
+          expr :: Expression
+          expr = ExFormation [BiTau (AtLabel "bu") site, BiTau (AtLabel "le") other]
+      replaced <- timeout 10000000 (evaluate (replaceExpression (expr, [site, other], [const ExRoot, const ExXi]) == ExFormation [BiTau (AtLabel "bu") ExRoot, BiTau (AtLabel "le") ExXi]))
+      replaced `shouldBe` Just True
