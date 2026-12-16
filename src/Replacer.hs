@@ -11,7 +11,7 @@ module Replacer
 where
 
 import AST
-import Control.Monad.Trans.State.Strict (State, evalState, get, gets, modify', put, runState)
+import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', runState)
 import qualified Data.IntMap.Strict as IntMap
 import Data.List (isInfixOf, isPrefixOf)
 
@@ -38,38 +38,42 @@ replaceArgument (ArTau attr expr, ptns, repls) func =
   let (expr', ptns', repls') = func (expr, ptns, repls)
    in (ArTau attr expr', ptns', repls')
 
-type Replacing = State (Int, [Expression], [Expression -> Expression], IntMap.IntMap [(Expression, Expression)])
+data Walk = Walk
+  { _replaced :: !Int
+  , _patterns :: [Expression]
+  , _replacements :: [Expression -> Expression]
+  , _barren :: !(IntMap.IntMap [(Expression, Expression)])
+  }
+
+type Replacing = State Walk
 
 replaceExpression' :: ReplaceExpressionFunc'
 replaceExpression' (whole, patterns, replacements) =
-  let (whole', (_, patterns', replacements', _)) = runState (go whole) (0, patterns, replacements, IntMap.empty)
-   in (whole', patterns', replacements')
+  let (whole', walk) = runState (go whole) (Walk 0 patterns replacements IntMap.empty)
+   in (whole', _patterns walk, _replacements walk)
   where
     go :: Expression -> Replacing Expression
     go expr =
-      gets (\(_, ptns, repls, _) -> (ptns, repls)) >>= \case
-        (ptn : _, _ : _) -> visit ptn expr
+      gets (\walk -> (_patterns walk, _replacements walk)) >>= \case
+        (ptn : ptns, repl : repls) -> visit ptn ptns repl repls expr
         _ -> pure expr
-    visit :: Expression -> Expression -> Replacing Expression
-    visit ptn expr
+    visit :: Expression -> [Expression] -> (Expression -> Expression) -> [Expression -> Expression] -> Expression -> Replacing Expression
+    visit ptn ptns repl repls expr
       | inert expr && not (inert ptn) = pure expr
-      | expr == ptn =
-          get >>= \case
-            (count, _ : ptns, repl : repls, memo) -> do
-              let (ptns', repls') = swallowed expr (ptns, repls)
-              put (count + 1, ptns', repls', memo)
-              go (repl expr)
-            _ -> pure expr
+      | expr == ptn = do
+          let (ptns', repls') = swallowed expr (ptns, repls)
+          modify' (\walk -> walk{_replaced = _replaced walk + 1, _patterns = ptns', _replacements = repls'})
+          go (repl expr)
       | otherwise = do
-          barren <- gets (\(_, _, _, memo) -> any (\(term, pattern) -> term == expr && pattern == ptn) (IntMap.findWithDefault [] (hashExpression expr) memo))
+          barren <- gets (any (\(term, pattern) -> term == expr && pattern == ptn) . IntMap.findWithDefault [] (hashExpression expr) . _barren)
           if barren
             then pure expr
             else do
-              before <- gets (\(count, _, _, _) -> count)
+              before <- gets _replaced
               expr' <- descend expr
-              after <- gets (\(count, _, _, _) -> count)
+              after <- gets _replaced
               if after == before
-                then expr <$ modify' (\(count, ptns, repls, memo) -> (count, ptns, repls, IntMap.insertWith (++) (hashExpression expr) [(expr, ptn)] memo))
+                then expr <$ modify' (\walk -> walk{_barren = IntMap.insertWith (++) (hashExpression expr) [(expr, ptn)] (_barren walk)})
                 else pure expr'
     descend :: Expression -> Replacing Expression
     descend (ExDispatch inner attr) = (`ExDispatch` attr) <$> go inner
