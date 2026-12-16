@@ -79,7 +79,7 @@ formation nested 200 levels deep with as many dispatches off it, built in
 `phino compile` first, so the suite times both engines: every case of the
 symbolic world and `rewrite/normalize` run once with the interpreted rules,
 named as above, and once with the compiled ones, which the release binary
-runs, named with `compiled` in place of `symbolic`, such as
+runs, named with `compiled` after the first part, such as
 `morph/compiled/accum/0` and `rewrite/compiled/normalize` (#2554).
 
 ## Architecture

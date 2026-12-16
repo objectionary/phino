@@ -170,13 +170,13 @@ main = do
     (evaluate (length (printExpression' expr (SALTY, UNICODE, MULTILINE, defaultMargin))))
   fsrc <- readFile "benchmark/fork.phi"
   fork <- parseExpressionThrows fsrc
-  forks <- readLambdas "benchmark/fork.yaml"
+  table <- readLambdas "benchmark/fork.yaml"
   mapM_
     ( \(label, engine) -> do
         mapM_ (aimed engine label "demo" demo lambdas) entries
         aimed engine label "native" merged lambdas probe
         mapM_ (\count -> looped engine label count (padded method count accum) counters) paddings
-        mapM_ (forked engine label fork forks) rounds
+        mapM_ (recursed engine label fork table) rounds
     )
     engines
   where
@@ -189,10 +189,10 @@ main = do
     depth = 200
     rounds :: [Int]
     rounds = [0, 12]
-    forked :: Engine -> String -> Expression -> Lambdas -> Int -> IO ()
-    forked engine label universe forks count = do
+    recursed :: Engine -> String -> Expression -> Lambdas -> Int -> IO ()
+    recursed engine label universe table count = do
       locator <- parseExpressionThrows "Φ.app"
-      runBench (printf "dataize/%s/fork/%d" label count) (dataized engine count universe forks locator)
+      runBench (printf "dataize/%s/fork/%d" label count) (dataized engine count universe table locator)
     entries :: [String]
     entries = ["e1", "e2", "e3", "e4", "e5"]
     probe :: String
