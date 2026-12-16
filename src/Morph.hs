@@ -16,7 +16,8 @@ module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept 
 import AST
 import Builder (buildExpressionThrows, nameIn)
 import Control.Applicative ((<|>))
-import Control.Exception (Exception, catch, evaluate, throwIO, try)
+import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread, myThreadId, threadDelay, throwTo)
+import Control.Exception (Exception, bracket, catch, evaluate, handleJust, throwIO, try, uninterruptibleMask_)
 import Control.Monad (forM_, guard, unless, when)
 import Data.Bifunctor (first, second)
 import Data.Either (lefts)
@@ -29,6 +30,7 @@ import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
 import qualified Data.Set as Set
 import qualified Data.Text as T
+import Data.Unique (Unique, newUnique)
 import Deps (Acyclic (..), BuildTermFunc, BuildTermMethod, Duration (..), Evaluation (..), Judgment (..), SaveEvalFunc, SaveStepFunc, State (..), Term (..), dispatched, dontSaveStep, sized)
 import Engine (Engine (..))
 import GHC.Clock (getMonotonicTime)
@@ -211,15 +213,32 @@ measured ctx term = do
   forM_ ctx._maxNodes $ \cap ->
     when (countNodes term > cap) (overflown (EvOversized ctx._nesting cap ctx._judgment ctx._site) (Nodes cap))
   forM_ ctx._maxMemory $ \cap -> do
-    enabled <- getRTSStatsEnabled
-    unless enabled (ioError (userError "--max-memory needs the statistics of the runtime, which this binary was linked without"))
-    stats <- getRTSStats
-    when (toInteger (gcdetails_live_bytes (gc stats)) > toInteger cap) (overflown (EvBlown ctx._nesting cap ctx._judgment ctx._site) (Memory cap))
+    over <- swollen cap
+    when over (blown ctx cap)
   where
     overflown :: Evaluation -> Budget -> IO ()
     overflown record budget = do
       ctx._saveEval record
       throwIO (OutOfSteps budget)
+
+swollen :: Int -> IO Bool
+swollen cap = do
+  enabled <- getRTSStatsEnabled
+  unless enabled (ioError (userError "--max-memory needs the statistics of the runtime, which this binary was linked without"))
+  stats <- getRTSStats
+  pure (toInteger (gcdetails_live_bytes (gc stats)) > toInteger cap)
+
+blown :: ReduceContext -> Int -> IO a
+blown ctx cap = do
+  ctx._saveEval (EvBlown ctx._nesting cap ctx._judgment ctx._site)
+  throwIO (OutOfSteps (Memory cap))
+
+newtype Overgrown = Overgrown Unique
+
+instance Show Overgrown where
+  show _ = "the heap outgrew --max-memory"
+
+instance Exception Overgrown
 
 tallied :: Maybe Int -> IO (Maybe Tally)
 tallied = traverse (\cap -> Tally cap <$> newIORef 0)
@@ -255,10 +274,26 @@ expired ctx cap = do
 
 awaited :: ReduceContext -> IO a -> IO a
 awaited ctx action = case ctx._deadline of
-  Nothing -> action
+  Nothing -> watched ctx action
   Just (Deadline cap due) -> do
     now <- getMonotonicTime
-    maybe (expired ctx cap) pure =<< timeout (ceiling (min (fromIntegral (maxBound `div` 2 :: Int)) (max 0 (due - now) * 1000000))) action
+    maybe (expired ctx cap) pure =<< timeout (ceiling (min (fromIntegral (maxBound `div` 2 :: Int)) (max 0 (due - now) * 1000000))) (watched ctx action)
+
+watched :: ReduceContext -> IO a -> IO a
+watched ctx action = case ctx._maxMemory of
+  Nothing -> action
+  Just cap -> do
+    caller <- myThreadId
+    key <- newUnique
+    handleJust
+      (\(Overgrown thrown) -> if thrown == key then Just () else Nothing)
+      (const (blown ctx cap))
+      (bracket (forkIOWithUnmask (\unmask -> unmask (watch caller key cap))) (uninterruptibleMask_ . killThread) (const action))
+  where
+    watch :: ThreadId -> Unique -> Int -> IO ()
+    watch caller key cap = do
+      over <- swollen cap
+      if over then throwTo caller (Overgrown key) else threadDelay 50000 >> watch caller key cap
 
 memoized :: Maybe Acyclic -> IO (Maybe Memo)
 memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef Map.empty <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Spots Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty) <*> newIORef Map.empty)

@@ -17,6 +17,7 @@ import Data.Aeson (FromJSON)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (find, isInfixOf, nub)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
@@ -27,11 +28,12 @@ import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives, withLambdasOf)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
+import GHC.Stats (GCDetails (gcdetails_live_bytes), RTSStats (gc), getRTSStats)
 import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, shared, voided)
+import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, shared, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
@@ -297,6 +299,13 @@ spec = do
       ctx <- defaultReduceContext ExRoot
       normalized expr ((expr, Nothing) :| []) ctx{_deadline = Just deadline}
         `shouldThrow` (\e -> "--max-seconds=19" `isInfixOf` show (e :: SomeException))
+
+  describe "stops pure work by --max-memory" $
+    it "fails a walk whose heap outgrows the limit before it finishes" $ do
+      live <- gcdetails_live_bytes . gc <$> getRTSStats
+      ctx <- defaultReduceContext ExRoot
+      timeout 20000000 (awaited ctx{_maxMemory = Just (fromIntegral live + 64000000)} (evaluate (Map.size (Map.fromList [(key, show key) | key <- [1 .. 4000000 :: Int]]))))
+        `shouldThrow` (\e -> "limit of memory" `isInfixOf` show (e :: SomeException))
 
   describe "stops an entrance by the clock of --max-seconds" $
     it "fails a comparison that outlasts the deadline" $ do

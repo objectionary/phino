@@ -905,6 +905,12 @@ in memory again every time it appears, so `blown …` (`EvBlown`) is written by
 the garbage collector pass `--max-memory` (`_maxMemory` of `ReduceContext`),
 read by `getRTSStats`, which both the binary and the specs enable with
 `-with-rtsopts=-T` (#2323).
+Work that takes no step is watched too: around what `awaited` of `Morph.hs`
+wraps, a thread reads `getRTSStats` every 50 ms and, once the live bytes pass
+the limit, makes the run write `blown` and stop there, so a join (`joined`
+and `forked`, which `merged` of `Evaluate.hs` runs under `awaited`), a
+`stay`, `symbolize` or `rewrite` line, or a comparison of the cut never takes
+gigabytes between two checks (#2563).
 
 `--max-steps` bounds the depth of one branch, so a recursion that widens the
 term instead of nesting it fires forever inside it. `--max-firings` bounds the
