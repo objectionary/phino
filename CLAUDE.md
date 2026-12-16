@@ -1032,6 +1032,10 @@ per distinct part, and `abbreviated` and `abbreviatedInside` of `Deps.hs`,
 so a protocol line naming a term holding a part twice costs its parts
 (#2552). A changed part equal to one met earlier in the call, its bindings
 in another order, is spelled as that earlier part came out.
+`joined` of `Forks.hs` passes over two equal parts at once, keeps for one
+call every pair of parts it joined, and keeps every part of a side facing ⊥
+it walked, so the sides of a fork holding a part twice cost their parts and
+not their trees (#2562).
 The walk and every other cache of terms rest on the pointer shortcut of
 `Eq Expression`, which `identical` of `Pointer.hs` takes; that module is
 built with `-fno-hpc`, since a coverage build wraps every use of a variable
