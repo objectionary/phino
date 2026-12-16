@@ -291,6 +291,7 @@ sturdy = Lane stir stir mixed
           twice = (once `xor` (once `shiftR` 33)) * 0xc4ceb9fe1a85ec53
        in twice `xor` (twice `shiftR` 33)
 
+{-# INLINE layer #-}
 layer :: Lane -> (Int -> Int) -> (Expression -> Int) -> Expression -> Int
 layer (Lane step close seal) symbol child = seal . goExpr offset
   where
