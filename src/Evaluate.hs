@@ -12,7 +12,7 @@ module Evaluate (evaluation) where
 
 import AST
 import Builder (buildExpressionThrows)
-import Control.Exception (Exception, catch, throwIO, try)
+import Control.Exception (Exception, catch, evaluate, throwIO, try)
 import Control.Monad (foldM, unless, when)
 import Data.Bool (bool)
 import Data.Either (fromRight)
@@ -152,7 +152,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     line ctx ending held (Morphed meta source) = reduced ctx (joining ending) held meta source
     line ctx ending held (Evaluated meta source) = evaluated ctx ending held meta source
     line ctx ending (bound, state') (Deferred meta source) = (,state') <$> deferred ctx (joining ending) state' meta source bound
-    line ctx ending held (Stayed meta source) = reshaped ctx (joining ending) "stay" (still (pure . stayed)) meta source held
+    line ctx ending held (Stayed meta source) = reshaped ctx (joining ending) "stay" (still (awaited ctx . evaluate . built . stayed)) meta source held
     line ctx ending held (Rewritten meta source rules) = reshaped ctx (joining ending) "rewrite" (still (awaited ctx . rewritten (RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False) rules)) meta source held
     line ctx ending held (Symbolized meta source) = reshaped ctx (joining ending) "symbolize" (still (masked ctx)) meta source held
     line ctx ending held (Undressed meta source) = reshaped ctx (joining ending) "undress" (peeled ctx) meta source held
@@ -292,7 +292,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       _ -> False
     masked :: ReduceContext -> Expression -> IO Expression
     masked ctx term = do
-      (stood, known, spent) <- symbolized ctx._symbolic term <$> readIORef ctx._minted
+      (stood, known, spent) <- awaited ctx . evaluate . (\made@(stood, known, _) -> built stood `seq` length known `seq` made) . symbolized ctx._symbolic term =<< readIORef ctx._minted
       writeIORef ctx._minted spent
       mapM_ (\(fresh, bytes) -> ctx._saveEval (EvSymbolized ctx._nesting fresh bytes)) known
       pure stood
@@ -426,7 +426,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           stopped side
             | Just side == raised = ExTermination
             | otherwise = side
-      case joined (stopped one) (stopped two) spent of
+      joint <- awaited ctx (evaluate (sealed (joined (stopped one) (stopped two) spent)))
+      case joint of
         Right (term, made, bottom, spent') -> do
           writeIORef ctx._minted spent'
           mapM_ (\(fresh, pair) -> ctx._saveEval (EvJoined ctx._nesting (either (Left . _spelling) Right on) fresh pair bottom raised)) made
@@ -438,7 +439,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         Left path -> do
           leftName <- Sides.named ctx._sides one
           rightName <- Sides.named ctx._sides two
-          case maybe (Left Unnamed) (\names -> forked names (sited' form) condition (leftName, one) (rightName, two)) fallback of
+          fabric <- awaited ctx (evaluate (fabricated (maybe (Left Unnamed) (\names -> forked names (sited' form) condition (leftName, one) (rightName, two)) fallback)))
+          case fabric of
             Right term -> do
               ctx._saveEval (EvFabricated ctx._nesting (left, one) (right, two) [(leftName, one), (rightName, two)] term)
               pure (Joined term, state''')
@@ -448,6 +450,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             Left refusal -> do
               ctx._saveEval (EvDiverged ctx._nesting (left, one) (right, two) path refusal)
               throwIO (Diverged func)
+    sealed :: Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int) -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
+    sealed result@(Right (term, made, _, _)) = built term `seq` length made `seq` result
+    sealed result@(Left path) = length path `seq` result
+    fabricated :: Either Refusal Expression -> Either Refusal Expression
+    fabricated result@(Right term) = built term `seq` result
+    fabricated result = result
     sited' :: Expression -> Maybe Binding
     sited' (ExFormation bds) = snd <$> sited caller._symbolic bds
     sited' _ = Nothing
@@ -496,3 +504,6 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       Nothing ->
         throwIO
           (userError (printf "The meta '%s' of λ function '%s' clashes with an existing binding" (T.unpack meta._spelling) (T.unpack func)))
+
+built :: Expression -> Expression
+built term = hashExpression term `seq` term
