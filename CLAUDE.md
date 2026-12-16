@@ -67,6 +67,21 @@ redex and not the objects around it, so the two should stay close; the
 regression check reports every case ending in a number as a ratio to its `/0`
 sibling, on both sides, under "Scaling".
 
+The recursion through a fork of #2503 is timed as well: `benchmark/fork.phi`
+over `benchmark/fork.yaml`, dataized under `--acyclic=plausible` with
+`--max-loops` at 0 and 12, as `dataize/symbolic/fork/0` and
+`dataize/symbolic/fork/12`, so a walk over shared parts as a tree shows up
+as a growing ratio under "Scaling" (#2554). `rewrite/normalize` normalizes a
+formation nested 200 levels deep with as many dispatches off it, built in
+`benchmark/Main.hs`, since `native.phi` holds nothing to normalize.
+
+`make bench`, the `benchmark` workflow and the regression check run
+`phino compile` first, so the suite times both engines: every case of the
+symbolic world and `rewrite/normalize` run once with the interpreted rules,
+named as above, and once with the compiled ones, which the release binary
+runs, named with `compiled` after the first part, such as
+`morph/compiled/accum/0` and `rewrite/compiled/normalize` (#2554).
+
 ## Architecture
 
 `phino` is a CLI tool for manipulating phi-calculus (𝜑-calculus) expressions
