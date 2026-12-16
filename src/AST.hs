@@ -785,6 +785,7 @@ calm = \case
   ExXi -> True
   ExRoot -> True
   ExTermination -> True
+  ExMeta meta -> isName meta
   _ -> False
   where
     settled :: Bool -> Bool -> [Binding] -> Bool

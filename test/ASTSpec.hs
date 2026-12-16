@@ -638,6 +638,11 @@ spec = do
     it "takes a formation of dispatches off ξ and Φ for inert" $
       inert (ExFormation [BiTau (AtLabel "kv") (ExDispatch ExXi (AtLabel "ob")), BiTau (AtLabel "zu") (ExApplication (ExDispatch ExRoot (AtLabel "ny")) (ArTau (AtLabel "q") ExXi)), BiLambda (Function "L_wy")])
         `shouldBe` True
+    it "takes a formation binding a name and an application of a name for inert" $
+      inert (ExFormation [BiTau (AtLabel "le🌵") (ExMeta "n·4"), BiTau (AtLabel "ow") (ExApplication (ExDispatch (ExMeta "n·2·7") (AtLabel "ka")) (ArTau (AtLabel "is") (ExMeta "n·9")))])
+        `shouldBe` True
+    it "does not take a meta other than a name for inert" $
+      inert (ExFormation [BiTau (AtLabel "mu") (ExMeta "e4")]) `shouldBe` False
     it "does not take a dispatch on a formation for inert" $
       inert (ExDispatch (ExFormation [BiTau (AtLabel "hm") ExRoot]) (AtLabel "hm")) `shouldBe` False
     it "does not take an application of ⊥ for inert" $

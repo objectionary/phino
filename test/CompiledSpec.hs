@@ -55,6 +55,15 @@ spec =
     it "names every built-in rule matching somewhere in a random term" $
       filterM (\seed -> not . (`Set.isSubsetOf` _matching linked Nothing (term False seed)) <$> matched (term False seed)) [1 .. 3000]
         `shouldReturn` []
+    it "names every built-in rule matching somewhere in a random term holding names" $
+      filterM (\seed -> not . (`Set.isSubsetOf` _matching linked Nothing (named (term False seed))) <$> matched (named (term False seed))) [1 .. 3000]
+        `shouldReturn` []
+    it "tells a normal form of a term holding names the way the rules of YAML do" $
+      filter (\seed -> _normal linked (named (term False seed)) /= _normal yaml (named (term False seed))) [1 .. 3000]
+        `shouldBe` []
+    it "normalizes random terms holding names into the chains the rules of YAML make" $
+      filterM (\seed -> (/=) <$> chain linked Nothing (named (term False seed)) <*> chain yaml Nothing (named (term False seed))) [1201 .. 1600]
+        `shouldReturn` []
     it "tells a normal form the way the rules of YAML do" $
       filter (\seed -> _normal linked (term False seed) /= _normal yaml (term False seed)) [1 .. 3000]
         `shouldBe` []
@@ -103,6 +112,12 @@ spec =
     contextualized engine expr context = settled (show <$> _contextualize engine expr context)
     settled :: IO String -> IO (Either String String)
     settled action = either (Left . show) Right <$> (try (action >>= \text -> evaluate (length text) >> pure text) :: IO (Either SomeException String))
+    named :: Expression -> Expression
+    named ExTermination = ExMeta "n·1·2"
+    named (ExFormation bds) = ExFormation (map (\bd -> case bd of BiTau attr expr -> BiTau attr (named expr); _ -> bd) bds)
+    named (ExDispatch expr attr) = ExDispatch (named expr) attr
+    named (ExApplication expr (ArTau attr arg)) = ExApplication (named expr) (ArTau attr (named arg))
+    named expr = expr
     term :: Bool -> Int -> Expression
     term metas seed = fst (grown metas (4 :: Int) (mkStdGen seed))
     grown :: Bool -> Int -> StdGen -> (Expression, StdGen)

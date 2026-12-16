@@ -193,7 +193,9 @@ A site holds its parent under ρ, which a tree counts again at every place it
 stands, and walking it all cost a step seconds (#2451).
 `rewrite'` tries only the steps `_matching` names, asked again only once a step
 changed the term. The compiled engine finds them all in one walk over the term
-(`hits` of `Matcher.hs`) and builds its normal-form test on the same walk; the
+(`hits` of `Matcher.hs`) and builds its normal-form test on the same walk,
+skipping every part `inert` of `AST.hs` says no rule matches inside, a name
+among them, since normalization never opens a name (#2553); the
 interpreted engine and the `rewrite` command name every step (`every` of
 `Rewriter.hs`), so each rule is tried as before (#1643). A rule the generated
 code could not run that way is refused with the reason: `having`, a `where`
