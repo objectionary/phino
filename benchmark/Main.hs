@@ -88,6 +88,7 @@ symbolicCtx engine acyclic loops memo facts minted named lambdas locator =
     Morphing
     []
     Map.empty
+    []
     facts
     lambdas
     []
