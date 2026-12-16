@@ -33,7 +33,8 @@ import AST
 import Builder (buildExpressionThrows)
 import Control.Exception (Exception, throwIO)
 import Control.Monad ((<$!>), (>=>))
-import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', runState, state)
+import Control.Monad.Trans.Class (lift)
+import Control.Monad.Trans.State.Strict (State, StateT, evalState, evalStateT, gets, modify', runState, state)
 import Data.Aeson (FromJSON (parseJSON), Key, Object, Value (Object, String), withObject, (.!=), (.:?))
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KeyMap
@@ -553,34 +554,39 @@ cast bare@(ExFormation [BiLambda (FnSymbol _)]) shape
     decorating _ = False
 cast _ _ = Nothing
 
+type Rewriting = StateT (IntMap.IntMap [(Expression, Expression)]) IO
+
 rewritten :: RuleContext -> [Y.Rule] -> Expression -> IO Expression
-rewritten ctx rules = goExpr
+rewritten ctx rules whole = evalStateT (goExpr whole) IntMap.empty
   where
-    goExpr :: Expression -> IO Expression
-    goExpr expr = kept expr <$!> goRules expr rules
-    kept :: Expression -> Expression -> Expression
-    kept expr made
-      | made == expr = expr
-      | otherwise = made
-    goRules :: Expression -> [Y.Rule] -> IO Expression
-    goRules expr [] = goInside expr
+    goExpr :: Expression -> Rewriting Expression
+    goExpr term =
+      gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
+        >>= maybe (lift (goRules term rules) >>= goMade term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, made)])) pure
+    goMade :: Expression -> Maybe Expression -> Rewriting Expression
+    goMade term Nothing = goInside term
+    goMade term (Just made)
+      | made == term = pure term
+      | otherwise = pure made
+    goRules :: Expression -> [Y.Rule] -> IO (Maybe Expression)
+    goRules _ [] = pure Nothing
     goRules expr (rule : rest) = do
       substs <- matchExpressionWithRule' [substEmpty] expr rule ctx
       case substs of
-        subst : _ -> buildExpressionThrows rule.result subst
+        subst : _ -> Just <$!> buildExpressionThrows rule.result subst
         [] -> goRules expr rest
-    goInside :: Expression -> IO Expression
-    goInside (ExFormation bds) = ExFormation <$> mapM goBinding bds
-    goInside (ExApplication expr arg) = ExApplication <$> goExpr expr <*> goArgument arg
-    goInside (ExDispatch expr attr) = (`ExDispatch` attr) <$> goExpr expr
-    goInside (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goExpr expr
-    goInside (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goExpr expr
+    goInside :: Expression -> Rewriting Expression
+    goInside term@(ExFormation bds) = intact bds term ExFormation <$> mapM goBinding bds
+    goInside term@(ExApplication expr arg) = intact (expr, arg) term (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
+    goInside term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) <$> goExpr expr
+    goInside term@(ExPhiMeet prefix idx expr) = intact expr term (ExPhiMeet prefix idx) <$> goExpr expr
+    goInside term@(ExPhiAgain prefix idx expr) = intact expr term (ExPhiAgain prefix idx) <$> goExpr expr
     goInside expr = pure expr
-    goBinding :: Binding -> IO Binding
-    goBinding (BiTau attr expr) = BiTau attr <$> goExpr expr
+    goBinding :: Binding -> Rewriting Binding
+    goBinding bd@(BiTau attr expr) = intact expr bd (BiTau attr) <$> goExpr expr
     goBinding bd = pure bd
-    goArgument :: Argument -> IO Argument
-    goArgument (ArTau attr expr) = ArTau attr <$> goExpr expr
+    goArgument :: Argument -> Rewriting Argument
+    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
 
 type Minting = (Int, [(Int, Bytes)])
 
