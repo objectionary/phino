@@ -22,11 +22,12 @@ import Files (allPathsIn)
 import Fixtures (defaultReduceContext, linked, withLambdasOf)
 import GHC.Generics (Generic)
 import Lambdas (Lambdas, readLambdas)
+import Matcher (sites, substEmpty)
 import Morph (ReduceContext (..), Steps (..), emptyState, morph')
 import Must (Must (MtDisabled))
 import Parser (Form (MONOFORM), parseExpressionThrows')
 import Rewriter (RewriteContext (RewriteContext), rewrite)
-import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule)
+import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, matchExpressionWithRule')
 import System.Random (StdGen, mkStdGen, randomR)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
 import Yaml qualified as Y
@@ -56,7 +57,7 @@ spec =
       filterM (\seed -> not . (`Set.isSubsetOf` _matching linked Nothing (term False seed)) <$> matched (term False seed)) [1 .. 3000]
         `shouldReturn` []
     it "names every built-in rule matching somewhere in a random term holding names" $
-      filterM (\seed -> not . (`Set.isSubsetOf` _matching linked Nothing (named (term False seed))) <$> matched (named (term False seed))) [1 .. 3000]
+      filterM (\seed -> not . (`Set.isSubsetOf` _matching linked Nothing (named (term False seed))) <$> exhaustive (named (term False seed))) [1 .. 3000]
         `shouldReturn` []
     it "tells a normal form of a term holding names the way the rules of YAML do" $
       filter (\seed -> _normal linked (named (term False seed)) /= _normal yaml (named (term False seed))) [1 .. 3000]
@@ -98,6 +99,8 @@ spec =
         )
     nested :: Expression -> Bool
     nested expr = isNF expr (RuleContext (building yaml) Nothing nested False)
+    exhaustive :: Expression -> IO (Set.Set Int)
+    exhaustive expr = Set.fromList . map fst <$> filterM (\(_, rule) -> or <$> mapM (\(part, _) -> not . null <$> matchExpressionWithRule' [substEmpty] part rule (RuleContext (building yaml) Nothing (_normal yaml) False)) (sites False (const [()]) expr)) (zip [0 ..] Y.normalizationRules)
     matched :: Expression -> IO (Set.Set Int)
     matched expr = Set.fromList . map fst <$> filterM (\(_, rule) -> not . null <$> matchExpressionWithRule expr rule (RuleContext (building yaml) Nothing (_normal yaml) False)) (zip [0 ..] Y.normalizationRules)
     morphed :: Lambdas -> Engine -> Expression -> IO (Either String String)
@@ -113,11 +116,13 @@ spec =
     settled :: IO String -> IO (Either String String)
     settled action = either (Left . show) Right <$> (try (action >>= \text -> evaluate (length text) >> pure text) :: IO (Either SomeException String))
     named :: Expression -> Expression
-    named ExTermination = ExMeta "n·1·2"
-    named (ExFormation bds) = ExFormation (map (\bd -> case bd of BiTau attr expr -> BiTau attr (named expr); _ -> bd) bds)
+    named (ExFormation bds) = ExFormation (map (\bd -> case bd of BiTau attr expr -> BiTau attr (placed expr); _ -> bd) bds)
     named (ExDispatch expr attr) = ExDispatch (named expr) attr
-    named (ExApplication expr (ArTau attr arg)) = ExApplication (named expr) (ArTau attr (named arg))
+    named (ExApplication expr (ArTau attr arg)) = ExApplication (named expr) (ArTau attr (placed arg))
     named expr = expr
+    placed :: Expression -> Expression
+    placed ExTermination = ExMeta "n·1·2"
+    placed expr = named expr
     term :: Bool -> Int -> Expression
     term metas seed = fst (grown metas (4 :: Int) (mkStdGen seed))
     grown :: Bool -> Int -> StdGen -> (Expression, StdGen)
