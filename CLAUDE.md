@@ -1042,6 +1042,12 @@ per distinct part, and `abbreviated` and `abbreviatedInside` of `Deps.hs`,
 so a protocol line naming a term holding a part twice costs its parts
 (#2552). A changed part equal to one met earlier in the call, its bindings
 in another order, is spelled as that earlier part came out.
+The text of `--minutes` names parts with `lettered` and `letteredInside` of
+`Deps.hs` instead, which build the named term lazily, as the printer reads
+it, so an abridged line costs what it prints and no digest of a rebuilt part
+is ever asked; only the names of lines that left their term as it was go
+through `abbreviated` first, since a name the writer gave may hold one
+(#2564).
 `joined` of `Forks.hs` passes over two equal parts at once, keeps for one
 call every pair of parts it joined, and keeps every part of a side facing ⊥
 it walked, so the sides of a fork holding a part twice cost their parts and
