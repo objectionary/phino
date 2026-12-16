@@ -1,0 +1,315 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 'rec' hands itself to 'and' as the argument 'v🌵x', so every round makes
+# the next one through that argument and never stops. The open fork of 'not'
+# is lent to the judgment that starts on the argument, so the site alone no
+# longer cuts the fork of the next round, but a lent fork still repeats where
+# it is the same fork again, so under '--acyclic=plausible' the loop is cut
+# early all the same (#2565).
+symbolic: |
+  - λ: L_atom
+    𝑛: >-
+      ⟦ φ ↦ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅,
+      on🌵 ↦ ⟦ λ ⤍ 𝜎 ⟧, left🌵 ↦ ξ.v🌵left, right🌵 ↦ ξ.v🌵right ⟧ ) ⟧
+  - λ: L_fork
+    site: $.site🌵
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    evaluate:
+      𝑛5: 𝑛1
+      𝑛6: 𝑛2
+    symbolize:
+      𝑛11: 𝑛5
+      𝑛12: 𝑛6
+    join:
+      on: 𝛿1
+      left: 𝑛11
+      right: 𝑛12
+      otherwise: L_fork
+  - λ: L_and
+    dataize:
+      𝛿2: $.v🌵x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: 'Q.main'
+acyclic: plausible
+loops: 2
+partial: true
+input: >
+  ⟦ bool(v🌵fork) ↦ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ) ⟧,
+    atom ↦ L_atom:λ,
+    false ↦ Φ.bool( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵right ⟧ ),
+    true ↦ Φ.bool( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵left ⟧ ),
+    rec ↦ Φ.atom.not.and( v🌵x ↦ Φ.rec ),
+    main ↦ Φ.rec.q ⟧
+protocol: |
+  𝕄(Φ.main):
+    normalized 𝑛·0·1 ≔ Φ.atom.not.and( v🌵x ↦ Φ.rec )  # Φ.rec
+    remembered 𝑛·0·2 ≡ Φ.atom  # L_atom:λ
+    𝔼(L_atom):
+      𝑛·1·1 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ ):φ  # 𝑛 of L_atom
+      𝕄(𝑛·1·1):
+        morphed 𝑛·1·2 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ ):φ
+      𝑛·1·3 ≔ 𝑛·1·2  # 𝕄(𝑛·1·1)
+      remembered 𝑛·1·3 ≡ 𝑛·0·2
+      memoized 𝑛·0·2 ⇛ 𝑛·1·3
+      evaluated 𝑛·1·4 ≔ 𝑛·1·3  # 𝑛·0·2
+    normalized 𝑛·0·3 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ ).not  # 𝑛·1·4.φ.not
+    remembered 𝑛·0·4 ≡ Φ.bool  # ⟦ v🌵fork ↦ ∅, φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ) ⟧
+    𝑛·0·5 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ )
+    𝑛·0·6 ≔ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·4( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ )
+    𝑛·0·7 ≔ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧( v🌵left ↦ Φ.false )
+    𝑛·0·8 ≔ ⟦ λ ⤍ L_fork, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false ⟧
+    𝑛·0·9 ≔ 𝑛·0·8( v🌵right ↦ Φ.true )
+    𝑛·0·10 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true ⟧
+    𝑛·0·11 ≔ 𝑛·0·10( site🌵 ↦ 03-:Δ )
+    𝑛·0·12 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ⟧
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·2·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on🌵)
+      𝕄(ξ.left🌵):
+        normalized 𝑛·2·1 ≔ Φ.bool( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵right ⟧ )  # Φ.false
+        𝑛·2·2 ≔ Φ.bool( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵right ⟧ )
+        𝑛·2·3 ≔ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ v🌵right:φ ⟧
+        remembered 𝑛·2·3 ≡ 𝑛·0·4( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵right ⟧ )
+        morphed 𝑛·2·4 ≔ 𝑛·2·3
+      𝑛1·2 ≔ 𝑛·2·4  # 𝕄(ξ.left🌵)
+      𝕄(ξ.right🌵):
+        normalized 𝑛·2·5 ≔ Φ.bool( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵left ⟧ )  # Φ.true
+        𝑛·2·6 ≔ Φ.bool( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵left ⟧ )
+        𝑛·2·7 ≔ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ v🌵left:φ ⟧
+        remembered 𝑛·2·7 ≡ 𝑛·0·4( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵left ⟧ )
+        morphed 𝑛·2·8 ≔ 𝑛·2·7
+      𝑛2·2 ≔ 𝑛·2·8  # 𝕄(ξ.right🌵)
+      recalled 𝑛·2·3 ⇒ 𝑛·0·4( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵right ⟧ )
+      recalled 𝑛·0·4 ⇒ Φ.bool
+      recalled 𝑛·2·7 ⇒ 𝑛·0·4( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵left ⟧ )
+      recalled 𝑛·0·4 ⇒ Φ.bool
+      symbolized 𝜎2 ≔ FF-
+      symbolized 𝜎3 ≔ 00-
+      𝑛11·2 ≔ ⟦ φ ↦ if( v🌵left ↦ 𝜎2:λ, v🌵right ↦ 𝜎3:λ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ v🌵right:φ ⟧  # symbolize(𝑛·2·4)
+      symbolized 𝜎4 ≔ FF-
+      symbolized 𝜎5 ≔ 00-
+      𝑛12·2 ≔ ⟦ φ ↦ if( v🌵left ↦ 𝜎4:λ, v🌵right ↦ 𝜎5:λ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ v🌵left:φ ⟧  # symbolize(𝑛·2·8)
+      fabricated 𝑛·2·9 ≔ 𝑛11·2 and 𝑛12·2  # ⟦ left🌵 ↦ 𝑛11·2, right🌵 ↦ 𝑛12·2, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, and(v🌵x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧, if(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.if( v🌵left ↦ v🌵left, v🌵right ↦ v🌵right, site🌵 ↦ site🌵 ), right🌵 ↦ ρ.right🌵.if( v🌵left ↦ v🌵left, v🌵right ↦ v🌵right, site🌵 ↦ site🌵 ) ⟧, not ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.not, right🌵 ↦ ρ.right🌵.not ⟧, v🌵fork(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.v🌵fork( v🌵left ↦ v🌵left, v🌵right ↦ v🌵right, site🌵 ↦ site🌵 ), right🌵 ↦ ρ.right🌵.v🌵fork( v🌵left ↦ v🌵left, v🌵right ↦ v🌵right, site🌵 ↦ site🌵 ) ⟧ ⟧
+      memoized 𝑛·0·12 ⇛ 𝑛·2·9
+      evaluated 𝑛·2·10 ≔ 𝑛·2·9  # 𝑛·0·12
+    normalized 𝑛·0·13 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧  # 𝑛·2·10.and
+    𝑛·0·14 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧( v🌵x ↦ Φ.rec )
+    𝑛·0·15 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ), v🌵x ↦ Φ.rec ⟧
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·3·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.on🌵)
+      𝑛·3·1 ≔ ⟦ v🌵x ↦ ∅, λ ⤍ L_and ⟧( v🌵x ↦ Φ.rec )  # 𝕄(ξ.left🌵)
+      𝑛·3·2 ≔ ⟦ λ ⤍ L_and, v🌵x ↦ Φ.rec ⟧
+      𝕄(ξ.left🌵):
+        morphed 𝑛·3·3 ≔ 𝑛·3·2
+      𝑛1·3 ≔ 𝑛·3·2  # 𝕄(ξ.left🌵)
+      𝑛·3·4 ≔ ⟦ v🌵x ↦ ∅, λ ⤍ L_and ⟧( v🌵x ↦ Φ.rec )  # 𝕄(ξ.right🌵)
+      𝑛·3·5 ≔ ⟦ λ ⤍ L_and, v🌵x ↦ Φ.rec ⟧
+      𝕄(ξ.right🌵):
+        morphed 𝑛·3·6 ≔ 𝑛·3·5
+      𝑛2·3 ≔ 𝑛·3·5  # 𝕄(ξ.right🌵)
+      𝔼(L_and):  # 𝔼(𝑛1 of L_fork)
+        𝔻(ξ.v🌵x):
+          𝕄(ξ.v🌵x):
+            normalized 𝑛·4·1 ≔ Φ.atom.not.and( v🌵x ↦ Φ.rec )  # Φ.rec
+            𝔼(L_atom):
+              recalled 𝑛·0·2 ⇒ 𝑛·1·3
+              𝑛·5·1 ≔ 𝑛·1·4  # 𝑛 of L_atom
+              𝑛·5·2 ≔ 𝑛·1·4  # 𝕄(𝑛·5·1)
+              evaluated 𝑛·5·3 ≔ 𝑛·5·2  # 𝑛·0·2
+            normalized 𝑛·4·2 ≔ 𝑛·0·5.not  # 𝑛·5·3.φ.not
+            𝑛·4·3 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ )
+            𝑛·4·4 ≔ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ ⟧
+            𝑛·4·5 ≔ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧( v🌵left ↦ Φ.false )
+            𝑛·4·6 ≔ ⟦ λ ⤍ L_fork, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false ⟧
+            𝑛·4·7 ≔ 𝑛·4·6( v🌵right ↦ Φ.true )
+            𝑛·4·8 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true ⟧
+            𝑛·4·9 ≔ 𝑛·4·8( site🌵 ↦ 03-:Δ )
+            𝑛·4·10 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ⟧
+            𝔼(L_fork):
+              recalled 𝑛·0·12 ⇒ 𝑛·2·9
+              𝑛·6·1 ≔ 𝑛·2·10
+              evaluated 𝑛·6·2 ≔ 𝑛·6·1  # 𝑛·4·10
+            normalized 𝑛·4·11 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧  # 𝑛·6·2.and
+            𝑛·4·12 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧( v🌵x ↦ Φ.rec )
+            𝑛·4·13 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ), v🌵x ↦ Φ.rec ⟧
+            morphed 𝑛·4·14 ≔ 𝑛·4·13
+          𝔼(L_fork):
+            𝔻(ξ.on🌵):
+              𝛿·7·1 ≔ 𝔻(𝜎1:λ)
+            𝛿1·7 ≔ 𝛿·7·1  # 𝔻(ξ.on🌵)
+            𝑛·7·1 ≔ ⟦ v🌵x ↦ ∅, λ ⤍ L_and ⟧( v🌵x ↦ Φ.rec )  # 𝔻(ξ.left🌵)
+            𝑛·7·2 ≔ ⟦ λ ⤍ L_and, v🌵x ↦ Φ.rec ⟧
+            𝕄(ξ.left🌵):
+              morphed 𝑛·7·3 ≔ 𝑛·7·2
+            𝑛1·7 ≔ 𝑛·7·2  # 𝕄(ξ.left🌵)
+            𝑛·7·4 ≔ ⟦ v🌵x ↦ ∅, λ ⤍ L_and ⟧( v🌵x ↦ Φ.rec )  # 𝔻(ξ.right🌵)
+            𝑛·7·5 ≔ ⟦ λ ⤍ L_and, v🌵x ↦ Φ.rec ⟧
+            𝕄(ξ.right🌵):
+              morphed 𝑛·7·6 ≔ 𝑛·7·5
+            𝑛2·7 ≔ 𝑛·7·5  # 𝕄(ξ.right🌵)
+            𝔼(L_and):  # 𝔼(𝑛1 of L_fork)
+              𝔻(ξ.v🌵x):
+                𝕄(ξ.v🌵x):
+                  normalized 𝑛·8·1 ≔ Φ.atom.not.and( v🌵x ↦ Φ.rec )  # Φ.rec
+                  𝔼(L_atom):
+                    recalled 𝑛·0·2 ⇒ 𝑛·1·3
+                    𝑛·9·1 ≔ 𝑛·5·3  # 𝑛 of L_atom
+                    𝑛·9·2 ≔ 𝑛·5·3  # 𝕄(𝑛·9·1)
+                    evaluated 𝑛·9·3 ≔ 𝑛·9·2  # 𝑛·0·2
+                  normalized 𝑛·8·2 ≔ 𝑛·4·3.not  # 𝑛·9·3.φ.not
+                  𝑛·8·3 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ )
+                  𝑛·8·4 ≔ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ ⟧
+                  𝑛·8·5 ≔ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧( v🌵left ↦ Φ.false )
+                  𝑛·8·6 ≔ ⟦ λ ⤍ L_fork, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false ⟧
+                  𝑛·8·7 ≔ 𝑛·8·6( v🌵right ↦ Φ.true )
+                  𝑛·8·8 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true ⟧
+                  𝑛·8·9 ≔ 𝑛·8·8( site🌵 ↦ 03-:Δ )
+                  𝑛·8·10 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ⟧
+                  𝔼(L_fork):
+                    recalled 𝑛·0·12 ⇒ 𝑛·2·9
+                    𝑛·10·1 ≔ 𝑛·6·2
+                    evaluated 𝑛·10·2 ≔ 𝑛·10·1  # 𝑛·8·10
+                  normalized 𝑛·8·11 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧  # 𝑛·10·2.and
+                  𝑛·8·12 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧( v🌵x ↦ Φ.rec )
+                  𝑛·8·13 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ), v🌵x ↦ Φ.rec ⟧
+                  morphed 𝑛·8·14 ≔ 𝑛·8·13
+                𝔼(L_fork):
+                  𝔻(ξ.on🌵):
+                    𝛿·11·1 ≔ 𝔻(𝜎1:λ)
+                  𝛿1·11 ≔ 𝛿·11·1  # 𝔻(ξ.on🌵)
+                  𝑛·11·1 ≔ ⟦ v🌵x ↦ ∅, λ ⤍ L_and ⟧( v🌵x ↦ Φ.rec )  # 𝔻(ξ.left🌵)
+                  𝑛·11·2 ≔ ⟦ λ ⤍ L_and, v🌵x ↦ Φ.rec ⟧
+                  𝕄(ξ.left🌵):
+                    morphed 𝑛·11·3 ≔ 𝑛·11·2
+                  𝑛1·11 ≔ 𝑛·11·2  # 𝕄(ξ.left🌵)
+                  𝑛·11·4 ≔ ⟦ v🌵x ↦ ∅, λ ⤍ L_and ⟧( v🌵x ↦ Φ.rec )  # 𝔻(ξ.right🌵)
+                  𝑛·11·5 ≔ ⟦ λ ⤍ L_and, v🌵x ↦ Φ.rec ⟧
+                  𝕄(ξ.right🌵):
+                    morphed 𝑛·11·6 ≔ 𝑛·11·5
+                  𝑛2·11 ≔ 𝑛·11·5  # 𝕄(ξ.right🌵)
+                  𝔼(L_and):  # 𝔼(𝑛1 of L_fork)
+                    𝔻(ξ.v🌵x):
+                      𝕄(ξ.v🌵x):
+                        normalized 𝑛·12·1 ≔ Φ.atom.not.and( v🌵x ↦ Φ.rec )  # Φ.rec
+                        𝔼(L_atom):
+                          recalled 𝑛·0·2 ⇒ 𝑛·1·3
+                          𝑛·13·1 ≔ 𝑛·9·3  # 𝑛 of L_atom
+                          𝑛·13·2 ≔ 𝑛·9·3  # 𝕄(𝑛·13·1)
+                          evaluated 𝑛·13·3 ≔ 𝑛·13·2  # 𝑛·0·2
+                        normalized 𝑛·12·2 ≔ 𝑛·8·3.not  # 𝑛·13·3.φ.not
+                        𝑛·12·3 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ )
+                        𝑛·12·4 ≔ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ ⟧
+                        𝑛·12·5 ≔ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧( v🌵left ↦ Φ.false )
+                        𝑛·12·6 ≔ ⟦ λ ⤍ L_fork, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false ⟧
+                        𝑛·12·7 ≔ 𝑛·12·6( v🌵right ↦ Φ.true )
+                        𝑛·12·8 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true ⟧
+                        𝑛·12·9 ≔ 𝑛·12·8( site🌵 ↦ 03-:Δ )
+                        𝑛·12·10 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ⟧
+                        𝔼(L_fork):
+                          recalled 𝑛·0·12 ⇒ 𝑛·2·9
+                          𝑛·14·1 ≔ 𝑛·10·2
+                          evaluated 𝑛·14·2 ≔ 𝑛·14·1  # 𝑛·12·10
+                        normalized 𝑛·12·11 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧  # 𝑛·14·2.and
+                        𝑛·12·12 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧( v🌵x ↦ Φ.rec )
+                        𝑛·12·13 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ), v🌵x ↦ Φ.rec ⟧
+                        morphed 𝑛·12·14 ≔ 𝑛·12·13
+                      looped 𝜎6 ≔ 𝑛·12·13  # plausible, repeats 𝑛·12·13
+                      𝛿·12·1 ≔ 𝔻(𝜎6:λ)
+                    𝛿2·12 ≔ 𝛿·12·1  # 𝔻(ξ.v🌵x)
+                    𝑛·12·15 ≔ 𝜎7:λ  # 𝑛 of L_and
+                    𝕄(𝑛·12·15):
+                      morphed 𝑛·12·16 ≔ 𝜎7:λ
+                    𝑛·12·17 ≔ 𝑛·12·16  # 𝕄(𝑛·12·15)
+                    memoized 𝑛·11·2 ⇛ 𝜎7:λ
+                    evaluated 𝑛·12·18 ≔ 𝑛·12·17  # 𝑛·11·2
+                  𝑛5·11 ≔ 𝑛·12·17  # 𝔼(𝑛1 of L_fork)
+                  𝔼(L_and):  # 𝔼(𝑛2 of L_fork)
+                    𝔻(ξ.v🌵x):
+                      𝕄(ξ.v🌵x):
+                        normalized 𝑛·15·1 ≔ Φ.atom.not.and( v🌵x ↦ Φ.rec )  # Φ.rec
+                        𝔼(L_atom):
+                          recalled 𝑛·0·2 ⇒ 𝑛·1·3
+                          𝑛·16·1 ≔ 𝑛·13·3  # 𝑛 of L_atom
+                          𝑛·16·2 ≔ 𝑛·13·3  # 𝕄(𝑛·16·1)
+                          evaluated 𝑛·16·3 ≔ 𝑛·16·2  # 𝑛·0·2
+                        normalized 𝑛·15·2 ≔ 𝑛·12·3.not  # 𝑛·16·3.φ.not
+                        𝑛·15·3 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ )
+                        𝑛·15·4 ≔ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ ⟧
+                        𝑛·15·5 ≔ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧( v🌵left ↦ Φ.false )
+                        𝑛·15·6 ≔ ⟦ λ ⤍ L_fork, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false ⟧
+                        𝑛·15·7 ≔ 𝑛·15·6( v🌵right ↦ Φ.true )
+                        𝑛·15·8 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true ⟧
+                        𝑛·15·9 ≔ 𝑛·15·8( site🌵 ↦ 03-:Δ )
+                        𝑛·15·10 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ⟧
+                        𝔼(L_fork):
+                          recalled 𝑛·0·12 ⇒ 𝑛·2·9
+                          𝑛·17·1 ≔ 𝑛·14·2
+                          evaluated 𝑛·17·2 ≔ 𝑛·17·1  # 𝑛·15·10
+                        normalized 𝑛·15·11 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧  # 𝑛·17·2.and
+                        𝑛·15·12 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧( v🌵x ↦ Φ.rec )
+                        𝑛·15·13 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ), v🌵x ↦ Φ.rec ⟧
+                        morphed 𝑛·15·14 ≔ 𝑛·15·13
+                      looped 𝜎8 ≔ 𝑛·15·13  # plausible, repeats 𝑛·15·13
+                      𝛿·15·1 ≔ 𝔻(𝜎8:λ)
+                    𝛿2·15 ≔ 𝛿·15·1  # 𝔻(ξ.v🌵x)
+                    𝑛·15·15 ≔ 𝜎9:λ  # 𝑛 of L_and
+                    𝕄(𝑛·15·15):
+                      morphed 𝑛·15·16 ≔ 𝜎9:λ
+                    𝑛·15·17 ≔ 𝑛·15·16  # 𝕄(𝑛·15·15)
+                    memoized 𝑛·11·5 ⇛ 𝜎9:λ
+                    evaluated 𝑛·15·18 ≔ 𝑛·15·17  # 𝑛·11·5
+                  𝑛6·11 ≔ 𝑛·15·17  # 𝔼(𝑛2 of L_fork)
+                  joined 𝜎10 ≔ 𝛿1·11 ? 𝜎7 : 𝜎9
+                  𝑛·11·7 ≔ 𝜎10:λ
+                  memoized 𝑛·15·13 ⇛ 𝜎10:λ
+                  evaluated 𝑛·11·8 ≔ 𝑛·11·7  # 𝑛·15·13
+                𝛿·8·1 ≔ 𝔻(𝜎10:λ)
+              𝛿2·8 ≔ 𝛿·8·1  # 𝔻(ξ.v🌵x)
+              𝑛·8·15 ≔ 𝜎11:λ  # 𝑛 of L_and
+              𝕄(𝑛·8·15):
+                morphed 𝑛·8·16 ≔ 𝜎11:λ
+              𝑛·8·17 ≔ 𝑛·8·16  # 𝕄(𝑛·8·15)
+              memoized 𝑛·11·2 ⇛ 𝜎11:λ
+              evaluated 𝑛·8·18 ≔ 𝑛·8·17  # 𝑛·11·2
+            𝑛5·7 ≔ 𝑛·8·17  # 𝔼(𝑛1 of L_fork)
+            𝔼(L_and):  # 𝔼(𝑛2 of L_fork)
+              recalled 𝑛·11·5 ⇒ 𝜎9:λ
+              𝑛·18·1 ≔ 𝑛6·11  # 𝑛 of L_and
+              𝑛·18·2 ≔ 𝑛6·11  # 𝕄(𝑛·18·1)
+              evaluated 𝑛·18·3 ≔ 𝑛·18·2  # 𝑛·11·5
+            𝑛6·7 ≔ 𝑛·18·2  # 𝔼(𝑛2 of L_fork)
+            joined 𝜎12 ≔ 𝛿1·7 ? 𝜎11 : 𝜎9
+            𝑛·7·7 ≔ 𝜎12:λ
+            memoized 𝑛·15·13 ⇛ 𝜎12:λ
+            evaluated 𝑛·7·8 ≔ 𝑛·7·7  # 𝑛·15·13
+          𝛿·4·1 ≔ 𝔻(𝜎12:λ)
+        𝛿2·4 ≔ 𝛿·4·1  # 𝔻(ξ.v🌵x)
+        𝑛·4·15 ≔ 𝜎13:λ  # 𝑛 of L_and
+        𝕄(𝑛·4·15):
+          morphed 𝑛·4·16 ≔ 𝜎13:λ
+        𝑛·4·17 ≔ 𝑛·4·16  # 𝕄(𝑛·4·15)
+        memoized 𝑛·11·2 ⇛ 𝜎13:λ
+        evaluated 𝑛·4·18 ≔ 𝑛·4·17  # 𝑛·11·2
+      𝑛5·3 ≔ 𝑛·4·17  # 𝔼(𝑛1 of L_fork)
+      𝔼(L_and):  # 𝔼(𝑛2 of L_fork)
+        recalled 𝑛·11·5 ⇒ 𝜎9:λ
+        𝑛·19·1 ≔ 𝑛6·7  # 𝑛 of L_and
+        𝑛·19·2 ≔ 𝑛6·7  # 𝕄(𝑛·19·1)
+        evaluated 𝑛·19·3 ≔ 𝑛·19·2  # 𝑛·11·5
+      𝑛6·3 ≔ 𝑛·19·2  # 𝔼(𝑛2 of L_fork)
+      joined 𝜎14 ≔ 𝛿1·3 ? 𝜎13 : 𝜎9
+      𝑛·3·7 ≔ 𝜎14:λ
+      memoized 𝑛·15·13 ⇛ 𝜎14:λ
+      evaluated 𝑛·3·8 ≔ 𝑛·3·7  # 𝑛·15·13
+    opaque 𝜎15:λ ≔ 𝜎14:λ.q
+    morphed 𝑛·0·16 ≔ 𝜎15:λ

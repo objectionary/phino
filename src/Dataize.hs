@@ -20,7 +20,7 @@ import Deps (Evaluation (..), Judgment (..), State (..), resited)
 import Engine (Engine (..))
 import qualified Inference as In
 import Locator (locatedExpression)
-import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, onward, opening, parking, severing, universed, vetted)
+import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, parking, severing, universed, vetted)
 import Rewriter (Rewritten)
 import Sides (spelled)
 
@@ -93,7 +93,7 @@ dataize' (start, seq) univ held caller = do
 
 reduction :: ReductionFunc
 reduction univ ctx expr state = do
-  (universe, aiming) <- insideUniverse expr univ ctx
+  (universe, aiming) <- insideUniverse expr univ =<< lending expr ctx
   (outcome, _, state') <- dataize universe state aiming
   pure (reached outcome, state')
   where

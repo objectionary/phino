@@ -354,12 +354,18 @@ binding that site for a repeat of one above with the same λ and the same
 site, all others aside, unless `shrunk` lets it through, or the formation in
 its ρ is held inside a part of the formation in the ρ of the one above
 (`descended`), since then it walks down a chain of fabricated formations
-that already exists. Nor does it repeat one above it binds an argument of,
-its outer ρ aside, held in a binding that the entry of the one above never
-reads (`unread` of `Lambdas.hs`), such as the `b` a branch fabricated for
-`add` takes, since then it comes from an argument and not from a side, and
-the one above stops counting for the chain that goes on from it
-(`sifted`, #2539). A binding counts as read where the entry reads it, where a
+that already exists. Nor does it repeat one above that is lent, unless it is
+that very fork again (`alike'`), so a loop through an argument is still cut
+early. A fork is lent where 𝕄 or 𝔻 starts on an operand of an entry
+(`lending` of `Morph.hs`, called by `morphing` and by `reduction` of
+`Dataize.hs`): the operand is a dispatch off the formation fired, such as
+`⟦ λ ⤍ L_and, x ↦ T ⟧.x`, and every open fork holding `T`, a ρ applied on
+top of it aside, in a binding its entry never reads (`unread` of
+`Lambdas.hs`) joins `_lent` of `ReduceContext` for that judgment and all
+under it, since what comes out of `T` comes from an argument and not from a
+side. The term is taken before it is reduced, so an atom standing between
+the argument and its fork, as in `Φ.atom.not`, hides nothing (#2539, #2565).
+A binding counts as read where the entry reads it, where a
 read binding names it as `ξ.x`, and where a read binding passes it as
 `x ↦ ξ.x` in an application that also passes the site, such as the
 `v🌵left` and `v🌵right` a branch fabricated for `if` hands on to its sides
