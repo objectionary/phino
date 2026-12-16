@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Contextualize (concluded, contextualize, premise, tabled, ContextualizeException (..), Known, Recursion) where
+module Contextualize (concluded, contextualize, premise, tabled, ContextualizeException (..), Known, Recursion, Rules) where
 
 import AST
 import Builder (buildExpression)
@@ -31,6 +31,8 @@ type Known = State (IntMap.IntMap [((Expression, Expression), Either Contextuali
 
 type Recursion = Expression -> Expression -> Known (Either ContextualizeException Expression)
 
+type Rules = Recursion -> Expression -> Expression -> [(String, Known (Either ContextualizeException Expression))]
+
 concluded :: Expression -> [(String, Either ContextualizeException Expression)] -> Either ContextualizeException Expression
 concluded _ [(_, answer)] = answer
 concluded term@(ExMeta meta) []
@@ -38,7 +40,7 @@ concluded term@(ExMeta meta) []
 concluded term [] = Left (Uncontextualizable term "no contextualization rule matches the term")
 concluded term several = Left (Uncontextualizable term (printf "the contextualization rules %s all match the term" (intercalate ", " (map fst several))))
 
-tabled :: (Recursion -> Expression -> Expression -> [(String, Known (Either ContextualizeException Expression))]) -> Expression -> Expression -> Either ContextualizeException Expression
+tabled :: Rules -> Expression -> Expression -> Either ContextualizeException Expression
 tabled rules expr context = evalState (contextualized expr context) IntMap.empty
   where
     contextualized :: Recursion
@@ -57,7 +59,7 @@ premise recursion term around = ExceptT (recursion term around)
 contextualize :: Expression -> Expression -> IO Expression
 contextualize expr context = either throwIO pure (tabled interpreted expr context)
   where
-    interpreted :: Recursion -> Expression -> Expression -> [(String, Known (Either ContextualizeException Expression))]
+    interpreted :: Rules
     interpreted recursion term around =
       [ (rule.name, runExceptT (foldM (premised recursion term rule) subst rule.premises >>= except . built term rule rule.cresult))
       | (rule, subst) <- matching term around

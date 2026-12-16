@@ -270,7 +270,7 @@ contextualizing name rule = do
   Right
     ( unlines
         [ printf "-- The contextualization rule '%s'." (unwords (lines rule.name))
-        , printf "contextualize%s :: C.Recursion -> Expression -> Expression -> [(String, C.Known (Either C.ContextualizeException Expression))]" name
+        , printf "contextualize%s :: C.Rules" name
         , printf "contextualize%s %s %s %s =" name (arg "recursion") (arg "term") (arg "context")
         , body
         ]
