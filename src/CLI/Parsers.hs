@@ -644,6 +644,7 @@ matchParser =
             <*> optLineFormat'
             <*> optional (strOption (long "pattern" <> metavar "EXPRESSION" <> help "Pattern expression to match against"))
             <*> optional (strOption (long "when" <> metavar "CONDITION" <> help "Predicate for matched substitutions"))
+            <*> switch (long "preserve-order" <> help "Match the bindings of every formation of the --pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs")
             <*> argInputFile
             <*> optSeed
         )

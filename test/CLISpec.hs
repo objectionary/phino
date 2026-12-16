@@ -5144,6 +5144,24 @@ spec = do
       withStdin "[[ a -> [[ ]], b -> Q ]]" $
         testCLISucceeded ["match", "--pattern=[[ !t -> !e, !t -> !e ]]"] ["e#1 >> ⟦⟧\ne#2 >> Φ\nt#1 >> a\nt#2 >> b"]
 
+    it "refuses a pattern holding two binding metas in one formation" $
+      withStdin "⟦ a ↦ Φ.vo, b ↦ ⟦⟧ ⟧" $
+        testCLIFailed
+          ["match", "--pattern=⟦ 𝐵1, a ↦ Φ.vo, 𝐵2 ⟧"]
+          ["The --pattern holds two binding metas in one formation"]
+
+    it "matches two binding metas around a binding with --preserve-order" $
+      withStdin "⟦ m ↦ ⟦ ka ↦ Φ.zu, we ↦ ⟦⟧ ⟧ ⟧" $
+        testCLISucceeded
+          ["match", "--preserve-order", "--flat", "--pattern=⟦ 𝐵1, ka ↦ Φ.zu, 𝐵2 ⟧"]
+          ["B1 >> ⟦⟧\nB2 >> ⟦ we ↦ ⟦⟧ ⟧"]
+
+    it "does not match a binding out of its place with --preserve-order" $
+      withStdin "⟦ we ↦ Φ.vo, ka ↦ Φ.zu ⟧" $
+        testCLIFailed
+          ["match", "--preserve-order", "--pattern=⟦ ka ↦ Φ.zu, 𝐵1 ⟧"]
+          ["Provided pattern was not matched"]
+
     it "prints many substitutions" $
       withStdin "[[ x -> Q.x, y -> Q.y ]]" $
         testCLISucceeded ["match", "--pattern=Q.!t"] ["t >> x\n------\nt >> y"]

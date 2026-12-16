@@ -719,7 +719,8 @@ This is the list of supported meta variables:
                 binds an absolute sub-expression, so no explicit `absolute:`
                 or `nf:` guard is needed
 * `!B` || `𝐵` - list of bindings, at most one in a formation, which has
-                no order, unless `rewrite --preserve-order`
+                no order, unless `--preserve-order` of
+                `rewrite` or `match`
 * `!d` || `𝛿` - bytes in meta delta binding
 * `!F` || `𝑓` - function name in meta lambda binding
 * `!S` || `𝜎` - a symbol standing where a λ name stands (see
