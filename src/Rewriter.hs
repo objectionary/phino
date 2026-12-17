@@ -128,6 +128,13 @@ tryBuildAndReplaceFast cheat placed state = buildAndReplace' cheat placed state 
 
 cheated :: Bool -> Expression -> Expression
 cheated True (ExApplication inner@(ExApplication _ (ArTau AtRho _)) (ArTau AtRho _)) = cheated True inner
+cheated True (ExApplication inner (ArTau AtRho _))
+  | dispatched inner = inner
+  where
+    dispatched :: Expression -> Bool
+    dispatched (ExDispatch _ _) = True
+    dispatched (ExApplication head' _) = dispatched head'
+    dispatched _ = False
 cheated _ expr = expr
 
 cheating :: Step -> Step

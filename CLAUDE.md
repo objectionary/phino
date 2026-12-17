@@ -657,12 +657,17 @@ By default normalization does what the rules say, step by step, so a run
 printed with `--sequence` or as LaTeX shows every step the rules prescribe.
 Given `--cheat`, the `rewrite`, `morph` and `dataize` commands let it take
 shortcuts no rule spells (`cheat` of `Engine.hs`, `cheating` and `cheated` of
-`Rewriter.hs`, `_cheat` of `RuleContext`). The only one so far drops a ρ a
+`Rewriter.hs`, `_cheat` of `RuleContext`). The first one drops a ρ a
 step applies to a term already ending with one, so `dot` makes
 `𝑒1(ρ ↦ 𝑒2)` and not `𝑒1(ρ ↦ 𝑒2)(ρ ↦ 𝑒3)`, since the inner ρ always wins
 through `copy`, `stay` or `skip`. Without it a body such as `Φ.outer(ρ ↦ X)`
 taken out of a fabricated formation gains a ρ holding that formation every
-time, and the tree doubles per `dot` (#2415). It works on what a step built,
+time, and the tree doubles per `dot` (#2415). It drops a ρ applied to a
+dispatch or a call of one too, as `Φ.r( ρ ↦ 𝑒 )` or
+`Φ.num( φ ↦ 𝑒1 )( ρ ↦ 𝑒2 )`, since the dispatch already holds the ρ `dot`
+gave it. Without it, an attribute read directly and through a sibling makes
+two copies of one call that differ only in that dead ρ, and the memo of
+firings fires the call once per path (#2593). It works on what a step built,
 in `interpreted` and `direct` alike, so both engines cheat the same. An
 application of `Φ` or `ξ`, such as `Φ(ρ ↦ 𝑒)`, is a term like any other: the
 parser and the XMIR reader accept it and the builder keeps it (#2417, #2418).
@@ -1154,8 +1159,9 @@ it whether the node holds no meta either, not even a name, which `pathOf` of
 Most spec files load test cases from `test-resources/*-packs/*.yaml` at
 runtime via `runIO`. Each pack defines `input`/`output`/`rules`/`skip`, and a
 pack of `rewriter-packs` may say `preserve-order: true` to match as
-`--preserve-order` does. A pack of `evaluate-packs` may hold under `markup`
-the whole XML protocol it expects beside the text one under `protocol`, since
+`--preserve-order` does, or `cheat: true` to rewrite as `--cheat` does. A
+pack of `evaluate-packs` may hold under `markup` the whole XML protocol it
+expects beside the text one under `protocol`, since
 some records, such as `<minted>`, have no line in the text (#2520).
 
 IMPORTANT: Always cover a bug with a YAML pack that reproduces it, whenever
