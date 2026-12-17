@@ -38,6 +38,7 @@ import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
 import System.FilePath (makeRelative)
+import System.Mem (performMajorGC)
 import System.Timeout (timeout)
 import Tau (seedTaus)
 import Test.Hspec
@@ -302,6 +303,7 @@ spec = do
 
   describe "stops pure work by --max-memory" $
     it "fails a walk whose heap outgrows the limit before it finishes" $ do
+      performMajorGC
       live <- gcdetails_live_bytes . gc <$> getRTSStats
       ctx <- defaultReduceContext ExRoot
       timeout 20000000 (awaited ctx{_maxMemory = Just (fromIntegral live + 64000000)} (evaluate (Map.size (Map.fromList [(key, show key) | key <- [1 .. 1500000 :: Int]]))))
