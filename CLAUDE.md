@@ -278,7 +278,13 @@ copy of `box(v) ↦ ⟦ tag ↦ ξ.v, λ ⤍ L_box ⟧`, since its λ stands for
 alone and a later dispatch on `tag` must find it (`owned` of
 `Evaluate.hs`, #2265). A formation no fact holds, such as one written in place as
 `⟦ v ↦ ∅, λ ⤍ L_box ⟧( v ↦ 𝜎2 )`, holds no attribute of its own, so the
-line fires it (#2267). Any
+line fires it (#2267). One formation may hold several facts, so `voided`
+reads them all: one saying it is an application comes first, since it leads
+to the object that declares the voids, while a newer one may say only where
+the formation was taken from. A fact taking it off a void of the copy it was
+handed to, as `𝑛·0·4.x`, is passed over, since it says where an argument
+travelled and nothing of what it declares, so a formation handed over as an
+argument fires as one written in place does (#2582). Any
 other term, such as one `--partial` parked, gets the line stuck, unless the
 entry joins, where `kindled` of `Evaluate.hs` passes it on as it is, since a
 join compares any two terms (#1999). A `stay` line binds its meta to the term

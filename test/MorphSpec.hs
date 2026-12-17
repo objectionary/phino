@@ -531,6 +531,29 @@ spec = do
       base <- defaultReduceContext ExRoot
       mapM_ (uncurry (noted base{_facts = Just facts})) [(head', ExDispatch ExRoot (AtLabel "ozu")), (half, ExApplication head' (ArTau (AtLabel "ka") (ExFormation [BiLambda (FnSymbol 4)]))), (full, ExApplication half (ArTau (AtLabel "mu") (ExFormation [BiLambda (FnSymbol 9)])))]
       voided base{_facts = Just facts} full `shouldReturn` Just [AtLabel "ka", AtLabel "mu"]
+    it "answers the voids of the head a copy was applied to, though a newer fact says where it was taken from" $ do
+      let head' = ExFormation [BiVoid (AtLabel "ry"), BiLambda (Function "L_qim")]
+          copy = ExFormation [BiTau (AtLabel "ry") (ExFormation [BiLambda (FnSymbol 6)]), BiLambda (Function "L_qim")]
+          holder = ExFormation [BiTau (AtLabel "zob") copy]
+      facts <- factual
+      base <- defaultReduceContext ExRoot
+      mapM_ (uncurry (noted base{_facts = Just facts})) [(head', ExDispatch ExRoot (AtLabel "qim")), (copy, ExApplication head' (ArTau (AtLabel "ry") (ExFormation [BiLambda (FnSymbol 6)]))), (copy, ExDispatch holder (AtLabel "zob"))]
+      voided base{_facts = Just facts} copy `shouldReturn` Just [AtLabel "ry"]
+    it "answers no voids for a formation taken from a void of the copy it was handed to" $ do
+      let head' = ExFormation [BiVoid (AtLabel "wex"), BiTau AtPhi (ExDispatch ExXi (AtLabel "wex"))]
+          handed = ExFormation [BiTau (AtLabel "ju") (ExFormation [BiLambda (FnSymbol 11)]), BiLambda (Function "L_dap")]
+          copy = ExFormation [BiTau (AtLabel "wex") handed, BiTau AtPhi (ExDispatch ExXi (AtLabel "wex"))]
+      facts <- factual
+      base <- defaultReduceContext ExRoot
+      mapM_ (uncurry (noted base{_facts = Just facts})) [(head', ExDispatch ExRoot (AtLabel "nuv")), (copy, ExApplication head' (ArTau (AtLabel "wex") handed)), (handed, ExDispatch copy (AtLabel "wex"))]
+      voided base{_facts = Just facts} handed `shouldReturn` Nothing
+    it "answers the voids of a formation taken from an attribute its holder declares no void" $ do
+      let taken = ExFormation [BiVoid (AtLabel "gi"), BiTau (AtLabel "ho") (ExFormation [BiLambda (FnSymbol 13)]), BiLambda (Function "L_fy")]
+          holder = ExFormation [BiTau (AtLabel "pum") taken, BiTau AtPhi (ExDispatch ExXi (AtLabel "pum"))]
+      facts <- factual
+      base <- defaultReduceContext ExRoot
+      mapM_ (uncurry (noted base{_facts = Just facts})) [(holder, ExDispatch ExRoot (AtLabel "sal")), (taken, ExDispatch holder (AtLabel "pum"))]
+      voided base{_facts = Just facts} taken `shouldReturn` Just [AtLabel "gi"]
     it "answers no voids for a formation the fact table does not hold" $ do
       facts <- factual
       base <- defaultReduceContext ExRoot

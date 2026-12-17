@@ -740,24 +740,30 @@ fired univ ctx site state form = sever Nothing form univ state ctx{_judgment = E
 
 voided :: ReduceContext -> Expression -> IO (Maybe [Attribute])
 voided ReduceContext{_facts = Nothing} _ = pure Nothing
-voided ctx@ReduceContext{_facts = Just (Facts facts _ _)} form@(ExFormation bds) = do
+voided ctx@ReduceContext{_facts = Just (Facts facts _ _)} form@(ExFormation _) = do
   known <- readIORef facts
-  case lookup form (Map.findWithDefault [] (hashExpression form) known) of
-    Just source -> do
-      let (voids, hops) = placed known (Map.size known) bds source
-      recited ctx ((form, source) : hops)
-      pure voids
-    Nothing -> pure Nothing
+  let (voids, hops) = fromMaybe (Nothing, []) (placed known [] form)
+  recited ctx hops
+  pure voids
   where
-    placed :: Store Expression -> Int -> [Binding] -> Expression -> (Maybe [Attribute], [(Expression, Expression)])
-    placed known budget _ (ExApplication head' _) = headed known budget head'
-    placed _ _ own (ExDispatch _ _) = (Just [attr | BiVoid attr <- own], [])
-    placed _ _ _ _ = (Nothing, [])
-    headed :: Store Expression -> Int -> Expression -> (Maybe [Attribute], [(Expression, Expression)])
-    headed known budget (ExApplication head' _) = headed known budget head'
-    headed known budget head'@(ExFormation inner) = case lookup head' (Map.findWithDefault [] (hashExpression head') known) of
-      Just source | budget > 0 -> second ((head', source) :) (placed known (budget - 1) inner source)
-      _ -> (Just [attr | BiVoid attr <- inner], [])
+    placed :: Store Expression -> [Expression] -> Expression -> Maybe (Maybe [Attribute], [(Expression, Expression)])
+    placed known passed term = listToMaybe (applied ++ taken)
+      where
+        sources :: [Expression]
+        sources = [source | term `notElem` passed, (object, source) <- Map.findWithDefault [] (hashExpression term) known, object == term]
+        applied :: [(Maybe [Attribute], [(Expression, Expression)])]
+        applied = [second ((term, source) :) (headed known (term : passed) head') | source@(ExApplication head' _) <- sources]
+        taken :: [(Maybe [Attribute], [(Expression, Expression)])]
+        taken = [(own term source, [(term, source)]) | source <- sources, not (handed known (term : passed) source)]
+    own :: Expression -> Expression -> Maybe [Attribute]
+    own (ExFormation bds) (ExDispatch _ _) = Just [attr | BiVoid attr <- bds]
+    own _ _ = Nothing
+    handed :: Store Expression -> [Expression] -> Expression -> Bool
+    handed known passed (ExDispatch target@(ExFormation _) attr) = maybe False (elem attr) (fst =<< placed known passed target)
+    handed _ _ _ = False
+    headed :: Store Expression -> [Expression] -> Expression -> (Maybe [Attribute], [(Expression, Expression)])
+    headed known passed (ExApplication head' _) = headed known passed head'
+    headed known passed head'@(ExFormation inner) = fromMaybe (Just [attr | BiVoid attr <- inner], []) (placed known passed head')
     headed _ _ _ = (Nothing, [])
 voided _ _ = pure Nothing
 

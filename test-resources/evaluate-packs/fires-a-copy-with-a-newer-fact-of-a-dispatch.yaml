@@ -1,0 +1,110 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The copy of 'tog' the left side of the fork comes to has two facts: it is
+# 'Φ.tog' applied to 'y', and later it is the 'm' taken off the answer of
+# 'wrap'. The newer fact says only where the copy was taken from, while the
+# older one leads to the object that declares 'y' void. Every fact is read,
+# the application first, so 'y' is an argument, the 'evaluate' line fires the
+# copy and the join joins its symbol with the one of the datum (#2582).
+symbolic: |
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    symbolize:
+      𝑛5: 𝑛3
+      𝑛6: 𝑛4
+    join:
+      'on': 𝛿1
+      left: 𝑛5
+      right: 𝑛6
+      otherwise: L_fork
+  - λ: L_tog
+    dataize:
+      𝛿1: $.y
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_wrap
+    morph:
+      𝑛1: $.v
+    𝑛: ⟦ m ↦ 𝑛1 ⟧
+location: 'Q.z'
+input: >
+  ⟦ if(on🌵, left🌵, right🌵) ↦ ⟦ λ ⤍ L_fork ⟧,
+    tog(y) ↦ ⟦ λ ⤍ L_tog ⟧,
+    wrap(v) ↦ ⟦ λ ⤍ L_wrap ⟧,
+    d(x) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ ξ.x, right🌵 ↦ 02-:Δ ) ⟧,
+    z ↦ Φ.d( x ↦ Φ.wrap( v ↦ Φ.tog( y ↦ 𝜎2:λ ) ).m ).φ.φ ⟧
+result: '𝜎6:λ'
+protocol: |
+  𝕄(Φ.z):
+    remembered 𝑛·0·1 ≡ Φ.d  # ⟦ x ↦ ∅, φ ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ x, right🌵 ↦ 02-:Δ ) ⟧
+    shared 𝑛·1 ≔ Φ.wrap( v ↦ Φ.tog( y ↦ 𝜎2:λ ) ).m
+    𝑛·0·2 ≔ Φ.d( x ↦ 𝑛·1 )
+    𝑛·0·3 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ x, right🌵 ↦ 02-:Δ ), x ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ 𝑛·1 )
+    normalized 𝑛·0·4 ≔ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ 𝑛·1, right🌵 ↦ 02-:Δ )  # 𝑛·0·3.φ
+    remembered 𝑛·0·5 ≡ Φ.if  # ⟦ on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+    𝑛·0·6 ≔ Φ.if( on🌵 ↦ 𝜎1:λ )
+    𝑛·0·7 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( on🌵 ↦ 𝜎1:λ )
+    𝑛·0·8 ≔ 𝑛·0·6( left🌵 ↦ 𝑛·1 )
+    𝑛·0·9 ≔ ⟦ right🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( left🌵 ↦ 𝑛·1 )
+    𝑛·0·10 ≔ 𝑛·0·9( right🌵 ↦ 02-:Δ )
+    𝑛·0·11 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ 𝑛·1, right🌵 ↦ 02-:Δ ⟧
+    remembered 𝑛·0·11 ≡ 𝑛·0·10
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on🌵)
+      𝕄(ξ.left🌵):
+        remembered 𝑛·1·1 ≡ Φ.wrap  # ⟦ v ↦ ∅, λ ⤍ L_wrap ⟧
+        𝑛·1·2 ≔ Φ.wrap( v ↦ Φ.tog( y ↦ 𝜎2:λ ) )
+        𝑛·1·3 ≔ ⟦ λ ⤍ L_wrap, v ↦ Φ.tog( y ↦ 𝜎2:λ ) ⟧
+        remembered 𝑛·1·3 ≡ 𝑛·1·1( v ↦ Φ.tog( y ↦ 𝜎2:λ ) )
+        𝔼(L_wrap):
+          𝕄(ξ.v):
+            remembered 𝑛·2·1 ≡ Φ.tog  # ⟦ y ↦ ∅, λ ⤍ L_tog ⟧
+            𝑛·2·2 ≔ Φ.tog( y ↦ 𝜎2:λ )
+            𝑛·2·3 ≔ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧
+            remembered 𝑛·2·3 ≡ 𝑛·2·1( y ↦ 𝜎2:λ )
+            morphed 𝑛·2·4 ≔ 𝑛·2·3
+          𝑛1·2 ≔ 𝑛·2·3  # 𝕄(ξ.v)
+          𝑛·2·5 ≔ 𝑛·2·3:m  # 𝑛 of L_wrap
+          𝕄(𝑛·2·5):
+            morphed 𝑛·2·6 ≔ 𝑛·2·3:m
+          𝑛·2·7 ≔ 𝑛·2·6  # 𝕄(𝑛·2·5)
+          remembered 𝑛·2·7 ≡ 𝑛·1·3
+          evaluated 𝑛·2·8 ≔ 𝑛·2·7  # 𝑛·1·3
+        remembered 𝑛·2·3 ≡ 𝑛·2·8.m
+        morphed 𝑛·1·4 ≔ 𝑛·2·3
+      𝑛1·1 ≔ 𝑛·2·3  # 𝕄(ξ.left🌵)
+      𝕄(ξ.right🌵):
+        morphed 𝑛·1·5 ≔ 02-:Δ
+      𝑛2·1 ≔ 02-:Δ  # 𝕄(ξ.right🌵)
+      recalled 𝑛·2·3 ⇒ 𝑛·2·1( y ↦ 𝜎2:λ )
+      recalled 𝑛·2·1 ⇒ Φ.tog
+      𝔼(L_tog):  # 𝔼(𝑛1 of L_fork)
+        𝔻(ξ.y):
+          𝛿·3·1 ≔ 𝔻(𝜎2:λ)
+        𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.y)
+        𝑛·3·1 ≔ 𝜎3:λ  # 𝑛 of L_tog
+        𝕄(𝑛·3·1):
+          morphed 𝑛·3·2 ≔ 𝜎3:λ
+        𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
+        evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·2·3
+      𝑛3·1 ≔ 𝑛·3·3  # 𝔼(𝑛1 of L_fork)
+      symbolized 𝜎4 ≔ 02-
+      𝑛6·1 ≔ 𝜎4:λ  # symbolize(⟦ Δ ⤍ 02- ⟧)
+      joined 𝜎5 ≔ 𝛿1·1 ? 𝜎3 : 𝜎4
+      𝑛·1·6 ≔ 𝜎5:λ
+      evaluated 𝑛·1·7 ≔ 𝑛·1·6  # 𝑛·0·11
+    opaque 𝜎6:λ ≔ 𝜎5:λ.φ
+    morphed 𝑛·0·12 ≔ 𝜎6:λ
