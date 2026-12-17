@@ -18,7 +18,7 @@ import Builder (buildExpressionThrows, nameIn)
 import Control.Applicative ((<|>))
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread, myThreadId, threadDelay, throwTo)
 import Control.Exception (Exception, bracket, catch, evaluate, handleJust, throwIO, try, uninterruptibleMask_)
-import Control.Monad (forM_, guard, unless, when)
+import Control.Monad (foldM, forM_, guard, unless, when)
 import Data.Bifunctor (first, second)
 import Data.Either (lefts)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
@@ -887,25 +887,30 @@ repeats mode form ctx = do
         pieces (ExMeta name) | Just term <- look name = pieces term
         pieces term = parts look term
     descended _ _ = False
-    sibling :: Store Expression -> [Expression] -> Expression -> Bool
-    sibling _ [] _ = False
-    sibling known own before = any (`elem` own) (origins known before)
-    origins :: Store Expression -> Expression -> [Expression]
-    origins known start = List.nub (goOrigins Set.empty [(Map.size known, Set.empty, start, [])])
+    sibling :: Store Expression -> Set.Set [Attribute] -> Expression -> Bool
+    sibling known own before = not (Set.null own) && not (Set.disjoint own (origins known before))
+    origins :: Store Expression -> Expression -> Set.Set [Attribute]
+    origins known start = fst (goOrigins Set.empty Map.empty start)
       where
-        goOrigins :: Set.Set (Int, [Attribute]) -> [(Int, Set.Set Int, Expression, [Attribute])] -> [Expression]
-        goOrigins _ [] = []
-        goOrigins seen ((budget, path, term@(ExFormation _), attrs) : rest)
-          | budget > 0 && Set.notMember (hashExpression term) path && Set.notMember (hashExpression term, attrs) seen =
-              case foldr (goSource (pred budget, Set.insert (hashExpression term) path) attrs) ([], rest) [source | (object, source) <- Map.findWithDefault [] (hashExpression term) known, object == term] of
-                (found, pending) -> found ++ goOrigins (Set.insert (hashExpression term, attrs) seen) pending
-        goOrigins seen (_ : rest) = goOrigins seen rest
-        goSource :: (Int, Set.Set Int) -> [Attribute] -> Expression -> ([Expression], [(Int, Set.Set Int, Expression, [Attribute])]) -> ([Expression], [(Int, Set.Set Int, Expression, [Attribute])])
-        goSource _ attrs ExRoot (found, pending) = (List.foldl' ExDispatch ExRoot attrs : found, pending)
-        goSource trail attrs (ExApplication target _) acc = goSource trail attrs target acc
-        goSource trail attrs (ExDispatch target attr) acc = goSource trail (attr : attrs) target acc
-        goSource (budget, path) attrs source@(ExFormation _) (found, pending) = (found, (budget, path, source, attrs) : pending)
-        goSource _ _ _ acc = acc
+        goOrigins :: Set.Set Int -> Store (Set.Set [Attribute]) -> Expression -> (Set.Set [Attribute], Store (Set.Set [Attribute]))
+        goOrigins path done term@(ExFormation _)
+          | Set.member (hashExpression term) path = (Set.empty, done)
+          | Just found <- lookup term (Map.findWithDefault [] (hashExpression term) done) = (found, done)
+          | otherwise = case List.foldl' (goSource (Set.insert (hashExpression term) path) []) (Set.empty, done) [source | (object, source) <- Map.findWithDefault [] (hashExpression term) known, object == term] of
+              (found, done') -> (found, Map.insertWith (++) (hashExpression term) [(term, found)] done')
+        goOrigins _ done _ = (Set.empty, done)
+        goSource :: Set.Set Int -> [Attribute] -> (Set.Set [Attribute], Store (Set.Set [Attribute])) -> Expression -> (Set.Set [Attribute], Store (Set.Set [Attribute]))
+        goSource _ attrs (found, done) ExRoot = (if worldly attrs then Set.insert attrs found else found, done)
+        goSource path attrs acc (ExApplication target _) = goSource path attrs acc target
+        goSource path attrs acc (ExDispatch target attr) = goSource path (attr : attrs) acc target
+        goSource path attrs (found, done) source@(ExFormation _) = first (Set.union found . Set.filter worldly . Set.map (++ attrs)) (goOrigins path done source)
+        goSource _ _ acc _ = acc
+    worldly :: [Attribute] -> Bool
+    worldly attrs = maybe True (\world -> isJust (foldM entered world (take (length attrs - 1) attrs))) ctx._universe
+      where
+        entered :: Expression -> Attribute -> Maybe Expression
+        entered (ExFormation bds) attr = listToMaybe [inner | BiTau attr' inner@(ExFormation _) <- bds, attr' == attr]
+        entered _ _ = Nothing
     atomic :: Expression -> Bool
     atomic (ExFormation bds) = any isLambda bds
     atomic _ = False

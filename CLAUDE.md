@@ -781,6 +781,13 @@ inside the formation above, as in calls nested by hand, such as
 issue #2533). Every fact of a formation counts, not the
 newest alone, so a copy an atom gives back as its φ, which gains a fact
 naming the place of the atom, still leads back to its object (#2467).
+An origin is a path of `Φ` the normalized world binds a formation at, all
+the way down but for its last attribute, such as the `φ` of the answer of a
+fork, as `Φ.fork.φ` (`worldly`), so a path through an attribute no object of
+the world binds, such as the `left🌵` of a formation a join fabricated, leads
+nowhere. `origins` keeps what it found per formation for one call, so the
+facts of forks nested in each other cost their formations and not every path
+through them (#2576).
 A copy of an atom, a
 formation holding a λ, is the exception: under `plausible` too it repeats
 only a formation `alike` it, since copies of one atom called from different

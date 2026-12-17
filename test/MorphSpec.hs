@@ -400,6 +400,18 @@ spec = do
       records <- readIORef told
       [answered | EvLooped _ _ _ _ _ (Just (_, answered)) <- records] `shouldBe` [ExDispatch (ExDispatch ExRoot (AtLabel "cq")) (AtLabel "kq")]
 
+  describe "leads a formation back only to objects of the world" $
+    it "enters a formation whose facts fan out through attributes the world never binds" $ do
+      let level :: String -> Int -> Expression
+          level tag depth = ExFormation [BiTau (AtLabel "lv") (ExDispatch ExRoot (AtLabel (T.pack (tag ++ show depth))))]
+      facts <- factual
+      base <- defaultReduceContext ExRoot
+      forM_ ["ka", "zu"] $ \tag -> do
+        noted base{_facts = Just facts} (level tag 0) (ExDispatch ExRoot (AtLabel "o"))
+        forM_ [1 .. 40] $ \depth -> forM_ [AtLabel "left🌵", AtLabel "right🌵"] (noted base{_facts = Just facts} (level tag depth) . ExDispatch (level tag (pred depth)))
+      ctx <- enter (level "ka" 40) base{_acyclic = Just Plausible, _maxLoops = 0, _facts = Just facts, _universe = Just (ExFormation [BiTau (AtLabel "o") (ExFormation [])])}
+      timeout 5000000 (True <$ enter (level "zu" 40) ctx) `shouldReturn` Just True
+
   describe "enters a formation again as many times as --max-loops allows" $ do
     it "enters a formation holding the one entered above it under --max-loops=1" $ do
       let formation :: Int -> Expression
