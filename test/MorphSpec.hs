@@ -429,10 +429,10 @@ spec = do
         , (level "ao", ExDispatch (level "yo") (AtLabel "p"))
         , (level "ao", ExDispatch ExRoot (AtLabel "v"))
         , (level "co", ExDispatch (level "yo") (AtLabel "s"))
-        , (level "fo", ExDispatch (ExDispatch (ExDispatch ExRoot (AtLabel "w")) (AtLabel "p")) (AtLabel "x"))
+        , (level "fe", ExDispatch (ExDispatch (ExDispatch ExRoot (AtLabel "w")) (AtLabel "p")) (AtLabel "x"))
         ]
       ctx <- enter (level "so") base{_acyclic = Just Plausible, _maxLoops = 0, _facts = Just facts, _universe = Just world}
-      repeats Plausible (level "fo") ctx `shouldReturn` [level "so"]
+      repeats Plausible (level "fe") ctx `shouldReturn` [level "so"]
 
   describe "enters a formation again as many times as --max-loops allows" $ do
     it "enters a formation holding the one entered above it under --max-loops=1" $ do
