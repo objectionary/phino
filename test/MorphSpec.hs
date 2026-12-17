@@ -33,7 +33,7 @@ import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, shared, voided)
+import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, repeats, shared, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
@@ -411,6 +411,28 @@ spec = do
         forM_ [1 .. 40] $ \depth -> forM_ [AtLabel "left🌵", AtLabel "right🌵"] (noted base{_facts = Just facts} (level tag depth) . ExDispatch (level tag (pred depth)))
       ctx <- enter (level "ka" 40) base{_acyclic = Just Plausible, _maxLoops = 0, _facts = Just facts, _universe = Just (ExFormation [BiTau (AtLabel "o") (ExFormation [])])}
       timeout 5000000 (True <$ enter (level "zu" 40) ctx) `shouldReturn` Just True
+
+  describe "leads a formation back through facts that run in a circle" $
+    it "finds the origin a circle of facts hides from the first route it walks" $ do
+      let level :: T.Text -> Expression
+          level name = ExFormation [BiTau (AtLabel "lv") (ExDispatch ExRoot (AtLabel name))]
+          world :: Expression
+          world = ExFormation [BiTau (AtLabel "w") (ExFormation [BiTau (AtLabel "p") (ExFormation [BiTau (AtLabel "x") (ExFormation [])])]), BiTau (AtLabel "v") (ExFormation [BiTau (AtLabel "q") (ExFormation [BiTau (AtLabel "s") (ExFormation [])])])]
+      facts <- factual
+      base <- defaultReduceContext ExRoot
+      mapM_
+        (uncurry (noted base{_facts = Just facts}))
+        [ (level "so", ExDispatch (level "ao") (AtLabel "x"))
+        , (level "so", ExDispatch (level "co") (AtLabel "y"))
+        , (level "yo", ExDispatch (level "ao") (AtLabel "q"))
+        , (level "yo", ExDispatch ExRoot (AtLabel "w"))
+        , (level "ao", ExDispatch (level "yo") (AtLabel "p"))
+        , (level "ao", ExDispatch ExRoot (AtLabel "v"))
+        , (level "co", ExDispatch (level "yo") (AtLabel "s"))
+        , (level "fo", ExDispatch (ExDispatch (ExDispatch ExRoot (AtLabel "w")) (AtLabel "p")) (AtLabel "x"))
+        ]
+      ctx <- enter (level "so") base{_acyclic = Just Plausible, _maxLoops = 0, _facts = Just facts, _universe = Just world}
+      repeats Plausible (level "fo") ctx `shouldReturn` [level "so"]
 
   describe "enters a formation again as many times as --max-loops allows" $ do
     it "enters a formation holding the one entered above it under --max-loops=1" $ do

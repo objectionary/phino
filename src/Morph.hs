@@ -890,23 +890,28 @@ repeats mode form ctx = do
     sibling :: Store Expression -> Set.Set [Attribute] -> Expression -> Bool
     sibling known own before = not (Set.null own) && not (Set.disjoint own (origins known before))
     origins :: Store Expression -> Expression -> Set.Set [Attribute]
-    origins known start = fst (goOrigins Set.empty Map.empty start)
+    origins known start = case goOrigins Set.empty Map.empty start of
+      (found, _, _) -> found
       where
-        goOrigins :: Set.Set Int -> Store (Set.Set [Attribute]) -> Expression -> (Set.Set [Attribute], Store (Set.Set [Attribute]))
+        goOrigins :: Set.Set Int -> Store (Set.Set [Attribute]) -> Expression -> (Set.Set [Attribute], Set.Set Int, Store (Set.Set [Attribute]))
         goOrigins path done term@(ExFormation _)
-          | Set.member (hashExpression term) path = (Set.empty, done)
-          | Just found <- lookup term (Map.findWithDefault [] (hashExpression term) done) = (found, done)
-          | otherwise = case List.foldl' (goSource (Set.insert (hashExpression term) path) []) (Set.empty, done) [source | (object, source) <- Map.findWithDefault [] (hashExpression term) known, object == term] of
-              (found, done') -> (found, Map.insertWith (++) (hashExpression term) [(term, found)] done')
-        goOrigins _ done _ = (Set.empty, done)
-        goSource :: Set.Set Int -> [Attribute] -> (Set.Set [Attribute], Store (Set.Set [Attribute])) -> Expression -> (Set.Set [Attribute], Store (Set.Set [Attribute]))
-        goSource _ attrs (found, done) ExRoot = (if worldly attrs then Set.insert attrs found else found, done)
+          | Set.member (hashExpression term) path = (Set.empty, Set.singleton (hashExpression term), done)
+          | Just found <- lookup term (Map.findWithDefault [] (hashExpression term) done) = (found, Set.empty, done)
+          | otherwise = case List.foldl' (goSource (Set.insert (hashExpression term) path) []) (Set.empty, Set.empty, done) [source | (object, source) <- Map.findWithDefault [] (hashExpression term) known, object == term] of
+              (found, cuts, done') -> case Set.delete (hashExpression term) cuts of
+                rest
+                  | Set.null rest -> (found, rest, Map.insertWith (++) (hashExpression term) [(term, found)] done')
+                  | otherwise -> (found, rest, done')
+        goOrigins _ done _ = (Set.empty, Set.empty, done)
+        goSource :: Set.Set Int -> [Attribute] -> (Set.Set [Attribute], Set.Set Int, Store (Set.Set [Attribute])) -> Expression -> (Set.Set [Attribute], Set.Set Int, Store (Set.Set [Attribute]))
+        goSource _ attrs (found, cuts, done) ExRoot = (if charted attrs then Set.insert attrs found else found, cuts, done)
         goSource path attrs acc (ExApplication target _) = goSource path attrs acc target
         goSource path attrs acc (ExDispatch target attr) = goSource path (attr : attrs) acc target
-        goSource path attrs (found, done) source@(ExFormation _) = first (Set.union found . Set.filter worldly . Set.map (++ attrs)) (goOrigins path done source)
+        goSource path attrs (found, cuts, done) source@(ExFormation _) = case goOrigins path done source of
+          (more, cuts', done') -> (Set.union found (Set.filter charted (Set.map (++ attrs) more)), Set.union cuts cuts', done')
         goSource _ _ acc _ = acc
-    worldly :: [Attribute] -> Bool
-    worldly attrs = maybe True (\world -> isJust (foldM entered world (take (length attrs - 1) attrs))) ctx._universe
+    charted :: [Attribute] -> Bool
+    charted attrs = maybe True (\world -> isJust (foldM entered world (take (length attrs - 1) attrs))) ctx._universe
       where
         entered :: Expression -> Attribute -> Maybe Expression
         entered (ExFormation bds) attr = listToMaybe [inner | BiTau attr' inner@(ExFormation _) <- bds, attr' == attr]
