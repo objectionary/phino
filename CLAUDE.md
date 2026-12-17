@@ -284,7 +284,10 @@ to the object that declares the voids, while a newer one may say only where
 the formation was taken from. A fact taking it off a void of the copy it was
 handed to, as `𝑛·0·4.x`, is passed over, since it says where an argument
 travelled and nothing of what it declares, so a formation handed over as an
-argument fires as one written in place does (#2582). Any
+argument fires as one written in place does (#2582). A fact taking it off a
+formation no fact leads to the world from, such as the `right🌵` of one a
+join fabricated, says nothing of what it declares either, so a formation
+taken off a copy known only that way holds no attribute of its own (#2585). Any
 other term, such as one `--partial` parked, gets the line stuck, unless the
 entry joins, where `kindled` of `Evaluate.hs` passes it on as it is, since a
 join compares any two terms (#1999). A `stay` line binds its meta to the term

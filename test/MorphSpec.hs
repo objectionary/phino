@@ -547,6 +547,15 @@ spec = do
       base <- defaultReduceContext ExRoot
       mapM_ (uncurry (noted base{_facts = Just facts})) [(head', ExDispatch ExRoot (AtLabel "nuv")), (copy, ExApplication head' (ArTau (AtLabel "wex") handed)), (handed, ExDispatch copy (AtLabel "wex"))]
       voided base{_facts = Just facts} handed `shouldReturn` Nothing
+    it "answers no voids for a formation taken from a copy no fact leads to the world from" $ do
+      let atom = ExFormation [BiTau (AtLabel "ko") (ExFormation [BiLambda (FnSymbol 17)]), BiLambda (Function "L_vub")]
+          copy = ExFormation [BiTau (AtLabel "ted") atom, BiTau AtPhi (ExDispatch ExXi (AtLabel "ted"))]
+          answer = ExFormation [BiTau (AtLabel "rig🌵") copy, BiLambda (Function "L_hox")]
+          fired = ExFormation [BiTau (AtLabel "pa") (ExFormation [BiLambda (FnSymbol 3)]), BiLambda (Function "L_hox")]
+      facts <- factual
+      base <- defaultReduceContext ExRoot
+      mapM_ (uncurry (noted base{_facts = Just facts})) [(answer, fired), (copy, ExDispatch answer (AtLabel "rig🌵")), (atom, ExDispatch copy (AtLabel "ted"))]
+      voided base{_facts = Just facts} atom `shouldReturn` Nothing
     it "answers the voids of a formation taken from an attribute its holder declares no void" $ do
       let taken = ExFormation [BiVoid (AtLabel "gi"), BiTau (AtLabel "ho") (ExFormation [BiLambda (FnSymbol 13)]), BiLambda (Function "L_fy")]
           holder = ExFormation [BiTau (AtLabel "pum") taken, BiTau AtPhi (ExDispatch ExXi (AtLabel "pum"))]

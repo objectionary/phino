@@ -754,13 +754,14 @@ voided ctx@ReduceContext{_facts = Just (Facts facts _ _)} form@(ExFormation _) =
         applied :: [(Maybe [Attribute], [(Expression, Expression)])]
         applied = [second ((term, source) :) (headed known (term : passed) head') | source@(ExApplication head' _) <- sources]
         taken :: [(Maybe [Attribute], [(Expression, Expression)])]
-        taken = [(own term source, [(term, source)]) | source <- sources, not (handed known (term : passed) source)]
-    own :: Expression -> Expression -> Maybe [Attribute]
-    own (ExFormation bds) (ExDispatch _ _) = Just [attr | BiVoid attr <- bds]
-    own _ _ = Nothing
-    handed :: Store Expression -> [Expression] -> Expression -> Bool
-    handed known passed (ExDispatch target@(ExFormation _) attr) = maybe False (elem attr) (fst =<< placed known passed target)
-    handed _ _ _ = False
+        taken = [(voids, [(term, source)]) | source <- sources, Just voids <- [took known (term : passed) term source]]
+    took :: Store Expression -> [Expression] -> Expression -> Expression -> Maybe (Maybe [Attribute])
+    took known passed (ExFormation bds) (ExDispatch target@(ExFormation _) attr) = case fst =<< placed known passed target of
+      Just voids | attr `elem` voids -> Nothing
+      Just _ -> Just (Just [void | BiVoid void <- bds])
+      Nothing -> Just Nothing
+    took _ _ (ExFormation bds) (ExDispatch _ _) = Just (Just [attr | BiVoid attr <- bds])
+    took _ _ _ _ = Just Nothing
     headed :: Store Expression -> [Expression] -> Expression -> (Maybe [Attribute], [(Expression, Expression)])
     headed known passed (ExApplication head' _) = headed known passed head'
     headed known passed head'@(ExFormation inner) = fromMaybe (Just [attr | BiVoid attr <- inner], []) (placed known passed head')
