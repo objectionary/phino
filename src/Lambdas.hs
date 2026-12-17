@@ -590,12 +590,12 @@ rewritten ctx rules whole = evalStateT (goExpr whole) IntMap.empty
 
 type Minting = (Int, [(Int, Bytes)])
 
-symbolized :: Lambdas -> Expression -> Int -> (Expression, [(Int, Bytes)], Int)
-symbolized registered term spent = case runState (goExpr term) (spent, []) of
+symbolized :: Lambdas -> (Expression -> Bool) -> Expression -> Int -> (Expression, [(Int, Bytes)], Int)
+symbolized registered declares term spent = case runState (goExpr term) (spent, []) of
   (masked, (spent', known)) -> (masked, reverse known, spent')
   where
     goExpr :: Expression -> State Minting Expression
-    goExpr whole@(ExFormation bds) = intact bds whole ExFormation <$> mapM (spared (snd <$> sited registered bds) (goBinding (Just AtLambda `elem` map attributeFromBinding bds))) bds
+    goExpr whole@(ExFormation bds) = intact bds whole ExFormation <$> mapM (spared (snd <$> sited registered bds) (goBinding (Just AtLambda `elem` map attributeFromBinding bds) (declares whole))) bds
     goExpr whole@(ExApplication expr arg) = intact (expr, arg) whole (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
     goExpr whole@(ExDispatch expr attr) = intact expr whole (`ExDispatch` attr) <$> goExpr expr
     goExpr (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goExpr expr
@@ -604,10 +604,10 @@ symbolized registered term spent = case runState (goExpr term) (spent, []) of
     spared :: Maybe Binding -> (Binding -> State Minting Binding) -> Binding -> State Minting Binding
     spared (Just site) _ bd | bd == site = pure bd
     spared _ walk bd = walk bd
-    goBinding :: Bool -> Binding -> State Minting Binding
-    goBinding _ (BiDelta bts) = state (\(count, known) -> (BiLambda (FnSymbol (succ count)), (succ count, (succ count, bts) : known)))
-    goBinding atom bd@(BiTau attr expr) | atom || attr == AtPhi = intact expr bd (BiTau attr) <$> goExpr expr
-    goBinding _ bd = pure bd
+    goBinding :: Bool -> Bool -> Binding -> State Minting Binding
+    goBinding _ _ (BiDelta bts) = state (\(count, known) -> (BiLambda (FnSymbol (succ count)), (succ count, (succ count, bts) : known)))
+    goBinding atom own bd@(BiTau attr expr) | atom || (attr == AtPhi && not own) = intact expr bd (BiTau attr) <$> goExpr expr
+    goBinding _ _ bd = pure bd
     goArgument :: Argument -> State Minting Argument
     goArgument arg@(ArTau attr expr)
       | attr `elem` sites = pure arg

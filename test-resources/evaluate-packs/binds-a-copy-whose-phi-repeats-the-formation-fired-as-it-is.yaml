@@ -73,9 +73,7 @@ protocol: |
         remembered 𝑛·1·5 ≡ Φ.no  # ⟦ φ ↦ 00-:Δ, not ↦ FF-:Δ ⟧
         morphed 𝑛·1·6 ≔ 𝑛·1·5
       𝑛2·1 ≔ 𝑛·1·6  # 𝕄(ξ.right🌵)
-      symbolized 𝜎4 ≔ 00-
-      𝑛4·1 ≔ ⟦ φ ↦ 𝜎4:λ, not ↦ FF-:Δ ⟧  # symbolize(𝑛2 of L_fork)
-      fabricated 𝑛·1·7 ≔ 𝑛·1·4 and 𝑛4·1  # ⟦ left🌵 ↦ 𝑛·1·4, right🌵 ↦ 𝑛4·1, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, not ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.not, right🌵 ↦ ρ.right🌵.not ⟧ ⟧
+      fabricated 𝑛·1·7 ≔ 𝑛·1·4 and 𝑛·1·6  # ⟦ left🌵 ↦ 𝑛·1·4, right🌵 ↦ 𝑛·1·6, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, not ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.not, right🌵 ↦ ρ.right🌵.not ⟧ ⟧
       remembered 𝑛·1·7 ≡ 𝑛·0·11
       memoized 𝑛·0·11 ⇛ 𝑛·1·7
       evaluated 𝑛·1·8 ≔ 𝑛·1·7  # 𝑛·0·11
