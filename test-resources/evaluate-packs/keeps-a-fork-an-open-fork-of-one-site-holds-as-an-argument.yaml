@@ -268,42 +268,12 @@ protocol: |
               morphed 𝑛·8·9 ≔ 𝑛·8·8
             𝑛2·8 ≔ 𝑛·8·9  # 𝕄(ξ.right🌵)
             𝔼(L_add):  # 𝔼(𝑛1 of L_fork)
-              𝔻(ξ.ρ):
-                𝕄(ξ.ρ):
-                  𝑛·9·1 ≔ Φ.num( φ ↦ 𝑛·8·7 )
-                  𝑛·9·2 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝑛·8·7 ⟧
-                  morphed 𝑛·9·3 ≔ 𝑛·9·2
-                boxed 𝑛·9·4 ≔ 𝑛·9·3.φ
-                𝕄(𝑛·9·4):
-                  𝑛·9·5 ≔ Φ.bits( φ ↦ 𝜎2:λ )
-                  𝑛·9·6 ≔ 𝜎2:λ:φ
-                  morphed 𝑛·9·7 ≔ 𝑛2·8
-                boxed 𝑛·9·8 ≔ 𝑛·9·7.φ
-                𝛿·9·1 ≔ 𝔻(𝜎2:λ)
-              𝛿1·9 ≔ 𝛿·9·1  # 𝔻(ξ.ρ)
-              𝔻(𝑛·5·30):
-                𝕄(𝑛·5·30):
-                  𝑛·9·9 ≔ Φ.num( φ ↦ 𝑛·9·5 )
-                  𝑛·9·10 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝑛·9·5 ⟧
-                  morphed 𝑛·9·11 ≔ 𝑛·9·10
-                boxed 𝑛·9·12 ≔ 𝑛·9·11.φ
-                𝕄(𝑛·9·12):
-                  𝑛·9·13 ≔ Φ.bits( φ ↦ 𝜎2:λ )
-                  𝑛·9·14 ≔ 𝜎2:λ:φ
-                  morphed 𝑛·9·15 ≔ 𝑛2·8
-                boxed 𝑛·9·16 ≔ 𝑛·9·15.φ
-                𝛿·9·2 ≔ 𝔻(𝜎2:λ)
-              𝛿2·9 ≔ 𝛿·9·2  # 𝔻(ξ.b)
-              𝑛·9·17 ≔ Φ.num( φ ↦ Φ.bits( φ ↦ 𝜎6:λ ) )  # 𝑛 of L_add
-              𝕄(𝑛·9·17):
-                𝑛·9·18 ≔ Φ.num( φ ↦ Φ.bits( φ ↦ 𝜎6:λ ) )
-                𝑛·9·19 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ Φ.bits( φ ↦ 𝜎6:λ ) ⟧
-                morphed 𝑛·9·20 ≔ 𝑛·9·19
-              𝑛·9·21 ≔ 𝑛·9·20  # 𝕄(𝑛·9·17)
-              memoized 𝑛·8·5 ⇛ 𝑛·9·21
-              evaluated 𝑛·9·22 ≔ 𝑛·9·21  # 𝑛·8·5
-            𝑛3·8 ≔ 𝑛·9·21  # 𝔼(𝑛1 of L_fork)
-            fabricated 𝑛·8·10 ≔ 𝑛3·8 and 𝑛2·8  # ⟦ left🌵 ↦ 𝑛·9·22, right🌵 ↦ 𝑛·9·15, add(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.add( b ↦ b ), right🌵 ↦ ρ.right🌵.add( b ↦ b ) ⟧, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, twice ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.twice, right🌵 ↦ ρ.right🌵.twice ⟧, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧ ⟧
+              renamed 𝑛·8·5 ⇛ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ Φ.bits( φ ↦ 𝜎6:λ ) ⟧  # from 𝑛·3·6, 𝜎1 as 𝜎2, 𝜎4 as 𝜎6
+              𝑛·9·1 ≔ Φ.num( φ ↦ Φ.bits( φ ↦ 𝜎6:λ ) )  # 𝑛 of L_add
+              𝑛·9·2 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ Φ.bits( φ ↦ 𝜎6:λ ) ⟧  # 𝕄(𝑛·9·1)
+              evaluated 𝑛·9·3 ≔ 𝑛·9·2  # 𝑛·8·5
+            𝑛3·8 ≔ 𝑛·9·2  # 𝔼(𝑛1 of L_fork)
+            fabricated 𝑛·8·10 ≔ 𝑛3·8 and 𝑛2·8  # ⟦ left🌵 ↦ 𝑛·9·3, right🌵 ↦ 𝑛·8·9, add(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.add( b ↦ b ), right🌵 ↦ ρ.right🌵.add( b ↦ b ) ⟧, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, twice ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.twice, right🌵 ↦ ρ.right🌵.twice ⟧, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧ ⟧
             memoized 𝑛·8·11 ⇛ 𝑛·8·10  # ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
             evaluated 𝑛·8·12 ≔ 𝑛·8·10  # 𝑛·8·11
           boxed 𝑛·5·32 ≔ 𝑛·8·12.φ
@@ -354,14 +324,14 @@ protocol: |
         𝛿1·11 ≔ 𝛿·11·1  # 𝔻(ξ.ρ)
         𝔻(ξ.b):
           𝕄(ξ.b):
-            𝑛·11·9 ≔ Φ.half( a ↦ 𝑛·9·9 )
-            𝑛·11·10 ≔ ⟦ φ ↦ a.ok.if( left ↦ a.twice, right ↦ a, site🌵 ↦ 03-:Δ ), a ↦ 𝑛·9·9 ⟧
+            𝑛·11·9 ≔ Φ.half( a ↦ 𝑛·8·1 )
+            𝑛·11·10 ≔ ⟦ φ ↦ a.ok.if( left ↦ a.twice, right ↦ a, site🌵 ↦ 03-:Δ ), a ↦ 𝑛·8·1 ⟧
             morphed 𝑛·11·11 ≔ 𝑛·11·10
           boxed 𝑛·11·12 ≔ 𝑛·11·11.φ
-          normalized 𝑛·11·13 ≔ 𝑛·9·9.ok.if( left ↦ 𝑛·9·9.twice, right ↦ 𝑛·9·9, site🌵 ↦ 03-:Δ )  # 𝑛·11·12
+          normalized 𝑛·11·13 ≔ 𝑛·8·1.ok.if( left ↦ 𝑛·8·1.twice, right ↦ 𝑛·8·1, site🌵 ↦ 03-:Δ )  # 𝑛·11·12
           𝕄(𝑛·11·12):
-            𝑛·11·14 ≔ Φ.num( φ ↦ 𝑛·9·13 )
-            𝑛·11·15 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝑛·9·13 ⟧
+            𝑛·11·14 ≔ Φ.num( φ ↦ 𝑛·8·7 )
+            𝑛·11·15 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝑛·8·7 ⟧
             𝔼(L_ok):
               recalled 𝑛·6·14 ⇒ 𝑛·6·13
               𝑛·12·1 ≔ 𝑛·6·15  # 𝑛 of L_ok

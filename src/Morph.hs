@@ -404,12 +404,12 @@ abstracted store spots form = do
     goArgument :: IORef (Map.Map Int [(Expression, Abstraction)]) -> Argument -> IO (Argument, Map.Map Int Expression)
     goArgument cache arg@(ArTau attr expr) = first (intact expr arg (ArTau attr)) <$> goExpr cache expr
 
-kindle :: Sides -> Maybe Memo -> Expression -> Firing -> Answer -> IO ()
-kindle store (Just (Memo _ _ _ _ (Kin places likes _ _) _)) form firing answer = do
+kindle :: Sides -> Maybe Memo -> Maybe Expression -> Expression -> Firing -> Answer -> IO ()
+kindle store (Just (Memo _ _ _ _ (Kin places likes _ _) _)) early form firing answer = do
   spots <- readIORef places
   (key, posed) <- abstracted store spots form
-  unless (any (contested spots . snd) posed) (modifyIORef' likes (Map.insertWith (++) (hashShape key) [Kindred key form firing answer spots]))
-kindle _ _ _ _ _ = pure ()
+  unless (any (contested spots . snd) posed) (modifyIORef' likes (\known -> List.foldl' (\held key' -> Map.insertWith (++) (hashShape key') [Kindred key' form firing answer spots] held) known (List.nub (key : maybeToList early))))
+kindle _ _ _ _ _ _ = pure ()
 
 minting :: Maybe Memo -> Firing -> Answer -> IO ()
 minting (Just (Memo _ _ _ _ (Kin _ _ minters _) _)) firing@(Firing _ operands normals) answer =
@@ -428,19 +428,20 @@ answered (Answer built normal) = List.nub (symbols built ++ symbols normal)
 answered (Joined normal) = List.nub (symbols normal)
 answered Raised = []
 
-kindred :: ReduceContext -> Expression -> IO (Maybe (Kindred, Map.Map Int Int, Store Expression))
+kindred :: ReduceContext -> Expression -> IO (Either (Maybe Expression) (Kindred, Map.Map Int Int, Store Expression))
 kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _) _)} form = do
   spots <- readIORef places
   known <- readIORef likes
   (key, posed) <- abstracted ctx._sides spots form
   look <- resolver ctx._sides
-  let found = listToMaybe [(kin, pairing, swaps) | not (any (contested spots . snd) posed), kin@(Kindred before first _ _ kept) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key], Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]]
-  awaited ctx (evaluate (isJust found `seq` found))
+  let clean = not (any (contested spots . snd) posed)
+      found = listToMaybe [(kin, pairing, swaps) | clean, kin@(Kindred before first _ _ kept) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key], Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]]
+  awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
   where
     place :: Spots -> Expression -> Bool
     place _ (ExFormation [BiLambda (FnSymbol _)]) = True
     place spots term = isJust (spotted spots term)
-kindred _ _ = pure Nothing
+kindred _ _ = pure (Left Nothing)
 
 adopted :: ReduceContext -> (Kindred, Map.Map Int Int, Store Expression) -> Expression -> IO Answer
 adopted ctx@ReduceContext{_memo = Just _} (Kindred key form firing answer _, pairing, swaps) target = do

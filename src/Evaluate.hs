@@ -75,7 +75,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
   Just entry -> do
     charged caller
     known <- recalled caller._memo form caller._steps._spent
-    maybe (kindred caller form >>= maybe (made entry) adopting) told known
+    maybe (kindred caller form >>= either (made entry) adopting) told known
   where
     adopting :: (Kindred, Map.Map Int Int, Map.Map Int [(Expression, Expression)]) -> IO (Expression, State)
     adopting kin = do
@@ -84,8 +84,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       shown (caller._nesting + 1) answer
       closed answer
       pure (ended answer, state)
-    made :: Lambda -> IO (Expression, State)
-    made entry = do
+    made :: Lambda -> Maybe Expression -> IO (Expression, State)
+    made entry early = do
       stamp <- counted caller._memo
       exhausted <- starved caller._memo
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
@@ -97,7 +97,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         firing <- Firing func (reverse conditions) . (reverse normals' ++) <$> sides entry._ending
         known <- remembered caller._memo firing
         (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ recited ctx._nesting first answer) known
-        (answer, state') <$ kindle caller._sides caller._memo form firing answer
+        (answer, state') <$ kindle caller._sides caller._memo early form firing answer
       case outcome of
         Right (answer, state') -> do
           retained caller._memo form stamp (Answered answer)
