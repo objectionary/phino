@@ -138,11 +138,14 @@ optMaxNodes =
         (long "max-nodes" <> metavar "NODES" <> help "Maximum number of nodes the term of the run may grow to, unlimited unless given")
     )
 
+defaultMaxMemory :: Int
+defaultMaxMemory = 4 * 1024 * 1024 * 1024
+
 optMaxMemory :: Parser Int
 optMaxMemory =
   option
     (eitherReader bytes >>= validateIntOption (> 0) "--max-memory must be positive")
-    (long "max-memory" <> metavar "BYTES" <> help "Maximum size of the live heap the run may grow to, such as 512M or 8G" <> value (4 * 1024 * 1024 * 1024) <> showDefaultWith sized)
+    (long "max-memory" <> metavar "BYTES" <> help "Maximum size of the live heap the run may grow to, such as 512M or 8G" <> value defaultMaxMemory <> showDefaultWith sized)
   where
     bytes :: String -> Either String Int
     bytes spelling = case span isDigit spelling of
