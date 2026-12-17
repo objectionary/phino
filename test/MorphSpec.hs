@@ -14,11 +14,12 @@ import AST
 import Control.Exception (SomeException, evaluate)
 import Control.Monad
 import Data.Aeson (FromJSON)
+import Data.Either (isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (find, isInfixOf, nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
@@ -330,9 +331,9 @@ spec = do
       ctx <- defaultReduceContext ExRoot
       placed memo leaf 1
       found <- timeout 10000000 $ do
-        kindle ctx._sides memo (deep "x") (Firing "L_f" [] []) (Joined (ExFormation [BiLambda (FnSymbol 2)]))
+        kindle ctx._sides memo Nothing (deep "x") (Firing "L_f" [] []) (Joined (ExFormation [BiLambda (FnSymbol 2)]))
         kin <- kindred ctx{_memo = memo} (deep "y")
-        pure (maybe [] (\(_, _, swaps) -> concat swaps) kin)
+        pure (either (const []) (\(_, _, swaps) -> concat swaps) kin)
       found `shouldBe` Just []
 
   describe "takes the answer of a kindred firing holding the level below it twice" $
@@ -348,9 +349,9 @@ spec = do
       memo <- memoized (Just Plausible)
       ctx <- defaultReduceContext ExRoot
       renamed <- timeout 10000000 $ do
-        kindle ctx._sides memo (form 1) (Firing "L_f" [Left 1] [kept]) (Joined kept)
+        kindle ctx._sides memo Nothing (form 1) (Firing "L_f" [Left 1] [kept]) (Joined kept)
         kin <- kindred ctx{_memo = memo} (form 2)
-        answer <- maybe (pure Raised) (\found -> adopted ctx{_memo = memo} found (form 2)) kin
+        answer <- either (const (pure Raised)) (\found -> adopted ctx{_memo = memo} found (form 2)) kin
         evaluate (hashExpression (ended answer))
       renamed `shouldBe` Just (hashExpression (deep 2))
 
@@ -365,9 +366,9 @@ spec = do
       placed memo foot 16
       placed memo top 9
       placed memo top 24
-      kindle ctx._sides memo (form top) (Firing "L_mul" [Left 24] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+      kindle ctx._sides memo Nothing (form top) (Firing "L_mul" [Left 24] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
       kin <- kindred ctx{_memo = memo} (form foot)
-      isJust kin `shouldBe` False
+      isRight kin `shouldBe` False
 
   describe "looks for no kindred firing of a term the memo saw come down to two symbols" $
     it "finds no kin for a firing on that term" $ do
@@ -378,11 +379,11 @@ spec = do
       memo <- memoized (Just Plausible)
       ctx <- defaultReduceContext ExRoot
       placed memo foot 16
-      kindle ctx._sides memo (form foot) (Firing "L_mul" [Left 16] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+      kindle ctx._sides memo Nothing (form foot) (Firing "L_mul" [Left 16] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
       placed memo top 9
       placed memo top 24
       kin <- kindred ctx{_memo = memo} (form top)
-      isJust kin `shouldBe` False
+      isRight kin `shouldBe` False
 
   describe "names a cut by the facts however wide they are" $
     it "names a cut held at the end of a wide fact long before the deadline" $ do

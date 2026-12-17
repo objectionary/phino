@@ -1,0 +1,818 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The scanner 'skip' is called at four unknown positions. The kin of a
+# fork was filed only under the key built after its firing, where its
+# position had come down to a symbol, and looked up under the key built
+# before, where the position of a new call is still a term. The two never
+# met, so every call explored the fork again and cut its loop again. Now
+# a firing is filed under the keys of both moments, and the third and the
+# fourth call take the answers kept before, renamed, with no cut (#2587).
+symbolic: |
+  - λ: L_top
+    dataize:
+      𝛿1: $.v
+    𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
+  - λ: L_fork
+    site: $.site🌵
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    join:
+      'on': 𝛿1
+      left: 𝑛3
+      right: 𝑛4
+      otherwise: L_fork
+  - λ: L_plus
+    dataize:
+      𝛿1: $.ρ
+      𝛿2: $.x
+    𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )
+  - λ: L_at
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: 'Q.app'
+acyclic: plausible
+loops: 2
+partial: true
+input: >
+  ⟦ top ↦ ⟦ λ ⤍ L_top, v ↦ ∅ ⟧,
+    if(on🌵, left🌵, right🌵, site🌵) ↦ ⟦ λ ⤍ L_fork ⟧,
+    num(φ) ↦ ⟦ plus(ρ, x) ↦ L_plus:λ ⟧,
+    at(i) ↦ ⟦ λ ⤍ L_at ⟧,
+    skip(i) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ) ⟧,
+    e ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ) ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎4:λ ) ) ),
+    app ↦ Φ.top( v ↦ Φ.e ).φ ⟧
+result: '𝜎26:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.top  # ⟦ λ ⤍ L_top, v ↦ ∅ ⟧
+    𝑛·0·2 ≔ Φ.top( v ↦ Φ.e )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_top, v ↦ Φ.e ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( v ↦ Φ.e )
+    𝔼(L_top):
+      𝔻(ξ.v):
+        𝕄(ξ.v):
+          normalized 𝑛·1·1 ≔ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ) ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎4:λ ) ) )  # Φ.e
+          remembered 𝑛·1·2 ≡ Φ.skip  # ⟦ i ↦ ∅, φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ) ⟧
+          𝑛·1·3 ≔ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎1:λ ) )
+          𝑛·1·4 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ Φ.num( φ ↦ 𝜎1:λ ) ⟧
+          remembered 𝑛·1·4 ≡ 𝑛·1·2( i ↦ Φ.num( φ ↦ 𝜎1:λ ) )
+          normalized 𝑛·1·5 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ), left🌵 ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎1:λ ).plus( x ↦ Φ.num( φ ↦ 𝜎1:λ ) ) ), right🌵 ↦ Φ.num( φ ↦ 𝜎1:λ ), site🌵 ↦ 01-:Δ ).plus  # 𝑛·1·4.φ.plus
+          remembered 𝑛·1·6 ≡ Φ.if  # ⟦ on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork ⟧
+          𝑛·1·7 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ) )
+          𝑛·1·8 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ) ⟧
+          remembered 𝑛·1·8 ≡ 𝑛·1·6( on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ) )
+          shared 𝑛·1 ≔ Φ.num( φ ↦ 𝜎1:λ ).plus( x ↦ Φ.num( φ ↦ 𝜎1:λ ) )
+          shared 𝑛·2 ≔ Φ.skip( i ↦ 𝑛·1 )
+          𝑛·1·9 ≔ 𝑛·1·7( left🌵 ↦ 𝑛·2 )
+          𝑛·1·10 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ), left🌵 ↦ 𝑛·2 ⟧
+          remembered 𝑛·1·10 ≡ 𝑛·1·8( left🌵 ↦ 𝑛·2 )
+          𝑛·1·11 ≔ 𝑛·1·10( right🌵 ↦ Φ.num( φ ↦ 𝜎1:λ ) )
+          𝑛·1·12 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ), left🌵 ↦ 𝑛·2, right🌵 ↦ Φ.num( φ ↦ 𝜎1:λ ) ⟧
+          remembered 𝑛·1·12 ≡ 𝑛·1·11
+          𝑛·1·13 ≔ 𝑛·1·12( site🌵 ↦ 01-:Δ )
+          𝑛·1·14 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ), left🌵 ↦ 𝑛·2, right🌵 ↦ Φ.num( φ ↦ 𝜎1:λ ), site🌵 ↦ 01-:Δ ⟧
+          remembered 𝑛·1·14 ≡ 𝑛·1·13
+          𝔼(L_fork):
+            𝔻(ξ.on🌵):
+              𝕄(ξ.on🌵):
+                remembered 𝑛·2·1 ≡ Φ.at  # ⟦ i ↦ ∅, λ ⤍ L_at ⟧
+                𝑛·2·2 ≔ Φ.at( i ↦ Φ.num( φ ↦ 𝜎1:λ ) )
+                𝑛·2·3 ≔ ⟦ λ ⤍ L_at, i ↦ Φ.num( φ ↦ 𝜎1:λ ) ⟧
+                remembered 𝑛·2·3 ≡ 𝑛·2·1( i ↦ Φ.num( φ ↦ 𝜎1:λ ) )
+                morphed 𝑛·2·4 ≔ 𝑛·2·3
+              𝔼(L_at):
+                𝑛·3·1 ≔ 𝜎5:λ  # 𝑛 of L_at
+                𝕄(𝑛·3·1):
+                  morphed 𝑛·3·2 ≔ 𝜎5:λ
+                𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
+                memoized 𝑛·2·3 ⇛ 𝜎5:λ
+                evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·2·3
+              𝛿·2·1 ≔ 𝔻(𝜎5:λ)
+            𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on🌵)
+            𝕄(ξ.left🌵):
+              𝑛·2·5 ≔ Φ.skip( i ↦ 𝑛·1 )
+              𝑛·2·6 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·1 ⟧
+              remembered 𝑛·2·6 ≡ 𝑛·1·2( i ↦ 𝑛·1 )
+              morphed 𝑛·2·7 ≔ 𝑛·2·6
+            𝑛1·2 ≔ 𝑛·2·7  # 𝕄(ξ.left🌵)
+            𝕄(ξ.right🌵):
+              normalized 𝑛·2·8 ≔ ⟦ φ ↦ ∅, plus(x) ↦ L_plus:λ ⟧  # Φ.num
+              𝑛·2·9 ≔ Φ.num( φ ↦ 𝜎1:λ )
+              𝑛·2·10 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
+              morphed 𝑛·2·11 ≔ 𝑛·2·10
+            𝑛2·2 ≔ 𝑛·2·11  # 𝕄(ξ.right🌵)
+            recalled 𝑛·2·6 ⇒ 𝑛·1·2( i ↦ 𝑛·1 )
+            recalled 𝑛·1·2 ⇒ Φ.skip
+            fabricated 𝑛·2·12 ≔ 𝑛·2·7 and 𝑛2·2  # ⟦ left🌵 ↦ 𝑛·2·7, right🌵 ↦ 𝑛·2·11, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
+            remembered 𝑛·2·12 ≡ 𝑛·1·14
+            memoized 𝑛·1·14 ⇛ 𝑛·2·12
+            evaluated 𝑛·2·13 ≔ 𝑛·2·12  # 𝑛·1·14
+          remembered 𝑛·1·15 ≡ 𝑛·2·13.plus  # ⟦ λ ⤍ L_fork, x ↦ ∅, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧
+          𝑛·1·16 ≔ 𝑛·1·15( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+          𝑛·1·17 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ), x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ⟧
+          remembered 𝑛·1·17 ≡ 𝑛·1·16
+          𝔼(L_fork):
+            𝔻(ξ.on🌵):
+              𝛿·4·1 ≔ 𝔻(𝜎5:λ)
+            𝛿1·4 ≔ 𝛿·4·1  # 𝔻(ξ.on🌵)
+            remembered 𝑛·2·7 ≡ 𝑛·2·13.left🌵
+            𝕄(ξ.left🌵):
+              normalized 𝑛·4·1 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ 𝑛·1 ), left🌵 ↦ Φ.skip( i ↦ 𝑛·1.plus( x ↦ 𝑛·1 ) ), right🌵 ↦ 𝑛·1, site🌵 ↦ 01-:Δ ).plus  # 𝑛·2·7.φ.plus
+              shared 𝑛·5 ≔ Φ.at( i ↦ 𝑛·1 )
+              𝑛·4·2 ≔ Φ.if( on🌵 ↦ 𝑛·5 )
+              𝑛·4·3 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·5 ⟧
+              remembered 𝑛·4·3 ≡ 𝑛·1·6( on🌵 ↦ 𝑛·5 )
+              shared 𝑛·6 ≔ 𝑛·1.plus( x ↦ 𝑛·1 )
+              shared 𝑛·7 ≔ Φ.skip( i ↦ 𝑛·6 )
+              𝑛·4·4 ≔ 𝑛·4·3( left🌵 ↦ 𝑛·7 )
+              𝑛·4·5 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·5, left🌵 ↦ 𝑛·7 ⟧
+              remembered 𝑛·4·5 ≡ 𝑛·4·4
+              𝑛·4·6 ≔ 𝑛·4·5( right🌵 ↦ 𝑛·1 )
+              𝑛·4·7 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·5, left🌵 ↦ 𝑛·7, right🌵 ↦ 𝑛·1 ⟧
+              remembered 𝑛·4·7 ≡ 𝑛·4·6
+              𝑛·4·8 ≔ 𝑛·4·7( site🌵 ↦ 01-:Δ )
+              𝑛·4·9 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝑛·5, left🌵 ↦ 𝑛·7, right🌵 ↦ 𝑛·1, site🌵 ↦ 01-:Δ ⟧
+              remembered 𝑛·4·9 ≡ 𝑛·4·8
+              𝔼(L_fork):
+                𝔻(ξ.on🌵):
+                  𝕄(ξ.on🌵):
+                    𝑛·5·1 ≔ Φ.at( i ↦ 𝑛·1 )
+                    𝑛·5·2 ≔ ⟦ λ ⤍ L_at, i ↦ 𝑛·1 ⟧
+                    remembered 𝑛·5·2 ≡ 𝑛·2·1( i ↦ 𝑛·1 )
+                    morphed 𝑛·5·3 ≔ 𝑛·5·2
+                  𝔼(L_at):
+                    recalled 𝑛·2·3 ⇒ 𝜎5:λ
+                    𝑛·6·1 ≔ 𝑛·3·3  # 𝑛 of L_at
+                    𝑛·6·2 ≔ 𝑛·3·3  # 𝕄(𝑛·6·1)
+                    memoized 𝑛·5·2 ⇛ 𝜎5:λ
+                    evaluated 𝑛·6·3 ≔ 𝑛·6·2  # 𝑛·5·2
+                  𝛿·5·1 ≔ 𝔻(𝜎5:λ)
+                𝛿1·5 ≔ 𝛿·5·1  # 𝔻(ξ.on🌵)
+                𝕄(ξ.left🌵):
+                  𝑛·5·4 ≔ Φ.skip( i ↦ 𝑛·6 )
+                  𝑛·5·5 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·6 ⟧
+                  remembered 𝑛·5·5 ≡ 𝑛·1·2( i ↦ 𝑛·6 )
+                  morphed 𝑛·5·6 ≔ 𝑛·5·5
+                𝑛1·5 ≔ 𝑛·5·6  # 𝕄(ξ.left🌵)
+                𝕄(ξ.right🌵):
+                  𝑛·5·7 ≔ Φ.num( φ ↦ 𝜎1:λ )
+                  𝑛·5·8 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
+                  normalized 𝑛·5·9 ≔ ⟦ x ↦ ∅, λ ⤍ L_plus ⟧  # 𝑛·5·8.plus
+                  𝑛·5·10 ≔ 𝑛·5·7.plus( x ↦ 𝑛·5·7 )
+                  𝑛·5·11 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·5·7 ⟧
+                  morphed 𝑛·5·12 ≔ 𝑛·5·11
+                𝑛2·5 ≔ 𝑛·5·11  # 𝕄(ξ.right🌵)
+                recalled 𝑛·5·5 ⇒ 𝑛·1·2( i ↦ 𝑛·6 )
+                recalled 𝑛·1·2 ⇒ Φ.skip
+                𝔼(L_plus):  # 𝔼(𝑛2 of L_fork)
+                  𝔻(ξ.ρ):
+                    𝕄(ξ.ρ):
+                      𝑛·7·1 ≔ Φ.num( φ ↦ 𝜎1:λ )
+                      𝑛·7·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
+                      morphed 𝑛·7·3 ≔ 𝑛2·2
+                    boxed 𝑛·7·4 ≔ 𝑛·7·3.φ
+                    normalized 𝑛·7·5 ≔ 𝜎1:λ  # 𝑛·7·4
+                    𝛿·7·1 ≔ 𝔻(𝜎1:λ)
+                  𝛿1·7 ≔ 𝛿·7·1  # 𝔻(ξ.ρ)
+                  𝔻(ξ.x):
+                    𝕄(ξ.x):
+                      𝑛·7·6 ≔ Φ.num( φ ↦ 𝜎1:λ )
+                      𝑛·7·7 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
+                      morphed 𝑛·7·8 ≔ 𝑛2·2
+                    boxed 𝑛·7·9 ≔ 𝑛·7·8.φ
+                    𝛿·7·2 ≔ 𝔻(𝜎1:λ)
+                  𝛿2·7 ≔ 𝛿·7·2  # 𝔻(ξ.x)
+                  𝑛·7·10 ≔ Φ.num( φ ↦ 𝜎6:λ )  # 𝑛 of L_plus
+                  𝕄(𝑛·7·10):
+                    𝑛·7·11 ≔ Φ.num( φ ↦ 𝜎6:λ )
+                    𝑛·7·12 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎6:λ ⟧
+                    morphed 𝑛·7·13 ≔ 𝑛·7·12
+                  𝑛·7·14 ≔ 𝑛·7·13  # 𝕄(𝑛·7·10)
+                  memoized 𝑛·5·11 ⇛ 𝑛·7·14
+                  evaluated 𝑛·7·15 ≔ 𝑛·7·14  # 𝑛·5·11
+                𝑛4·5 ≔ 𝑛·7·14  # 𝔼(𝑛2 of L_fork)
+                fabricated 𝑛·5·13 ≔ 𝑛·5·6 and 𝑛4·5  # ⟦ left🌵 ↦ 𝑛·5·6, right🌵 ↦ 𝑛·7·15, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
+                remembered 𝑛·5·13 ≡ 𝑛·4·9
+                memoized 𝑛·4·9 ⇛ 𝑛·5·13
+                evaluated 𝑛·5·14 ≔ 𝑛·5·13  # 𝑛·4·9
+              remembered 𝑛·4·10 ≡ 𝑛·5·14.plus  # ⟦ λ ⤍ L_fork, x ↦ ∅, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧
+              𝑛·4·11 ≔ 𝑛·4·10( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+              𝑛·4·12 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ), x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ⟧
+              remembered 𝑛·4·12 ≡ 𝑛·4·11
+              morphed 𝑛·4·13 ≔ 𝑛·4·12
+            𝑛1·4 ≔ 𝑛·4·12  # 𝕄(ξ.left🌵)
+            remembered 𝑛·7·8 ≡ 𝑛·2·13.right🌵
+            remembered 𝑛·4·14 ≡ 𝑛·7·8.plus  # ⟦ x ↦ ∅, λ ⤍ L_plus ⟧
+            𝑛·4·15 ≔ 𝑛·7·6.plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )  # 𝕄(ξ.right🌵)
+            𝑛·4·16 ≔ ⟦ λ ⤍ L_plus, x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ⟧
+            remembered 𝑛·4·16 ≡ 𝑛·4·14( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+            𝕄(ξ.right🌵):
+              morphed 𝑛·4·17 ≔ 𝑛·4·16
+            𝑛2·4 ≔ 𝑛·4·16  # 𝕄(ξ.right🌵)
+            recalled 𝑛·4·12 ⇒ 𝑛·4·11
+            recalled 𝑛·4·10 ⇒ 𝑛·5·14.plus
+            𝔼(L_fork):  # 𝔼(𝑛1 of L_fork)
+              𝔻(ξ.on🌵):
+                𝛿·8·1 ≔ 𝔻(𝜎5:λ)
+              𝛿1·8 ≔ 𝛿·8·1  # 𝔻(ξ.on🌵)
+              remembered 𝑛·5·6 ≡ 𝑛·5·14.left🌵
+              𝕄(ξ.left🌵):
+                normalized 𝑛·8·1 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ 𝑛·6 ), left🌵 ↦ Φ.skip( i ↦ 𝑛·6.plus( x ↦ 𝑛·6 ) ), right🌵 ↦ 𝑛·6, site🌵 ↦ 01-:Δ ).plus  # 𝑛·5·6.φ.plus
+                shared 𝑛·15 ≔ Φ.at( i ↦ 𝑛·6 )
+                𝑛·8·2 ≔ Φ.if( on🌵 ↦ 𝑛·15 )
+                𝑛·8·3 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·15 ⟧
+                remembered 𝑛·8·3 ≡ 𝑛·1·6( on🌵 ↦ 𝑛·15 )
+                shared 𝑛·16 ≔ 𝑛·6.plus( x ↦ 𝑛·6 )
+                shared 𝑛·17 ≔ Φ.skip( i ↦ 𝑛·16 )
+                𝑛·8·4 ≔ 𝑛·8·3( left🌵 ↦ 𝑛·17 )
+                𝑛·8·5 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·15, left🌵 ↦ 𝑛·17 ⟧
+                remembered 𝑛·8·5 ≡ 𝑛·8·4
+                𝑛·8·6 ≔ 𝑛·8·5( right🌵 ↦ 𝑛·6 )
+                𝑛·8·7 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·15, left🌵 ↦ 𝑛·17, right🌵 ↦ 𝑛·6 ⟧
+                remembered 𝑛·8·7 ≡ 𝑛·8·6
+                𝑛·8·8 ≔ 𝑛·8·7( site🌵 ↦ 01-:Δ )
+                𝑛·8·9 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝑛·15, left🌵 ↦ 𝑛·17, right🌵 ↦ 𝑛·6, site🌵 ↦ 01-:Δ ⟧
+                remembered 𝑛·8·9 ≡ 𝑛·8·8
+                𝔼(L_fork):
+                  𝔻(ξ.on🌵):
+                    𝕄(ξ.on🌵):
+                      𝑛·9·1 ≔ Φ.at( i ↦ 𝑛·6 )
+                      𝑛·9·2 ≔ ⟦ λ ⤍ L_at, i ↦ 𝑛·6 ⟧
+                      remembered 𝑛·9·2 ≡ 𝑛·2·1( i ↦ 𝑛·6 )
+                      morphed 𝑛·9·3 ≔ 𝑛·9·2
+                    𝔼(L_at):
+                      recalled 𝑛·2·3 ⇒ 𝜎5:λ
+                      𝑛·10·1 ≔ 𝑛·6·2  # 𝑛 of L_at
+                      𝑛·10·2 ≔ 𝑛·6·2  # 𝕄(𝑛·10·1)
+                      memoized 𝑛·9·2 ⇛ 𝜎5:λ
+                      evaluated 𝑛·10·3 ≔ 𝑛·10·2  # 𝑛·9·2
+                    𝛿·9·1 ≔ 𝔻(𝜎5:λ)
+                  𝛿1·9 ≔ 𝛿·9·1  # 𝔻(ξ.on🌵)
+                  𝕄(ξ.left🌵):
+                    𝑛·9·4 ≔ Φ.skip( i ↦ 𝑛·16 )
+                    𝑛·9·5 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·16 ⟧
+                    remembered 𝑛·9·5 ≡ 𝑛·1·2( i ↦ 𝑛·16 )
+                    morphed 𝑛·9·6 ≔ 𝑛·9·5
+                  𝑛1·9 ≔ 𝑛·9·6  # 𝕄(ξ.left🌵)
+                  𝕄(ξ.right🌵):
+                    𝑛·9·7 ≔ Φ.num( φ ↦ 𝜎1:λ )
+                    𝑛·9·8 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
+                    𝑛·9·9 ≔ 𝑛·9·7.plus( x ↦ 𝑛·9·7 )
+                    𝑛·9·10 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·9·7 ⟧
+                    remembered 𝑛·9·10 ≡ 𝑛·4·14( x ↦ 𝑛·9·7 )
+                    𝔼(L_plus):
+                      recalled 𝑛·5·11 ⇒ 𝑛·7·14
+                      𝑛·11·1 ≔ 𝑛·7·11  # 𝑛 of L_plus
+                      𝑛·11·2 ≔ 𝑛4·5  # 𝕄(𝑛·11·1)
+                      evaluated 𝑛·11·3 ≔ 𝑛·11·2  # 𝑛·9·10
+                    normalized 𝑛·9·11 ≔ ⟦ x ↦ ∅, λ ⤍ L_plus ⟧  # 𝑛·11·3.plus
+                    𝑛·9·12 ≔ 𝑛·7·11.plus( x ↦ 𝑛·1 )
+                    𝑛·9·13 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·1 ⟧
+                    morphed 𝑛·9·14 ≔ 𝑛·9·13
+                  𝑛2·9 ≔ 𝑛·9·13  # 𝕄(ξ.right🌵)
+                  recalled 𝑛·9·5 ⇒ 𝑛·1·2( i ↦ 𝑛·16 )
+                  recalled 𝑛·1·2 ⇒ Φ.skip
+                  𝔼(L_plus):  # 𝔼(𝑛2 of L_fork)
+                    𝔻(ξ.ρ):
+                      𝕄(ξ.ρ):
+                        𝑛·12·1 ≔ Φ.num( φ ↦ 𝜎6:λ )
+                        𝑛·12·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎6:λ ⟧
+                        morphed 𝑛·12·3 ≔ 𝑛·11·2
+                      boxed 𝑛·12·4 ≔ 𝑛·12·3.φ
+                      normalized 𝑛·12·5 ≔ 𝜎6:λ  # 𝑛·12·4
+                      𝛿·12·1 ≔ 𝔻(𝜎6:λ)
+                    𝛿1·12 ≔ 𝛿·12·1  # 𝔻(ξ.ρ)
+                    𝔻(ξ.x):
+                      𝕄(ξ.x):
+                        𝑛·12·6 ≔ Φ.num( φ ↦ 𝜎1:λ )
+                        𝑛·12·7 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
+                        𝑛·12·8 ≔ 𝑛·12·6.plus( x ↦ 𝑛·12·6 )
+                        𝑛·12·9 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·12·6 ⟧
+                        morphed 𝑛·12·10 ≔ 𝑛·12·9
+                      𝔼(L_plus):
+                        recalled 𝑛·5·11 ⇒ 𝑛·7·14
+                        𝑛·13·1 ≔ 𝑛·12·1  # 𝑛 of L_plus
+                        𝑛·13·2 ≔ 𝑛·11·2  # 𝕄(𝑛·13·1)
+                        evaluated 𝑛·13·3 ≔ 𝑛·13·2  # 𝑛·12·9
+                      boxed 𝑛·12·11 ≔ 𝑛·13·3.φ
+                      𝛿·12·2 ≔ 𝔻(𝜎6:λ)
+                    𝛿2·12 ≔ 𝛿·12·2  # 𝔻(ξ.x)
+                    𝑛·12·12 ≔ Φ.num( φ ↦ 𝜎7:λ )  # 𝑛 of L_plus
+                    𝕄(𝑛·12·12):
+                      𝑛·12·13 ≔ Φ.num( φ ↦ 𝜎7:λ )
+                      𝑛·12·14 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎7:λ ⟧
+                      morphed 𝑛·12·15 ≔ 𝑛·12·14
+                    𝑛·12·16 ≔ 𝑛·12·15  # 𝕄(𝑛·12·12)
+                    memoized 𝑛·9·13 ⇛ 𝑛·12·16
+                    evaluated 𝑛·12·17 ≔ 𝑛·12·16  # 𝑛·9·13
+                  𝑛4·9 ≔ 𝑛·12·16  # 𝔼(𝑛2 of L_fork)
+                  fabricated 𝑛·9·15 ≔ 𝑛·9·6 and 𝑛4·9  # ⟦ left🌵 ↦ 𝑛·9·6, right🌵 ↦ 𝑛·12·17, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
+                  remembered 𝑛·9·15 ≡ 𝑛·8·9
+                  memoized 𝑛·8·9 ⇛ 𝑛·9·15
+                  evaluated 𝑛·9·16 ≔ 𝑛·9·15  # 𝑛·8·9
+                remembered 𝑛·8·10 ≡ 𝑛·9·16.plus  # ⟦ λ ⤍ L_fork, x ↦ ∅, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧
+                𝑛·8·11 ≔ 𝑛·8·10( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+                𝑛·8·12 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ), x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ⟧
+                remembered 𝑛·8·12 ≡ 𝑛·8·11
+                morphed 𝑛·8·13 ≔ 𝑛·8·12
+              𝑛1·8 ≔ 𝑛·8·12  # 𝕄(ξ.left🌵)
+              remembered 𝑛·13·3 ≡ 𝑛·5·14.right🌵
+              remembered 𝑛·8·14 ≡ 𝑛·13·3.plus  # ⟦ x ↦ ∅, λ ⤍ L_plus ⟧
+              𝑛·8·15 ≔ 𝑛·12·1.plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )  # 𝔼(ξ.right🌵)
+              𝑛·8·16 ≔ ⟦ λ ⤍ L_plus, x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ⟧
+              remembered 𝑛·8·16 ≡ 𝑛·8·14( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+              𝕄(ξ.right🌵):
+                morphed 𝑛·8·17 ≔ 𝑛·8·16
+              𝑛2·8 ≔ 𝑛·8·16  # 𝕄(ξ.right🌵)
+              recalled 𝑛·8·12 ⇒ 𝑛·8·11
+              recalled 𝑛·8·10 ⇒ 𝑛·9·16.plus
+              𝔼(L_fork):  # 𝔼(𝑛1 of L_fork)
+                𝔻(ξ.on🌵):
+                  𝛿·14·1 ≔ 𝔻(𝜎5:λ)
+                𝛿1·14 ≔ 𝛿·14·1  # 𝔻(ξ.on🌵)
+                remembered 𝑛·9·6 ≡ 𝑛·9·16.left🌵
+                𝕄(ξ.left🌵):
+                  normalized 𝑛·14·1 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ 𝑛·16 ), left🌵 ↦ Φ.skip( i ↦ 𝑛·16.plus( x ↦ 𝑛·16 ) ), right🌵 ↦ 𝑛·16, site🌵 ↦ 01-:Δ ).plus  # 𝑛·9·6.φ.plus
+                  shared 𝑛·29 ≔ Φ.at( i ↦ 𝑛·16 )
+                  𝑛·14·2 ≔ Φ.if( on🌵 ↦ 𝑛·29 )
+                  𝑛·14·3 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·29 ⟧
+                  remembered 𝑛·14·3 ≡ 𝑛·1·6( on🌵 ↦ 𝑛·29 )
+                  shared 𝑛·30 ≔ 𝑛·16.plus( x ↦ 𝑛·16 )
+                  shared 𝑛·31 ≔ Φ.skip( i ↦ 𝑛·30 )
+                  𝑛·14·4 ≔ 𝑛·14·3( left🌵 ↦ 𝑛·31 )
+                  𝑛·14·5 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·29, left🌵 ↦ 𝑛·31 ⟧
+                  remembered 𝑛·14·5 ≡ 𝑛·14·4
+                  𝑛·14·6 ≔ 𝑛·14·5( right🌵 ↦ 𝑛·16 )
+                  𝑛·14·7 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·29, left🌵 ↦ 𝑛·31, right🌵 ↦ 𝑛·16 ⟧
+                  remembered 𝑛·14·7 ≡ 𝑛·14·6
+                  𝑛·14·8 ≔ 𝑛·14·7( site🌵 ↦ 01-:Δ )
+                  𝑛·14·9 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝑛·29, left🌵 ↦ 𝑛·31, right🌵 ↦ 𝑛·16, site🌵 ↦ 01-:Δ ⟧
+                  remembered 𝑛·14·9 ≡ 𝑛·14·8
+                  recalled 𝑛·14·9 ⇒ 𝑛·14·8
+                  recalled 𝑛·14·7 ⇒ 𝑛·14·6
+                  recalled 𝑛·14·5 ⇒ 𝑛·14·4
+                  recalled 𝑛·14·3 ⇒ 𝑛·1·6( on🌵 ↦ 𝑛·29 )
+                  recalled 𝑛·1·6 ⇒ Φ.if
+                  looped 𝜎8 ≔ 𝑛·14·2( left🌵 ↦ 𝑛·31, right🌵 ↦ 𝑛·16, site🌵 ↦ 01-:Δ ).plus  # plausible, repeats 𝑛·1·17
+                  fed 𝜎9:λ ≔ 𝜎8:λ( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+                  morphed 𝑛·14·10 ≔ 𝜎9:λ
+                𝑛1·14 ≔ 𝑛·14·10  # 𝕄(ξ.left🌵)
+                remembered 𝑛·12·17 ≡ 𝑛·9·16.right🌵
+                remembered 𝑛·14·11 ≡ 𝑛·12·17.plus  # ⟦ x ↦ ∅, λ ⤍ L_plus ⟧
+                𝑛·14·12 ≔ 𝑛·12·13.plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )  # 𝔼(ξ.right🌵)
+                𝑛·14·13 ≔ ⟦ λ ⤍ L_plus, x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ⟧
+                remembered 𝑛·14·13 ≡ 𝑛·14·11( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+                𝕄(ξ.right🌵):
+                  morphed 𝑛·14·14 ≔ 𝑛·14·13
+                𝑛2·14 ≔ 𝑛·14·13  # 𝕄(ξ.right🌵)
+                recalled 𝑛·14·13 ⇒ 𝑛·14·11( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+                recalled 𝑛·14·11 ⇒ 𝑛·12·17.plus
+                𝔼(L_plus):  # 𝔼(𝑛2 of L_fork)
+                  𝔻(ξ.ρ):
+                    𝕄(ξ.ρ):
+                      𝑛·15·1 ≔ Φ.num( φ ↦ 𝜎7:λ )
+                      𝑛·15·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎7:λ ⟧
+                      morphed 𝑛·15·3 ≔ 𝑛4·9
+                    boxed 𝑛·15·4 ≔ 𝑛·15·3.φ
+                    normalized 𝑛·15·5 ≔ 𝜎7:λ  # 𝑛·15·4
+                    𝛿·15·1 ≔ 𝔻(𝜎7:λ)
+                  𝛿1·15 ≔ 𝛿·15·1  # 𝔻(ξ.ρ)
+                  𝔻(ξ.x):
+                    𝕄(ξ.x):
+                      𝑛·15·6 ≔ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) )
+                      𝑛·15·7 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ Φ.num( φ ↦ 𝜎2:λ ) ⟧
+                      remembered 𝑛·15·7 ≡ 𝑛·1·2( i ↦ Φ.num( φ ↦ 𝜎2:λ ) )
+                      morphed 𝑛·15·8 ≔ 𝑛·15·7
+                    boxed 𝑛·15·9 ≔ 𝑛·15·8.φ
+                    normalized 𝑛·15·10 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ), left🌵 ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ).plus( x ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ), right🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), site🌵 ↦ 01-:Δ )  # 𝑛·15·9
+                    𝕄(𝑛·15·9):
+                      𝑛·15·11 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+                      𝑛·15·12 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ⟧
+                      remembered 𝑛·15·12 ≡ 𝑛·1·6( on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+                      shared 𝑛·32 ≔ Φ.num( φ ↦ 𝜎2:λ ).plus( x ↦ Φ.num( φ ↦ 𝜎2:λ ) )
+                      shared 𝑛·33 ≔ Φ.skip( i ↦ 𝑛·32 )
+                      𝑛·15·13 ≔ 𝑛·15·11( left🌵 ↦ 𝑛·33 )
+                      𝑛·15·14 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ), left🌵 ↦ 𝑛·33 ⟧
+                      remembered 𝑛·15·14 ≡ 𝑛·15·12( left🌵 ↦ 𝑛·33 )
+                      𝑛·15·15 ≔ 𝑛·15·14( right🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ) )
+                      𝑛·15·16 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ), left🌵 ↦ 𝑛·33, right🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ) ⟧
+                      remembered 𝑛·15·16 ≡ 𝑛·15·15
+                      𝑛·15·17 ≔ 𝑛·15·16( site🌵 ↦ 01-:Δ )
+                      𝑛·15·18 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ), left🌵 ↦ 𝑛·33, right🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), site🌵 ↦ 01-:Δ ⟧
+                      remembered 𝑛·15·18 ≡ 𝑛·15·17
+                      morphed 𝑛·15·19 ≔ 𝑛·15·18
+                    𝔼(L_fork):  # 𝔻(𝑛·15·9)
+                      renamed 𝑛·15·18 ⇛ ⟦ left🌵 ↦ 𝑛·34, right🌵 ↦ 𝑛·35, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧  # from 𝑛·1·14, 𝜎1 as 𝜎2
+                      𝑛·16·1 ≔ ⟦ left🌵 ↦ 𝑛·34, right🌵 ↦ 𝑛·35, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
+                      evaluated 𝑛·16·2 ≔ 𝑛·16·1  # 𝑛·15·18
+                    boxed 𝑛·15·20 ≔ 𝑛·16·2.φ
+                    normalized 𝑛·15·21 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧  # 𝑛·15·20
+                    𝔼(L_fork):  # 𝔻(𝑛·15·20)
+                      𝔻(ξ.on🌵):
+                        𝛿·17·1 ≔ 𝔻(𝜎5:λ)
+                      𝛿1·17 ≔ 𝛿·17·1  # 𝔻(ξ.on🌵)
+                      𝕄(ξ.left🌵):
+                        shared 𝑛·36 ≔ Φ.at( i ↦ 𝑛·32 )
+                        𝑛·17·1 ≔ Φ.if( on🌵 ↦ 𝑛·36 )
+                        𝑛·17·2 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·36 ⟧
+                        remembered 𝑛·17·2 ≡ 𝑛·1·6( on🌵 ↦ 𝑛·36 )
+                        shared 𝑛·37 ≔ 𝑛·32.plus( x ↦ 𝑛·32 )
+                        shared 𝑛·38 ≔ Φ.skip( i ↦ 𝑛·37 )
+                        𝑛·17·3 ≔ 𝑛·17·2( left🌵 ↦ 𝑛·38 )
+                        𝑛·17·4 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·36, left🌵 ↦ 𝑛·38 ⟧
+                        remembered 𝑛·17·4 ≡ 𝑛·17·3
+                        𝑛·17·5 ≔ 𝑛·17·4( right🌵 ↦ 𝑛·32 )
+                        𝑛·17·6 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·36, left🌵 ↦ 𝑛·38, right🌵 ↦ 𝑛·32 ⟧
+                        remembered 𝑛·17·6 ≡ 𝑛·17·5
+                        𝑛·17·7 ≔ 𝑛·17·6( site🌵 ↦ 01-:Δ )
+                        𝑛·17·8 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝑛·36, left🌵 ↦ 𝑛·38, right🌵 ↦ 𝑛·32, site🌵 ↦ 01-:Δ ⟧
+                        remembered 𝑛·17·8 ≡ 𝑛·17·7
+                        morphed 𝑛·17·9 ≔ 𝑛·17·8
+                      𝑛1·17 ≔ 𝑛·17·8  # 𝕄(ξ.left🌵)
+                      𝕄(ξ.right🌵):
+                        morphed 𝑛·17·10 ≔ 𝜎2:λ
+                      𝑛2·17 ≔ 𝑛·17·10  # 𝕄(ξ.right🌵)
+                      recalled 𝑛·17·8 ⇒ 𝑛·17·7
+                      recalled 𝑛·17·6 ⇒ 𝑛·17·5
+                      recalled 𝑛·17·4 ⇒ 𝑛·17·3
+                      recalled 𝑛·17·2 ⇒ 𝑛·1·6( on🌵 ↦ 𝑛·36 )
+                      recalled 𝑛·1·6 ⇒ Φ.if
+                      𝔼(L_fork):  # 𝔼(𝑛1 of L_fork)
+                        renamed 𝑛·18·1 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎10:λ ⟧  # ⟦ λ ⤍ L_plus, x ↦ Φ.num( φ ↦ 𝜎2:λ ) ⟧, from 𝑛·12·9, 𝜎1 as 𝜎2, 𝜎6 as 𝜎10
+                        renamed 𝑛·17·8 ⇛ ⟦ left🌵 ↦ 𝑛·39, right🌵 ↦ 𝑛·40, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧  # from 𝑛·4·9
+                        𝑛·18·2 ≔ ⟦ left🌵 ↦ 𝑛·39, right🌵 ↦ 𝑛·40, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
+                        evaluated 𝑛·18·3 ≔ 𝑛·18·2  # 𝑛·17·8
+                      𝑛3·17 ≔ 𝑛·18·3  # 𝔼(𝑛1 of L_fork)
+                      assumed 𝜎2:λ ≡ 𝑛3·17
+                      𝑛·17·11 ≔ 𝑛·18·3
+                      memoized 𝑛·17·12 ⇛ 𝑛·17·11  # ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
+                      evaluated 𝑛·17·13 ≔ 𝑛·17·11  # 𝑛·17·12
+                    boxed 𝑛·15·22 ≔ 𝑛·17·13.φ
+                    normalized 𝑛·15·23 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧  # 𝑛·15·22
+                    𝔼(L_fork):  # 𝔻(𝑛·15·22)
+                      𝔻(ξ.on🌵):
+                        𝛿·19·1 ≔ 𝔻(𝜎5:λ)
+                      𝛿1·19 ≔ 𝛿·19·1  # 𝔻(ξ.on🌵)
+                      𝕄(ξ.left🌵):
+                        shared 𝑛·41 ≔ Φ.at( i ↦ 𝑛·37 )
+                        𝑛·19·1 ≔ Φ.if( on🌵 ↦ 𝑛·41 )
+                        𝑛·19·2 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·41 ⟧
+                        remembered 𝑛·19·2 ≡ 𝑛·1·6( on🌵 ↦ 𝑛·41 )
+                        shared 𝑛·42 ≔ 𝑛·37.plus( x ↦ 𝑛·37 )
+                        shared 𝑛·43 ≔ Φ.skip( i ↦ 𝑛·42 )
+                        𝑛·19·3 ≔ 𝑛·19·2( left🌵 ↦ 𝑛·43 )
+                        𝑛·19·4 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·41, left🌵 ↦ 𝑛·43 ⟧
+                        remembered 𝑛·19·4 ≡ 𝑛·19·3
+                        𝑛·19·5 ≔ 𝑛·19·4( right🌵 ↦ 𝑛·37 )
+                        𝑛·19·6 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·41, left🌵 ↦ 𝑛·43, right🌵 ↦ 𝑛·37 ⟧
+                        remembered 𝑛·19·6 ≡ 𝑛·19·5
+                        𝑛·19·7 ≔ 𝑛·19·6( site🌵 ↦ 01-:Δ )
+                        𝑛·19·8 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝑛·41, left🌵 ↦ 𝑛·43, right🌵 ↦ 𝑛·37, site🌵 ↦ 01-:Δ ⟧
+                        remembered 𝑛·19·8 ≡ 𝑛·19·7
+                        morphed 𝑛·19·9 ≔ 𝑛·19·8
+                      𝑛1·19 ≔ 𝑛·19·8  # 𝕄(ξ.left🌵)
+                      𝕄(ξ.right🌵):
+                        morphed 𝑛·19·10 ≔ 𝜎10:λ
+                      𝑛2·19 ≔ 𝑛·19·10  # 𝕄(ξ.right🌵)
+                      recalled 𝑛·19·8 ⇒ 𝑛·19·7
+                      recalled 𝑛·19·6 ⇒ 𝑛·19·5
+                      recalled 𝑛·19·4 ⇒ 𝑛·19·3
+                      recalled 𝑛·19·2 ⇒ 𝑛·1·6( on🌵 ↦ 𝑛·41 )
+                      recalled 𝑛·1·6 ⇒ Φ.if
+                      recalled 𝑛·19·8 ⇒ 𝑛·19·7
+                      recalled 𝑛·19·6 ⇒ 𝑛·19·5
+                      recalled 𝑛·19·4 ⇒ 𝑛·19·3
+                      recalled 𝑛·19·2 ⇒ 𝑛·1·6( on🌵 ↦ 𝑛·41 )
+                      recalled 𝑛·1·6 ⇒ Φ.if
+                      𝕄(𝑛·19·8.on🌵):
+                        𝑛·19·11 ≔ Φ.at( i ↦ 𝑛·37 )
+                        𝑛·19·12 ≔ ⟦ λ ⤍ L_at, i ↦ 𝑛·37 ⟧
+                        remembered 𝑛·19·12 ≡ 𝑛·2·1( i ↦ 𝑛·37 )
+                        morphed 𝑛·19·13 ≔ 𝑛·19·12
+                      𝔼(L_at):  # 𝔼(𝑛·19·8.on🌵)
+                        recalled 𝑛·2·3 ⇒ 𝜎5:λ
+                        𝑛·20·1 ≔ 𝑛·10·2  # 𝑛 of L_at
+                        𝑛·20·2 ≔ 𝑛·10·2  # 𝕄(𝑛·20·1)
+                        memoized 𝑛·19·12 ⇛ 𝜎5:λ
+                        evaluated 𝑛·20·3 ≔ 𝑛·20·2  # 𝑛·19·12
+                      𝕄(𝑛·19·8.left🌵):
+                        𝑛·19·14 ≔ Φ.skip( i ↦ 𝑛·42 )
+                        𝑛·19·15 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·42 ⟧
+                        remembered 𝑛·19·15 ≡ 𝑛·1·2( i ↦ 𝑛·42 )
+                        morphed 𝑛·19·16 ≔ 𝑛·19·15
+                      𝕄(𝑛·19·8.left🌵.φ):
+                        shared 𝑛·44 ≔ Φ.at( i ↦ 𝑛·42 )
+                        𝑛·19·17 ≔ Φ.if( on🌵 ↦ 𝑛·44 )
+                        𝑛·19·18 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·44 ⟧
+                        remembered 𝑛·19·18 ≡ 𝑛·1·6( on🌵 ↦ 𝑛·44 )
+                        shared 𝑛·45 ≔ 𝑛·42.plus( x ↦ 𝑛·42 )
+                        shared 𝑛·46 ≔ Φ.skip( i ↦ 𝑛·45 )
+                        𝑛·19·19 ≔ 𝑛·19·18( left🌵 ↦ 𝑛·46 )
+                        𝑛·19·20 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·44, left🌵 ↦ 𝑛·46 ⟧
+                        remembered 𝑛·19·20 ≡ 𝑛·19·19
+                        𝑛·19·21 ≔ 𝑛·19·20( right🌵 ↦ 𝑛·42 )
+                        𝑛·19·22 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝑛·44, left🌵 ↦ 𝑛·46, right🌵 ↦ 𝑛·42 ⟧
+                        remembered 𝑛·19·22 ≡ 𝑛·19·21
+                        𝑛·19·23 ≔ 𝑛·19·22( site🌵 ↦ 01-:Δ )
+                        𝑛·19·24 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝑛·44, left🌵 ↦ 𝑛·46, right🌵 ↦ 𝑛·42, site🌵 ↦ 01-:Δ ⟧
+                        remembered 𝑛·19·24 ≡ 𝑛·19·23
+                        morphed 𝑛·19·25 ≔ 𝑛·19·24
+                      recalled 𝑛·19·24 ⇒ 𝑛·19·23
+                      recalled 𝑛·19·22 ⇒ 𝑛·19·21
+                      recalled 𝑛·19·20 ⇒ 𝑛·19·19
+                      recalled 𝑛·19·18 ⇒ 𝑛·1·6( on🌵 ↦ 𝑛·44 )
+                      recalled 𝑛·1·6 ⇒ Φ.if
+                      looped 𝜎11 ≔ 𝑛·19·17( left🌵 ↦ 𝑛·46, right🌵 ↦ 𝑛·42, site🌵 ↦ 01-:Δ )  # 𝔼(𝑛·19·8.left🌵.φ), plausible, repeats 𝑛·15·18
+                      𝕄(𝑛·19·8.right🌵):
+                        𝑛·19·26 ≔ Φ.num( φ ↦ 𝜎2:λ )
+                        𝑛·19·27 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎2:λ ⟧
+                        normalized 𝑛·19·28 ≔ ⟦ x ↦ ∅, λ ⤍ L_plus ⟧  # 𝑛·19·27.plus
+                        𝑛·19·29 ≔ 𝑛·19·26.plus( x ↦ 𝑛·19·26 )
+                        𝑛·19·30 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·19·26 ⟧
+                        𝔼(L_plus):
+                          recalled 𝑛·18·1 ⇒ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎10:λ ⟧
+                          𝑛·21·1 ≔ Φ.num( φ ↦ 𝜎10:λ )  # 𝑛 of L_plus
+                          𝑛·21·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎10:λ ⟧  # 𝕄(𝑛·21·1)
+                          evaluated 𝑛·21·3 ≔ 𝑛·21·2  # 𝑛·19·30
+                        normalized 𝑛·19·31 ≔ ⟦ x ↦ ∅, λ ⤍ L_plus ⟧  # 𝑛·21·3.plus
+                        𝑛·19·32 ≔ Φ.num( φ ↦ 𝜎10:λ ).plus( x ↦ 𝑛·32 )
+                        𝑛·19·33 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·32 ⟧
+                        morphed 𝑛·19·34 ≔ 𝑛·19·33
+                      𝔼(L_plus):  # 𝔼(𝑛·19·8.right🌵)
+                        𝔻(ξ.ρ):
+                          𝕄(ξ.ρ):
+                            𝑛·22·1 ≔ Φ.num( φ ↦ 𝜎10:λ )
+                            𝑛·22·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎10:λ ⟧
+                            morphed 𝑛·22·3 ≔ 𝑛·21·2
+                          boxed 𝑛·22·4 ≔ 𝑛·22·3.φ
+                          𝛿·22·1 ≔ 𝔻(𝜎10:λ)
+                        𝛿1·22 ≔ 𝛿·22·1  # 𝔻(ξ.ρ)
+                        𝔻(𝑛·15·22):
+                          𝕄(𝑛·15·22):
+                            𝑛·22·5 ≔ Φ.num( φ ↦ 𝜎2:λ )
+                            𝑛·22·6 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎2:λ ⟧
+                            normalized 𝑛·22·7 ≔ ⟦ x ↦ ∅, λ ⤍ L_plus ⟧  # 𝑛·22·6.plus
+                            𝑛·22·8 ≔ 𝑛·22·5.plus( x ↦ 𝑛·22·5 )
+                            𝑛·22·9 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·22·5 ⟧
+                            morphed 𝑛·22·10 ≔ 𝑛·22·9
+                          𝔼(L_plus):
+                            recalled 𝑛·18·1 ⇒ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎10:λ ⟧
+                            𝑛·23·1 ≔ 𝑛·22·1  # 𝑛 of L_plus
+                            𝑛·23·2 ≔ 𝑛·21·2  # 𝕄(𝑛·23·1)
+                            evaluated 𝑛·23·3 ≔ 𝑛·23·2  # 𝑛·22·9
+                          boxed 𝑛·22·11 ≔ 𝑛·23·3.φ
+                          𝛿·22·2 ≔ 𝔻(𝜎10:λ)
+                        𝛿2·22 ≔ 𝛿·22·2  # 𝔻(ξ.x)
+                        𝑛·22·12 ≔ Φ.num( φ ↦ 𝜎12:λ )  # 𝑛 of L_plus
+                        𝕄(𝑛·22·12):
+                          𝑛·22·13 ≔ Φ.num( φ ↦ 𝜎12:λ )
+                          𝑛·22·14 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎12:λ ⟧
+                          morphed 𝑛·22·15 ≔ 𝑛·22·14
+                        𝑛·22·16 ≔ 𝑛·22·15  # 𝕄(𝑛·22·12)
+                        memoized 𝑛·19·33 ⇛ 𝑛·22·16
+                        evaluated 𝑛·22·17 ≔ 𝑛·22·16  # 𝑛·19·33
+                      𝕄(𝑛·19·8.site🌵):
+                        morphed 𝑛·19·35 ≔ 01-:Δ
+                      looped 𝜎13 ≔ Φ.if( on🌵 ↦ 𝜎5:λ, left🌵 ↦ 𝜎11:λ, right🌵 ↦ 𝑛·22·17, site🌵 ↦ 01-:Δ )  # 𝔼(𝑛1 of L_fork), plausible, repeats 𝑛·15·18
+                      𝑛3·19 ≔ 𝜎13:λ  # 𝔼(𝑛1 of L_fork)
+                      joined 𝜎14 ≔ 𝛿1·19 ? 𝜎13 : 𝜎10
+                      𝑛·19·36 ≔ 𝜎14:λ
+                      memoized 𝑛·19·37 ⇛ 𝜎14:λ  # ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
+                      evaluated 𝑛·19·38 ≔ 𝑛·19·36  # 𝑛·19·37
+                    𝛿·15·2 ≔ 𝔻(𝜎14:λ)
+                  𝛿2·15 ≔ 𝛿·15·2  # 𝔻(ξ.x)
+                  𝑛·15·24 ≔ Φ.num( φ ↦ 𝜎15:λ )  # 𝑛 of L_plus
+                  𝕄(𝑛·15·24):
+                    𝑛·15·25 ≔ Φ.num( φ ↦ 𝜎15:λ )
+                    𝑛·15·26 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎15:λ ⟧
+                    morphed 𝑛·15·27 ≔ 𝑛·15·26
+                  𝑛·15·28 ≔ 𝑛·15·27  # 𝕄(𝑛·15·24)
+                  remembered 𝑛·15·28 ≡ 𝑛·14·13
+                  memoized 𝑛·14·13 ⇛ 𝑛·15·28
+                  evaluated 𝑛·15·29 ≔ 𝑛·15·28  # 𝑛·14·13
+                𝑛4·14 ≔ 𝑛·15·28  # 𝔼(𝑛2 of L_fork)
+                assumed 𝜎9:λ ≡ 𝑛4·14
+                𝑛·14·15 ≔ 𝑛4·14
+                remembered 𝑛·14·15 ≡ 𝑛·8·12
+                memoized 𝑛·8·12 ⇛ 𝑛·14·15
+                evaluated 𝑛·14·16 ≔ 𝑛·14·15  # 𝑛·8·12
+              𝑛3·8 ≔ 𝑛·14·15  # 𝔼(𝑛1 of L_fork)
+              recalled 𝑛·8·16 ⇒ 𝑛·8·14( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+              recalled 𝑛·8·14 ⇒ 𝑛·13·3.plus
+              𝔼(L_plus):  # 𝔼(𝑛2 of L_fork)
+                𝔻(ξ.ρ):
+                  𝕄(ξ.ρ):
+                    𝑛·24·1 ≔ Φ.num( φ ↦ 𝜎6:λ )
+                    𝑛·24·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎6:λ ⟧
+                    morphed 𝑛·24·3 ≔ 𝑛·13·2
+                  boxed 𝑛·24·4 ≔ 𝑛·24·3.φ
+                  𝛿·24·1 ≔ 𝔻(𝜎6:λ)
+                𝛿1·24 ≔ 𝛿·24·1  # 𝔻(ξ.ρ)
+                𝔻(ξ.x):
+                  𝕄(ξ.x):
+                    𝑛·24·5 ≔ Φ.skip( i ↦ 𝑛·22·5 )
+                    𝑛·24·6 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·22·5 ⟧
+                    morphed 𝑛·24·7 ≔ 𝑛·24·6
+                  boxed 𝑛·24·8 ≔ 𝑛·24·7.φ
+                  normalized 𝑛·24·9 ≔ 𝑛·15·11( left🌵 ↦ Φ.skip( i ↦ 𝑛·22·5.plus( x ↦ 𝑛·22·5 ) ), right🌵 ↦ 𝑛·22·5, site🌵 ↦ 01-:Δ )  # 𝑛·24·8
+                  𝕄(𝑛·24·8):
+                    𝑛·24·10 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ) )
+                    𝑛·24·11 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ) ⟧
+                    𝑛·24·12 ≔ 𝑛·24·10( left🌵 ↦ 𝑛·33 )
+                    𝑛·24·13 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ), left🌵 ↦ 𝑛·33 ⟧
+                    𝑛·24·14 ≔ 𝑛·24·13( right🌵 ↦ 𝑛·22·5 )
+                    𝑛·24·15 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ), left🌵 ↦ 𝑛·33, right🌵 ↦ 𝑛·22·5 ⟧
+                    𝑛·24·16 ≔ 𝑛·24·15( site🌵 ↦ 01-:Δ )
+                    𝑛·24·17 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ), left🌵 ↦ 𝑛·33, right🌵 ↦ 𝑛·22·5, site🌵 ↦ 01-:Δ ⟧
+                    morphed 𝑛·24·18 ≔ 𝑛·24·17
+                  𝔼(L_fork):  # 𝔻(𝑛·24·8)
+                    recalled 𝑛·15·18 ⇒ ⟦ left🌵 ↦ 𝑛·34, right🌵 ↦ 𝑛·35, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
+                    𝑛·25·1 ≔ 𝑛·16·2
+                    evaluated 𝑛·25·2 ≔ 𝑛·25·1  # 𝑛·24·17
+                  boxed 𝑛·24·19 ≔ 𝑛·25·2.φ
+                  𝔼(L_fork):  # 𝔻(𝑛·24·19)
+                    recalled 𝑛·17·12 ⇒ 𝑛·17·11
+                    𝑛·26·1 ≔ 𝑛·17·13
+                    evaluated 𝑛·26·2 ≔ 𝑛·26·1  # 𝑛·17·12
+                  boxed 𝑛·24·20 ≔ 𝑛·26·2.φ
+                  𝔼(L_fork):  # 𝔻(𝑛·24·20)
+                    recalled 𝑛·19·37 ⇒ 𝜎14:λ
+                    𝑛·27·1 ≔ 𝑛·19·36
+                    evaluated 𝑛·27·2 ≔ 𝑛·27·1  # 𝑛·19·37
+                  𝛿·24·2 ≔ 𝔻(𝜎14:λ)
+                𝛿2·24 ≔ 𝛿·24·2  # 𝔻(ξ.x)
+                𝑛·24·21 ≔ Φ.num( φ ↦ 𝜎16:λ )  # 𝑛 of L_plus
+                𝕄(𝑛·24·21):
+                  𝑛·24·22 ≔ Φ.num( φ ↦ 𝜎16:λ )
+                  𝑛·24·23 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎16:λ ⟧
+                  morphed 𝑛·24·24 ≔ 𝑛·24·23
+                𝑛·24·25 ≔ 𝑛·24·24  # 𝕄(𝑛·24·21)
+                remembered 𝑛·24·25 ≡ 𝑛·8·16
+                memoized 𝑛·8·16 ⇛ 𝑛·24·25
+                evaluated 𝑛·24·26 ≔ 𝑛·24·25  # 𝑛·8·16
+              𝑛4·8 ≔ 𝑛·24·25  # 𝔼(𝑛2 of L_fork)
+              joined 𝜎17 ≔ 𝛿1·8 ? 𝜎15 : 𝜎16
+              𝑛·8·18 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎17:λ ⟧
+              remembered 𝑛·8·18 ≡ 𝑛·4·12
+              memoized 𝑛·4·12 ⇛ 𝑛·8·18
+              evaluated 𝑛·8·19 ≔ 𝑛·8·18  # 𝑛·4·12
+            𝑛3·4 ≔ 𝑛·8·18  # 𝔼(𝑛1 of L_fork)
+            recalled 𝑛·4·16 ⇒ 𝑛·4·14( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
+            recalled 𝑛·4·14 ⇒ 𝑛·7·8.plus
+            𝔼(L_plus):  # 𝔼(𝑛2 of L_fork)
+              𝔻(ξ.ρ):
+                𝕄(ξ.ρ):
+                  𝑛·28·1 ≔ Φ.num( φ ↦ 𝜎1:λ )
+                  𝑛·28·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
+                  morphed 𝑛·28·3 ≔ 𝑛2·2
+                boxed 𝑛·28·4 ≔ 𝑛·28·3.φ
+                𝛿·28·1 ≔ 𝔻(𝜎1:λ)
+              𝛿1·28 ≔ 𝛿·28·1  # 𝔻(ξ.ρ)
+              𝔻(ξ.x):
+                𝕄(ξ.x):
+                  𝑛·28·5 ≔ Φ.skip( i ↦ 𝑛·22·5 )
+                  𝑛·28·6 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·22·5 ⟧
+                  morphed 𝑛·28·7 ≔ 𝑛·28·6
+                boxed 𝑛·28·8 ≔ 𝑛·28·7.φ
+                normalized 𝑛·28·9 ≔ 𝑛·24·10( left🌵 ↦ Φ.skip( i ↦ 𝑛·22·5.plus( x ↦ 𝑛·22·5 ) ), right🌵 ↦ 𝑛·22·5, site🌵 ↦ 01-:Δ )  # 𝑛·28·8
+                𝕄(𝑛·28·8):
+                  𝑛·28·10 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ) )
+                  𝑛·28·11 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ) ⟧
+                  𝑛·28·12 ≔ 𝑛·28·10( left🌵 ↦ 𝑛·33 )
+                  𝑛·28·13 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ), left🌵 ↦ 𝑛·33 ⟧
+                  𝑛·28·14 ≔ 𝑛·28·13( right🌵 ↦ 𝑛·22·5 )
+                  𝑛·28·15 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ), left🌵 ↦ 𝑛·33, right🌵 ↦ 𝑛·22·5 ⟧
+                  𝑛·28·16 ≔ 𝑛·28·15( site🌵 ↦ 01-:Δ )
+                  𝑛·28·17 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ 𝑛·22·5 ), left🌵 ↦ 𝑛·33, right🌵 ↦ 𝑛·22·5, site🌵 ↦ 01-:Δ ⟧
+                  morphed 𝑛·28·18 ≔ 𝑛·28·17
+                𝔼(L_fork):  # 𝔻(𝑛·28·8)
+                  recalled 𝑛·15·18 ⇒ ⟦ left🌵 ↦ 𝑛·34, right🌵 ↦ 𝑛·35, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
+                  𝑛·29·1 ≔ 𝑛·25·2
+                  evaluated 𝑛·29·2 ≔ 𝑛·29·1  # 𝑛·28·17
+                boxed 𝑛·28·19 ≔ 𝑛·29·2.φ
+                𝔼(L_fork):  # 𝔻(𝑛·28·19)
+                  recalled 𝑛·17·12 ⇒ 𝑛·17·11
+                  𝑛·30·1 ≔ 𝑛·26·2
+                  evaluated 𝑛·30·2 ≔ 𝑛·30·1  # 𝑛·17·12
+                boxed 𝑛·28·20 ≔ 𝑛·30·2.φ
+                𝔼(L_fork):  # 𝔻(𝑛·28·20)
+                  recalled 𝑛·19·37 ⇒ 𝜎14:λ
+                  𝑛·31·1 ≔ 𝑛·27·1
+                  evaluated 𝑛·31·2 ≔ 𝑛·31·1  # 𝑛·19·37
+                𝛿·28·2 ≔ 𝔻(𝜎14:λ)
+              𝛿2·28 ≔ 𝛿·28·2  # 𝔻(ξ.x)
+              𝑛·28·21 ≔ Φ.num( φ ↦ 𝜎18:λ )  # 𝑛 of L_plus
+              𝕄(𝑛·28·21):
+                𝑛·28·22 ≔ Φ.num( φ ↦ 𝜎18:λ )
+                𝑛·28·23 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎18:λ ⟧
+                morphed 𝑛·28·24 ≔ 𝑛·28·23
+              𝑛·28·25 ≔ 𝑛·28·24  # 𝕄(𝑛·28·21)
+              remembered 𝑛·28·25 ≡ 𝑛·4·16
+              memoized 𝑛·4·16 ⇛ 𝑛·28·25
+              evaluated 𝑛·28·26 ≔ 𝑛·28·25  # 𝑛·4·16
+            𝑛4·4 ≔ 𝑛·28·25  # 𝔼(𝑛2 of L_fork)
+            joined 𝜎19 ≔ 𝛿1·4 ? 𝜎17 : 𝜎18
+            𝑛·4·18 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎19:λ ⟧
+            remembered 𝑛·4·18 ≡ 𝑛·1·17
+            memoized 𝑛·1·17 ⇛ 𝑛·4·18
+            evaluated 𝑛·4·19 ≔ 𝑛·4·18  # 𝑛·1·17
+          remembered 𝑛·1·18 ≡ 𝑛·4·19.plus  # ⟦ x ↦ ∅, λ ⤍ L_plus ⟧
+          𝑛·1·19 ≔ Φ.num( φ ↦ 𝜎19:λ ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ) )
+          𝑛·1·20 ≔ ⟦ λ ⤍ L_plus, x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ) ⟧
+          remembered 𝑛·1·20 ≡ 𝑛·1·18( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ) )
+          𝔼(L_plus):
+            𝔻(ξ.ρ):
+              𝕄(ξ.ρ):
+                𝑛·32·1 ≔ Φ.num( φ ↦ 𝜎19:λ )
+                𝑛·32·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎19:λ ⟧
+                morphed 𝑛·32·3 ≔ 𝑛·4·18
+              boxed 𝑛·32·4 ≔ 𝑛·32·3.φ
+              normalized 𝑛·32·5 ≔ 𝜎19:λ  # 𝑛·32·4
+              𝛿·32·1 ≔ 𝔻(𝜎19:λ)
+            𝛿1·32 ≔ 𝛿·32·1  # 𝔻(ξ.ρ)
+            𝔻(ξ.x):
+              𝕄(ξ.x):
+                𝑛·32·6 ≔ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎3:λ ) )
+                𝑛·32·7 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ Φ.num( φ ↦ 𝜎3:λ ) ⟧
+                remembered 𝑛·32·7 ≡ 𝑛·1·2( i ↦ Φ.num( φ ↦ 𝜎3:λ ) )
+                morphed 𝑛·32·8 ≔ 𝑛·32·7
+              boxed 𝑛·32·9 ≔ 𝑛·32·8.φ
+              normalized 𝑛·32·10 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ), left🌵 ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎3:λ ).plus( x ↦ Φ.num( φ ↦ 𝜎3:λ ) ) ), right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ), site🌵 ↦ 01-:Δ )  # 𝑛·32·9
+              𝕄(𝑛·32·9):
+                𝑛·32·11 ≔ Φ.if( on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ) )
+                𝑛·32·12 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ) ⟧
+                remembered 𝑛·32·12 ≡ 𝑛·1·6( on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ) )
+                shared 𝑛·49 ≔ Φ.num( φ ↦ 𝜎3:λ ).plus( x ↦ Φ.num( φ ↦ 𝜎3:λ ) )
+                shared 𝑛·50 ≔ Φ.skip( i ↦ 𝑛·49 )
+                𝑛·32·13 ≔ 𝑛·32·11( left🌵 ↦ 𝑛·50 )
+                𝑛·32·14 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ), left🌵 ↦ 𝑛·50 ⟧
+                remembered 𝑛·32·14 ≡ 𝑛·32·12( left🌵 ↦ 𝑛·50 )
+                𝑛·32·15 ≔ 𝑛·32·14( right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ) )
+                𝑛·32·16 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ), left🌵 ↦ 𝑛·50, right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ) ⟧
+                remembered 𝑛·32·16 ≡ 𝑛·32·15
+                𝑛·32·17 ≔ 𝑛·32·16( site🌵 ↦ 01-:Δ )
+                𝑛·32·18 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ), left🌵 ↦ 𝑛·50, right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ), site🌵 ↦ 01-:Δ ⟧
+                remembered 𝑛·32·18 ≡ 𝑛·32·17
+                morphed 𝑛·32·19 ≔ 𝑛·32·18
+              𝔼(L_fork):  # 𝔻(𝑛·32·9)
+                renamed 𝑛·32·18 ⇛ ⟦ left🌵 ↦ 𝑛·51, right🌵 ↦ 𝑛·52, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧  # from 𝑛·1·14, 𝜎1 as 𝜎3
+                𝑛·33·1 ≔ ⟦ left🌵 ↦ 𝑛·51, right🌵 ↦ 𝑛·52, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
+                evaluated 𝑛·33·2 ≔ 𝑛·33·1  # 𝑛·32·18
+              boxed 𝑛·32·20 ≔ 𝑛·33·2.φ
+              normalized 𝑛·32·21 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧  # 𝑛·32·20
+              𝔼(L_fork):  # 𝔻(𝑛·32·20)
+                renamed 𝑛·34·1 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎20:λ ⟧  # ⟦ λ ⤍ L_plus, x ↦ Φ.num( φ ↦ 𝜎3:λ ) ⟧, from 𝑛·22·9, 𝜎2 as 𝜎3, 𝜎10 as 𝜎20
+                renamed 𝑛·34·2 ⇛ ⟦ left🌵 ↦ 𝑛·56, right🌵 ↦ 𝑛·57, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧  # ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, from 𝑛·17·12
+                𝑛·34·3 ≔ ⟦ left🌵 ↦ 𝑛·56, right🌵 ↦ 𝑛·57, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
+                evaluated 𝑛·34·4 ≔ 𝑛·34·3  # 𝑛·34·2
+              boxed 𝑛·32·22 ≔ 𝑛·34·4.φ
+              normalized 𝑛·32·23 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧  # 𝑛·32·22
+              𝔼(L_fork):  # 𝔻(𝑛·32·22)
+                joined 𝜎21 ≔ 𝜎5 ? 𝜎13 : 𝜎20
+                renamed 𝑛·35·1 ⇛ 𝜎21:λ  # ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, from 𝑛·19·37, 𝜎14 as 𝜎21
+                𝑛·35·2 ≔ 𝜎21:λ
+                evaluated 𝑛·35·3 ≔ 𝑛·35·2  # 𝑛·35·1
+              𝛿·32·2 ≔ 𝔻(𝜎21:λ)
+            𝛿2·32 ≔ 𝛿·32·2  # 𝔻(ξ.x)
+            𝑛·32·24 ≔ Φ.num( φ ↦ 𝜎22:λ )  # 𝑛 of L_plus
+            𝕄(𝑛·32·24):
+              𝑛·32·25 ≔ Φ.num( φ ↦ 𝜎22:λ )
+              𝑛·32·26 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎22:λ ⟧
+              morphed 𝑛·32·27 ≔ 𝑛·32·26
+            𝑛·32·28 ≔ 𝑛·32·27  # 𝕄(𝑛·32·24)
+            remembered 𝑛·32·28 ≡ 𝑛·1·20
+            memoized 𝑛·1·20 ⇛ 𝑛·32·28
+            evaluated 𝑛·32·29 ≔ 𝑛·32·28  # 𝑛·1·20
+          remembered 𝑛·1·21 ≡ 𝑛·32·29.plus  # ⟦ x ↦ ∅, λ ⤍ L_plus ⟧
+          𝑛·1·22 ≔ 𝑛·32·25.plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎4:λ ) ) )
+          𝑛·1·23 ≔ ⟦ λ ⤍ L_plus, x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎4:λ ) ) ⟧
+          remembered 𝑛·1·23 ≡ 𝑛·1·21( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎4:λ ) ) )
+          morphed 𝑛·1·24 ≔ 𝑛·1·23
+        𝔼(L_plus):
+          renamed 𝑛·36·1 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎23:λ ⟧  # ⟦ λ ⤍ L_plus, x ↦ Φ.num( φ ↦ 𝜎4:λ ) ⟧, from 𝑛·34·1, 𝜎3 as 𝜎4, 𝜎20 as 𝜎23
+          joined 𝜎24 ≔ 𝜎5 ? 𝜎13 : 𝜎23
+          renamed 𝑛·36·2 ⇛ 𝜎24:λ  # ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, from 𝑛·35·1, 𝜎21 as 𝜎24
+          renamed 𝑛·1·23 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎25:λ ⟧  # from 𝑛·1·20, 𝜎19 as 𝜎22, 𝜎3 as 𝜎4, 𝜎22 as 𝜎25
+          𝑛·36·3 ≔ Φ.num( φ ↦ 𝜎25:λ )  # 𝑛 of L_plus
+          𝑛·36·4 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎25:λ ⟧  # 𝕄(𝑛·36·3)
+          evaluated 𝑛·36·5 ≔ 𝑛·36·4  # 𝑛·1·23
+        boxed 𝑛·1·25 ≔ 𝑛·36·5.φ
+        normalized 𝑛·1·26 ≔ 𝜎25:λ  # 𝑛·1·25
+        𝛿·1·1 ≔ 𝔻(𝜎25:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.v)
+      𝑛·1·27 ≔ 𝜎26:λ:φ  # 𝑛 of L_top
+      𝕄(𝑛·1·27):
+        morphed 𝑛·1·28 ≔ 𝜎26:λ:φ
+      𝑛·1·29 ≔ 𝑛·1·28  # 𝕄(𝑛·1·27)
+      remembered 𝑛·1·29 ≡ 𝑛·0·3
+      memoized 𝑛·0·3 ⇛ 𝑛·1·29
+      evaluated 𝑛·1·30 ≔ 𝑛·1·29  # 𝑛·0·3
+    normalized 𝑛·0·4 ≔ 𝜎26:λ  # 𝑛·1·30.φ
+    morphed 𝑛·0·5 ≔ 𝑛·0·4

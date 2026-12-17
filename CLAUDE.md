@@ -1004,9 +1004,12 @@ reached through two histories is one input to an entry. Each firing that
 answers is kept beside its formation with every known position replaced by
 its symbol (`kindle`), and a later firing the memo of formations misses is
 looked up the same way and matched up to a renaming of symbols (`kindred`,
-`bijection` of `AST.hs`). A term that came down to two symbols, such as
-one a cut answered inside a fork and that later came down to the symbol of
-that fork, stands for no single value, so `placed` keeps the first symbol
+`bijection` of `AST.hs`). A firing is kept under two keys: the one built once
+it answered, and the one `kindred` built before it fired, when it missed, so a
+later call at a fresh symbol, whose position is still a term, meets a firing
+that started knowing as little (#2587). A term that came down to two symbols,
+such as one a cut answered inside a fork and that later came down to the
+symbol of that fork, stands for no single value, so `placed` keeps the first symbol
 but marks the term (`contested`), and a formation holding it is neither
 kept by `kindle` nor looked up by `kindred`: its kin would read the first
 symbol where the firing read the second (#2537). A match fires nothing:
