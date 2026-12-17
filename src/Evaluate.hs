@@ -27,7 +27,7 @@ import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, matched, minted, rewritten, sited, stayed, symbolized, thrown)
 import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, argued, awaited, called, charged, coined, counted, deeper, ended, expired, fired, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, recalled, remember, remembered, remembering, repeats, retained, settled, starved, struck, unparked, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, argued, awaited, called, charged, coined, counted, declaring, deeper, ended, expired, fired, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, recalled, remember, remembered, remembering, repeats, retained, settled, spell, starved, struck, unparked, voided)
 import Printer (printExpression, printFunction)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
@@ -292,9 +292,11 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       _ -> False
     masked :: ReduceContext -> Expression -> IO Expression
     masked ctx term = do
-      (stood, known, spent) <- awaited ctx . evaluate . (\made@(stood, known, _) -> built stood `seq` length known `seq` made) . symbolized ctx._symbolic term =<< readIORef ctx._minted
+      declares <- declaring ctx
+      (stood, known, spent) <- awaited ctx . evaluate . (\made@(stood, known, _) -> built stood `seq` length known `seq` made) . symbolized ctx._symbolic declares term =<< readIORef ctx._minted
       writeIORef ctx._minted spent
       mapM_ (\(fresh, bytes) -> ctx._saveEval (EvSymbolized ctx._nesting fresh bytes)) known
+      spell ctx._memo known
       pure stood
     evaluated :: ReduceContext -> Ending -> (Subst, State) -> Meta -> Meta -> IO (Subst, State)
     evaluated ctx ending (bound, state') meta source = do

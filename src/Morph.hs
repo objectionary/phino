@@ -11,7 +11,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, coined, counted, declared, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, remembering, morph', morphing, normalized, onward, opening, parking, recalled, refused, remember, remembered, repeats, retained, settled, severing, shared, starved, tallied, timed, universed, unparked, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, remembering, morph', morphing, normalized, onward, opening, parking, recalled, refused, remember, remembered, repeats, retained, settled, severing, shared, spell, starved, tallied, timed, universed, unparked, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -73,7 +73,9 @@ data Deadline = Deadline
   , _until :: Double
   }
 
-data Memo = Memo (IORef (Store (Int, Kept))) (IORef (Map.Map Firing (Expression, Answer))) (IORef Int) (IORef Int) Kin (IORef Searched)
+data Memo = Memo (IORef (Store (Int, Kept))) (IORef Ledger) (IORef Int) (IORef Int) Kin (IORef Searched)
+
+data Ledger = Ledger (Map.Map Firing (Expression, Answer)) (Map.Map Int Bytes)
 
 data Kin = Kin (IORef Spots) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin))
 
@@ -301,7 +303,7 @@ watched (Just cap) action = do
       if grown then throwTo caller (Overgrown key) else threadDelay 50000 >> watch caller key
 
 memoized :: Maybe Acyclic -> IO (Maybe Memo)
-memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef Map.empty <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Spots Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty) <*> newIORef Map.empty)
+memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef (Ledger Map.empty Map.empty) <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Spots Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty) <*> newIORef Map.empty)
 memoized _ = pure Nothing
 
 recalled :: Maybe Memo -> Expression -> Int -> IO (Maybe Kept)
@@ -334,13 +336,28 @@ retained (Just (Memo store _ _ _ _ _)) form stamp kept =
 
 remembered :: Maybe Memo -> Firing -> IO (Maybe (Expression, Answer))
 remembered Nothing _ = pure Nothing
-remembered (Just (Memo _ firings _ _ _ _)) firing = Map.lookup firing <$> readIORef firings
+remembered (Just (Memo _ firings _ _ _ _)) firing = (\(Ledger known spelt) -> Map.lookup (plain spelt firing) known) <$> readIORef firings
 
 remember :: Maybe Memo -> Firing -> Expression -> Answer -> IO ()
 remember Nothing _ _ _ = pure ()
 remember (Just (Memo _ firings answers _ _ _)) firing form answer = do
-  modifyIORef' firings (Map.insert firing (form, answer))
+  modifyIORef' firings (\(Ledger known spelt) -> Ledger (Map.insert (plain spelt firing) (form, answer) known) spelt)
   modifyIORef' answers (+ 1)
+
+spell :: Maybe Memo -> [(Int, Bytes)] -> IO ()
+spell (Just (Memo _ firings _ _ _ _)) minted' = modifyIORef' firings (\(Ledger known spelt) -> Ledger known (Map.union (Map.fromList minted') spelt))
+spell Nothing _ = pure ()
+
+respell :: Maybe Memo -> Int -> Int -> IO ()
+respell (Just (Memo _ firings _ _ _ _)) old new = modifyIORef' firings (\ledger@(Ledger known spelt) -> maybe ledger (\bytes -> Ledger known (Map.insert new bytes spelt)) (Map.lookup old spelt))
+respell Nothing _ _ = pure ()
+
+plain :: Map.Map Int Bytes -> Firing -> Firing
+plain spelt (Firing func operands normals) = Firing func (map datum operands) normals
+  where
+    datum :: Either Int Bytes -> Either Int Bytes
+    datum operand@(Left idx) = maybe operand Right (Map.lookup idx spelt)
+    datum operand = operand
 
 placed :: Maybe Memo -> Expression -> Int -> IO ()
 placed (Just (Memo _ _ _ _ (Kin places _ _ _) _)) term idx
@@ -474,6 +491,7 @@ adopt ctx renaming@(Renaming table visiting _) firing key form answer target = d
       forM_ [idx | idx <- own, Map.notMember idx known] $ \idx -> do
         fresh <- coined ctx
         modifyIORef' table (Map.insert idx fresh)
+        respell ctx._memo idx fresh
         forM_ (Map.lookup idx stamps) (recoined operands fresh)
       answer' <- reanswered answer
       form' <- maybe (renamedTerm ctx renaming form) pure target
@@ -571,6 +589,7 @@ renamedSymbol ctx renaming@(Renaming table visiting _) idx = do
     fresh :: IO Int
     fresh = do
       made <- coined ctx
+      respell ctx._memo idx made
       made <$ modifyIORef' table (Map.insert idx made)
 
 parking :: NonEmpty Rewritten -> State -> IO a -> IO a
@@ -743,9 +762,17 @@ voided :: ReduceContext -> Expression -> IO (Maybe [Attribute])
 voided ReduceContext{_facts = Nothing} _ = pure Nothing
 voided ctx@ReduceContext{_facts = Just (Facts facts _ _)} form@(ExFormation _) = do
   known <- readIORef facts
-  let (voids, hops) = fromMaybe (Nothing, []) (placed known [] form)
+  let (voids, hops) = sourced known form
   recited ctx hops
   pure voids
+voided _ _ = pure Nothing
+
+declaring :: ReduceContext -> IO (Expression -> Bool)
+declaring ReduceContext{_facts = Nothing} = pure (const False)
+declaring ReduceContext{_facts = Just (Facts facts _ _)} = (\known form -> maybe False (AtPhi `notElem`) (fst (sourced known form))) <$> readIORef facts
+
+sourced :: Store Expression -> Expression -> (Maybe [Attribute], [(Expression, Expression)])
+sourced known form = fromMaybe (Nothing, []) (placed known [] form)
   where
     placed :: Store Expression -> [Expression] -> Expression -> Maybe (Maybe [Attribute], [(Expression, Expression)])
     placed known passed term = listToMaybe (applied ++ taken)
@@ -767,7 +794,6 @@ voided ctx@ReduceContext{_facts = Just (Facts facts _ _)} form@(ExFormation _) =
     headed known passed (ExApplication head' _) = headed known passed head'
     headed known passed head'@(ExFormation inner) = fromMaybe (Just [attr | BiVoid attr <- inner], []) (placed known passed head')
     headed _ _ _ = (Nothing, [])
-voided _ _ = pure Nothing
 
 called :: Expression -> ReduceContext -> Expression -> [Binding] -> IO (Maybe Expression)
 called univ ctx form known = fmap (uncurry applied) <$> declared univ ctx form

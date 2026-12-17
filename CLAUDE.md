@@ -298,7 +298,12 @@ drops anyway. A `symbolize` line binds its meta to the term another meta is
 bound to with every datum it holds in a φ, an argument, a dispatch or any
 binding of an atom turned into a fresh symbol, leaving alone the ρ and the
 methods of a formation holding no λ, since they hold the code of a library
-object, not its value (`symbolized` of `Lambdas.hs`, #1968, #2008, #2131), and
+object, not its value (`symbolized` of `Lambdas.hs`, #1968, #2008, #2131).
+It leaves alone the φ of such a formation too where the facts lead it back to
+an object that binds φ and leaves no void there (`declaring` of `Morph.hs`,
+pure, reading the facts as `voided` does), since that φ is the code of the
+call, such as the step of a loop, and a symbol in it would make the copy
+another call that no memo takes for the first one (#2591). It
 writes `symbolized 𝜎4 ≔ …` (`EvSymbolized`) per symbol it minted with the
 datum it stands for, commented with the data line of the firing holding the
 same bytes, if any, as `# 𝛿1·1` (`_spelt` of `Protocol`, #2360). A line of
@@ -980,7 +985,11 @@ for its own. A join answers from its sides too, so its key carries both
 sides as its formation places them (`sides` of `Evaluate.hs`), and a second join
 on a condition the first one read answers its own sides, not the first
 one's (#1940). A symbol is kept as the symbol it is, not as the datum every symbol
-manufactures, so two firings over two symbols stay two. Such a firing is charged
+manufactures, so two firings over two symbols stay two, but for a symbol a
+`symbolize` line minted, which stands for the very bytes it was minted for:
+the memo keeps those bytes (`spell`, and `respell` for a fresh symbol an
+adoption renames one to) and reads such a symbol as them in the key, so a
+firing over it meets the firing over the datum (#2591). Such a firing is charged
 to `--max-firings` like one made, since the tally charges a firing as it starts
 bringing its operands down, the only place a recursion widening inside its
 operands can be cut, and a recalled answer counts as nothing new to a stall. The

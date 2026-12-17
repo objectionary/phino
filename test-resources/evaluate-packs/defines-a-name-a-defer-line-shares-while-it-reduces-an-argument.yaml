@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The 'defer' line reduces the argument 'k' of the copy of 'box', and that
-# names the argument 'Φ.f( … )' its normalization holds. The line writes
-# nothing of the reduction, yet the name stays in the store, so the second
-# firing of 'L_fork' meets the argument again and writes no 'shared' record
-# for it. The protocol must still define the name before it uses it (#2571).
+# The left side is written in place, so no fact leads it to an object of
+# the world and the 'defer' line reduces every binding of it, 'k' among them
+# (#2379), and that names the argument 'Φ.f( … )' its normalization holds.
+# The line writes nothing of the reduction, yet the name stays in the store,
+# so the second firing of 'L_fork' meets the argument again and writes no
+# 'shared' record for it. The protocol must still define the name before it
+# uses it (#2571).
 symbolic: |
   - λ: L_fork
     dataize:
@@ -30,41 +32,36 @@ symbolic: |
 location: 'Q.main'
 partial: true
 input: >
-  ⟦ box(y) ↦ ⟦ φ ↦ y.plus( b ↦ 01-:Δ ), k ↦ y.plus( b ↦ 01-:Δ ) ⟧,
-    f(x) ↦ ⟦ φ ↦ Φ.bytes( φ ↦ x.plus( b ↦ 01-:Δ ) ) ⟧,
+  ⟦ f(x) ↦ ⟦ φ ↦ Φ.bytes( φ ↦ x.plus( b ↦ 01-:Δ ) ) ⟧,
     bytes(φ) ↦ ⟦ plus(ρ, b) ↦ L_plus:λ ⟧,
-    e ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ Δ ⤍ 01- ⟧, left🌵 ↦ Φ.box( y ↦ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) ) ), right🌵 ↦ ⟦⟧ ⟧,
+    e ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ Δ ⤍ 01- ⟧, left🌵 ↦ ⟦ φ ↦ ξ.y.plus( b ↦ 01-:Δ ), k ↦ ξ.y.plus( b ↦ 01-:Δ ), y ↦ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) ) ⟧, right🌵 ↦ ⟦⟧ ⟧,
     main ↦ Φ.e.q ⟧
 protocol: |
   𝕄(Φ.main):
-    remembered 𝑛·0·1 ≡ Φ.e  # ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ Φ.box( y ↦ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) ) ), right🌵 ↦ ⟦⟧ ⟧
+    remembered 𝑛·0·1 ≡ Φ.e  # ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ ⟦ φ ↦ y.plus( b ↦ 01-:Δ ), k ↦ y.plus( b ↦ 01-:Δ ), y ↦ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) ) ⟧, right🌵 ↦ ⟦⟧ ⟧
     𝔼(L_fork):
       𝔻(ξ.on🌵):
         𝛿·1·1 ≔ 01-
       𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on🌵)
       𝕄(ξ.left🌵):
-        remembered 𝑛·1·1 ≡ Φ.box  # ⟦ y ↦ ∅, φ ↦ y.plus( b ↦ 01-:Δ ), k ↦ y.plus( b ↦ 01-:Δ ) ⟧
-        𝑛·1·2 ≔ Φ.box( y ↦ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) ) )
-        𝑛·1·3 ≔ ⟦ φ ↦ y.plus( b ↦ 01-:Δ ), k ↦ y.plus( b ↦ 01-:Δ ), y ↦ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) ) ⟧
-        remembered 𝑛·1·3 ≡ 𝑛·1·1( y ↦ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) ) )
-        morphed 𝑛·1·4 ≔ 𝑛·1·3
-      𝑛1·1 ≔ 𝑛·1·4  # 𝕄(ξ.left🌵)
+        morphed 𝑛·1·1 ≔ ⟦ φ ↦ y.plus( b ↦ 01-:Δ ), k ↦ y.plus( b ↦ 01-:Δ ), y ↦ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) ) ⟧
+      𝑛1·1 ≔ 𝑛·1·1  # 𝕄(ξ.left🌵)
       𝕄(ξ.right🌵):
-        morphed 𝑛·1·5 ≔ ⟦⟧
-      𝑛2·1 ≔ 𝑛·1·5  # 𝕄(ξ.right🌵)
+        morphed 𝑛·1·2 ≔ ⟦⟧
+      𝑛2·1 ≔ 𝑛·1·2  # 𝕄(ξ.right🌵)
       symbolized 𝜎1 ≔ 01-  # 𝛿1·1
       𝑛11·1 ≔ ⟦ φ ↦ y.plus( b ↦ 𝜎1:λ ), k ↦ y.plus( b ↦ 01-:Δ ), y ↦ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) ) ⟧  # symbolize(𝑛1 of L_fork)
       shared 𝑛·1 ≔ Φ.bytes( φ ↦ 02-:Δ ).plus( b ↦ 01-:Δ )
-      fabricated 𝑛·1·6 ≔ 𝑛11·1 and 𝑛·1·5  # ⟦ left🌵 ↦ 𝑛11·1, right🌵 ↦ 𝑛·1·5, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, k ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ ρ.left🌵.k, right🌵 ↦ ρ.right🌵.k ⟧, y ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ ρ.left🌵.y, right🌵 ↦ ρ.right🌵.y ⟧ ⟧
-      remembered 𝑛·1·6 ≡ 𝑛·0·1
-      evaluated 𝑛·1·7 ≔ 𝑛·1·6  # 𝑛·0·1
-    remembered 𝑛·0·2 ≡ 𝑛·1·7.φ  # ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
-    normalized 𝑛·0·3 ≔ 𝑛·0·2.q  # 𝑛·1·7.φ.q
+      fabricated 𝑛·1·3 ≔ 𝑛11·1 and 𝑛·1·2  # ⟦ left🌵 ↦ 𝑛11·1, right🌵 ↦ 𝑛·1·2, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, k ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ ρ.left🌵.k, right🌵 ↦ ρ.right🌵.k ⟧, y ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ ρ.left🌵.y, right🌵 ↦ ρ.right🌵.y ⟧ ⟧
+      remembered 𝑛·1·3 ≡ 𝑛·0·1
+      evaluated 𝑛·1·4 ≔ 𝑛·1·3  # 𝑛·0·1
+    remembered 𝑛·0·2 ≡ 𝑛·1·4.φ  # ⟦ λ ⤍ L_fork, on🌵 ↦ 01-:Δ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
+    normalized 𝑛·0·3 ≔ 𝑛·0·2.q  # 𝑛·1·4.φ.q
     𝔼(L_fork):
       𝔻(ξ.on🌵):
         𝛿·2·1 ≔ 01-
       𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on🌵)
-      remembered 𝑛11·1 ≡ 𝑛·1·7.left🌵
+      remembered 𝑛11·1 ≡ 𝑛·1·4.left🌵
       𝕄(ξ.left🌵):
         normalized 𝑛·2·1 ≔ ⟦ x ↦ ∅, φ ↦ Φ.bytes( φ ↦ x.plus( b ↦ 01-:Δ ) ) ⟧  # Φ.f
         𝑛·2·2 ≔ Φ.f( x ↦ Φ.bytes( φ ↦ 02-:Δ ) )
@@ -103,50 +100,44 @@ markup: |
       </dataize>
       <bound meta="𝛿1·1">𝛿·1·1</bound>
       <morph at="ξ.left🌵">
-        <remembered meta="𝑛·1·1" as="Φ.box"/>
-        <applied meta="𝑒·1·1" of="Φ.bytes"><datum attr="φ">02-</datum></applied>
-        <applied meta="𝑒·1·2" of="Φ.f"><meta attr="x">𝑒·1·1</meta></applied>
-        <applied meta="𝑛·1·2" by="morph" at="ξ.left🌵" of="Φ.box"><meta attr="y">𝑒·1·2</meta></applied>
-        <formed meta="𝑛·1·3" of="Φ.box"><meta attr="y">𝑒·1·2</meta></formed>
-        <applied meta="𝑒·1·3" of="𝑛·1·1"><meta attr="y">𝑒·1·2</meta></applied>
-        <remembered of="𝑛·1·3" as="𝑒·1·3"/>
-        <morphed meta="𝑛·1·4">𝑛·1·3</morphed>
+        <morphed meta="𝑛·1·1">Φ.e.left🌵</morphed>
       </morph>
-      <bound meta="𝑛1·1">𝑛·1·4</bound>
+      <bound meta="𝑛1·1">𝑛·1·1</bound>
       <morph at="ξ.right🌵">
-        <formed meta="𝑒·1·4"/>
-        <morphed meta="𝑛·1·5">𝑒·1·4</morphed>
+        <formed meta="𝑒·1·1"/>
+        <morphed meta="𝑛·1·2">𝑒·1·1</morphed>
       </morph>
-      <bound meta="𝑛2·1">𝑛·1·5</bound>
+      <bound meta="𝑛2·1">𝑛·1·2</bound>
       <symbolized symbol="𝜎1">01-</symbolized>
-      <applied meta="𝑒·1·5" of="y.plus"><symbol attr="b">𝜎1</symbol></applied>
-      <formed meta="𝑒·1·6" of="Φ.box"><meta attr="y">𝑒·1·2</meta><meta attr="φ">𝑒·1·5</meta></formed>
-      <bound meta="𝑛11·1">𝑒·1·6</bound>
-      <formed meta="𝑒·1·7"><meta attr="x">𝑒·1·1</meta></formed>
-      <applied meta="𝑒·1·8" of="𝑒·1·1"><meta attr="ρ">𝑒·1·7</meta></applied>
-      <applied meta="𝑒·1·9" of="𝑒·1·8.plus"><datum attr="b">01-</datum></applied>
-      <shared meta="𝑛·1">𝑒·1·9</shared>
-      <formed meta="𝑒·1·10" of="Φ.e"><ref attr="left🌵">ρ.left🌵.φ</ref><ref attr="right🌵">ρ.right🌵.φ</ref></formed>
-      <formed meta="𝑒·1·11" of="Φ.e"><ref attr="left🌵">ρ.left🌵.k</ref><ref attr="right🌵">ρ.right🌵.k</ref></formed>
-      <formed meta="𝑒·1·12" of="Φ.e"><ref attr="left🌵">ρ.left🌵.y</ref><ref attr="right🌵">ρ.right🌵.y</ref></formed>
-      <formed meta="𝑒·1·13"><meta attr="left🌵">𝑒·1·6</meta><meta attr="right🌵">𝑛·1·5</meta><meta attr="φ">𝑒·1·10</meta><meta attr="k">𝑒·1·11</meta><meta attr="y">𝑒·1·12</meta></formed>
-      <fabricated meta="𝑛·1·6" left="𝑒·1·6" right="𝑛·1·5">𝑒·1·13</fabricated>
-      <remembered meta="𝑛·1·7" as="𝑛·0·1"/>
-      <evaluated meta="𝑛·1·8" of="𝑛·0·1">𝑛·1·7</evaluated>
+      <applied meta="𝑒·1·2" of="y.plus"><symbol attr="b">𝜎1</symbol></applied>
+      <formed meta="𝑒·1·3" of="Φ.e.left🌵"><meta attr="φ">𝑒·1·2</meta></formed>
+      <bound meta="𝑛11·1">𝑒·1·3</bound>
+      <applied meta="𝑒·1·4" of="Φ.bytes"><datum attr="φ">02-</datum></applied>
+      <formed meta="𝑒·1·5"><meta attr="x">𝑒·1·4</meta></formed>
+      <applied meta="𝑒·1·6" of="Φ.bytes"><datum attr="φ">02-</datum><meta attr="ρ">𝑒·1·5</meta></applied>
+      <applied meta="𝑒·1·7" of="𝑒·1·6.plus"><datum attr="b">01-</datum></applied>
+      <shared meta="𝑛·1">𝑒·1·7</shared>
+      <formed meta="𝑒·1·8" of="Φ.e"><ref attr="left🌵">ρ.left🌵.φ</ref><ref attr="right🌵">ρ.right🌵.φ</ref></formed>
+      <formed meta="𝑒·1·9" of="Φ.e"><ref attr="left🌵">ρ.left🌵.k</ref><ref attr="right🌵">ρ.right🌵.k</ref></formed>
+      <formed meta="𝑒·1·10" of="Φ.e"><ref attr="left🌵">ρ.left🌵.y</ref><ref attr="right🌵">ρ.right🌵.y</ref></formed>
+      <formed meta="𝑒·1·11"><meta attr="left🌵">𝑒·1·3</meta><meta attr="right🌵">𝑛·1·2</meta><meta attr="φ">𝑒·1·8</meta><meta attr="k">𝑒·1·9</meta><meta attr="y">𝑒·1·10</meta></formed>
+      <fabricated meta="𝑛·1·3" left="𝑒·1·3" right="𝑛·1·2">𝑒·1·11</fabricated>
+      <remembered meta="𝑛·1·4" as="𝑛·0·1"/>
+      <evaluated meta="𝑛·1·5" of="𝑛·0·1">𝑛·1·4</evaluated>
     </evaluate>
-    <remembered meta="𝑛·0·2" as="𝑛·1·8.φ"/>
-    <normalized meta="𝑛·0·3" of="𝑛·1·8.φ.q">𝑛·0·2.q</normalized>
+    <remembered meta="𝑛·0·2" as="𝑛·1·5.φ"/>
+    <normalized meta="𝑛·0·3" of="𝑛·1·5.φ.q">𝑛·0·2.q</normalized>
     <evaluate λ="L_fork" by="morph" at="Φ.main">
       <dataize at="ξ.on🌵">
         <dataized meta="𝛿·2·1">01-</dataized>
       </dataize>
       <bound meta="𝛿1·2">𝛿·2·1</bound>
-      <remembered of="𝑒·1·6" as="𝑛·1·8.left🌵"/>
+      <remembered of="𝑒·1·3" as="𝑛·1·5.left🌵"/>
       <morph at="ξ.left🌵">
         <normalized meta="𝑛·2·1" of="Φ.f">Φ.f</normalized>
-        <applied meta="𝑛·2·2" by="morph" at="ξ.left🌵" of="Φ.f"><meta attr="x">𝑒·1·1</meta></applied>
-        <formed meta="𝑛·2·3" of="Φ.f"><meta attr="x">𝑒·1·1</meta></formed>
-        <applied meta="𝑒·2·1" of="Φ.bytes"><meta attr="φ">𝑒·1·9</meta><meta attr="ρ">𝑛·2·2</meta></applied>
+        <applied meta="𝑛·2·2" by="morph" at="ξ.left🌵" of="Φ.f"><meta attr="x">𝑒·1·4</meta></applied>
+        <formed meta="𝑛·2·3" of="Φ.f"><meta attr="x">𝑒·1·4</meta></formed>
+        <applied meta="𝑒·2·1" of="Φ.bytes"><meta attr="φ">𝑒·1·7</meta><meta attr="ρ">𝑛·2·2</meta></applied>
         <normalized meta="𝑛·2·4" of="𝑛·2·3.φ.plus">𝑒·2·1.plus</normalized>
         <normalized meta="𝑛·2·5" of="Φ.bytes">Φ.bytes</normalized>
         <applied meta="𝑛·2·6" by="morph" at="ξ.left🌵" of="Φ.bytes"><meta attr="φ">𝑛·1</meta></applied>

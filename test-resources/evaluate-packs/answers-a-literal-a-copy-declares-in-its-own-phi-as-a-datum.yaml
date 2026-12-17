@@ -1,0 +1,133 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The copy of 'q' goes to the right side of the outer fork, which cannot join
+# and fabricates a formation of its sides. The '02-' in the φ of 'q' is a
+# literal of the code of 'q', not a value handed to it, so 'symbolize' leaves
+# that φ as it is (#2591). Once the φ is evaluated, the '02-' stands under
+# 'm' of a copy of 'rec', which 'symbolize' does not walk. The inner fork
+# takes that copy for the symbol its left side answers, its right side raises,
+# so it hands the copy over as it is, and '.m' reads the datum.
+symbolic: |
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    symbolize:
+      𝑛5: 𝑛3
+      𝑛6: 𝑛4
+    join:
+      'on': 𝛿1
+      left: 𝑛5
+      right: 𝑛6
+      otherwise: L_fork
+  - λ: L_tog
+    dataize:
+      𝛿1: $.y
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: 'Q.e1'
+input: >
+  ⟦ if(on🌵, left🌵, right🌵) ↦ ⟦ λ ⤍ L_fork ⟧,
+    rec(m) ↦ ⟦ mode ↦ m ⟧,
+    q(x) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ x, right🌵 ↦ Φ.rec( m ↦ 02-:Δ ) ) ⟧,
+    e1 ↦ Φ.if( on🌵 ↦ 𝜎3:λ, left🌵 ↦ Φ.rec( m ↦ 04-:Δ ), right🌵 ↦ Φ.q( x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ ) ).φ.m ⟧
+result: '02-:Δ'
+protocol: |
+  𝕄(Φ.e1):
+    remembered 𝑛·0·1 ≡ Φ.if  # ⟦ on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork ⟧
+    𝑛·0·2 ≔ Φ.if( on🌵 ↦ 𝜎3:λ )
+    𝑛·0·3 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( on🌵 ↦ 𝜎3:λ )
+    𝑛·0·4 ≔ 𝑛·0·2( left🌵 ↦ Φ.rec( m ↦ 04-:Δ ) )
+    𝑛·0·5 ≔ ⟦ right🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ Φ.rec( m ↦ 04-:Δ ) ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( left🌵 ↦ Φ.rec( m ↦ 04-:Δ ) )
+    𝑛·0·6 ≔ 𝑛·0·4( right🌵 ↦ Φ.q( x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ ) )
+    𝑛·0·7 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ Φ.rec( m ↦ 04-:Δ ), right🌵 ↦ Φ.q( x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ ) ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( right🌵 ↦ Φ.q( x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ ) )
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·1·1 ≔ 𝔻(𝜎3:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on🌵)
+      𝕄(ξ.left🌵):
+        normalized 𝑛·1·1 ≔ ⟦ m ↦ ∅, mode ↦ m ⟧  # Φ.rec
+        𝑛·1·2 ≔ Φ.rec( m ↦ 04-:Δ )
+        𝑛·1·3 ≔ ⟦ mode ↦ m, m ↦ 04-:Δ ⟧
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      𝑛1·1 ≔ 𝑛·1·4  # 𝕄(ξ.left🌵)
+      𝕄(ξ.right🌵):
+        remembered 𝑛·1·5 ≡ Φ.q  # ⟦ x ↦ ∅, φ ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ x, right🌵 ↦ Φ.rec( m ↦ 02-:Δ ) ) ⟧
+        𝑛·1·6 ≔ Φ.q( x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ )
+        𝑛·1·7 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ x, right🌵 ↦ Φ.rec( m ↦ 02-:Δ ) ), x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ ⟧
+        remembered 𝑛·1·7 ≡ 𝑛·1·5( x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ )
+        morphed 𝑛·1·8 ≔ 𝑛·1·7
+      𝑛2·1 ≔ 𝑛·1·8  # 𝕄(ξ.right🌵)
+      recalled 𝑛·1·7 ⇒ 𝑛·1·5( x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ )
+      recalled 𝑛·1·5 ⇒ Φ.q
+      fabricated 𝑛·1·9 ≔ 𝑛·1·4 and 𝑛·1·8  # ⟦ left🌵 ↦ 𝑛·1·4, right🌵 ↦ 𝑛·1·8, mode ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.mode, right🌵 ↦ ρ.right🌵.mode ⟧, m ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.m, right🌵 ↦ ρ.right🌵.m ⟧, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, x ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧ ⟧
+      remembered 𝑛·1·9 ≡ 𝑛·0·7
+      evaluated 𝑛·1·10 ≔ 𝑛·1·9  # 𝑛·0·7
+    remembered 𝑛·0·8 ≡ 𝑛·1·10.φ  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·2·1 ≔ 𝔻(𝜎3:λ)
+      𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on🌵)
+      𝕄(ξ.left🌵):
+        morphed 𝑛·2·1 ≔ ⊥
+      𝑛1·2 ≔ ⊥  # 𝕄(ξ.left🌵)
+      remembered 𝑛·1·8 ≡ 𝑛·1·10.right🌵
+      remembered 𝑛·2·2 ≡ 𝑛·1·8.x  # ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧
+      𝕄(ξ.right🌵):
+        𝑛·2·3 ≔ Φ.if( on🌵 ↦ 𝜎1:λ )
+        𝑛·2·4 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ ⟧
+        remembered 𝑛·2·4 ≡ 𝑛·0·1( on🌵 ↦ 𝜎1:λ )
+        𝑛·2·5 ≔ 𝑛·2·3( left🌵 ↦ 𝑛·2·2 )
+        𝑛·2·6 ≔ ⟦ right🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ 𝑛·2·2 ⟧
+        remembered 𝑛·2·6 ≡ 𝑛·2·4( left🌵 ↦ 𝑛·2·2 )
+        𝑛·2·7 ≔ 𝑛·2·5( right🌵 ↦ Φ.rec( m ↦ 02-:Δ ) )
+        𝑛·2·8 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ 𝑛·2·2, right🌵 ↦ Φ.rec( m ↦ 02-:Δ ) ⟧
+        remembered 𝑛·2·8 ≡ 𝑛·2·6( right🌵 ↦ Φ.rec( m ↦ 02-:Δ ) )
+        morphed 𝑛·2·9 ≔ 𝑛·2·8
+      𝑛2·2 ≔ 𝑛·2·8  # 𝕄(ξ.right🌵)
+      recalled 𝑛·2·8 ⇒ 𝑛·2·6( right🌵 ↦ Φ.rec( m ↦ 02-:Δ ) )
+      recalled 𝑛·2·6 ⇒ 𝑛·2·4( left🌵 ↦ 𝑛·2·2 )
+      recalled 𝑛·2·4 ⇒ 𝑛·0·1( on🌵 ↦ 𝜎1:λ )
+      recalled 𝑛·0·1 ⇒ Φ.if
+      𝔼(L_fork):  # 𝔼(𝑛2 of L_fork)
+        𝔻(ξ.on🌵):
+          𝛿·3·1 ≔ 𝔻(𝜎1:λ)
+        𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.on🌵)
+        𝕄(ξ.left🌵):
+          morphed 𝑛·3·1 ≔ 𝑛·2·2
+        𝑛1·3 ≔ 𝑛·2·2  # 𝕄(ξ.left🌵)
+        𝕄(ξ.right🌵):
+          𝑛·3·2 ≔ Φ.rec( m ↦ 02-:Δ )
+          𝑛·3·3 ≔ ⟦ mode ↦ m, m ↦ 02-:Δ ⟧
+          morphed 𝑛·3·4 ≔ 𝑛·3·3
+        𝑛2·3 ≔ 𝑛·3·4  # 𝕄(ξ.right🌵)
+        𝔼(L_tog):  # 𝔼(𝑛1 of L_fork)
+          𝔻(ξ.y):
+            𝛿·4·1 ≔ 𝔻(𝜎2:λ)
+          𝛿1·4 ≔ 𝛿·4·1  # 𝔻(ξ.y)
+          𝑛·4·1 ≔ 𝜎4:λ  # 𝑛 of L_tog
+          𝕄(𝑛·4·1):
+            morphed 𝑛·4·2 ≔ 𝜎4:λ
+          𝑛·4·3 ≔ 𝑛·4·2  # 𝕄(𝑛·4·1)
+          evaluated 𝑛·4·4 ≔ 𝑛·4·3  # 𝑛·2·2
+        𝑛3·3 ≔ 𝑛·4·3  # 𝔼(𝑛1 of L_fork)
+        assumed 𝜎4:λ ≡ 𝑛·3·4
+        𝑛·3·5 ≔ 𝑛·3·4
+        remembered 𝑛·3·5 ≡ 𝑛·2·8
+        evaluated 𝑛·3·6 ≔ 𝑛·3·5  # 𝑛·2·8
+      𝑛4·2 ≔ 𝑛·3·6  # 𝔼(𝑛2 of L_fork)
+      guarded 𝛿1·2 ? ⊥ : 𝑛·3·6  # where ⊥ is ⊥
+      𝑛·2·10 ≔ 𝑛·3·6
+      remembered 𝑛·2·10 ≡ 𝑛·0·8
+      evaluated 𝑛·2·11 ≔ 𝑛·2·10  # 𝑛·0·8
+    normalized 𝑛·0·9 ≔ 02-:Δ  # 𝑛·2·11.m
+    morphed 𝑛·0·10 ≔ 02-:Δ
