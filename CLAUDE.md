@@ -37,8 +37,9 @@ cabal v2-run spec -- --match "Rewriter"
 
 Never run `phino morph` or `phino dataize` by hand, to test, time or
 profile it, without `--max-memory`, such as `--max-memory=2G`, the limit
-the EO lowering runs within. The limit is off unless given, and a symbolic
-run may grow until it takes all the memory and swap of the machine.
+the EO lowering runs within. The limit is `4G` unless given (#2588), and a
+symbolic run given a larger one may grow until it takes all the memory and
+swap of the machine.
 
 Benchmarks run 3 warmup iterations, auto-calibrate batch size to hit a
 ~20ms measurement window per batch, then run 10 batches and print total,

@@ -245,7 +245,7 @@ Five options stop a run that goes on for too long:
 * `--max-seconds` bounds how many seconds the whole run may take,
   such as `0.5`;
 * `--max-nodes` bounds how many nodes the term of the run may grow to;
-* `--max-memory` bounds the live heap of the run, such as `8G`.
+* `--max-memory` bounds the live heap of the run, `4G` by default.
 
 `--partial` leaves a site in place when it runs out of steps, firings,
 seconds, nodes or memory.
