@@ -7,7 +7,7 @@ import CLI.Types
 import Data.Char (isDigit, toLower, toUpper)
 import Data.List (intercalate)
 import Data.Version (showVersion)
-import Deps (Acyclic, Duration (..), certainty)
+import Deps (Acyclic, Duration (..), certainty, sized)
 import LaTeX (defaultMeetLength, defaultMeetPopularity)
 import Lining (LineFormat (..))
 import Logger
@@ -138,13 +138,11 @@ optMaxNodes =
         (long "max-nodes" <> metavar "NODES" <> help "Maximum number of nodes the term of the run may grow to, unlimited unless given")
     )
 
-optMaxMemory :: Parser (Maybe Int)
+optMaxMemory :: Parser Int
 optMaxMemory =
-  optional
-    ( option
-        (eitherReader bytes >>= validateIntOption (> 0) "--max-memory must be positive")
-        (long "max-memory" <> metavar "BYTES" <> help "Maximum size of the live heap the run may grow to, such as 512M or 8G, unlimited unless given")
-    )
+  option
+    (eitherReader bytes >>= validateIntOption (> 0) "--max-memory must be positive")
+    (long "max-memory" <> metavar "BYTES" <> help "Maximum size of the live heap the run may grow to, such as 512M or 8G" <> value (4 * 1024 * 1024 * 1024) <> showDefaultWith sized)
   where
     bytes :: String -> Either String Int
     bytes spelling = case span isDigit spelling of

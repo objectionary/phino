@@ -122,7 +122,7 @@ data OptsDataize = OptsDataize
   , _maxFirings :: Maybe Int
   , _maxSeconds :: Maybe Duration
   , _maxNodes :: Maybe Int
-  , _maxMemory :: Maybe Int
+  , _maxMemory :: Int
   , _margin :: Int
   , _meetPopularity :: Maybe Int
   , _meetLength :: Maybe Int
@@ -174,7 +174,7 @@ data OptsMorph = OptsMorph
   , _maxFirings :: Maybe Int
   , _maxSeconds :: Maybe Duration
   , _maxNodes :: Maybe Int
-  , _maxMemory :: Maybe Int
+  , _maxMemory :: Int
   , _margin :: Int
   , _meetPopularity :: Maybe Int
   , _meetLength :: Maybe Int
