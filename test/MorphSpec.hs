@@ -551,10 +551,10 @@ spec = do
       let atom = ExFormation [BiTau (AtLabel "ko") (ExFormation [BiLambda (FnSymbol 17)]), BiLambda (Function "L_vub")]
           copy = ExFormation [BiTau (AtLabel "ted") atom, BiTau AtPhi (ExDispatch ExXi (AtLabel "ted"))]
           answer = ExFormation [BiTau (AtLabel "rig🌵") copy, BiLambda (Function "L_hox")]
-          fired = ExFormation [BiTau (AtLabel "pa") (ExFormation [BiLambda (FnSymbol 3)]), BiLambda (Function "L_hox")]
+          kindling = ExFormation [BiTau (AtLabel "pa") (ExFormation [BiLambda (FnSymbol 3)]), BiLambda (Function "L_hox")]
       facts <- factual
       base <- defaultReduceContext ExRoot
-      mapM_ (uncurry (noted base{_facts = Just facts})) [(answer, fired), (copy, ExDispatch answer (AtLabel "rig🌵")), (atom, ExDispatch copy (AtLabel "ted"))]
+      mapM_ (uncurry (noted base{_facts = Just facts})) [(answer, kindling), (copy, ExDispatch answer (AtLabel "rig🌵")), (atom, ExDispatch copy (AtLabel "ted"))]
       voided base{_facts = Just facts} atom `shouldReturn` Nothing
     it "answers the voids of a formation taken from an attribute its holder declares no void" $ do
       let taken = ExFormation [BiVoid (AtLabel "gi"), BiTau (AtLabel "ho") (ExFormation [BiLambda (FnSymbol 13)]), BiLambda (Function "L_fy")]
