@@ -1,0 +1,228 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The fork 'if' makes holds under 'v🌵left' the copy of 'scan' that calls the
+# loop again, and no fact leads that copy back to the world. The cut of that
+# copy names the copy itself, not the fork applied and asked for 'v🌵left',
+# since firing the fork answers its value and not its bindings (#2602).
+symbolic: |
+  - λ: L_fork
+    site: $.site🌵
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    join:
+      on: 𝛿1
+      left: 𝑛3
+      right: 𝑛4
+  - λ: L_at
+    dataize:
+      𝛿1: $.i
+    𝑛: >-
+      Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅,
+      on🌵 ↦ ⟦ λ ⤍ 𝜎 ⟧, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ )
+  - λ: L_d
+    dataize:
+      𝛿1: $.x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: 'Q.e'
+acyclic: plausible
+loops: 0
+partial: true
+input: >
+  ⟦ bool(v🌵fork) ↦ ⟦ if ↦ v🌵fork ⟧,
+    at(i) ↦ ⟦ λ ⤍ L_at ⟧,
+    d(x) ↦ ⟦ λ ⤍ L_d ⟧,
+    r(k) ↦ ⟦ go(ρ) ↦ ⟦ scan(ρ, i) ↦ ⟦ φ ↦ Φ.at( i ↦ i ).if( v🌵left ↦ ρ.scan( i ↦ i ), v🌵right ↦ i, site🌵 ↦ 01-:Δ ) ⟧, φ ↦ scan( i ↦ 00-:Δ ) ⟧ ⟧,
+    e ↦ Φ.d( x ↦ Φ.r( k ↦ 00-:Δ ).go ).q ⟧
+protocol: |
+  𝕄(Φ.e):
+    remembered 𝑛·0·1 ≡ Φ.d  # ⟦ x ↦ ∅, λ ⤍ L_d ⟧
+    shared 𝑛·1 ≔ Φ.r( k ↦ 00-:Δ ).go
+    𝑛·0·2 ≔ Φ.d( x ↦ 𝑛·1 )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_d, x ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ 𝑛·1 )
+    𝔼(L_d):
+      𝔻(ξ.x):
+        𝕄(ξ.x):
+          normalized 𝑛·1·1 ≔ ⟦ k ↦ ∅, go ↦ ⟦ scan(i) ↦ Φ.at( i ↦ i ).if( v🌵left ↦ ρ.scan( i ↦ i ), v🌵right ↦ i, site🌵 ↦ 01-:Δ ):φ, φ ↦ scan( i ↦ 00-:Δ ) ⟧ ⟧  # Φ.r
+          𝑛·1·2 ≔ Φ.r( k ↦ 00-:Δ )
+          𝑛·1·3 ≔ ⟦ go ↦ ⟦ scan(i) ↦ Φ.at( i ↦ i ).if( v🌵left ↦ ρ.scan( i ↦ i ), v🌵right ↦ i, site🌵 ↦ 01-:Δ ):φ, φ ↦ scan( i ↦ 00-:Δ ) ⟧, k ↦ 00-:Δ ⟧
+          normalized 𝑛·1·4 ≔ ⟦ scan(i) ↦ Φ.at( i ↦ i ).if( v🌵left ↦ ρ.scan( i ↦ i ), v🌵right ↦ i, site🌵 ↦ 01-:Δ ):φ, φ ↦ scan( i ↦ 00-:Δ ) ⟧  # 𝑛·1·3.go
+          morphed 𝑛·1·5 ≔ 𝑛·1·4
+        boxed 𝑛·1·6 ≔ 𝑛·1·5.φ
+        𝑛·1·7 ≔ ⟦ i ↦ ∅, φ ↦ Φ.at( i ↦ i ).if( v🌵left ↦ ρ.scan( i ↦ i ), v🌵right ↦ i, site🌵 ↦ 01-:Δ ) ⟧( i ↦ 00-:Δ )  # 𝔻(𝑛·1·6)
+        𝑛·1·8 ≔ ⟦ φ ↦ Φ.at( i ↦ i ).if( v🌵left ↦ ρ.scan( i ↦ i ), v🌵right ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 00-:Δ ⟧
+        boxed 𝑛·1·9 ≔ 𝑛·1·8.φ
+        𝑛·1·10 ≔ ⟦ i ↦ ∅, φ ↦ Φ.at( i ↦ i ).if( v🌵left ↦ ρ.scan( i ↦ i ), v🌵right ↦ i, site🌵 ↦ 01-:Δ ) ⟧( i ↦ 00-:Δ )  # 𝔻(𝑛·1·9)
+        𝑛·1·11 ≔ ⟦ φ ↦ Φ.at( i ↦ i ).if( v🌵left ↦ ρ.scan( i ↦ i ), v🌵right ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 00-:Δ ⟧
+        normalized 𝑛·1·12 ≔ Φ.at( i ↦ 00-:Δ ).if( v🌵left ↦ 𝑛·1·11, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ )  # 𝑛·1·9
+        𝕄(𝑛·1·9):
+          remembered 𝑛·1·13 ≡ Φ.at  # ⟦ i ↦ ∅, λ ⤍ L_at ⟧
+          𝑛·1·14 ≔ Φ.at( i ↦ 00-:Δ )
+          𝑛·1·15 ≔ ⟦ λ ⤍ L_at, i ↦ 00-:Δ ⟧
+          remembered 𝑛·1·15 ≡ 𝑛·1·13( i ↦ 00-:Δ )
+          𝔼(L_at):
+            𝔻(ξ.i):
+              𝛿·2·1 ≔ 00-
+            𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.i)
+            𝑛·2·1 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ )  # 𝑛 of L_at
+            𝕄(𝑛·2·1):
+              normalized 𝑛·2·2 ≔ ⟦ v🌵fork ↦ ∅, if ↦ v🌵fork ⟧  # Φ.bool
+              𝑛·2·3 ≔ Φ.bool( v🌵fork ↦ ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ )
+              𝑛·2·4 ≔ ⟦ if ↦ v🌵fork, v🌵fork(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧ ⟧
+              morphed 𝑛·2·5 ≔ 𝑛·2·4
+            𝑛·2·6 ≔ 𝑛·2·5  # 𝕄(𝑛·2·1)
+            remembered 𝑛·2·6 ≡ 𝑛·1·15
+            memoized 𝑛·1·15 ⇛ 𝑛·2·6
+            evaluated 𝑛·2·7 ≔ 𝑛·2·6  # 𝑛·1·15
+          remembered 𝑛·1·16 ≡ 𝑛·2·7.v🌵fork  # ⟦ λ ⤍ L_fork, v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧
+          𝑛·1·17 ≔ 𝑛·1·16( v🌵left ↦ 𝑛·1·11 )
+          𝑛·1·18 ≔ ⟦ λ ⤍ L_fork, v🌵right ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ 𝑛·1·11 ⟧
+          remembered 𝑛·1·18 ≡ 𝑛·1·17
+          𝑛·1·19 ≔ 𝑛·1·18( v🌵right ↦ 00-:Δ )
+          𝑛·1·20 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ 𝑛·1·11, v🌵right ↦ 00-:Δ ⟧
+          remembered 𝑛·1·20 ≡ 𝑛·1·19
+          𝑛·1·21 ≔ 𝑛·1·20( site🌵 ↦ 01-:Δ )
+          𝑛·1·22 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ 𝑛·1·11, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ⟧
+          remembered 𝑛·1·22 ≡ 𝑛·1·21
+          morphed 𝑛·1·23 ≔ 𝑛·1·22
+        𝔼(L_fork):  # 𝔻(𝑛·1·9)
+          𝔻(ξ.on🌵):
+            𝛿·3·1 ≔ 𝔻(𝜎1:λ)
+          𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.on🌵)
+          𝕄(ξ.left🌵):
+            morphed 𝑛·3·1 ≔ 𝑛·1·11
+            passed 𝑛·3·2 ≔ 𝑛·3·1  # plausible, repeats 𝑛·3·1
+          𝑛1·3 ≔ 𝑛·3·2  # 𝕄(ξ.left🌵)
+          𝕄(ξ.right🌵):
+            morphed 𝑛·3·3 ≔ 00-:Δ
+          𝑛2·3 ≔ 00-:Δ  # 𝕄(ξ.right🌵)
+          looped 𝜎2 ≔ 𝑛·3·2  # 𝔼(𝑛1 of L_fork), plausible, repeats 𝑛·3·2
+          𝑛3·3 ≔ 𝜎2:λ  # 𝔼(𝑛1 of L_fork)
+          assumed 𝜎2:λ ≡ 00-:Δ
+          𝑛·3·4 ≔ 00-:Δ
+          remembered 𝑛·3·5 ≡ 𝑛·1·22  # 00-:Δ
+          memoized 𝑛·1·22 ⇛ 𝑛·3·5
+          evaluated 𝑛·3·6 ≔ 𝑛·3·5  # 𝑛·1·22
+        𝛿·1·1 ≔ 00-
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.x)
+      𝑛·1·24 ≔ 𝜎3:λ  # 𝑛 of L_d
+      𝕄(𝑛·1·24):
+        morphed 𝑛·1·25 ≔ 𝜎3:λ
+      𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·24)
+      memoized 𝑛·0·3 ⇛ 𝜎3:λ
+      evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·3
+    opaque 𝜎4:λ ≔ 𝜎3:λ.q
+    morphed 𝑛·0·4 ≔ 𝜎4:λ
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.e">
+    <remembered meta="𝑛·0·1" as="Φ.d"/>
+    <applied meta="𝑒·0·1" of="Φ.r"><datum attr="k">00-</datum></applied>
+    <shared meta="𝑛·1">𝑒·0·1.go</shared>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.e" of="Φ.d"><meta attr="x">𝑛·1</meta></applied>
+    <formed meta="𝑛·0·3" of="Φ.d"><meta attr="x">𝑛·1</meta></formed>
+    <applied meta="𝑒·0·2" of="𝑛·0·1"><meta attr="x">𝑛·1</meta></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·2"/>
+    <evaluate λ="L_d" by="morph" at="Φ.e">
+      <dataize at="ξ.x">
+        <morph at="ξ.x">
+          <normalized meta="𝑛·1·1" of="Φ.r">Φ.r</normalized>
+          <applied meta="𝑛·1·2" by="morph" at="ξ.x" of="Φ.r"><datum attr="k">00-</datum></applied>
+          <formed meta="𝑛·1·3" of="Φ.r"><datum attr="k">00-</datum></formed>
+          <normalized meta="𝑛·1·4" of="𝑛·1·3.go">𝑛·1·2.go</normalized>
+          <morphed meta="𝑛·1·5">𝑛·1·4</morphed>
+        </morph>
+        <boxed meta="𝑛·1·6">𝑛·1·5.φ</boxed>
+        <formed meta="𝑒·1·1"><meta attr="ρ">𝑛·1·2</meta><ref attr="scan">Φ.r.go.scan</ref></formed>
+        <applied meta="𝑛·1·7" by="dataize" at="𝑛·1·6" of="𝑒·1·1.scan"><datum attr="i">00-</datum></applied>
+        <formed meta="𝑛·1·8" of="𝑒·1·1.scan"><datum attr="i">00-</datum></formed>
+        <boxed meta="𝑛·1·9">𝑛·1·8.φ</boxed>
+        <applied meta="𝑛·1·10" by="dataize" at="𝑛·1·9" of="𝑒·1·1.scan"><datum attr="i">00-</datum></applied>
+        <formed meta="𝑛·1·11" of="𝑒·1·1.scan"><datum attr="i">00-</datum></formed>
+        <applied meta="𝑒·1·2" of="Φ.at"><datum attr="i">00-</datum></applied>
+        <applied meta="𝑒·1·3" of="𝑒·1·2.if"><meta attr="v🌵left">𝑛·1·11</meta><datum attr="v🌵right">00-</datum><datum attr="site🌵">01-</datum><meta attr="ρ">𝑛·1·11</meta></applied>
+        <normalized meta="𝑛·1·12" of="𝑛·1·9">𝑒·1·3</normalized>
+        <morph at="𝑛·1·9">
+          <remembered meta="𝑛·1·13" as="Φ.at"/>
+          <applied meta="𝑛·1·14" by="morph" at="𝑛·1·9" of="Φ.at"><datum attr="i">00-</datum></applied>
+          <formed meta="𝑛·1·15" of="Φ.at"><datum attr="i">00-</datum></formed>
+          <applied meta="𝑒·1·4" of="𝑛·1·13"><datum attr="i">00-</datum></applied>
+          <remembered of="𝑛·1·15" as="𝑒·1·4"/>
+          <evaluate λ="L_at" by="morph" at="𝑛·1·9">
+            <dataize at="ξ.i">
+              <dataized meta="𝛿·2·1">00-</dataized>
+            </dataize>
+            <bound meta="𝛿1·2">𝛿·2·1</bound>
+            <minted symbol="𝜎1">00-</minted>
+            <formed meta="𝑒·2·1" λ="L_fork"><void attr="v🌵left"/><void attr="v🌵right"/><void attr="site🌵"/><symbol attr="on🌵">𝜎1</symbol><ref attr="left🌵">v🌵left</ref><ref attr="right🌵">v🌵right</ref></formed>
+            <applied meta="𝑒·2·2" of="Φ.bool"><meta attr="v🌵fork">𝑒·2·1</meta></applied>
+            <built meta="𝑛·2·1">𝑒·2·2</built>
+            <morph at="𝑛·2·1">
+              <normalized meta="𝑛·2·2" of="Φ.bool">Φ.bool</normalized>
+              <applied meta="𝑛·2·3" by="morph" at="𝑛·2·1" of="Φ.bool"><meta attr="v🌵fork">𝑒·2·1</meta></applied>
+              <formed meta="𝑛·2·4" of="Φ.bool"><meta attr="v🌵fork">𝑒·2·1</meta></formed>
+              <morphed meta="𝑛·2·5">𝑛·2·4</morphed>
+            </morph>
+            <answered meta="𝑛·2·6">𝑛·2·5</answered>
+            <remembered of="𝑛·2·6" as="𝑛·1·15"/>
+            <memoized of="𝑛·1·15" as="𝑛·2·6"/>
+            <evaluated meta="𝑛·2·7" of="𝑛·1·15">𝑛·2·6</evaluated>
+          </evaluate>
+          <remembered of="𝑒·2·1" as="𝑛·2·7.v🌵fork"/>
+          <normalized meta="𝑛·1·16" of="𝑛·2·7.if">𝑒·2·1</normalized>
+          <applied meta="𝑛·1·17" by="morph" at="𝑛·1·9" of="𝑒·2·1"><meta attr="v🌵left">𝑛·1·11</meta></applied>
+          <formed meta="𝑛·1·18" λ="L_fork"><void attr="v🌵right"/><void attr="site🌵"/><symbol attr="on🌵">𝜎1</symbol><ref attr="left🌵">v🌵left</ref><ref attr="right🌵">v🌵right</ref><meta attr="v🌵left">𝑛·1·11</meta></formed>
+          <remembered of="𝑛·1·18" as="𝑛·1·17"/>
+          <applied meta="𝑛·1·19" by="morph" at="𝑛·1·9" of="𝑛·1·18"><datum attr="v🌵right">00-</datum></applied>
+          <formed meta="𝑛·1·20" λ="L_fork"><void attr="site🌵"/><symbol attr="on🌵">𝜎1</symbol><ref attr="left🌵">v🌵left</ref><ref attr="right🌵">v🌵right</ref><meta attr="v🌵left">𝑛·1·11</meta><datum attr="v🌵right">00-</datum></formed>
+          <remembered of="𝑛·1·20" as="𝑛·1·19"/>
+          <applied meta="𝑛·1·21" by="morph" at="𝑛·1·9" of="𝑛·1·20"><datum attr="site🌵">01-</datum></applied>
+          <formed meta="𝑛·1·22" λ="L_fork"><symbol attr="on🌵">𝜎1</symbol><ref attr="left🌵">v🌵left</ref><ref attr="right🌵">v🌵right</ref><meta attr="v🌵left">𝑛·1·11</meta><datum attr="v🌵right">00-</datum><datum attr="site🌵">01-</datum></formed>
+          <remembered of="𝑛·1·22" as="𝑛·1·21"/>
+          <morphed meta="𝑛·1·23">𝑛·1·22</morphed>
+        </morph>
+        <evaluate λ="L_fork" by="dataize" at="𝑛·1·9">
+          <dataize at="ξ.on🌵">
+            <manufactured meta="𝛿·3·1">𝜎1</manufactured>
+          </dataize>
+          <bound meta="𝛿1·3">𝛿·3·1</bound>
+          <morph at="ξ.left🌵">
+            <morphed meta="𝑛·3·1">𝑛·1·11</morphed>
+            <passed meta="𝑛·3·2" by="morph" match="plausible" at="ξ.left🌵" of="𝑛·3·1" object="𝑛·3·1"/>
+          </morph>
+          <bound meta="𝑛1·3">𝑛·3·2</bound>
+          <morph at="ξ.right🌵">
+            <morphed meta="𝑛·3·3">00-</morphed>
+          </morph>
+          <bound meta="𝑛2·3">00-</bound>
+          <looped symbol="𝜎2" by="evaluate" match="plausible" at="𝑛1" of="𝑛·3·2" object="𝑛·3·2"/>
+          <bound meta="𝑛3·3">𝜎2</bound>
+          <assumed symbol="𝜎2" as="00-"/>
+          <answered meta="𝑛·3·4">00-</answered>
+          <remembered meta="𝑛·3·5" as="𝑛·1·22"/>
+          <memoized of="𝑛·1·22" as="𝑛·3·5"/>
+          <evaluated meta="𝑛·3·6" of="𝑛·1·22">𝑛·3·5</evaluated>
+        </evaluate>
+        <dataized meta="𝛿·1·1">00-</dataized>
+      </dataize>
+      <bound meta="𝛿1·1">𝛿·1·1</bound>
+      <minted symbol="𝜎3">00-</minted>
+      <built meta="𝑛·1·24">𝜎3</built>
+      <morph at="𝑛·1·24">
+        <morphed meta="𝑛·1·25">𝜎3</morphed>
+      </morph>
+      <answered meta="𝑛·1·26">𝜎3</answered>
+      <memoized of="𝑛·0·3" as="𝜎3"/>
+      <evaluated meta="𝑛·1·27" of="𝑛·0·3">𝜎3</evaluated>
+    </evaluate>
+    <opaque symbol="𝜎4" of="𝜎3.q"/>
+    <morphed meta="𝑛·0·4">𝜎4</morphed>
+  </morph>
