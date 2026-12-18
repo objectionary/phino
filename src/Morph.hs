@@ -799,7 +799,7 @@ traced (Just (Facts facts lodgings _)) form = do
     grounded (ExApplication target _) = grounded target
     grounded _ = False
     lodged :: Lodgings -> Store Expression -> Expression -> [([Attribute], Expression, Expression)]
-    lodged (Lodgings nodes shapes) known (ExFormation bds) = sortOn (\(path, _, _) -> length path) [(descended distances object, object, source) | digest <- Set.toAscList (Set.fromList (map hashExpression (concatMap (map fst) (Map.elems distances)))), (object, source) <- Map.findWithDefault [] digest known, isJust (lookup object (Map.findWithDefault [] digest distances))]
+    lodged (Lodgings nodes shapes) known term@(ExFormation bds) = sortOn (\(path, object, _) -> (length path, object /= term)) [(descended distances object, object, source) | digest <- Set.toAscList (Set.fromList (map hashExpression (concatMap (map fst) (Map.elems distances)))), (object, source) <- Map.findWithDefault [] digest known, isJust (lookup object (Map.findWithDefault [] digest distances))]
       where
         distances :: Store Int
         distances = spread 0 matched (Map.fromListWith (++) [(hashExpression node, [(node, 0)]) | node <- matched])
