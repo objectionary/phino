@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+xmir: |
+  <object>
+    <o name="e">
+      <o name="λ">𝜎1</o>
+    </o>
+  </object>
+phi: '[[ e -> [[ L> !S1 ]] ]]'
