@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+phi: '[[ e -> [[ L> !S7 ]] ]]'
+xpaths:
+  - '/object/o[@name="e"]/o[@name="λ" and not(@atom)]'
+  - '/object/o[@name="e"][o="𝜎7"]'
