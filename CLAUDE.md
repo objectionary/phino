@@ -994,7 +994,16 @@ manufactures, so two firings over two symbols stay two, but for a symbol a
 `symbolize` line minted, which stands for the very bytes it was minted for:
 the memo keeps those bytes (`spell`, and `respell` for a fresh symbol an
 adoption renames one to) and reads such a symbol as them in the key, so a
-firing over it meets the firing over the datum (#2591). Such a firing is charged
+firing over it meets the firing over the datum (#2591). It reads it so in the
+normal forms of the operands too, `⟦ λ ⤍ 𝜎4 ⟧` as `⟦ Δ ⤍ 01- ⟧` (`plain`),
+walking every distinct part once, so a method a fork side calls on the answer
+of a loop meets the same call made outside the side, and the loop is cut once
+(#2596). The memo keeps every firing beside its own key (`Ledger`), and a
+firing that meets another only through such a reading takes its answer only
+where the answer holds none of the bytes read so, as a datum or as such a
+symbol, names opened: an entry may answer a morphed operand, and the side
+would get `01-` back where it holds `𝜎4`, so a join would diverge. Otherwise
+it fires anew. Such a firing is charged
 to `--max-firings` like one made, since the tally charges a firing as it starts
 bringing its operands down, the only place a recursion widening inside its
 operands can be cut, and a recalled answer counts as nothing new to a stall. The

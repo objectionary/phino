@@ -95,7 +95,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         (bound', morphed, normals) <- foldM (through ctx (joining entry._ending) "morph" (still pure)) (bound, dataized, []) entry._morphed
         (bound'', undressed, normals') <- foldM (through ctx (joining entry._ending) "undress" (peeled ctx)) (bound', morphed, normals) entry._undressed
         firing <- Firing func (reverse conditions) . (reverse normals' ++) <$> sides entry._ending
-        known <- remembered caller._memo firing
+        known <- remembered caller firing
         (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ recited ctx._nesting first answer) known
         (answer, state') <$ kindle caller._sides caller._memo early form firing answer
       case outcome of
