@@ -999,26 +999,36 @@ repeats mode form ctx = do
     sibling :: Store Expression -> Set.Set [Attribute] -> Expression -> Bool
     sibling known own before = not (Set.null own) && not (Set.disjoint own (origins known before))
     origins :: Store Expression -> Expression -> Set.Set [Attribute]
-    origins known start = case goOrigins Set.empty Map.empty start of
-      (found, _, _) -> found
+    origins known start = case goCollect (Map.singleton (hashExpression start) [(start, 0)]) Map.empty [(start, 0)] 1 of
+      edges -> Map.findWithDefault Set.empty 0 (goSpread (reversed edges) (fitting (sum [length attrs | found <- Map.elems edges, (_, attrs) <- found])) (seeds edges))
       where
-        goOrigins :: Set.Set Int -> Store (Set.Set [Attribute]) -> Expression -> (Set.Set [Attribute], Set.Set Int, Store (Set.Set [Attribute]))
-        goOrigins path done term@(ExFormation _)
-          | Set.member (hashExpression term) path = (Set.empty, Set.singleton (hashExpression term), done)
-          | Just found <- lookup term (Map.findWithDefault [] (hashExpression term) done) = (found, Set.empty, done)
-          | otherwise = case List.foldl' (goSource (Set.insert (hashExpression term) path) []) (Set.empty, Set.empty, done) [source | (object, source) <- Map.findWithDefault [] (hashExpression term) known, object == term] of
-              (found, cuts, done') -> case Set.delete (hashExpression term) cuts of
-                rest
-                  | Set.null rest -> (found, rest, Map.insertWith (++) (hashExpression term) [(term, found)] done')
-                  | otherwise -> (found, rest, done')
-        goOrigins _ done _ = (Set.empty, Set.empty, done)
-        goSource :: Set.Set Int -> [Attribute] -> (Set.Set [Attribute], Set.Set Int, Store (Set.Set [Attribute])) -> Expression -> (Set.Set [Attribute], Set.Set Int, Store (Set.Set [Attribute]))
-        goSource _ attrs (found, cuts, done) ExRoot = (if charted attrs then Set.insert attrs found else found, cuts, done)
-        goSource path attrs acc (ExApplication target _) = goSource path attrs acc target
-        goSource path attrs acc (ExDispatch target attr) = goSource path (attr : attrs) acc target
-        goSource path attrs (found, cuts, done) source@(ExFormation _) = case goOrigins path done source of
-          (more, cuts', done') -> (Set.union found (Set.filter charted (Set.map (++ attrs) more)), Set.union cuts cuts', done')
-        goSource _ _ acc _ = acc
+        goCollect :: Store Int -> Map.Map Int [(Maybe Int, [Attribute])] -> [(Expression, Int)] -> Int -> Map.Map Int [(Maybe Int, [Attribute])]
+        goCollect _ edges [] _ = edges
+        goCollect ids edges ((term, index) : rest) next = case List.foldl' (goSource []) (ids, [], [], next) [source | (object, source) <- Map.findWithDefault [] (hashExpression term) known, object == term] of
+          (ids', found, fresh, next') -> goCollect ids' (Map.insert index found edges) (fresh ++ rest) next'
+        goSource :: [Attribute] -> (Store Int, [(Maybe Int, [Attribute])], [(Expression, Int)], Int) -> Expression -> (Store Int, [(Maybe Int, [Attribute])], [(Expression, Int)], Int)
+        goSource attrs (ids, found, fresh, next) ExRoot = (ids, (Nothing, attrs) : found, fresh, next)
+        goSource attrs acc (ExApplication target _) = goSource attrs acc target
+        goSource attrs acc (ExDispatch target attr) = goSource (attr : attrs) acc target
+        goSource attrs (ids, found, fresh, next) source@(ExFormation _) = case lookup source (Map.findWithDefault [] (hashExpression source) ids) of
+          Just index -> (ids, (Just index, attrs) : found, fresh, next)
+          Nothing -> (Map.insertWith (++) (hashExpression source) [(source, next)] ids, (Just next, attrs) : found, (source, next) : fresh, succ next)
+        goSource _ acc _ = acc
+        reversed :: Map.Map Int [(Maybe Int, [Attribute])] -> Map.Map Int [(Int, [Attribute])]
+        reversed edges = Map.fromListWith (++) [(base, [(index, attrs)]) | (index, found) <- Map.toList edges, (Just base, attrs) <- found]
+        fitting :: Int -> [Attribute] -> Bool
+        fitting limit attrs = length attrs <= limit && charted attrs
+        seeds :: Map.Map Int [(Maybe Int, [Attribute])] -> [(Int, Set.Set [Attribute])]
+        seeds edges = [(index, Set.singleton attrs) | (index, found) <- Map.toList edges, (Nothing, attrs) <- found, charted attrs]
+        goSpread :: Map.Map Int [(Int, [Attribute])] -> ([Attribute] -> Bool) -> [(Int, Set.Set [Attribute])] -> Map.Map Int (Set.Set [Attribute])
+        goSpread uses fit = goWork Map.empty
+          where
+            goWork :: Map.Map Int (Set.Set [Attribute]) -> [(Int, Set.Set [Attribute])] -> Map.Map Int (Set.Set [Attribute])
+            goWork found [] = found
+            goWork found ((index, paths) : rest) = case Set.difference paths (Map.findWithDefault Set.empty index found) of
+              fresh
+                | Set.null fresh -> goWork found rest
+                | otherwise -> goWork (Map.insertWith Set.union index fresh found) ([(user, Set.filter fit (Set.map (++ attrs) fresh)) | (user, attrs) <- Map.findWithDefault [] index uses] ++ rest)
     charted :: [Attribute] -> Bool
     charted attrs = maybe True (\world -> isJust (foldM entered world (take (length attrs - 1) attrs))) ctx._universe
       where

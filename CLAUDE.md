@@ -812,9 +812,13 @@ An origin is a path of `Φ` the normalized world binds a formation at, all
 the way down but for its last attribute, such as the `φ` of the answer of a
 fork, as `Φ.fork.φ` (`charted`), so a path through an attribute no object of
 the world binds, such as the `left🌵` of a formation a join fabricated, leads
-nowhere. `origins` keeps what it found per formation for one call, but for
-what a circle of facts cut short, so the facts of forks nested in each other
-cost their formations and not every path through them (#2576).
+nowhere. `origins` first gathers every formation the facts lead back to from
+the one asked, and then spreads the paths of the world forward along the
+facts until no formation gains one, handing on only the paths it gained, so
+the facts of forks nested in each other cost their formations and not every
+path through them, even where they run in a circle (#2576, #2606). A path
+longer than all the attributes those facts spell together follows one of
+them twice and is dropped, so the spreading ends even with no world.
 A copy of an atom, a
 formation holding a λ, is the exception: under `plausible` too it repeats
 only a formation `alike` it, since copies of one atom called from different
