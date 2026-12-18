@@ -19,6 +19,7 @@ import Control.Applicative ((<|>))
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread, myThreadId, threadDelay, throwTo)
 import Control.Exception (Exception, bracket, catch, evaluate, handleJust, throwIO, try, uninterruptibleMask_)
 import Control.Monad (foldM, forM_, guard, unless, when)
+import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (first, second)
 import Data.Either (lefts)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
@@ -106,6 +107,8 @@ data Kept
   | Stalled T.Text Int
 
 type Store answer = Map.Map Int [(Expression, answer)]
+
+type Respelling = Strict.State (Store Expression)
 
 data Facts = Facts (IORef (Store Expression)) (IORef Lodgings) (IORef (Store Expression))
 
@@ -353,11 +356,35 @@ respell (Just (Memo _ firings _ _ _ _)) old new = modifyIORef' firings (\ledger@
 respell Nothing _ _ = pure ()
 
 plain :: Map.Map Int Bytes -> Firing -> Firing
-plain spelt (Firing func operands normals) = Firing func (map datum operands) normals
+plain spelt firing@(Firing func operands normals)
+  | Map.null spelt = firing
+  | otherwise = Firing func (map datum operands) (Strict.evalState (mapM goExpr normals) Map.empty)
   where
     datum :: Either Int Bytes -> Either Int Bytes
     datum operand@(Left idx) = maybe operand Right (Map.lookup idx spelt)
     datum operand = operand
+    goExpr :: Expression -> Respelling Expression
+    goExpr term@(ExFormation _) = kept term
+    goExpr term@(ExApplication _ _) = kept term
+    goExpr term@(ExDispatch _ _) = kept term
+    goExpr (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goExpr expr
+    goExpr (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goExpr expr
+    goExpr term = pure term
+    kept :: Expression -> Respelling Expression
+    kept term =
+      Strict.gets (lookup term . Map.findWithDefault [] (hashExpression term))
+        >>= maybe (walked term >>= \made -> made <$ Strict.modify' (Map.insertWith (++) (hashExpression term) [(term, made)])) pure
+    walked :: Expression -> Respelling Expression
+    walked term@(ExFormation bds) = intact bds term ExFormation <$> suffixed goBinding bds
+    walked term@(ExApplication expr arg) = intact (expr, arg) term (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
+    walked term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) <$> goExpr expr
+    walked term = pure term
+    goBinding :: Binding -> Respelling Binding
+    goBinding bd@(BiTau attr expr) = intact expr bd (BiTau attr) <$> goExpr expr
+    goBinding bd@(BiLambda (FnSymbol idx)) = pure (maybe bd BiDelta (Map.lookup idx spelt))
+    goBinding bd = pure bd
+    goArgument :: Argument -> Respelling Argument
+    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
 
 placed :: Maybe Memo -> Expression -> Int -> IO ()
 placed (Just (Memo _ _ _ _ (Kin places _ _ _) _)) term idx
