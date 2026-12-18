@@ -76,7 +76,7 @@ data Deadline = Deadline
 
 data Memo = Memo (IORef (Store (Int, Kept))) (IORef Ledger) (IORef Int) (IORef Int) Kin (IORef Searched)
 
-data Ledger = Ledger (Map.Map Firing (Expression, Answer)) (Map.Map Int Bytes)
+data Ledger = Ledger (Map.Map Firing [(Firing, (Expression, Answer))]) (Map.Map Int Bytes)
 
 data Kin = Kin (IORef Spots) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin))
 
@@ -109,6 +109,8 @@ data Kept
 type Store answer = Map.Map Int [(Expression, answer)]
 
 type Respelling = Strict.State (Store Expression)
+
+type Seeking = Strict.State (Store ())
 
 data Facts = Facts (IORef (Store Expression)) (IORef Lodgings) (IORef (Store Expression))
 
@@ -337,14 +339,51 @@ retained Nothing _ _ _ = pure ()
 retained (Just (Memo store _ _ _ _ _)) form stamp kept =
   modifyIORef' store (Map.insertWith (++) (hashExpression form) [(form, (stamp, kept))])
 
-remembered :: Maybe Memo -> Firing -> IO (Maybe (Expression, Answer))
-remembered Nothing _ = pure Nothing
-remembered (Just (Memo _ firings _ _ _ _)) firing = (\(Ledger known spelt) -> Map.lookup (plain spelt firing) known) <$> readIORef firings
+remembered :: ReduceContext -> Firing -> IO (Maybe (Expression, Answer))
+remembered ReduceContext{_memo = Nothing} _ = pure Nothing
+remembered ctx@ReduceContext{_memo = Just (Memo _ firings _ _ _ _)} firing = do
+  Ledger known spelt <- readIORef firings
+  look <- resolver ctx._sides
+  let kept = Map.findWithDefault [] (plain spelt firing) known
+  pure (lookup firing kept <|> listToMaybe [found | (first, found@(_, answer)) <- kept, not (carries look spelt (respelt spelt [firing, first]) answer)])
+  where
+    respelt :: Map.Map Int Bytes -> [Firing] -> Set.Set Bytes
+    respelt spelt pair = Set.fromList [bytes | Firing _ operands normals <- pair, idx <- lefts operands ++ concatMap symbols normals, Just bytes <- [Map.lookup idx spelt]]
+    carries :: (T.Text -> Maybe Expression) -> Map.Map Int Bytes -> Set.Set Bytes -> Answer -> Bool
+    carries look spelt bytes answer = Strict.evalState (sought goExpr (parts answer)) Map.empty
+      where
+        parts :: Answer -> [Expression]
+        parts (Answer built normal) = [built, normal]
+        parts (Joined normal) = [normal]
+        parts Raised = []
+        goExpr :: Expression -> Seeking Bool
+        goExpr (ExMeta name) | isName name = maybe (pure False) visited (look name)
+        goExpr term@(ExFormation _) = visited term
+        goExpr term@(ExApplication _ _) = visited term
+        goExpr term@(ExDispatch _ _) = visited term
+        goExpr _ = pure False
+        visited :: Expression -> Seeking Bool
+        visited term = do
+          seen <- Strict.gets (isJust . lookup term . Map.findWithDefault [] (hashExpression term))
+          if seen then pure False else Strict.modify' (Map.insertWith (++) (hashExpression term) [(term, ())]) >> inside term
+        inside :: Expression -> Seeking Bool
+        inside (ExFormation bds) = sought goBinding bds
+        inside (ExApplication expr (ArTau _ arg)) = sought goExpr [expr, arg]
+        inside (ExDispatch expr _) = goExpr expr
+        inside _ = pure False
+        goBinding :: Binding -> Seeking Bool
+        goBinding (BiTau _ expr) = goExpr expr
+        goBinding (BiDelta bts) = pure (Set.member bts bytes)
+        goBinding (BiLambda (FnSymbol idx)) = pure (maybe False (`Set.member` bytes) (Map.lookup idx spelt))
+        goBinding _ = pure False
+        sought :: (item -> Seeking Bool) -> [item] -> Seeking Bool
+        sought _ [] = pure False
+        sought check (item : rest) = check item >>= \found -> if found then pure True else sought check rest
 
 remember :: Maybe Memo -> Firing -> Expression -> Answer -> IO ()
 remember Nothing _ _ _ = pure ()
 remember (Just (Memo _ firings answers _ _ _)) firing form answer = do
-  modifyIORef' firings (\(Ledger known spelt) -> Ledger (Map.insert (plain spelt firing) (form, answer) known) spelt)
+  modifyIORef' firings (\(Ledger known spelt) -> Ledger (Map.insertWith (++) (plain spelt firing) [(firing, (form, answer))] known) spelt)
   modifyIORef' answers (+ 1)
 
 spell :: Maybe Memo -> [(Int, Bytes)] -> IO ()
@@ -499,7 +538,7 @@ adopt :: ReduceContext -> Renaming -> Firing -> Expression -> Expression -> Answ
 adopt ctx renaming@(Renaming table visiting _) firing key form answer target = do
   modifyIORef' visiting (Set.insert firing)
   firing'@(Firing _ operands _) <- refired ctx renaming firing
-  existing <- remembered ctx._memo firing'
+  existing <- remembered ctx firing'
   look <- resolver ctx._sides
   case existing >>= \(first', answer') -> (first',answer',) <$> bijection' look (ended answer) (ended answer') of
     Just (first', answer', pairing) -> do
@@ -608,7 +647,7 @@ renamedSymbol ctx renaming@(Renaming table visiting _) idx = do
       seen <- readIORef visiting
       case minter of
         Just firing | Set.notMember firing seen -> do
-          kept <- remembered ctx._memo firing
+          kept <- remembered ctx firing
           forM_ kept (\(form, answer) -> adopt ctx renaming firing form form answer Nothing)
           maybe fresh pure . Map.lookup idx =<< readIORef table
         Just _ -> fresh
