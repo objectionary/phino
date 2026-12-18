@@ -759,6 +759,10 @@ from leads back to that copy, so a circle of facts is left after one lap
 answers its value and not its bindings, so a copy a fork holds as a side and
 no fact leads anywhere is named after itself, never as
 `fork( v🌵left ↦ … ).v🌵left` (#2602).
+It files formations without ρ, so the methods of two receivers look the
+same, and among those as near as each other it takes first a fact whose
+term is the formation itself, ρ and all, so a cut of `or` on one receiver
+is never named after the `or` of another (#2604).
 A dispatch off a copy the facts hold leaves that copy without the attribute
 it took, and `normalized` keeps that copy as an alias of the one it came
 from (`peeled`), so a copy made of it later is traced back all the same.
