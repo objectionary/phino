@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# A dispatch already holds its own ρ, so the ρ that 'dot' applies to a body
+# reading Φ.r is never read, and a cheating run drops it (#2593).
+normalize: true
+cheat: true
+input: |
+  ⟦ k ↦ ⟦ w ↦ Φ.r, u ↦ ⟦⟧ ⟧.w ⟧
+output: |-
+  ⟦ k ↦ Φ.r ⟧

@@ -52,6 +52,7 @@ data YamlPack = YamlPack
   , must :: Maybe Int
   , normalize :: Maybe Bool
   , preserveOrder :: Maybe Bool
+  , cheat :: Maybe Bool
   }
   deriving (Generic, Show)
 
@@ -282,7 +283,7 @@ spec = do
                   if normalize'
                     then pure normalizationRules
                     else pure []
-              let steps = map (if preserveOrder pack == Just True then interpreted' Ordered else stepOf linked) rules'
+              let steps = map ((if cheat pack == Just True then cheating else id) . (if preserveOrder pack == Just True then interpreted' Ordered else stepOf linked)) rules'
               (rewrittens, _) <-
                 rewrite
                   expr
@@ -345,9 +346,9 @@ spec = do
   describe "cheating" $ do
     it "drops the ρ a rule applies to a term that already ends with one" $ do
       dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
-      term <- parseExpressionThrows "⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
+      term <- parseExpressionThrows "⟦ a ↦ Φ( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
       fmap fst <$> _applied (cheating dot) (RuleContext buildTerm Nothing (const True) False) term
-        `shouldReturn` Just (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau AtRho (ExFormation [])))
+        `shouldReturn` Just (ExApplication ExRoot (ArTau AtRho (ExFormation [])))
     it "keeps both ρ when it is not asked to cheat" $ do
       dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
       term <- parseExpressionThrows "⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
