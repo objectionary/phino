@@ -1048,7 +1048,12 @@ standing for one the kept firing minted from its `𝑛`, as the memo keeps them
 fresh symbol standing for one the kept firing joined gets a `joined` record
 of its own, the sides and the condition renamed, a condition read off a meta
 spelled by the symbol or the datum it came down to, as
-`joined 𝜎6 ≔ 𝜎4 ? 𝜎1 : 𝜎2` (`Joint` of `Coin`, #2522). A kin keeps the
+`joined 𝜎6 ≔ 𝜎4 ? 𝜎1 : 𝜎2` (`Joint` of `Coin`, #2522). A firing renamed in
+turn writes its records inside a firing of its own λ, as `𝔼(L_s):` and
+`<evaluate λ="L_s">`, at the judgment and the site of the firing that took
+the kin, opened only once one of its records is written (`framed` of
+`renamedSymbol`), so the firing around a `<minted>` is the λ that minted it
+(#2600). A kin keeps the
 positions the memo knew when its answer was kept (`Spots` of `Kindred`). Once
 the keys match, `placewise` of `AST.hs` walks the form the kin fired beside
 the form of the later firing and pairs them place by place: where the kept

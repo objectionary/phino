@@ -648,10 +648,19 @@ renamedSymbol ctx renaming@(Renaming table visiting _) idx = do
       case minter of
         Just firing | Set.notMember firing seen -> do
           kept <- remembered ctx firing
-          forM_ kept (\(form, answer) -> adopt ctx renaming firing form form answer Nothing)
+          forM_ kept (inner firing)
           maybe fresh pure . Map.lookup idx =<< readIORef table
         Just _ -> fresh
         Nothing -> idx <$ modifyIORef' table (Map.insert idx idx)
+    inner :: Firing -> (Expression, Answer) -> IO Answer
+    inner firing@(Firing func _ _) (form, answer) = do
+      shut <- newIORef True
+      adopt ctx{_nesting = ctx._nesting + 1, _saveEval = framed shut func} renaming firing form form answer Nothing
+    framed :: IORef Bool -> T.Text -> SaveEvalFunc
+    framed shut func record = do
+      closed <- atomicModifyIORef' shut (False,)
+      when closed (ctx._saveEval (EvFiring (ctx._nesting + 1) func ctx._judgment ctx._site))
+      ctx._saveEval record
     fresh :: IO Int
     fresh = do
       made <- coined ctx
