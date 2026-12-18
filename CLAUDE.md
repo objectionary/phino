@@ -755,7 +755,10 @@ the terms of facts, the nearest first, so naming a cut costs the same however
 many facts and however wide (#2351). It follows no fact twice on one path,
 since an answer holding a formation with the bindings of the copy it came
 from leads back to that copy, so a circle of facts is left after one lap
-(#2353).
+(#2353). It climbs through no formation holding a λ, since firing an atom
+answers its value and not its bindings, so a copy a fork holds as a side and
+no fact leads anywhere is named after itself, never as
+`fork( v🌵left ↦ … ).v🌵left` (#2602).
 A dispatch off a copy the facts hold leaves that copy without the attribute
 it took, and `normalized` keeps that copy as an alias of the one it came
 from (`peeled`), so a copy made of it later is traced back all the same.

@@ -807,7 +807,7 @@ traced (Just (Facts facts lodgings _)) form = do
         matched = [node | node@(ExFormation inner) <- Map.findWithDefault [] (shaped bds) shapes, ExFormation (rholess inner) == ExFormation (rholess bds)]
         spread :: Int -> [Expression] -> Store Int -> Store Int
         spread _ [] reached = reached
-        spread depth frontier reached = uncurry (spread (succ depth)) (List.foldl' (climbed (succ depth)) ([], reached) [parent | node <- frontier, (parent, _) <- lodging node])
+        spread depth frontier reached = uncurry (spread (succ depth)) (List.foldl' (climbed (succ depth)) ([], reached) [parent | node <- frontier, (parent@(ExFormation above), _) <- lodging node, not (any isLambda above)])
         climbed :: Int -> ([Expression], Store Int) -> Expression -> ([Expression], Store Int)
         climbed depth (next, reached) parent
           | isJust (lookup parent (Map.findWithDefault [] (hashExpression parent) reached)) = (next, reached)
