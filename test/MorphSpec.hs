@@ -401,6 +401,18 @@ spec = do
       records <- readIORef told
       [answered | EvLooped _ _ _ _ _ (Just (_, answered)) <- records] `shouldBe` [ExDispatch (ExDispatch ExRoot (AtLabel "cq")) (AtLabel "kq")]
 
+  describe "leads a formation back through branching facts that run in a circle" $
+    it "finds no origin of a formation whose facts fork at every level and loop back" $ do
+      let level :: Int -> Expression
+          level depth = ExFormation [BiTau (AtLabel "lv") (ExDispatch ExRoot (AtLabel (T.pack ("v" ++ show depth))))]
+      facts <- factual
+      base <- defaultReduceContext ExRoot
+      noted base{_facts = Just facts} (level 0) (ExDispatch ExRoot (AtLabel "o"))
+      forM_ [1 .. 26] $ \depth -> forM_ [AtLabel "left🌵", AtLabel "right🌵"] (noted base{_facts = Just facts} (level depth) . ExDispatch (level (pred depth)))
+      noted base{_facts = Just facts} (level 0) (ExDispatch (level 26) (AtLabel "back"))
+      ctx <- enter (level 27) base{_acyclic = Just Plausible, _maxLoops = 0, _facts = Just facts, _universe = Just (ExFormation [BiTau (AtLabel "o") (ExFormation [])])}
+      timeout 5000000 (repeats Plausible (level 26) ctx) `shouldReturn` Just []
+
   describe "leads a formation back only to objects of the world" $
     it "enters a formation whose facts fan out through attributes the world never binds" $ do
       let level :: String -> Int -> Expression
