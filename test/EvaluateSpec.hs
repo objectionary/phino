@@ -181,13 +181,10 @@ testShares pth = do
     strays' :: T.Text -> T.Text -> [T.Text] -> [T.Text] -> [T.Text]
     strays' line body known rest = [line | any (`notElem` known) (names body)] ++ strays rest known
     names :: T.Text -> [T.Text]
-    names body = concat (zipWith named pieces (drop 1 pieces))
-      where
-        pieces :: [T.Text]
-        pieces = T.splitOn "𝑛·" body
-    named :: T.Text -> T.Text -> [T.Text]
-    named prefix suffix
-      | T.null digits || "·" `T.isPrefixOf` T.drop (T.length digits) suffix || "🌵 ↦ " `T.isSuffixOf` prefix = []
+    names body = concatMap named (drop 1 (T.splitOn "𝑛·" body))
+    named :: T.Text -> [T.Text]
+    named suffix
+      | T.null digits || "·" `T.isPrefixOf` T.drop (T.length digits) suffix = []
       | otherwise = ["𝑛·" <> digits]
       where
         digits :: T.Text

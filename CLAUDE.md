@@ -1141,7 +1141,12 @@ memo (`alike'`, `akin'`, `within'`, `bijection'` of `AST.hs`) look through it,
 as `abstracted` and `renamedTerm` of `Morph.hs` do. A walk stops at a name, so
 no walk copies a side out again and terms stay as small as the graph they
 are. The `fabricated` record spells the sides back (`unnamed` of `Deps.hs`);
-any other record and the result print the names.
+any other record and the result print the names. So the first time a
+formation a join fabricated, or an answer the memo renamed, holds a name, the
+run writes `shared 𝑛·1 ≔ …` for it, and the markup `<shared>`, naming the
+side by a record that named it before, if any (`announced` of `Morph.hs`,
+`told` of `Sides.hs`), so the protocol defines every name it prints (#2610).
+A join that fabricates nothing writes none.
 
 The same store names the arguments of a call a rule normalizes (`shared` of
 `Morph.hs`, #2397): before a `normalize` premise of a rule of 𝕄, every argument

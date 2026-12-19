@@ -132,6 +132,8 @@ protocol: |
             𝑛2·3 ≔ 𝑛·3·7  # 𝕄(ξ.right🌵)
             recalled 𝑛·3·6 ⇒ 𝑛·3·4( x ↦ 𝑛·1 )
             recalled 𝑛·3·4 ⇒ Φ.more
+            shared 𝑛·5 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎2:λ ⟧
+            shared 𝑛·6 ≔ ⟦ φ ↦ x.cat( b ↦ x ), x ↦ 𝑛·1 ⟧
             fabricated 𝑛·3·8 ≔ 𝑛1·3 and 𝑛·3·7  # ⟦ left🌵 ↦ 𝑛·3·3, right🌵 ↦ 𝑛·3·7, cat(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.cat( b ↦ b ), right🌵 ↦ ρ.right🌵.cat( b ↦ b ) ⟧, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, x ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧ ⟧
             memoized 𝑛·1·22 ⇛ 𝑛·3·8
             evaluated 𝑛·3·9 ≔ 𝑛·3·8  # 𝑛·1·22
@@ -264,6 +266,8 @@ protocol: |
                 𝑛·8·23 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎4:λ, left🌵 ↦ left, right🌵 ↦ right, left ↦ Φ.bits( φ ↦ 𝜎3:λ ), right ↦ 𝑛·11, site🌵 ↦ 01-:Δ ⟧
                 morphed 𝑛·8·24 ≔ 𝑛·8·23
               𝔼(L_fork):  # 𝔻(𝑛·8·10)
+                shared 𝑛·14 ≔ ⟦ cat(b) ↦ L_cat:λ, φ ↦ 𝜎3:λ ⟧
+                shared 𝑛·15 ≔ ⟦ φ ↦ x.cat( b ↦ x ), x ↦ 𝑛·10 ⟧
                 renamed 𝑛·8·23 ⇛ ⟦ left🌵 ↦ 𝑛·14, right🌵 ↦ 𝑛·15, cat(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.cat( b ↦ b ), right🌵 ↦ ρ.right🌵.cat( b ↦ b ) ⟧, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, x ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧ ⟧  # from 𝑛·1·22, 𝜎2 as 𝜎3
                 𝑛·10·1 ≔ ⟦ left🌵 ↦ 𝑛·14, right🌵 ↦ 𝑛·15, cat(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.cat( b ↦ b ), right🌵 ↦ ρ.right🌵.cat( b ↦ b ) ⟧, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, x ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧ ⟧
                 evaluated 𝑛·10·2 ≔ 𝑛·10·1  # 𝑛·8·23

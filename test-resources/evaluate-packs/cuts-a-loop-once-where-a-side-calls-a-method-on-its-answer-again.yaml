@@ -104,6 +104,8 @@ protocol: |
             𝑛2·2 ≔ 𝑛·2·12  # 𝕄(ξ.right🌵)
             recalled 𝑛·2·8 ⇒ 𝑛·1·1( i ↦ 𝑛·2 )
             recalled 𝑛·1·1 ⇒ Φ.scan
+            shared 𝑛·4 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ i, left🌵 ↦ Φ.scan( i ↦ i.plus( x ↦ Φ.num( φ ↦ 01-:Δ ) ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·2 ⟧
+            shared 𝑛·5 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
             fabricated 𝑛·2·13 ≔ 𝑛·2·9 and 𝑛2·2  # ⟦ left🌵 ↦ 𝑛·2·9, right🌵 ↦ 𝑛·2·12, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
             remembered 𝑛·2·13 ≡ 𝑛·1·12
             memoized 𝑛·1·12 ⇛ 𝑛·2·13
@@ -198,6 +200,8 @@ protocol: |
                 𝑛·6·2 ≔ 𝑛·5·14  # 𝕄(𝑛·6·1)
                 evaluated 𝑛·6·3 ≔ 𝑛·6·2  # 𝑛·4·17
               𝑛4·4 ≔ 𝑛·6·2  # 𝔼(𝑛2 of L_fork)
+              shared 𝑛·13 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ i, left🌵 ↦ Φ.scan( i ↦ i.plus( x ↦ 𝑛·5·5 ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·9 ⟧
+              shared 𝑛·14 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎2:λ ⟧
               fabricated 𝑛·4·19 ≔ 𝑛·4·12 and 𝑛4·4  # ⟦ left🌵 ↦ 𝑛·4·12, right🌵 ↦ 𝑛·6·3, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
               remembered 𝑛·4·19 ≡ 𝑛·3·9
               memoized 𝑛·3·9 ⇛ 𝑛·4·19

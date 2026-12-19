@@ -110,6 +110,8 @@ protocol: |
       𝑛2·2 ≔ 𝑛·2·6  # 𝕄(ξ.right🌵)
       recalled 𝑛·2·2 ⇒ 𝑛·0·1( a ↦ 𝑛·1 )
       recalled 𝑛·0·1 ⇒ Φ.half
+      shared 𝑛·5 ≔ ⟦ φ ↦ a.ok.if( left ↦ Φ.half( a ↦ a.twice ), right ↦ a, site🌵 ↦ 03-:Δ ), a ↦ 𝑛·1 ⟧
+      shared 𝑛·6 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝑛·1·7 ⟧
       fabricated 𝑛·2·7 ≔ 𝑛·2·3 and 𝑛2·2  # ⟦ left🌵 ↦ 𝑛·2·3, right🌵 ↦ 𝑛·2·6, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, a ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.a, right🌵 ↦ ρ.right🌵.a ⟧, add(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.add( b ↦ b ), right🌵 ↦ ρ.right🌵.add( b ↦ b ) ⟧, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, twice ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.twice, right🌵 ↦ ρ.right🌵.twice ⟧ ⟧
       memoized 𝑛·0·19 ⇛ 𝑛·2·7
       evaluated 𝑛·2·8 ≔ 𝑛·2·7  # 𝑛·0·19
@@ -205,10 +207,14 @@ protocol: |
         𝑛2·6 ≔ 𝑛·6·6  # 𝕄(ξ.right🌵)
         recalled 𝑛·6·2 ⇒ 𝑛·0·1( a ↦ 𝑛·8 )
         recalled 𝑛·0·1 ⇒ Φ.half
+        shared 𝑛·12 ≔ ⟦ φ ↦ a.ok.if( left ↦ Φ.half( a ↦ a.twice ), right ↦ a, site🌵 ↦ 03-:Δ ), a ↦ 𝑛·8 ⟧
+        shared 𝑛·13 ≔ ρ.add( b ↦ ρ ):φ
         fabricated 𝑛·6·7 ≔ 𝑛·6·3 and 𝑛·6·6  # ⟦ left🌵 ↦ 𝑛·6·3, right🌵 ↦ 𝑛·6·6, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, a ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.a, right🌵 ↦ ρ.right🌵.a ⟧ ⟧
         memoized 𝑛·3·20 ⇛ 𝑛·6·7
         evaluated 𝑛·6·8 ≔ 𝑛·6·7  # 𝑛·3·20
       𝑛3·3 ≔ 𝑛·6·8  # 𝔼(𝑛1 of L_fork)
+      shared 𝑛·14 ≔ ⟦ left🌵 ↦ 𝑛·12, right🌵 ↦ 𝑛·13, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, a ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.a, right🌵 ↦ ρ.right🌵.a ⟧ ⟧
+      shared 𝑛·15 ≔ 𝜎1:λ:φ
       fabricated 𝑛·3·25 ≔ 𝑛·6·8 and 𝑛2·3  # ⟦ left🌵 ↦ 𝑛·6·8, right🌵 ↦ 𝑛·3·24, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, a ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.a, right🌵 ↦ ρ.right🌵.a ⟧ ⟧
       memoized 𝑛·3·26 ⇛ 𝑛·3·25  # ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
       evaluated 𝑛·3·27 ≔ 𝑛·3·25  # 𝑛·3·26
@@ -322,11 +328,15 @@ protocol: |
           evaluated 𝑛·12·3 ≔ 𝑛·12·2  # 𝑛·8·32
         𝑛4·8 ≔ 𝑛·12·2  # 𝔼(𝑛2 of L_fork)
         cast 𝑛5·8 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝜎7:λ ⟧  # 𝑛3·8 up to 𝑛4·8
+        shared 𝑛·21 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝜎7:λ ⟧
+        shared 𝑛·22 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝑛·10·15 ⟧
         fabricated 𝑛·8·34 ≔ 𝑛5·8 and 𝑛4·8  # ⟦ left🌵 ↦ 𝑛5·8, right🌵 ↦ 𝑛·12·3, add(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.add( b ↦ b ), right🌵 ↦ ρ.right🌵.add( b ↦ b ) ⟧, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, twice ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.twice, right🌵 ↦ ρ.right🌵.twice ⟧, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧ ⟧
         memoized 𝑛·8·35 ⇛ 𝑛·8·34  # ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
         evaluated 𝑛·8·36 ≔ 𝑛·8·34  # 𝑛·8·35
       𝑛3·7 ≔ 𝑛·8·36  # 𝔼(𝑛1 of L_fork)
       cast 𝑛6·7 ≔ ⟦ left🌵 ↦ 𝑛·21, right🌵 ↦ 𝑛·22, add(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.add( b ↦ b ), right🌵 ↦ ρ.right🌵.add( b ↦ b ) ⟧, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, twice ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.twice, right🌵 ↦ ρ.right🌵.twice ⟧, φ ↦ 𝜎1:λ ⟧  # 𝑛2·7 up to 𝑛3·7
+      shared 𝑛·23 ≔ ⟦ left🌵 ↦ 𝑛·21, right🌵 ↦ 𝑛·22, add(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.add( b ↦ b ), right🌵 ↦ ρ.right🌵.add( b ↦ b ) ⟧, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, twice ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.twice, right🌵 ↦ ρ.right🌵.twice ⟧, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧ ⟧
+      shared 𝑛·24 ≔ ⟦ left🌵 ↦ 𝑛·21, right🌵 ↦ 𝑛·22, add(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.add( b ↦ b ), right🌵 ↦ ρ.right🌵.add( b ↦ b ) ⟧, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, twice ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.twice, right🌵 ↦ ρ.right🌵.twice ⟧, φ ↦ 𝜎1:λ ⟧
       fabricated 𝑛·7·3 ≔ 𝑛·8·36 and 𝑛6·7  # ⟦ left🌵 ↦ 𝑛·8·36, right🌵 ↦ 𝑛6·7, add(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.add( b ↦ b ), right🌵 ↦ ρ.right🌵.add( b ↦ b ) ⟧, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, twice ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.twice, right🌵 ↦ ρ.right🌵.twice ⟧, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧ ⟧
       memoized 𝑛·7·4 ⇛ 𝑛·7·3  # ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
       evaluated 𝑛·7·5 ≔ 𝑛·7·3  # 𝑛·7·4

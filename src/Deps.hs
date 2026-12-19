@@ -943,7 +943,7 @@ saveEvalXml handle cursor printed report = do
     elements at (EvShared depth name term) nesting =
       placed at nesting $ do
         label <- leaf depth name
-        body <- coined depth term >>= lift . spelled
+        body <- leaf depth term
         pure (printf "<shared meta=\"%s\">%s</shared>" (escapeXML label) (escapeXMLText body))
     elements at (EvUndressed depth term) nesting = taken at "undressed" depth term nesting
     elements at (EvData _ spelling _ value) nesting =

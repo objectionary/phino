@@ -88,6 +88,8 @@ protocol: |
               morphed 𝑛·2·1 ≔ 𝜎5:λ:x
             𝕄(ξ.b):
               morphed 𝑛·2·2 ≔ ⟦ x ↦ 𝜎6:λ, y ↦ ⟦⟧ ⟧
+            shared 𝑛·3 ≔ 𝜎5:λ:x
+            shared 𝑛·4 ≔ ⟦ x ↦ 𝜎6:λ, y ↦ ⟦⟧ ⟧
             fabricated 𝑛·2·3 ≔ 𝑛·2·1 and 𝑛·2·2  # ⟦ left🌵 ↦ 𝑛·2·1, right🌵 ↦ 𝑛·2·2, x ↦ ⟦ λ ⤍ L_join, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧, y ↦ ⟦ λ ⤍ L_join, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.y, right🌵 ↦ ρ.right🌵.y ⟧ ⟧
             remembered 𝑛·2·3 ≡ 𝑛·1·13
             memoized 𝑛·1·13 ⇛ 𝑛·2·3
