@@ -401,10 +401,11 @@ site attribute of any entry, as `Φ.g( site🌵 ↦ 0B-:Δ )`, since a fork gets
 its site where it is applied (#2499). An entry with no `site`, or a
 formation not binding it, is checked as before. A formation holding no λ,
 such as the `if` of a `false` that only picks its `r`, which binds the site
-attribute of some entry to data other than the one above binds there,
-repeats it neither by the object the facts lead both to nor at all unless
-`within` says so, so a chain of such calls at different sites is never cut
-(`apart` of `repeats`, #2608).
+attribute of some entry to a term with no ξ or meta, such as bytes, other
+than the one above binds there, repeats it neither by the object the facts
+lead both to nor at all unless `within` says so, so a chain of such calls at
+different sites is never cut, while one at the same site still is (`apart`
+of `repeats`, #2608).
 
 An entry may list under `terminators` the λ functions that only raise, such
 as the `L_throw` of EO, which no key of the file may match (#2263). A line
