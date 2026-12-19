@@ -29,23 +29,23 @@ sides :: IO Sides
 sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty Set.empty)
 
 named :: Sides -> Expression -> IO Expression
-named store term = fst <$> given False store term
+named = given False
 
-minted :: Sides -> Expression -> IO (Expression, Bool)
+minted :: Sides -> Expression -> IO Expression
 minted = given True
 
-given :: Bool -> Sides -> Expression -> IO (Expression, Bool)
-given _ _ term@(ExMeta meta) | isName meta = pure (term, False)
+given :: Bool -> Sides -> Expression -> IO Expression
+given _ _ term@(ExMeta meta) | isName meta = pure term
 given spelt (Sides store) term = atomicModifyIORef' store found
   where
     digest :: Int
     digest = hashExpression term
-    found :: Store -> (Store, (Expression, Bool))
+    found :: Store -> (Store, Expression)
     found known@(Store terms names count kept depths said) = case lookup term (IntMap.findWithDefault [] digest names) of
-      Just name -> (known, (ExMeta name, False))
+      Just name -> (known, ExMeta name)
       Nothing ->
         let name = T.pack ("n·" ++ show (succ count))
-         in (Store (Map.insert name term terms) (IntMap.insertWith (++) digest [(term, name)] names) (succ count) (if spelt then Set.insert name kept else kept) (Map.insert name (deepness (`Map.lookup` terms) (`Map.lookup` depths) term) depths) (if spelt then Set.insert name said else said), (ExMeta name, True))
+         in (Store (Map.insert name term terms) (IntMap.insertWith (++) digest [(term, name)] names) (succ count) (if spelt then Set.insert name kept else kept) (Map.insert name (deepness (`Map.lookup` terms) (`Map.lookup` depths) term) depths) said, ExMeta name)
 
 spelled :: Sides -> Expression -> IO Expression
 spelled (Sides store) whole = do
