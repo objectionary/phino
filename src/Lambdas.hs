@@ -19,6 +19,7 @@ module Lambdas
   , minted
   , readLambdas
   , sited
+  , sites
   , rewritten
   , sized
   , stayed
@@ -458,6 +459,9 @@ sited known bds = case [name | BiLambda (Function name) <- bds] of
     listToMaybe [(name, bd) | bd@(BiTau attr' _) <- bds, attr' == attr]
   _ -> Nothing
 
+sites :: Lambdas -> [Attribute]
+sites (Lambdas entries) = mapMaybe (_located . snd) entries
+
 unread :: Lambdas -> [Binding] -> [Expression]
 unread known bds = case [name | BiLambda (Function name) <- bds] of
   [name] | Just entry <- matched known name -> [body | BiTau attr body <- bds, attr /= AtRho, Just attr /= entry._located, attr `notElem` aliased entry._located (readings entry)]
@@ -610,7 +614,5 @@ symbolized registered declares term spent = case runState (goExpr term) (spent, 
     goBinding _ _ bd = pure bd
     goArgument :: Argument -> State Minting Argument
     goArgument arg@(ArTau attr expr)
-      | attr `elem` sites = pure arg
+      | attr `elem` sites registered = pure arg
       | otherwise = intact expr arg (ArTau attr) <$> goExpr expr
-    sites :: [Attribute]
-    sites = case registered of Lambdas entries -> mapMaybe (_located . snd) entries
