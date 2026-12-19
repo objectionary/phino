@@ -37,7 +37,7 @@ import Engine (Engine (..))
 import GHC.Clock (getMonotonicTime)
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats, getRTSStatsEnabled)
 import qualified Inference as In
-import Lambdas (Lambdas, sited, stayed, thrown, unread)
+import Lambdas (Lambdas, sited, sites, stayed, thrown, unread)
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty)
 import Must (Must (..))
@@ -970,8 +970,8 @@ repeats mode form ctx = do
     repeated look _ _ Proven before kept = (alike' look form before, kept)
     repeated look depth kin Plausible before kept
       | Just site <- siting form = (siting before == Just site && not (shrunk look before) && not (descended look before) && (before `notElem` ctx._lent || alike' look form before), kept)
-      | kin before && not (atomic form) && not (shrunk look before) = (True, kept)
-      | kin before && ctx._judgment /= Morphing && not (shrunk look before) = (True, kept)
+      | kin before && not (atomic form) && not (shrunk look before) && not (apart before) = (True, kept)
+      | kin before && ctx._judgment /= Morphing && not (shrunk look before) && not (apart before) = (True, kept)
       | atomic form = akin'' look depth kept before form
       | otherwise = within'' look kept before form
     shrunk :: (T.Text -> Maybe Expression) -> Expression -> Bool
@@ -980,6 +980,12 @@ repeats mode form ctx = do
     changed :: [Binding] -> Expression -> [Expression]
     changed above (ExFormation bds) = [body | BiTau attr body <- bds, attr /= AtRho, BiTau attr body `notElem` above]
     changed _ _ = []
+    apart :: Expression -> Bool
+    apart (ExFormation above)
+      | ExFormation own <- form
+      , not (atomic form) =
+          or [body /= body' | attr <- sites ctx._symbolic, BiTau name body <- own, name == attr, ground body, BiTau name' body' <- above, name' == attr, ground body']
+    apart _ = False
     siting :: Expression -> Maybe (T.Text, Binding)
     siting (ExFormation bds) = sited ctx._symbolic bds
     siting _ = Nothing

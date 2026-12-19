@@ -1,0 +1,119 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The 'if' of 'false' is a plain selector, with no λ, and every call of it
+# binds 'site🌵', the attribute the table names as the site of a fork. The
+# call in 'a' reaches the call in 'b', which reaches the call in 'a' again, at
+# the same site, so under '--acyclic=plausible' the loop is still cut, though
+# two calls at different sites never repeat each other (#2608).
+symbolic: |
+  - λ: L_take
+    site: $.site🌵
+    dataize:
+      𝛿1: $.x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: 'Q.main'
+acyclic: plausible
+loops: 0
+partial: true
+input: >
+  ⟦ bool(f) ↦ ⟦ φ ↦ 00-:Δ, if ↦ f ⟧,
+    false ↦ Φ.bool( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ ):φ,
+    a ↦ Φ.false.if( l ↦ 01-:Δ, r ↦ Φ.b, site🌵 ↦ A1-:Δ ),
+    b ↦ Φ.false.if( l ↦ 02-:Δ, r ↦ Φ.a, site🌵 ↦ A2-:Δ ),
+    main ↦ ⟦ λ ⤍ L_take, x ↦ Φ.a ⟧.q ⟧
+protocol: |
+  𝕄(Φ.main):
+    𝔼(L_take):
+      𝔻(ξ.x):
+        𝕄(ξ.x):
+          normalized 𝑛·1·1 ≔ Φ.false.if( l ↦ 01-:Δ, r ↦ Φ.b, site🌵 ↦ A1-:Δ )  # Φ.a
+          remembered 𝑛·1·2 ≡ Φ.false  # Φ.bool( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ ):φ
+          normalized 𝑛·1·3 ≔ Φ.bool( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ ).if  # 𝑛·1·2.φ.if
+          remembered 𝑛·1·4 ≡ Φ.bool  # ⟦ f ↦ ∅, φ ↦ 00-:Δ, if ↦ f ⟧
+          𝑛·1·5 ≔ Φ.bool( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ )
+          𝑛·1·6 ≔ ⟦ φ ↦ 00-:Δ, if ↦ f, f(l, r, site🌵) ↦ r:φ ⟧
+          remembered 𝑛·1·6 ≡ 𝑛·1·4( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ )
+          remembered 𝑛·1·7 ≡ 𝑛·1·6.f  # ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧
+          𝑛·1·8 ≔ 𝑛·1·7( l ↦ 01-:Δ )
+          𝑛·1·9 ≔ ⟦ r ↦ ∅, site🌵 ↦ ∅, φ ↦ r, l ↦ 01-:Δ ⟧
+          remembered 𝑛·1·9 ≡ 𝑛·1·8
+          𝑛·1·10 ≔ 𝑛·1·9( r ↦ Φ.b )
+          𝑛·1·11 ≔ ⟦ site🌵 ↦ ∅, φ ↦ r, l ↦ 01-:Δ, r ↦ Φ.b ⟧
+          remembered 𝑛·1·11 ≡ 𝑛·1·10
+          𝑛·1·12 ≔ 𝑛·1·11( site🌵 ↦ A1-:Δ )
+          𝑛·1·13 ≔ ⟦ φ ↦ r, l ↦ 01-:Δ, r ↦ Φ.b, site🌵 ↦ A1-:Δ ⟧
+          remembered 𝑛·1·13 ≡ 𝑛·1·12
+          morphed 𝑛·1·14 ≔ 𝑛·1·13
+        boxed 𝑛·1·15 ≔ 𝑛·1·14.φ
+        normalized 𝑛·1·16 ≔ Φ.b  # 𝑛·1·15
+        𝕄(𝑛·1·15):
+          normalized 𝑛·1·17 ≔ Φ.false.if( l ↦ 02-:Δ, r ↦ Φ.a, site🌵 ↦ A2-:Δ )  # Φ.b
+          normalized 𝑛·1·18 ≔ 𝑛·1·5.if  # 𝑛·1·2.φ.if
+          𝑛·1·19 ≔ Φ.bool( f ↦ 𝑛·1·7 )
+          𝑛·1·20 ≔ ⟦ φ ↦ 00-:Δ, if ↦ f, f ↦ 𝑛·1·7 ⟧
+          𝑛·1·21 ≔ 𝑛·1·7( l ↦ 02-:Δ )
+          𝑛·1·22 ≔ ⟦ r ↦ ∅, site🌵 ↦ ∅, φ ↦ r, l ↦ 02-:Δ ⟧
+          remembered 𝑛·1·22 ≡ 𝑛·1·21
+          𝑛·1·23 ≔ 𝑛·1·22( r ↦ Φ.a )
+          𝑛·1·24 ≔ ⟦ site🌵 ↦ ∅, φ ↦ r, l ↦ 02-:Δ, r ↦ Φ.a ⟧
+          remembered 𝑛·1·24 ≡ 𝑛·1·23
+          𝑛·1·25 ≔ 𝑛·1·24( site🌵 ↦ A2-:Δ )
+          𝑛·1·26 ≔ ⟦ φ ↦ r, l ↦ 02-:Δ, r ↦ Φ.a, site🌵 ↦ A2-:Δ ⟧
+          remembered 𝑛·1·26 ≡ 𝑛·1·25
+          morphed 𝑛·1·27 ≔ 𝑛·1·26
+        boxed 𝑛·1·28 ≔ 𝑛·1·27.φ
+        normalized 𝑛·1·29 ≔ Φ.a  # 𝑛·1·28
+        𝕄(𝑛·1·28):
+          normalized 𝑛·1·30 ≔ Φ.false.if( l ↦ 01-:Δ, r ↦ Φ.b, site🌵 ↦ A1-:Δ )  # Φ.a
+          normalized 𝑛·1·31 ≔ 𝑛·1·19.if  # 𝑛·1·2.φ.if
+          𝑛·1·32 ≔ Φ.bool( f ↦ 𝑛·1·7 )
+          𝑛·1·33 ≔ ⟦ φ ↦ 00-:Δ, if ↦ f, f ↦ 𝑛·1·7 ⟧
+          𝑛·1·34 ≔ 𝑛·1·7( l ↦ 01-:Δ )
+          𝑛·1·35 ≔ ⟦ r ↦ ∅, site🌵 ↦ ∅, φ ↦ r, l ↦ 01-:Δ ⟧
+          𝑛·1·36 ≔ 𝑛·1·35( r ↦ Φ.b )
+          𝑛·1·37 ≔ ⟦ site🌵 ↦ ∅, φ ↦ r, l ↦ 01-:Δ, r ↦ Φ.b ⟧
+          𝑛·1·38 ≔ 𝑛·1·37( site🌵 ↦ A1-:Δ )
+          𝑛·1·39 ≔ ⟦ φ ↦ r, l ↦ 01-:Δ, r ↦ Φ.b, site🌵 ↦ A1-:Δ ⟧
+          morphed 𝑛·1·40 ≔ 𝑛·1·39
+        recalled 𝑛·1·13 ⇒ 𝑛·1·12
+        recalled 𝑛·1·11 ⇒ 𝑛·1·10
+        recalled 𝑛·1·9 ⇒ 𝑛·1·8
+        recalled 𝑛·1·7 ⇒ 𝑛·1·6.f
+        recalled 𝑛·1·6 ⇒ 𝑛·1·4( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ )
+        recalled 𝑛·1·4 ⇒ Φ.bool
+        𝕄(𝑛·1·40.l):
+          morphed 𝑛·1·41 ≔ 01-:Δ
+        𝕄(𝑛·1·40.r):
+          normalized 𝑛·1·42 ≔ Φ.false.if( l ↦ 02-:Δ, r ↦ Φ.a, site🌵 ↦ A2-:Δ )  # Φ.b
+          normalized 𝑛·1·43 ≔ 𝑛·1·32.if  # 𝑛·1·2.φ.if
+          𝑛·1·44 ≔ Φ.bool( f ↦ 𝑛·1·7 )
+          𝑛·1·45 ≔ ⟦ φ ↦ 00-:Δ, if ↦ f, f ↦ 𝑛·1·7 ⟧
+          𝑛·1·46 ≔ 𝑛·1·7( l ↦ 02-:Δ )
+          𝑛·1·47 ≔ ⟦ r ↦ ∅, site🌵 ↦ ∅, φ ↦ r, l ↦ 02-:Δ ⟧
+          𝑛·1·48 ≔ 𝑛·1·47( r ↦ Φ.a )
+          𝑛·1·49 ≔ ⟦ site🌵 ↦ ∅, φ ↦ r, l ↦ 02-:Δ, r ↦ Φ.a ⟧
+          𝑛·1·50 ≔ 𝑛·1·49( site🌵 ↦ A2-:Δ )
+          𝑛·1·51 ≔ ⟦ φ ↦ r, l ↦ 02-:Δ, r ↦ Φ.a, site🌵 ↦ A2-:Δ ⟧
+          morphed 𝑛·1·52 ≔ 𝑛·1·51
+        recalled 𝑛·1·26 ⇒ 𝑛·1·25
+        recalled 𝑛·1·24 ⇒ 𝑛·1·23
+        recalled 𝑛·1·22 ⇒ 𝑛·1·21
+        recalled 𝑛·1·7 ⇒ 𝑛·1·6.f
+        recalled 𝑛·1·6 ⇒ 𝑛·1·4( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ )
+        recalled 𝑛·1·4 ⇒ Φ.bool
+        looped 𝜎1 ≔ 𝑛·1·44.f( l ↦ 02-:Δ, r ↦ Φ.a, site🌵 ↦ A2-:Δ )  # 𝔼(𝑛·1·40.r), plausible, repeats 𝑛·1·52
+        𝕄(𝑛·1·40.site🌵):
+          morphed 𝑛·1·53 ≔ A1-:Δ
+        looped 𝜎2 ≔ 𝑛·1·44.f( l ↦ 01-:Δ, r ↦ 𝜎1:λ, site🌵 ↦ A1-:Δ )  # 𝔻(𝑛·1·28), plausible, repeats 𝑛·1·40
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.x)
+      𝑛·1·54 ≔ 𝜎3:λ  # 𝑛 of L_take
+      𝕄(𝑛·1·54):
+        morphed 𝑛·1·55 ≔ 𝜎3:λ
+      𝑛·1·56 ≔ 𝑛·1·55  # 𝕄(𝑛·1·54)
+      memoized 𝑛·1·57 ⇛ 𝜎3:λ  # ⟦ λ ⤍ L_take, x ↦ Φ.a ⟧
+      evaluated 𝑛·1·58 ≔ 𝑛·1·56  # 𝑛·1·57
+    opaque 𝜎4:λ ≔ 𝜎3:λ.q
+    morphed 𝑛·0·1 ≔ 𝜎4:λ
