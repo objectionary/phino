@@ -1,0 +1,85 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The 'if' of 'false' is a plain selector, with no λ, and its only call, in
+# 'f', binds 'site🌵', the attribute the table names as the site of a fork.
+# The call hands 'f' its next argument, walking the ring of 'x' and 'y', so
+# every round takes another argument at the same site. Two calls at different
+# sites never repeat each other (#2608), but this recursion never leaves its
+# one site, so under '--acyclic=plausible' it is still cut, at the copy of 'f'
+# the second round makes.
+symbolic: |
+  - λ: L_take
+    site: $.site🌵
+    dataize:
+      𝛿1: $.x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: 'Q.main'
+acyclic: plausible
+loops: 0
+partial: true
+input: >
+  ⟦ bool(f) ↦ ⟦ φ ↦ 00-:Δ, if ↦ f ⟧,
+    false ↦ Φ.bool( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ ):φ,
+    x ↦ ⟦ next ↦ Φ.y ⟧,
+    y ↦ ⟦ next ↦ Φ.x ⟧,
+    f(n) ↦ ⟦ φ ↦ Φ.false.if( l ↦ n, r ↦ Φ.f( n ↦ n.next ), site🌵 ↦ A1-:Δ ) ⟧,
+    main ↦ ⟦ λ ⤍ L_take, x ↦ Φ.f( n ↦ Φ.x ) ⟧.q ⟧
+protocol: |
+  𝕄(Φ.main):
+    𝔼(L_take):
+      𝔻(ξ.x):
+        𝕄(ξ.x):
+          remembered 𝑛·1·1 ≡ Φ.f  # ⟦ n ↦ ∅, φ ↦ Φ.false.if( l ↦ n, r ↦ Φ.f( n ↦ n.next ), site🌵 ↦ A1-:Δ ) ⟧
+          𝑛·1·2 ≔ Φ.f( n ↦ Φ.x )
+          𝑛·1·3 ≔ ⟦ φ ↦ Φ.false.if( l ↦ n, r ↦ Φ.f( n ↦ n.next ), site🌵 ↦ A1-:Δ ), n ↦ Φ.x ⟧
+          remembered 𝑛·1·3 ≡ 𝑛·1·1( n ↦ Φ.x )
+          morphed 𝑛·1·4 ≔ 𝑛·1·3
+        boxed 𝑛·1·5 ≔ 𝑛·1·4.φ
+        normalized 𝑛·1·6 ≔ Φ.false.if( l ↦ Φ.x, r ↦ Φ.f( n ↦ Φ.x.next ), site🌵 ↦ A1-:Δ )  # 𝑛·1·5
+        𝕄(𝑛·1·5):
+          remembered 𝑛·1·7 ≡ Φ.false  # Φ.bool( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ ):φ
+          normalized 𝑛·1·8 ≔ Φ.bool( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ ).if  # 𝑛·1·7.φ.if
+          remembered 𝑛·1·9 ≡ Φ.bool  # ⟦ f ↦ ∅, φ ↦ 00-:Δ, if ↦ f ⟧
+          𝑛·1·10 ≔ Φ.bool( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ )
+          𝑛·1·11 ≔ ⟦ φ ↦ 00-:Δ, if ↦ f, f(l, r, site🌵) ↦ r:φ ⟧
+          remembered 𝑛·1·11 ≡ 𝑛·1·9( f ↦ ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧ )
+          remembered 𝑛·1·12 ≡ 𝑛·1·11.f  # ⟦ l ↦ ∅, r ↦ ∅, site🌵 ↦ ∅, φ ↦ r ⟧
+          𝑛·1·13 ≔ 𝑛·1·12( l ↦ Φ.x )
+          𝑛·1·14 ≔ ⟦ r ↦ ∅, site🌵 ↦ ∅, φ ↦ r, l ↦ Φ.x ⟧
+          remembered 𝑛·1·14 ≡ 𝑛·1·13
+          shared 𝑛·1 ≔ Φ.x.next
+          shared 𝑛·2 ≔ Φ.f( n ↦ 𝑛·1 )
+          𝑛·1·15 ≔ 𝑛·1·14( r ↦ 𝑛·2 )
+          𝑛·1·16 ≔ ⟦ site🌵 ↦ ∅, φ ↦ r, l ↦ Φ.x, r ↦ 𝑛·2 ⟧
+          remembered 𝑛·1·16 ≡ 𝑛·1·15
+          𝑛·1·17 ≔ 𝑛·1·16( site🌵 ↦ A1-:Δ )
+          𝑛·1·18 ≔ ⟦ φ ↦ r, l ↦ Φ.x, r ↦ 𝑛·2, site🌵 ↦ A1-:Δ ⟧
+          remembered 𝑛·1·18 ≡ 𝑛·1·17
+          morphed 𝑛·1·19 ≔ 𝑛·1·18
+        boxed 𝑛·1·20 ≔ 𝑛·1·19.φ
+        normalized 𝑛·1·21 ≔ Φ.f( n ↦ 𝑛·1 )  # 𝑛·1·20
+        𝕄(𝑛·1·20):
+          𝑛·1·22 ≔ Φ.f( n ↦ 𝑛·1 )
+          𝑛·1·23 ≔ ⟦ φ ↦ Φ.false.if( l ↦ n, r ↦ Φ.f( n ↦ n.next ), site🌵 ↦ A1-:Δ ), n ↦ 𝑛·1 ⟧
+          remembered 𝑛·1·23 ≡ 𝑛·1·1( n ↦ 𝑛·1 )
+          morphed 𝑛·1·24 ≔ 𝑛·1·23
+        recalled 𝑛·1·23 ⇒ 𝑛·1·1( n ↦ 𝑛·1 )
+        recalled 𝑛·1·1 ⇒ Φ.f
+        𝕄(𝑛·1·24.n):
+          normalized 𝑛·1·25 ≔ Φ.y:next  # Φ.x
+          normalized 𝑛·1·26 ≔ Φ.y  # 𝑛·1·25.next
+          normalized 𝑛·1·27 ≔ Φ.x:next  # Φ.y
+          morphed 𝑛·1·28 ≔ 𝑛·1·27
+        looped 𝜎1 ≔ Φ.f( n ↦ 𝑛·1·28 )  # 𝔻(𝑛·1·20), plausible, repeats 𝑛·1·4
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.x)
+      𝑛·1·29 ≔ 𝜎2:λ  # 𝑛 of L_take
+      𝕄(𝑛·1·29):
+        morphed 𝑛·1·30 ≔ 𝜎2:λ
+      𝑛·1·31 ≔ 𝑛·1·30  # 𝕄(𝑛·1·29)
+      memoized 𝑛·1·32 ⇛ 𝜎2:λ  # ⟦ λ ⤍ L_take, x ↦ 𝑛·1·2 ⟧
+      evaluated 𝑛·1·33 ≔ 𝑛·1·31  # 𝑛·1·32
+    opaque 𝜎3:λ ≔ 𝜎2:λ.q
+    morphed 𝑛·0·1 ≔ 𝜎3:λ
