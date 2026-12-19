@@ -209,6 +209,33 @@ matchExpressionDeep'' order redex ptn tgt = go tgt []
     inside (BiTau _ expr) rest = go expr rest
     inside _ rest = rest
 
+matchExpressionOnce :: Bool -> MatchExpressionFunc
+matchExpressionOnce redex ptn tgt = evalState (go tgt) IntMap.empty
+  where
+    go :: Expression -> State Visited [Subst]
+    go expr
+      | redex && inert expr = pure []
+      | otherwise =
+          unseen expr >>= \case
+            False -> pure []
+            True -> do
+              below <- concat <$> mapM go (subterms expr)
+              pure (if fitting ptn expr then matchExpression'' Unordered ptn expr ++ below else below)
+
+type Visited = IntMap.IntMap [Expression]
+
+unseen :: Expression -> State Visited Bool
+unseen expr =
+  gets (elem expr . IntMap.findWithDefault [] (hashExpression expr)) >>= \case
+    True -> pure False
+    False -> True <$ modify' (IntMap.insertWith (++) (hashExpression expr) [expr])
+
+subterms :: Expression -> [Expression]
+subterms (ExFormation bds) = [expr | BiTau _ expr <- bds]
+subterms (ExDispatch expr _) = [expr]
+subterms (ExApplication expr (ArTau _ arg)) = [expr, arg]
+subterms _ = []
+
 matchExpression :: MatchExpressionFunc
 matchExpression = matchExpressionDeep
 
@@ -216,20 +243,22 @@ reachable :: Expression -> Expression -> Bool
 reachable = reachable' False
 
 reachable' :: Bool -> Expression -> Expression -> Bool
-reachable' redex ptn = go
+reachable' redex ptn tgt = evalState (go tgt) IntMap.empty
   where
-    go :: Expression -> Bool
-    go tgt
-      | redex && inert tgt = False
+    go :: Expression -> State Visited Bool
+    go expr
+      | redex && inert expr = pure False
+      | fitting ptn expr = pure True
       | otherwise =
-          fitting ptn tgt || case tgt of
-            ExFormation bds -> any inside bds
-            ExDispatch expr _ -> go expr
-            ExApplication expr (ArTau _ arg) -> go expr || go arg
-            _ -> False
-    inside :: Binding -> Bool
-    inside (BiTau _ expr) = go expr
-    inside _ = False
+          unseen expr >>= \case
+            False -> pure False
+            True -> goParts (subterms expr)
+    goParts :: [Expression] -> State Visited Bool
+    goParts [] = pure False
+    goParts (expr : rest) =
+      go expr >>= \case
+        True -> pure True
+        False -> goParts rest
 
 fitting :: Expression -> Expression -> Bool
 fitting = go
@@ -258,60 +287,45 @@ fitting = go
     same pattr tattr = pattr == tattr
 
 sites :: forall a. Bool -> (Expression -> [a]) -> Expression -> [(Expression, a)]
-sites redex rule tgt = go tgt []
+sites redex rule tgt = evalState (go tgt) IntMap.empty
   where
-    go :: Expression -> [(Expression, a)] -> [(Expression, a)]
-    go expr rest
-      | redex && inert expr = rest
-      | otherwise = map (expr,) (rule expr) ++ below expr rest
-    below :: Expression -> [(Expression, a)] -> [(Expression, a)]
-    below (ExFormation bds) rest = foldr inside rest bds
-    below (ExDispatch expr _) rest = go expr rest
-    below (ExApplication expr (ArTau _ arg)) rest = go expr (go arg rest)
-    below _ rest = rest
-    inside :: Binding -> [(Expression, a)] -> [(Expression, a)]
-    inside (BiTau _ expr) rest = go expr rest
-    inside _ rest = rest
+    go :: Expression -> State Visited [(Expression, a)]
+    go expr
+      | redex && inert expr = pure []
+      | otherwise =
+          unseen expr >>= \case
+            False -> pure []
+            True -> (map (expr,) (rule expr) ++) . concat <$> mapM go (subterms expr)
 
 spot :: Bool -> Expression -> Expression -> Maybe Expression
 spot redex wanted whole = evalState (go whole) IntMap.empty
   where
-    go :: Expression -> State (IntMap.IntMap [Expression]) (Maybe Expression)
+    go :: Expression -> State Visited (Maybe Expression)
     go expr
       | redex && inert expr = pure Nothing
       | expr == wanted = pure (Just expr)
       | otherwise =
-          gets (elem expr . IntMap.findWithDefault [] (hashExpression expr)) >>= \case
-            True -> pure Nothing
-            False -> modify' (IntMap.insertWith (++) (hashExpression expr) [expr]) >> first (below expr)
-    below :: Expression -> [Expression]
-    below (ExFormation bds) = [expr | BiTau _ expr <- bds]
-    below (ExDispatch expr _) = [expr]
-    below (ExApplication expr (ArTau _ arg)) = [expr, arg]
-    below _ = []
-    first :: [Expression] -> State (IntMap.IntMap [Expression]) (Maybe Expression)
+          unseen expr >>= \case
+            False -> pure Nothing
+            True -> first (subterms expr)
+    first :: [Expression] -> State Visited (Maybe Expression)
     first [] = pure Nothing
     first (expr : rest) = go expr >>= maybe (first rest) (pure . Just)
 
 hits :: forall a. [(Int, Bool, Maybe Expression -> Expression -> [a])] -> Maybe Expression -> Expression -> [Int]
-hits rules universe tgt = go [tgt] rules
+hits rules universe tgt = evalState (go [tgt] rules) IntMap.empty
   where
-    go :: [Expression] -> [(Int, Bool, Maybe Expression -> Expression -> [a])] -> [Int]
-    go [] _ = []
-    go _ [] = []
+    go :: [Expression] -> [(Int, Bool, Maybe Expression -> Expression -> [a])] -> State Visited [Int]
+    go [] _ = pure []
+    go _ [] = pure []
     go (expr : rest) pending
       | inert expr && and [redex | (_, redex, _) <- pending] = go rest pending
-      | otherwise = case [idx | (idx, redex, rule) <- pending, not (redex && inert expr), not (null (rule universe expr))] of
-          [] -> go (below expr rest) pending
-          met -> met ++ go (below expr rest) [rule | rule@(idx, _, _) <- pending, idx `notElem` met]
-    below :: Expression -> [Expression] -> [Expression]
-    below (ExFormation bds) rest = foldr inside rest bds
-    below (ExDispatch expr _) rest = expr : rest
-    below (ExApplication expr (ArTau _ arg)) rest = expr : arg : rest
-    below _ rest = rest
-    inside :: Binding -> [Expression] -> [Expression]
-    inside (BiTau _ expr) rest = expr : rest
-    inside _ rest = rest
+      | otherwise =
+          unseen expr >>= \case
+            False -> go rest pending
+            True -> case [idx | (idx, redex, rule) <- pending, not (redex && inert expr), not (null (rule universe expr))] of
+              [] -> go (subterms expr ++ rest) pending
+              met -> (met ++) <$> go (subterms expr ++ rest) [rule | rule@(idx, _, _) <- pending, idx `notElem` met]
 
 picks :: [Binding] -> [(Binding, [Binding])]
 picks = go []

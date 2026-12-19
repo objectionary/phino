@@ -20,7 +20,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize, dataize', reduction)
-import Deps (Judgment (..), State, dontSaveEval, dontSaveStep)
+import Deps (Duration (..), Judgment (..), State, dontSaveEval, dontSaveStep)
 import Engine (Engine (_normal), building)
 import Evaluate (evaluation)
 import Files (allPathsIn)
@@ -29,7 +29,7 @@ import GHC.Generics (Generic)
 import Grown (reversed)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (ReduceContext (..), Steps (..), emptyState, execBuildTerm)
+import Morph (ReduceContext (..), Steps (..), emptyState, execBuildTerm, timed)
 import Parser (Form (MONOFORM), parseBytes, parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
@@ -53,6 +53,7 @@ data DataizePack = DataizePack
   , symbolic :: Maybe Bool
   , result :: Maybe String
   , fails :: Maybe String
+  , seconds :: Maybe Int
   }
   deriving (Generic, Show, FromJSON)
 
@@ -62,7 +63,8 @@ testDataize turn known pth = do
   expr <- turn <$> parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   base <- defaultReduceContext loc
-  let ctx = base{_symbolic = if symbolic == Just True then known else emptyLambdas}
+  deadline <- timed ((\cap -> Duration (show cap) (fromIntegral cap)) <$> seconds)
+  let ctx = base{_symbolic = if symbolic == Just True then known else emptyLambdas, _deadline = deadline}
   case (result, fails) of
     (Just res, Nothing) -> do
       bts <- either (fail . ("cannot read the expected bytes: " ++)) pure (parseBytes res)

@@ -334,9 +334,9 @@ spec = do
     it "rewrites every place the function matches at" $
       fmap fst <$> _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExDispatch (ExApplication ExXi (ArTau (AtLabel "o") ExXi)) (AtLabel "m"))
         `shouldReturn` Just (ExDispatch (ExApplication ExRoot (ArTau (AtLabel "o") ExRoot)) (AtLabel "m"))
-    it "tells every place it rewrote, beside what it rewrote it to" $
+    it "tells a place it rewrote once, beside what it rewrote it to, however often the term holds it" $
       fmap snd <$> _applied (direct "tq" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExApplication ExXi (ArTau (AtLabel "ё") ExXi))
-        `shouldReturn` Just [(ExXi, ExRoot), (ExXi, ExRoot)]
+        `shouldReturn` Just [(ExXi, ExRoot)]
     it "tells it matched nowhere" $
       _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExDispatch ExTermination (AtLabel "m"))
         `shouldReturn` Nothing

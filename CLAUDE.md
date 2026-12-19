@@ -206,17 +206,22 @@ A rewriting step is a `Step` of `Rule.hs`, a name and a function. `interpreted`
 of `Rewriter.hs` wraps the matcher and the replacer; `direct` wraps a compiled
 function, finds the places it matches at with `sites` of `Matcher.hs` in the
 order the deep matcher finds them, and hands them to the same
-`replaceExpression`, so the chain of steps is the same with either engine.
-Once it replaced a site, `replaceExpression` drops the sites that one held
-(`swallowed` of `Replacer.hs`), counting them in it the way the replacer looks
-for a site, so it never walks into an inert term for a site that is not inert.
-A site holds its parent under ρ, which a tree counts again at every place it
-stands, and walking it all cost a step seconds (#2451).
-`replaceExpression` hands back as it was every node it replaced nothing
-under, and keeps for one call every pair of a part and a pattern it found no
-site of in that part, so a part the term holds twice is walked once and stays
-one object; `swallowed` counts the sites in a part once per pair the same way
-(#2561).
+`replaceEverywhere`, so the chain of steps is the same with either engine.
+A step finds every distinct redex once, however many places the term holds
+it in (`matchRedexes` of `Rule.hs`, `matchExpressionOnce` and `sites` of
+`Matcher.hs`), builds its result once, and `replaceEverywhere` of
+`Replacer.hs` puts that one result at every place the redex stands, never
+walking into a site it replaced. A value a call hands to two arguments at
+every level is one object held twice per level, and a step that matched and
+rewrote it once per place took twice as long every level (#2612).
+`reachable'` and `hits` visit every distinct part once too. The walk keeps
+for one call what it made of every part, so a part the term holds twice is
+walked once and stays one object, and it hands back as it was every node it
+replaced nothing under (#2561).
+Only `--preserve-order` matches once per place (`matchExpressionInOrder`) and
+replaces with `replaceExpression`, which consumes one pattern per place and
+drops the sites a replaced one held (`swallowed`), as the `match` command
+and the LaTeX printer need too.
 Every walk looking for a rule that is a redex, as every built-in rule of
 normalization is, skips a part `inert` of `AST.hs` takes for one no such
 rule matches inside, in either engine: `hits`, `sites`, `spot` and the deep
