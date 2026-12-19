@@ -36,6 +36,6 @@ spec = do
           arg :: Expression
           arg = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "a") (ExDispatch ExRoot (AtLabel "g")))
       store <- sides
-      (name, _) <- minted store arg
+      name <- minted store arg
       found <- timeout 10000000 (hashExpression <$> spelled store (deep name))
       found `shouldBe` Just (hashExpression (deep arg))

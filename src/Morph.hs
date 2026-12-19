@@ -11,7 +11,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, remembering, morph', morphing, normalized, onward, opening, parking, recalled, refused, remember, remembered, repeats, retained, settled, severing, shared, spell, starved, tallied, timed, universed, unparked, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, remembering, morph', morphing, normalized, onward, opening, parking, recalled, refused, remember, remembered, repeats, retained, settled, severing, shared, spell, starved, tallied, timed, universed, unparked, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -45,7 +45,7 @@ import Printer (printExpression)
 import Random (shuffle)
 import Rewriter (RewriteContext (RewriteContext), Rewritten, Seen, rewrite, seenInsert)
 import Rule (RuleContext (RuleContext))
-import Sides (Sides, gauge, minted, named, opened, resolver, spelled)
+import Sides (Sides, gauge, minted, named, opened, resolver, spelled, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
 import Yaml (ExtraArgument (..))
@@ -622,7 +622,7 @@ renamedTerm ctx renaming@(Renaming _ _ renamed) = goExpr
     nested expr@(ExMeta name)
       | isName name = do
           side <- opened ctx._sides expr
-          if side == expr then pure expr else named ctx._sides =<< goExpr side
+          if side == expr then pure expr else dubbed =<< goExpr side
     nested whole@(ExFormation bds) = intact bds whole ExFormation <$> suffixed goBinding bds
     nested whole@(ExApplication expr arg) = intact (expr, arg) whole (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
     nested whole@(ExDispatch expr attr) = intact expr whole (`ExDispatch` attr) <$> goExpr expr
@@ -633,6 +633,15 @@ renamedTerm ctx renaming@(Renaming _ _ renamed) = goExpr
     goBinding bd = pure bd
     goArgument :: Argument -> IO Argument
     goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
+    dubbed :: Expression -> IO Expression
+    dubbed side = do
+      name <- named ctx._sides side
+      name <$ announced ctx{_nesting = ctx._nesting + 1} name side
+
+announced :: ReduceContext -> Expression -> Expression -> IO ()
+announced ctx name side = do
+  fresh <- if name == side then pure False else told ctx._sides name
+  when fresh (ctx._saveEval (EvShared ctx._nesting name side))
 
 renamedSymbol :: ReduceContext -> Renaming -> Int -> IO Int
 renamedSymbol ctx renaming@(Renaming table visiting _) idx = do
@@ -1236,9 +1245,8 @@ shared ctx whole = do
           worth <- worthy value
           if worth
             then do
-              (name, fresh) <- minted ctx._sides value
-              when fresh (ctx._saveEval (EvShared ctx._nesting name value))
-              pure name
+              name <- minted ctx._sides value
+              name <$ announced ctx name value
             else pure value
         worthy :: Expression -> IO Bool
         worthy value = uncurry (&&) <$> traits value

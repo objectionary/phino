@@ -113,16 +113,22 @@ protocol: |
           𝕄(ξ.right🌵):
             morphed 𝑛·3·2 ≔ 𝜎6:λ:ok
           𝑛2·3 ≔ 𝑛·3·2  # 𝕄(ξ.right🌵)
+          shared 𝑛·1 ≔ ⟦ ok ↦ 𝜎4:λ, ex ↦ 𝜎5:λ ⟧
+          shared 𝑛·2 ≔ 𝜎6:λ:ok
           fabricated 𝑛·3·3 ≔ 𝑛·3·1 and 𝑛·3·2  # ⟦ left🌵 ↦ 𝑛·3·1, right🌵 ↦ 𝑛·3·2, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, ex ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.ex, right🌵 ↦ ρ.right🌵.ex ⟧ ⟧
           remembered 𝑛·3·3 ≡ 𝑛·2·8
           memoized 𝑛·2·8 ⇛ 𝑛·3·3
           evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·2·8
         𝑛3·2 ≔ 𝑛·3·4  # 𝔼(𝑛1 of L_fork)
+        shared 𝑛·3 ≔ ⟦ left🌵 ↦ 𝑛·1, right🌵 ↦ 𝑛·2, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, ex ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.ex, right🌵 ↦ ρ.right🌵.ex ⟧ ⟧
+        shared 𝑛·4 ≔ 𝜎7:λ:ok
         fabricated 𝑛·2·11 ≔ 𝑛3·2 and 𝑛·2·10  # ⟦ left🌵 ↦ 𝑛·3·4, right🌵 ↦ 𝑛·2·10, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, ex ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.ex, right🌵 ↦ ρ.right🌵.ex ⟧ ⟧
         remembered 𝑛·2·11 ≡ 𝑛·1·8
         memoized 𝑛·1·8 ⇛ 𝑛·2·11
         evaluated 𝑛·2·12 ≔ 𝑛·2·11  # 𝑛·1·8
       𝑛3·1 ≔ 𝑛·2·12  # 𝔼(𝑛1 of L_fork)
+      shared 𝑛·5 ≔ ⟦ left🌵 ↦ 𝑛·3, right🌵 ↦ 𝑛·4, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, ex ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.ex, right🌵 ↦ ρ.right🌵.ex ⟧ ⟧
+      shared 𝑛·6 ≔ 𝜎8:λ:ok
       fabricated 𝑛·1·11 ≔ 𝑛3·1 and 𝑛·1·10  # ⟦ left🌵 ↦ 𝑛·2·12, right🌵 ↦ 𝑛·1·10, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, ex ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.ex, right🌵 ↦ ρ.right🌵.ex ⟧ ⟧
       remembered 𝑛·1·11 ≡ 𝑛·0·9
       memoized 𝑛·0·9 ⇛ 𝑛·1·11

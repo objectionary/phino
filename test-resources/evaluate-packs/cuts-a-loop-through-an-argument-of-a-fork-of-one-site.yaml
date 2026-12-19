@@ -107,6 +107,8 @@ protocol: |
         𝑛·2·6 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝑛·1·7 ⟧
         morphed 𝑛·2·7 ≔ 𝑛·2·6
       𝑛2·2 ≔ 𝑛·2·7  # 𝕄(ξ.right🌵)
+      shared 𝑛·3 ≔ ρ.add( b ↦ ρ ):φ
+      shared 𝑛·4 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝑛·1·7 ⟧
       fabricated 𝑛·2·8 ≔ 𝑛·2·4 and 𝑛2·2  # ⟦ left🌵 ↦ 𝑛·2·4, right🌵 ↦ 𝑛·2·7, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, add(b) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.add( b ↦ b ), right🌵 ↦ ρ.right🌵.add( b ↦ b ) ⟧, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, twice ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.twice, right🌵 ↦ ρ.right🌵.twice ⟧ ⟧
       memoized 𝑛·0·19 ⇛ 𝑛·2·8
       evaluated 𝑛·2·9 ≔ 𝑛·2·8  # 𝑛·0·19

@@ -92,6 +92,8 @@ protocol: |
       recalled 𝑛·0·3 ⇒ Φ.bool
       recalled 𝑛·2·7 ⇒ 𝑛·0·3( v🌵fork ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, φ ↦ v🌵left ⟧ )
       recalled 𝑛·0·3 ⇒ Φ.bool
+      shared 𝑛·1 ≔ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ v🌵right:φ ⟧
+      shared 𝑛·2 ≔ ⟦ φ ↦ if( v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ), and(v🌵x) ↦ L_and:λ, if ↦ v🌵fork, not ↦ if( v🌵left ↦ Φ.false, v🌵right ↦ Φ.true, site🌵 ↦ 03-:Δ ), v🌵fork(v🌵left, v🌵right, site🌵) ↦ v🌵left:φ ⟧
       fabricated 𝑛·2·9 ≔ 𝑛·2·4 and 𝑛·2·8  # ⟦ left🌵 ↦ 𝑛·2·4, right🌵 ↦ 𝑛·2·8, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, and(v🌵x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧, if(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.if( v🌵left ↦ v🌵left, v🌵right ↦ v🌵right, site🌵 ↦ site🌵 ), right🌵 ↦ ρ.right🌵.if( v🌵left ↦ v🌵left, v🌵right ↦ v🌵right, site🌵 ↦ site🌵 ) ⟧, not ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.not, right🌵 ↦ ρ.right🌵.not ⟧, v🌵fork(v🌵left, v🌵right, site🌵) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.v🌵fork( v🌵left ↦ v🌵left, v🌵right ↦ v🌵right, site🌵 ↦ site🌵 ), right🌵 ↦ ρ.right🌵.v🌵fork( v🌵left ↦ v🌵left, v🌵right ↦ v🌵right, site🌵 ↦ site🌵 ) ⟧ ⟧
       memoized 𝑛·0·11 ⇛ 𝑛·2·9
       evaluated 𝑛·2·10 ≔ 𝑛·2·9  # 𝑛·0·11
@@ -164,6 +166,8 @@ protocol: |
             𝕄(ξ.right🌵):
               morphed 𝑛·7·14 ≔ 𝑛·7·13
             𝑛2·7 ≔ 𝑛·7·14  # 𝕄(ξ.right🌵)
+            shared 𝑛·3 ≔ ⟦ φ ↦ v🌵right, v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ⟧
+            shared 𝑛·4 ≔ ⟦ φ ↦ v🌵left, v🌵left ↦ FF-:Δ, v🌵right ↦ 00-:Δ, site🌵 ↦ 01-:Δ ⟧
             fabricated 𝑛·7·15 ≔ 𝑛·7·7 and 𝑛·7·14  # ⟦ left🌵 ↦ 𝑛·7·7, right🌵 ↦ 𝑛·7·14, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, v🌵left ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.v🌵left, right🌵 ↦ ρ.right🌵.v🌵left ⟧, v🌵right ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.v🌵right, right🌵 ↦ ρ.right🌵.v🌵right ⟧ ⟧
             memoized 𝑛·7·16 ⇛ 𝑛·7·15  # ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
             evaluated 𝑛·7·17 ≔ 𝑛·7·15  # 𝑛·7·16

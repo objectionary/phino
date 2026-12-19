@@ -73,6 +73,8 @@ protocol: |
         remembered 𝑛·1·5 ≡ Φ.no  # ⟦ φ ↦ 00-:Δ, not ↦ FF-:Δ ⟧
         morphed 𝑛·1·6 ≔ 𝑛·1·5
       𝑛2·1 ≔ 𝑛·1·6  # 𝕄(ξ.right🌵)
+      shared 𝑛·1 ≔ ⟦ φ ↦ 𝑛·0·10, i ↦ 𝜎2:λ ⟧
+      shared 𝑛·2 ≔ ⟦ φ ↦ 00-:Δ, not ↦ FF-:Δ ⟧
       fabricated 𝑛·1·7 ≔ 𝑛·1·4 and 𝑛·1·6  # ⟦ left🌵 ↦ 𝑛·1·4, right🌵 ↦ 𝑛·1·6, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, not ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.not, right🌵 ↦ ρ.right🌵.not ⟧ ⟧
       remembered 𝑛·1·7 ≡ 𝑛·0·11
       memoized 𝑛·0·11 ⇛ 𝑛·1·7

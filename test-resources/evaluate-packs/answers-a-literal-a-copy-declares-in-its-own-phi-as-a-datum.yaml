@@ -69,6 +69,8 @@ protocol: |
       𝑛2·1 ≔ 𝑛·1·8  # 𝕄(ξ.right🌵)
       recalled 𝑛·1·7 ⇒ 𝑛·1·5( x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ )
       recalled 𝑛·1·5 ⇒ Φ.q
+      shared 𝑛·1 ≔ ⟦ mode ↦ m, m ↦ 04-:Δ ⟧
+      shared 𝑛·2 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ x, right🌵 ↦ Φ.rec( m ↦ 02-:Δ ) ), x ↦ ⟦ λ ⤍ L_tog, y ↦ 𝜎2:λ ⟧ ⟧
       fabricated 𝑛·1·9 ≔ 𝑛·1·4 and 𝑛·1·8  # ⟦ left🌵 ↦ 𝑛·1·4, right🌵 ↦ 𝑛·1·8, mode ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.mode, right🌵 ↦ ρ.right🌵.mode ⟧, m ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.m, right🌵 ↦ ρ.right🌵.m ⟧, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, x ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎3:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧ ⟧
       remembered 𝑛·1·9 ≡ 𝑛·0·7
       evaluated 𝑛·1·10 ≔ 𝑛·1·9  # 𝑛·0·7
