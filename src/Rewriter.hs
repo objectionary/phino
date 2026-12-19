@@ -26,7 +26,7 @@ import Logger (logDebug)
 import Matcher (Order (..), Subst, sites, spot)
 import Must (Must (..), exceedsUpperBound, inRange)
 import Printer (printExpression)
-import Replacer (ReplaceExpressionFunc, replaceExpression, replaceExpressionFast)
+import Replacer (ReplaceExpressionFunc, replaceEverywhere, replaceExpression, replaceExpressionFast)
 import Rule (RuleContext (RuleContext), Step (..))
 import qualified Rule as R
 import Text.Printf (printf)
@@ -172,12 +172,17 @@ interpreted' :: Order -> Y.Rule -> Step
 interpreted' order rule = Step rule.name applied
   where
     applied :: RuleContext -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
-    applied ctx expr =
-      R.matchExpressionInOrder order expr rule ctx >>= \case
-        [] -> pure Nothing
-        matched
-          | isNothing rule.when && isNothing rule.having -> Just <$> tryBuildAndReplaceFast ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched)
-          | otherwise -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceExpression
+    applied ctx expr = case order of
+      Unordered ->
+        R.matchRedexes expr rule ctx >>= \case
+          [] -> pure Nothing
+          matched -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceEverywhere
+      Ordered ->
+        R.matchExpressionInOrder order expr rule ctx >>= \case
+          [] -> pure Nothing
+          matched
+            | isNothing rule.when && isNothing rule.having -> Just <$> tryBuildAndReplaceFast ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched)
+            | otherwise -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceExpression
     placed :: Expression -> Expression -> Expression
     placed whole built = fromMaybe built (spot (R.redex rule) built whole)
 
@@ -187,7 +192,7 @@ direct name redex rewritten = Step name applied
     applied :: RuleContext -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
     applied (RuleContext _ universe _ cheat) expr = pure $ case [(site, cheated cheat made) | (site, made) <- sites redex (rewritten universe) expr] of
       [] -> Nothing
-      found -> Just (replaceExpression (expr, map fst found, map (const . snd) found), found)
+      found -> Just (replaceEverywhere (expr, map fst found, map (const . snd) found), found)
 
 every :: [Step] -> Maybe Expression -> Expression -> Set Int
 every steps _ _ = Set.fromList (zipWith const [0 ..] steps)

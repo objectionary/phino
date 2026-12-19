@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# Every level hands one value to both arguments of a pair, so the term holds
+# that value twice per level, and a step that rewrote it once per place took
+# twice as long every level (#2612).
+location: 'Q.run'
+seconds: 10
+input: |
+  ⟦
+    pair(l, r) ↦ ⟦ φ ↦ l ⟧,
+    obj ↦ ⟦
+      v0 ↦ 01-:Δ,
+      v1 ↦ Φ.pair(l ↦ v0, r ↦ v0),
+      v2 ↦ Φ.pair(l ↦ v1, r ↦ v1),
+      v3 ↦ Φ.pair(l ↦ v2, r ↦ v2),
+      v4 ↦ Φ.pair(l ↦ v3, r ↦ v3),
+      v5 ↦ Φ.pair(l ↦ v4, r ↦ v4),
+      v6 ↦ Φ.pair(l ↦ v5, r ↦ v5),
+      v7 ↦ Φ.pair(l ↦ v6, r ↦ v6),
+      v8 ↦ Φ.pair(l ↦ v7, r ↦ v7),
+      v9 ↦ Φ.pair(l ↦ v8, r ↦ v8),
+      v10 ↦ Φ.pair(l ↦ v9, r ↦ v9),
+      v11 ↦ Φ.pair(l ↦ v10, r ↦ v10),
+      v12 ↦ Φ.pair(l ↦ v11, r ↦ v11),
+      v13 ↦ Φ.pair(l ↦ v12, r ↦ v12),
+      v14 ↦ Φ.pair(l ↦ v13, r ↦ v13),
+      v15 ↦ Φ.pair(l ↦ v14, r ↦ v14),
+      v16 ↦ Φ.pair(l ↦ v15, r ↦ v15),
+      v17 ↦ Φ.pair(l ↦ v16, r ↦ v16),
+      v18 ↦ Φ.pair(l ↦ v17, r ↦ v17),
+      v19 ↦ Φ.pair(l ↦ v18, r ↦ v18),
+      v20 ↦ Φ.pair(l ↦ v19, r ↦ v19),
+      v21 ↦ Φ.pair(l ↦ v20, r ↦ v20),
+      v22 ↦ Φ.pair(l ↦ v21, r ↦ v21),
+      v23 ↦ Φ.pair(l ↦ v22, r ↦ v22),
+      v24 ↦ Φ.pair(l ↦ v23, r ↦ v23)
+    ⟧,
+    run ↦ Φ.obj.v24
+  ⟧
+result: '01-'

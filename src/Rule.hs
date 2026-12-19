@@ -6,7 +6,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Rule (RuleContext (..), Step (..), isFormation, isNF, matchExpressionInOrder, matchExpressionWithRule, matchExpressionWithRule', meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
+module Rule (RuleContext (..), Step (..), isFormation, isNF, matchExpressionInOrder, matchRedexes, matchExpressionWithRule, matchExpressionWithRule', meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
 
 import AST
 import Builder
@@ -362,6 +362,14 @@ matchExpressionWithRule = matchExpressionInOrder Unordered
 
 matchExpressionInOrder :: Order -> Expression -> Y.Rule -> RuleContext -> IO [Subst]
 matchExpressionInOrder order expr rule = matchExpressionBy (deep order rule) [substEmpty] expr rule
+
+matchRedexes :: Expression -> Y.Rule -> RuleContext -> IO [Subst]
+matchRedexes expr rule = matchExpressionBy once [substEmpty] expr rule
+  where
+    once :: MatchExpressionFunc
+    once ptn tgt
+      | reachable' (redex rule) ptn tgt = matchExpressionOnce (redex rule) ptn tgt
+      | otherwise = []
 
 deep :: Order -> Y.Rule -> MatchExpressionFunc
 deep order rule ptn tgt

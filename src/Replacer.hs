@@ -4,7 +4,8 @@
 -- SPDX-License-Identifier: MIT
 
 module Replacer
-  ( replaceExpression
+  ( replaceEverywhere
+  , replaceExpression
   , replaceExpressionFast
   , ReplaceExpressionFunc
   )
@@ -85,6 +86,39 @@ replaceExpression' (whole, patterns, replacements) =
     binding :: Binding -> Replacing Binding
     binding (BiTau attr expr) = BiTau attr <$> go expr
     binding bd = pure bd
+
+replaceEverywhere :: ReplaceExpressionFunc
+replaceEverywhere (whole, patterns, replacements) = fst (evalState (go whole) IntMap.empty)
+  where
+    wanted :: IntMap.IntMap [(Expression, Expression -> Expression)]
+    wanted = IntMap.fromListWith (flip (++)) [(hashExpression ptn, [(ptn, repl)]) | (ptn, repl) <- zip patterns replacements]
+    quiet :: Bool
+    quiet = not (any inert patterns)
+    go :: Expression -> State (IntMap.IntMap [(Expression, (Expression, Bool))]) (Expression, Bool)
+    go expr =
+      gets (lookup expr . IntMap.findWithDefault [] (hashExpression expr)) >>= \case
+        Just done -> pure done
+        Nothing -> do
+          done <- case lookup expr (IntMap.findWithDefault [] (hashExpression expr) wanted) of
+            Just repl -> pure (repl expr, True)
+            Nothing
+              | quiet && inert expr -> pure (expr, False)
+              | otherwise -> descend expr
+          modify' (IntMap.insertWith (++) (hashExpression expr) [(expr, done)])
+          pure done
+    descend :: Expression -> State (IntMap.IntMap [(Expression, (Expression, Bool))]) (Expression, Bool)
+    descend expr@(ExDispatch inner attr) = (\(inner', changed) -> if changed then (ExDispatch inner' attr, True) else (expr, False)) <$> go inner
+    descend expr@(ExApplication inner (ArTau attr arg)) = do
+      (inner', head') <- go inner
+      (arg', tail') <- go arg
+      pure (if head' || tail' then (ExApplication inner' (ArTau attr arg'), True) else (expr, False))
+    descend expr@(ExFormation bds) = do
+      bds' <- mapM binding bds
+      pure (if any snd bds' then (ExFormation (map fst bds'), True) else (expr, False))
+    descend expr = pure (expr, False)
+    binding :: Binding -> State (IntMap.IntMap [(Expression, (Expression, Bool))]) (Binding, Bool)
+    binding (BiTau attr expr) = (\(expr', changed) -> (BiTau attr expr', changed)) <$> go expr
+    binding bd = pure (bd, False)
 
 replaceBindingsFast :: Expression -> ReplaceState [Binding] -> ReplaceState [Binding]
 replaceBindingsFast _ state@(_, [], _) = state

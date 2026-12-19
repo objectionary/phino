@@ -711,12 +711,32 @@ spec = do
     it "finds the places a rule matches at in the order the deep matcher finds them" $
       map fst (sites False (\expr -> [() | ExDispatch _ _ <- [expr]]) (ExDispatch (ExFormation [BiTau (AtLabel "wq") (ExDispatch ExXi (AtLabel "h"))]) (AtLabel "r")))
         `shouldBe` [ExDispatch (ExFormation [BiTau (AtLabel "wq") (ExDispatch ExXi (AtLabel "h"))]) (AtLabel "r"), ExDispatch ExXi (AtLabel "h")]
+    it "finds a place the term holds twice once" $
+      sites False (\expr -> [() | ExXi <- [expr]]) (ExApplication ExXi (ArTau (AtLabel "ag") ExXi))
+        `shouldBe` [(ExXi, ())]
     it "keeps what the rule makes of a place beside it, once for every way it matches" $
       sites False (\expr -> [idx | ExXi <- [expr], idx <- [7, 3 :: Int]]) (ExApplication ExRoot (ArTau (AtLabel "u") ExXi))
         `shouldBe` [(ExXi, 7), (ExXi, 3)]
     it "never looks inside an inert term when the rule is a redex" $
       sites True (\expr -> [() | ExXi <- [expr]]) (ExFormation [BiTau (AtLabel "zk") (ExFormation [BiDelta (BtOne "1F")])])
         `shouldBe` []
+  describe "matchExpressionOnce" $ do
+    it "matches a part the term holds at every place of a doubling chain once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "fe") inner, BiTau (AtLabel "nu") inner]
+      matched <- timeout 10000000 (evaluate (length (matchExpressionOnce False (ExDispatch (ExMeta "e1") (AtLabel "zo")) (iterate doubled (ExDispatch ExXi (AtLabel "zo")) !! 60))))
+      matched `shouldBe` Just 1
+    it "matches every distinct part in the order the deep matcher meets them" $
+      matchExpressionOnce False (ExDispatch (ExMeta "e1") (AtLabel "ky")) (ExApplication (ExDispatch ExRoot (AtLabel "ky")) (ArTau (AtLabel "wa") (ExDispatch ExXi (AtLabel "ky"))))
+        `shouldBe` [substSingle "e1" (MvExpression ExRoot), substSingle "e1" (MvExpression ExXi)]
+
+  describe "reachable' over a doubling chain" $
+    it "tells no pattern stands there, walking every distinct part once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "sa") inner, BiTau (AtLabel "ve") inner]
+      reached <- timeout 10000000 (evaluate (reachable' False (ExDispatch (ExMeta "e1") (AtLabel "ib")) (iterate doubled ExXi !! 60)))
+      reached `shouldBe` Just False
+
   describe "spot" $ do
     prop "finds the first place equal to a part of the term, as sites does" $ \(Grown whole) (NonNegative idx) ->
       let parts = map fst (sites False (const [()]) whole)
@@ -738,6 +758,11 @@ spec = do
     it "finds every rule matching deep inside the term in the order one walk meets them" $
       hits [(7, False, \_ expr -> [() | ExTermination <- [expr]]), (3, False, \_ expr -> [() | ExRoot <- [expr]]), (5, False, \_ expr -> [() | ExXi <- [expr]])] Nothing (ExDispatch (ExApplication ExXi (ArTau (AtLabel "zw") ExTermination)) (AtLabel "y"))
         `shouldBe` [5, 7]
+    it "walks every distinct part of a doubling chain once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "co") inner, BiTau (AtLabel "di") inner]
+      found <- timeout 10000000 (evaluate (length (hits [(2, False, \_ expr -> [() | ExTermination <- [expr]])] Nothing (iterate doubled ExXi !! 60))))
+      found `shouldBe` Just 0
     it "never asks a rule that is a redex inside an inert term" $
       hits [(4, True, \_ expr -> [() | ExXi <- [expr]]), (9, False, \_ expr -> [() | ExXi <- [expr]])] Nothing (ExFormation [BiTau (AtLabel "zk") ExXi])
         `shouldBe` [9]
