@@ -331,7 +331,7 @@ spec = do
       ctx <- defaultReduceContext ExRoot
       placed memo leaf 1
       found <- timeout 10000000 $ do
-        kindle ctx._sides memo Nothing (deep "x") (Firing "L_f" [] []) (Joined (ExFormation [BiLambda (FnSymbol 2)]))
+        kindle ctx._sides memo Nothing (deep "x") (Firing "L_f" [] [] Nothing) (Joined (ExFormation [BiLambda (FnSymbol 2)]))
         kin <- kindred ctx{_memo = memo} (deep "y")
         pure (either (const []) (\(_, _, swaps) -> concat swaps) kin)
       found `shouldBe` Just []
@@ -349,7 +349,7 @@ spec = do
       memo <- memoized (Just Plausible)
       ctx <- defaultReduceContext ExRoot
       renamed <- timeout 10000000 $ do
-        kindle ctx._sides memo Nothing (form 1) (Firing "L_f" [Left 1] [kept]) (Joined kept)
+        kindle ctx._sides memo Nothing (form 1) (Firing "L_f" [Left 1] [kept] Nothing) (Joined kept)
         kin <- kindred ctx{_memo = memo} (form 2)
         answer <- either (const (pure Raised)) (\found -> adopted ctx{_memo = memo} found (form 2)) kin
         evaluate (hashExpression (ended answer))
@@ -366,7 +366,7 @@ spec = do
       placed memo foot 16
       placed memo top 9
       placed memo top 24
-      kindle ctx._sides memo Nothing (form top) (Firing "L_mul" [Left 24] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+      kindle ctx._sides memo Nothing (form top) (Firing "L_mul" [Left 24] [] Nothing) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
       kin <- kindred ctx{_memo = memo} (form foot)
       isRight kin `shouldBe` False
 
@@ -379,7 +379,7 @@ spec = do
       memo <- memoized (Just Plausible)
       ctx <- defaultReduceContext ExRoot
       placed memo foot 16
-      kindle ctx._sides memo Nothing (form foot) (Firing "L_mul" [Left 16] []) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+      kindle ctx._sides memo Nothing (form foot) (Firing "L_mul" [Left 16] [] Nothing) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
       placed memo top 9
       placed memo top 24
       kin <- kindred ctx{_memo = memo} (form top)

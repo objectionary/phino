@@ -25,7 +25,7 @@ import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
-import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, matched, minted, rewritten, sited, stayed, symbolized, thrown)
+import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rewritten, sited, stayed, symbolized, thrown)
 import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
 import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, coined, counted, declaring, deeper, ended, expired, fired, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, recalled, remember, remembered, remembering, repeats, retained, settled, spell, starved, struck, unparked, voided)
 import Printer (printExpression, printFunction)
@@ -94,7 +94,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         (bound, dataized, conditions) <- foldM (down ctx) (substEmpty, state, []) entry._dataized
         (bound', morphed, normals) <- foldM (through ctx (joining entry._ending) "morph" (still pure)) (bound, dataized, []) entry._morphed
         (bound'', undressed, normals') <- foldM (through ctx (joining entry._ending) "undress" (peeled ctx)) (bound', morphed, normals) entry._undressed
-        firing <- Firing func (reverse conditions) . (reverse normals' ++) <$> sides entry._ending
+        branches <- sides entry._ending
+        let firing = Firing func (reverse conditions) (reverse normals' ++ branches) (unread entry)
         known <- remembered caller firing
         (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ recited ctx._nesting first answer) known
         (answer, state') <$ kindle caller._sides caller._memo early form firing answer
@@ -110,7 +111,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           mapM_ (caller._saveEval . EvStuckOn (caller._nesting + 1)) (stranded failure)
           throwIO (escaped failure)
     worked :: ReduceContext -> Lambda -> Firing -> Subst -> State -> IO (Answer, State)
-    worked ctx entry firing@(Firing _ operands _) bound state' = do
+    worked ctx entry firing@(Firing _ operands _ _) bound state' = do
       (lined, state'') <- foldM (passing ctx entry) (bound, state') entry._lines
       (answer, state''') <- concluded ctx entry operands lined state''
       remember caller._memo firing form answer
@@ -122,6 +123,16 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     spoken (ExFormation [BiLambda _]) = False
     spoken (ExFormation _) = True
     spoken _ = False
+    unread :: Lambda -> Maybe Expression
+    unread entry
+      | Just _ <- caller._memo
+      , Answering template <- entry._ending
+      , not (null (fst (minted template 0)))
+      , ExFormation bds <- self
+      , all ((/= ExXi) . snd) (entry._dataized ++ entry._morphed ++ entry._undressed)
+      , bindings@(_ : _) <- ignored entry bds =
+          Just (ExFormation bindings)
+    unread _ = Nothing
     sides :: Ending -> IO [Expression]
     sides (Answering _) = pure []
     sides (Joining _ left right _) = traverse keyed [left, right]

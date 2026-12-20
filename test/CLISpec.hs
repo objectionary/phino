@@ -1638,6 +1638,26 @@ spec = do
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<applied meta=\"𝑒·0·1\" of=\"𝜎1\"><datum attr=\"k\">01-</datum></applied>", "<fed symbol=\"𝜎2\" of=\"𝑒·0·1\"/>"]
 
+    it "joins distinct fresh symbols from calls with different unread bindings" $
+      withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+        hClose stream
+        withLambdasOf (T.pack "- λ: L_sent\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_fork\n  site: $.site🌵\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  evaluate: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  join: {'on': 𝛿1, left: 𝑛3, right: 𝑛4, otherwise: L_fork}\n") $ \file ->
+          withStdin "⟦ sent(ink) ↦ L_sent:λ, main ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.sent( ink ↦ ⟦ φ ↦ 2A-:Δ ⟧ ), right🌵 ↦ Φ.sent( ink ↦ ⟦ φ ↦ 2B-:Δ ⟧ ), site🌵 ↦ 01-:Δ ⟧ ⟧" $
+            runCLI ["dataize", "--cheat", "--partial", "--acyclic=plausible", "--max-loops=0", "--max-seconds=5", "--quiet", "--symbolic=" ++ file, "--locator=Q.main", "--protocol=" ++ path]
+        protocol <- readProtocol path
+        filter (\record -> any (`isPrefixOf` record) ["<minted ", "<joined "]) (map (dropWhile (== ' ')) (lines protocol))
+          `shouldBe` ["<minted symbol=\"𝜎2\"/>", "<minted symbol=\"𝜎3\"/>", "<joined symbol=\"𝜎4\" on=\"𝛿1·1\" left=\"𝜎2\" right=\"𝜎3\"/>"]
+
+    it "keeps unread arguments lazy when the rule reads another argument" $
+      withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+        hClose stream
+        withLambdasOf (T.pack "- λ: L_sent\n  dataize: {𝛿1: $.shade}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_untouched\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_fork\n  site: $.site🌵\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  evaluate: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  join: {'on': 𝛿1, left: 𝑛3, right: 𝑛4, otherwise: L_fork}\n") $ \file ->
+          withStdin "⟦ sent(shade, ink) ↦ L_sent:λ, untouched ↦ L_untouched:λ, main ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.sent( shade ↦ 4D-:Δ, ink ↦ Φ.untouched.φ ), right🌵 ↦ Φ.sent( shade ↦ 4D-:Δ, ink ↦ ⟦ φ ↦ 2B-:Δ ⟧ ), site🌵 ↦ 01-:Δ ⟧ ⟧" $
+            runCLI ["dataize", "--cheat", "--partial", "--acyclic=plausible", "--max-loops=0", "--max-seconds=5", "--quiet", "--symbolic=" ++ file, "--locator=Q.main", "--protocol=" ++ path]
+        protocol <- readProtocol path
+        filter (\record -> any (`isPrefixOf` record) ["<minted ", "<joined "]) (map (dropWhile (== ' ')) (lines protocol))
+          `shouldBe` ["<minted symbol=\"𝜎2\">4D-</minted>", "<minted symbol=\"𝜎3\">4D-</minted>", "<joined symbol=\"𝜎4\" on=\"𝛿1·1\" left=\"𝜎2\" right=\"𝜎3\"/>"]
+
     it "writes the symbol a renamed answer mints to the XML protocol with the operands it stands for" $
       withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
         hClose stream
