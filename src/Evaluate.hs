@@ -162,6 +162,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       caller._saveEval (EvBuilt depth built)
       caller._saveEval (EvAnswer depth normal)
     shown depth (Joined normal) = caller._saveEval (EvTaken depth normal)
+    shown depth (Fabricated normal) = caller._saveEval (EvTaken depth normal)
     shown depth Raised = caller._saveEval (EvTaken depth ExTermination)
     raised :: ReduceContext -> IO (Answer, State) -> IO (Answer, State)
     raised ctx work = catch work (\Raise -> (Raised, state) <$ shown ctx._nesting Raised)
@@ -447,7 +448,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
               announced ctx leftName one
               announced ctx rightName two
               ctx._saveEval (EvFabricated ctx._nesting (left, one) (right, two) [(leftName, one), (rightName, two)] term)
-              pure (Joined term, state''')
+              pure (Fabricated term, state''')
             Left (Unripe side attr) -> do
               ctx._saveEval (EvUnripe ctx._nesting (left, one) (right, two) side attr)
               throwIO (Diverged func)

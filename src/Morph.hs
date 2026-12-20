@@ -91,11 +91,13 @@ data Renaming = Renaming (IORef (Map.Map Int Int)) (IORef (Set.Set Firing)) (IOR
 data Answer
   = Answer Expression Expression
   | Joined Expression
+  | Fabricated Expression
   | Raised
 
 ended :: Answer -> Expression
 ended (Answer _ normal) = normal
 ended (Joined normal) = normal
+ended (Fabricated normal) = normal
 ended Raised = ExTermination
 
 data Firing = Firing T.Text [Either Int Bytes] [Expression]
@@ -355,6 +357,7 @@ remembered ctx@ReduceContext{_memo = Just (Memo _ firings _ _ _ _)} firing = do
         parts :: Answer -> [Expression]
         parts (Answer built normal) = [built, normal]
         parts (Joined normal) = [normal]
+        parts (Fabricated normal) = [normal]
         parts Raised = []
         goExpr :: Expression -> Seeking Bool
         goExpr (ExMeta name) | isName name = maybe (pure False) visited (look name)
@@ -509,6 +512,7 @@ struck Nothing _ = pure ()
 answered :: Answer -> [Int]
 answered (Answer built normal) = List.nub (symbols built ++ symbols normal)
 answered (Joined normal) = List.nub (symbols normal)
+answered (Fabricated normal) = List.nub (symbols normal)
 answered Raised = []
 
 kindred :: ReduceContext -> Expression -> IO (Either (Maybe Expression) (Kindred, Map.Map Int Int, Store Expression))
@@ -572,6 +576,7 @@ adopt ctx renaming@(Renaming table visiting _) firing key form answer target = d
     reanswered :: Answer -> IO Answer
     reanswered (Answer built normal) = Answer <$> renamedTerm ctx renaming built <*> renamedTerm ctx renaming normal
     reanswered (Joined normal) = Joined <$> renamedTerm ctx renaming normal
+    reanswered (Fabricated normal) = Fabricated <$> renamedTerm ctx renaming normal
     reanswered Raised = pure Raised
     held :: Maybe Memo -> IO (Map.Map Int Firing)
     held (Just (Memo _ _ _ _ (Kin _ _ minters _) _)) = readIORef minters
@@ -955,18 +960,24 @@ repeats mode form ctx = do
   depth <- gauge ctx._sides
   start <- maybe (pure Map.empty) readIORef (searching ctx._memo)
   known <- maybe (pure Map.empty) (\(Facts facts _ _) -> readIORef facts) ctx._facts
-  (hits, kept) <- awaited ctx (evaluate (forced (goHits look depth (sibling known (origins known form)) start (succ ctx._maxLoops) stack)))
+  answers <- case ctx._memo of
+    Just (Memo store _ _ _ _ _)
+      | ctx._judgment == Dataization
+      , Just _ <- siting form ->
+          readIORef store
+    _ -> pure Map.empty
+  (hits, kept) <- awaited ctx (evaluate (forced (goHits (repeated look depth (sibling known (origins known form)) (continued look answers) mode) start (succ ctx._maxLoops) stack)))
   mapM_ (\ref -> writeIORef ref (bounded kept)) (searching ctx._memo)
   pure hits
   where
     stack :: [Expression]
     stack = Map.findWithDefault [] (digest ctx mode form) ctx._entered
-    goHits :: (T.Text -> Maybe Expression) -> (T.Text -> Maybe Int) -> (Expression -> Bool) -> Searched -> Int -> [Expression] -> ([Expression], Searched)
-    goHits _ _ _ kept 0 _ = ([], kept)
-    goHits _ _ _ kept _ [] = ([], kept)
-    goHits look depth kin kept wanted (before : rest) = case repeated look depth kin mode before kept of
-      (True, kept') -> first (before :) (goHits look depth kin kept' (pred wanted) rest)
-      (False, kept') -> goHits look depth kin kept' wanted rest
+    goHits :: (Expression -> Searched -> (Bool, Searched)) -> Searched -> Int -> [Expression] -> ([Expression], Searched)
+    goHits _ kept 0 _ = ([], kept)
+    goHits _ kept _ [] = ([], kept)
+    goHits match kept wanted (before : rest) = case match before kept of
+      (True, kept') -> first (before :) (goHits match kept' (pred wanted) rest)
+      (False, kept') -> goHits match kept' wanted rest
     forced :: ([Expression], Searched) -> ([Expression], Searched)
     forced result@(hits, kept) = length hits `seq` kept `seq` result
     bounded :: Searched -> Searched
@@ -975,10 +986,10 @@ repeats mode form ctx = do
       | otherwise = kept
     searching :: Maybe Memo -> Maybe (IORef Searched)
     searching = fmap (\(Memo _ _ _ _ _ searched) -> searched)
-    repeated :: (T.Text -> Maybe Expression) -> (T.Text -> Maybe Int) -> (Expression -> Bool) -> Acyclic -> Expression -> Searched -> (Bool, Searched)
-    repeated look _ _ Proven before kept = (alike' look form before, kept)
-    repeated look depth kin Plausible before kept
-      | Just site <- siting form = (siting before == Just site && not (shrunk look before) && not (descended look before) && (before `notElem` ctx._lent || alike' look form before), kept)
+    repeated :: (T.Text -> Maybe Expression) -> (T.Text -> Maybe Int) -> (Expression -> Bool) -> (Expression -> Bool) -> Acyclic -> Expression -> Searched -> (Bool, Searched)
+    repeated look _ _ _ Proven before kept = (alike' look form before, kept)
+    repeated look depth kin continues Plausible before kept
+      | Just site <- siting form = (siting before == Just site && not (shrunk look before) && not (descended look before) && not (continues before) && (before `notElem` ctx._lent || alike' look form before), kept)
       | kin before && not (atomic form) && not (shrunk look before) && not (apart before) = (True, kept)
       | kin before && ctx._judgment /= Morphing && not (shrunk look before) && not (apart before) = (True, kept)
       | atomic form = akin'' look depth kept before form
@@ -998,6 +1009,31 @@ repeats mode form ctx = do
     siting :: Expression -> Maybe (T.Text, Binding)
     siting (ExFormation bds) = sited ctx._symbolic bds
     siting _ = Nothing
+    continued :: (T.Text -> Maybe Expression) -> Store (Int, Kept) -> Expression -> Bool
+    continued look answers = follows
+      where
+        follows :: Expression -> Bool
+        follows before =
+          or
+            [ same parent result && not (same form before)
+            | (term, (_, Answered (Fabricated result))) <- Map.findWithDefault [] (hashExpression before) answers
+            , term == before
+            , Just parent <- [projected]
+            ]
+        projected :: Maybe Expression
+        projected = do
+          ExFormation own <- pure form
+          parent <- rho own
+          ExFormation bds <- resolved parent
+          actual <- listToMaybe [inner | BiTau AtPhi (ExFormation inner) <- bds]
+          parent <$ guard (same (ExFormation (rholess own)) (ExFormation (rholess actual)))
+        resolved :: Expression -> Maybe Expression
+        resolved (ExMeta name) = look name >>= resolved
+        resolved term = Just term
+        same :: Expression -> Expression -> Bool
+        same left right = left == right || maybe False (all (uncurry (==)) . Map.toList) (bijection' look left right)
+    rho :: [Binding] -> Maybe Expression
+    rho bds = listToMaybe [body | BiTau AtRho body <- bds]
     descended :: (T.Text -> Maybe Expression) -> Expression -> Bool
     descended look (ExFormation above)
       | ExFormation own <- form
@@ -1005,8 +1041,6 @@ repeats mode form ctx = do
       , Just outer <- rho above =
           held look (pieces outer) inner
       where
-        rho :: [Binding] -> Maybe Expression
-        rho bds = listToMaybe [body | BiTau AtRho body <- bds]
         pieces :: Expression -> [Expression]
         pieces (ExMeta name) | Just term <- look name = pieces term
         pieces term = parts look term

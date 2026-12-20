@@ -2161,6 +2161,19 @@ spec = do
           filter (isInfixOf "looped 𝜎3") (lines records) `shouldBe` ["                          looped 𝜎3 ≔ Φ.times( b ↦ 𝜎2:λ, c ↦ 𝑛·6·12 )  # plausible, repeats 𝑛·6·5"]
 
     describe "--acyclic at a fork the memo fabricated" $ do
+      it "joins both literal branches through the fabricated φ with no loops allowed" $
+        withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_fork\n  site: $.site🌵\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  symbolize: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  join: {'on': 𝛿1, left: 𝑛3, right: 𝑛4, otherwise: L_fork}\n") $ \file ->
+            withStdin "⟦ left ↦ ⟦ φ ↦ 2A-:Δ, extra ↦ 00-:Δ ⟧, right ↦ ⟦ φ ↦ 2B-:Δ ⟧, main ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.left, right🌵 ↦ Φ.right, site🌵 ↦ 01-:Δ ⟧ ⟧" $
+              runCLI ["dataize", "--cheat", "--partial", "--acyclic=plausible", "--max-loops=0", "--max-seconds=5", "--symbolic=" ++ file, "--locator=Q.main", "--quiet", "--protocol=" ++ path]
+          records <- readProtocol path
+          filter (\line -> any (`isPrefixOf` line) ["<symbolized ", "<joined ", "<looped "]) (map (dropWhile (== ' ')) (lines records))
+            `shouldBe` [ "<symbolized symbol=\"𝜎2\">2A-</symbolized>"
+                       , "<symbolized symbol=\"𝜎3\">2B-</symbolized>"
+                       , "<joined symbol=\"𝜎4\" on=\"𝛿1·2\" left=\"𝜎2\" right=\"𝜎3\"/>"
+                       ]
+
       let recursive = "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, bool(fork) ↦ ⟦ if ↦ ξ.fork ⟧, num(φ) ↦ ⟦⟧, p ↦ ⟦ φ ↦ Φ.bool( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ).if( left ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), right ↦ Φ.num( φ ↦ Φ.dataized( target ↦ Φ.p ) ) ) ⟧, q ↦ ⟦ φ ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ) ⟧, x ↦ Φ.bool( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ).if( left ↦ Φ.p, right ↦ Φ.q ) ⟧"
           forking = T.pack "- λ: L_fork\n  dataize:\n    𝛿1: $.on🌵\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n    otherwise: L_fork\n- λ: L_dataized\n  dataize:\n    𝛿1: $.target\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
           recorded :: IO [String]
