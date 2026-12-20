@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+options:
+  - --cheat
+  - --partial
+  - --acyclic=plausible
+  - --max-loops=0
+  - --max-seconds=5
+  - --locator=Q.main
+input: |
+  ⟦
+    left ↦ ⟦ φ ↦ 2A-:Δ, extra ↦ 00-:Δ ⟧,
+    right ↦ ⟦ φ ↦ 2B-:Δ ⟧,
+    main ↦ ⟦
+      λ ⤍ L_fork,
+      on🌵 ↦ 𝜎1:λ,
+      left🌵 ↦ Φ.left,
+      right🌵 ↦ Φ.right,
+      site🌵 ↦ 01-:Δ
+    ⟧
+  ⟧
+symbolic: |
+  - λ: L_fork
+    site: $.site🌵
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    symbolize:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    join:
+      'on': 𝛿1
+      left: 𝑛3
+      right: 𝑛4
+      otherwise: L_fork
+protocol:
+  - '<symbolized symbol="𝜎2">2A-</symbolized>'
+  - '<symbolized symbol="𝜎3">2B-</symbolized>'
+  - '<joined symbol="𝜎4" on="𝛿1·2" left="𝜎2" right="𝜎3"/>'

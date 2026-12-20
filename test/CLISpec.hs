@@ -11,12 +11,15 @@ import CLI.Types (CmdException (..), IOFormat (..))
 import Control.Concurrent (threadDelay)
 import Control.Exception
 import Control.Monad (forM_, unless)
+import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
 import Data.Char (isDigit)
 import Data.List (intercalate, isInfixOf, isPrefixOf, sort)
+import Data.String (fromString)
 import Data.Text qualified as T
 import Data.Time.Clock (addUTCTime, getCurrentTime)
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Version (showVersion)
+import Data.Yaml qualified as Yaml
 import Files (allPathsIn)
 import Fixtures (explainPack, lambdasFile, loopingLambdas, readProtocol, readUtf8, recording, withLambdasOf)
 import GHC.IO.Encoding (TextEncoding (textEncodingName), getFileSystemEncoding)
@@ -30,6 +33,16 @@ import System.Timeout (timeout)
 import Test.Hspec
 import Text.Printf (printf)
 import Text.XML qualified as X
+
+data ForkPack = ForkPack [String] String T.Text [String]
+
+instance FromJSON ForkPack where
+  parseJSON = withObject "fork fixture" $ \pack ->
+    ForkPack
+      <$> pack .: fromString "options"
+      <*> pack .: fromString "input"
+      <*> pack .: fromString "symbolic"
+      <*> pack .: fromString "protocol"
 
 withStdin :: String -> IO a -> IO a
 withStdin input action =
@@ -2161,6 +2174,17 @@ spec = do
           filter (isInfixOf "looped 𝜎3") (lines records) `shouldBe` ["                          looped 𝜎3 ≔ Φ.times( b ↦ 𝜎2:λ, c ↦ 𝑛·6·12 )  # plausible, repeats 𝑛·6·5"]
 
     describe "--acyclic at a fork the memo fabricated" $ do
+      it "joins both literal branches through the fabricated φ with no loops allowed" $ do
+        ForkPack options input lambdas expected <- Yaml.decodeFileThrow "test-resources/cli/joins-literals-through-a-fabricated-phi.yaml"
+        withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf lambdas $ \file ->
+            withStdin input $
+              runCLI (["dataize", "--symbolic=" ++ file, "--quiet", "--protocol=" ++ path] ++ options)
+          records <- readProtocol path
+          filter (\line -> any (`isPrefixOf` line) ["<symbolized ", "<joined ", "<looped "]) (map (dropWhile (== ' ')) (lines records))
+            `shouldBe` expected
+
       let recursive = "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, bool(fork) ↦ ⟦ if ↦ ξ.fork ⟧, num(φ) ↦ ⟦⟧, p ↦ ⟦ φ ↦ Φ.bool( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ).if( left ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), right ↦ Φ.num( φ ↦ Φ.dataized( target ↦ Φ.p ) ) ) ⟧, q ↦ ⟦ φ ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ) ⟧, x ↦ Φ.bool( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ).if( left ↦ Φ.p, right ↦ Φ.q ) ⟧"
           forking = T.pack "- λ: L_fork\n  dataize:\n    𝛿1: $.on🌵\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n    otherwise: L_fork\n- λ: L_dataized\n  dataize:\n    𝛿1: $.target\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
           recorded :: IO [String]
