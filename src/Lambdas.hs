@@ -15,6 +15,7 @@ module Lambdas
   , Meta (..)
   , cast
   , emptyLambdas
+  , ignored
   , matched
   , minted
   , readLambdas
@@ -464,11 +465,14 @@ sites (Lambdas entries) = mapMaybe (_located . snd) entries
 
 unread :: Lambdas -> [Binding] -> [Expression]
 unread known bds = case [name | BiLambda (Function name) <- bds] of
-  [name] | Just entry <- matched known name -> [body | BiTau attr body <- bds, attr /= AtRho, Just attr /= entry._located, attr `notElem` aliased entry._located (readings entry)]
+  [name] | Just entry <- matched known name -> [body | BiTau _ body <- ignored entry bds]
   _ -> []
+
+ignored :: Lambda -> [Binding] -> [Binding]
+ignored entry bds = [bd | bd@(BiTau attr _) <- bds, attr /= AtRho, Just attr /= entry._located, attr `notElem` used]
   where
-    readings :: Lambda -> [Attribute]
-    readings entry = concatMap (leading . snd) (entry._dataized ++ entry._morphed ++ entry._undressed) ++ ending entry._ending
+    used :: [Attribute]
+    used = aliased entry._located (concatMap (leading . snd) (entry._dataized ++ entry._morphed ++ entry._undressed) ++ ending entry._ending)
     ending :: Ending -> [Attribute]
     ending (Joining on left right _) = concatMap leading (either (const []) pure on ++ [left, right])
     ending (Answering _) = []

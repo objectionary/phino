@@ -100,7 +100,7 @@ ended (Joined normal) = normal
 ended (Fabricated normal) = normal
 ended Raised = ExTermination
 
-data Firing = Firing T.Text [Either Int Bytes] [Expression]
+data Firing = Firing T.Text [Either Int Bytes] [Expression] (Maybe Expression)
   deriving (Eq, Ord)
 
 data Kept
@@ -352,7 +352,7 @@ remembered ctx@ReduceContext{_memo = Just (Memo _ firings _ _ _ _)} firing = do
   pure (lookup firing kept <|> listToMaybe [found | (first, found@(_, answer)) <- kept, not (carries look spelt (respelt spelt [firing, first]) answer)])
   where
     respelt :: Map.Map Int Bytes -> [Firing] -> Set.Set Bytes
-    respelt spelt pair = Set.fromList [bytes | Firing _ operands normals <- pair, idx <- lefts operands ++ concatMap symbols normals, Just bytes <- [Map.lookup idx spelt]]
+    respelt spelt pair = Set.fromList [bytes | Firing _ operands normals _ <- pair, idx <- lefts operands ++ concatMap symbols normals, Just bytes <- [Map.lookup idx spelt]]
     carries :: (T.Text -> Maybe Expression) -> Map.Map Int Bytes -> Set.Set Bytes -> Answer -> Bool
     carries look spelt bytes answer = Strict.evalState (sought goExpr (parts answer)) Map.empty
       where
@@ -400,9 +400,9 @@ respell (Just (Memo _ firings _ _ _ _)) old new = modifyIORef' firings (\ledger@
 respell Nothing _ _ = pure ()
 
 plain :: Map.Map Int Bytes -> Firing -> Firing
-plain spelt firing@(Firing func operands normals)
+plain spelt firing@(Firing func operands normals bindings)
   | Map.null spelt = firing
-  | otherwise = Firing func (map datum operands) (Strict.evalState (mapM goExpr normals) Map.empty)
+  | otherwise = Firing func (map datum operands) (Strict.evalState (mapM goExpr normals) Map.empty) bindings
   where
     datum :: Either Int Bytes -> Either Int Bytes
     datum operand@(Left idx) = maybe operand Right (Map.lookup idx spelt)
@@ -500,11 +500,11 @@ kindle store (Just (Memo _ _ _ _ (Kin places likes _ _) _)) early form firing an
 kindle _ _ _ _ _ _ = pure ()
 
 minting :: Maybe Memo -> Firing -> Answer -> IO ()
-minting (Just (Memo _ _ _ _ (Kin _ _ minters _) _)) firing@(Firing _ operands normals) answer =
+minting (Just (Memo _ _ _ _ (Kin _ _ minters _) _)) firing@(Firing _ operands normals bindings) answer =
   modifyIORef' minters (\known -> List.foldl' (\held idx -> Map.insertWith (\_ old -> old) idx firing held) known [idx | idx <- answered answer, idx `notElem` inputs])
   where
     inputs :: [Int]
-    inputs = lefts operands ++ concatMap symbols normals
+    inputs = lefts operands ++ concatMap symbols normals ++ foldMap symbols bindings
 minting _ _ _ = pure ()
 
 struck :: Maybe Memo -> [(Int, Coin)] -> IO ()
@@ -543,7 +543,7 @@ adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic
 adopt :: ReduceContext -> Renaming -> Firing -> Expression -> Expression -> Answer -> Maybe Expression -> IO Answer
 adopt ctx renaming@(Renaming table visiting _) firing key form answer target = do
   modifyIORef' visiting (Set.insert firing)
-  firing'@(Firing _ operands _) <- refired ctx renaming firing
+  firing'@(Firing _ operands _ _) <- refired ctx renaming firing
   existing <- remembered ctx firing'
   look <- resolver ctx._sides
   case existing >>= \(first', answer') -> (first',answer',) <$> bijection' look (ended answer) (ended answer') of
@@ -608,7 +608,8 @@ adopt ctx renaming@(Renaming table visiting _) firing key form answer target = d
     minted' Nothing _ _ = pure ()
 
 refired :: ReduceContext -> Renaming -> Firing -> IO Firing
-refired ctx renaming (Firing func operands normals) = Firing func <$> mapM operand operands <*> mapM (renamedTerm ctx renaming) normals
+refired ctx renaming (Firing func operands normals bindings) =
+  Firing func <$> mapM operand operands <*> mapM (renamedTerm ctx renaming) normals <*> traverse (renamedTerm ctx renaming) bindings
   where
     operand :: Either Int Bytes -> IO (Either Int Bytes)
     operand (Left idx) = Left <$> renamedSymbol ctx renaming idx
@@ -669,7 +670,7 @@ renamedSymbol ctx renaming@(Renaming table visiting _) idx = do
         Just _ -> fresh
         Nothing -> idx <$ modifyIORef' table (Map.insert idx idx)
     inner :: Firing -> (Expression, Answer) -> IO Answer
-    inner firing@(Firing func _ _) (form, answer) = do
+    inner firing@(Firing func _ _ _) (form, answer) = do
       shut <- newIORef True
       adopt ctx{_nesting = ctx._nesting + 1, _saveEval = framed shut func} renaming firing form form answer Nothing
     framed :: IORef Bool -> T.Text -> SaveEvalFunc

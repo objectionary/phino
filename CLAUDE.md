@@ -1002,13 +1002,16 @@ as a firing at its own site carrying `recalled 𝑛·1·3 ⇒ 𝜎1:λ`, and no 
 line (#1476, #2287). The memo keeps the answer by the firing too, the
 λ name with the data, the symbols and the normal forms its operands reading `$`
 came down to (`Firing`, `remembered` and `remember` in `Morph.hs`, asked before
-any line, a `morph` one among them, runs), since an entry answers from its
-operands alone: a firing of another formation, such as one whose operand reads
-another object holding the same datum, brings its operands down, finds the
+any line, a `morph` one among them, runs). A firing of another formation,
+such as one whose operand reads another object holding the same datum,
+brings its operands down, finds the
 firing answered and takes that answer, minting nothing, so one value never gets
 two names (#1661); it recalls the entry of the formation the memo first
 fired, `recalled 𝑛·1·3 ⇒ 𝜎1:λ`, and then writes `memoized 𝑛·1·6 ⇛ 𝜎1:λ`
-for its own. A join answers from its sides too, so its key carries both
+for its own. If an entry mints a fresh symbol from its answer template, its
+key also carries the bindings it leaves unread. Calls with different lazy
+arguments keep distinct symbols without reducing those arguments (#2619).
+A join answers from its sides too, so its key carries both
 sides as its formation places them (`sides` of `Evaluate.hs`), and a second join
 on a condition the first one read answers its own sides, not the first
 one's (#1940). A symbol is kept as the symbol it is, not as the datum every symbol
