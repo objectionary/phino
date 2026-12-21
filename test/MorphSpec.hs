@@ -321,6 +321,32 @@ spec = do
       timeout 10000000 (enter (formation ExXi 1700) ctx)
         `shouldThrow` (\e -> "--max-seconds=31" `isInfixOf` show (e :: SomeException))
 
+  describe "looks for kindred firings with a shared operand" $ do
+    it "does not abstract the entire operand for each call" $ do
+      memo <- memoized (Just Plausible)
+      ctx <- defaultReduceContext ExRoot
+      let operand = ExFormation [BiTau (AtLabel (T.pack (show idx))) (ExFormation [BiLambda (FnSymbol idx)]) | idx <- [1 .. 5000]]
+          call idx = do
+            let argument = ExDispatch ExRoot (AtLabel (T.pack (show idx)))
+            _ <- kindred ctx{_memo = memo} (ExApplication operand (ArTau AtRho argument))
+            placed memo argument idx
+      timeout 2000000 (mapM_ call [1 .. 3000]) `shouldReturn` Just ()
+
+    it "uses the new symbol of a nested operand after a lookup" $ do
+      memo <- memoized (Just Plausible)
+      ctx <- defaultReduceContext ExRoot
+      let foot = ExDispatch ExRoot (AtLabel "foot")
+          top = ExDispatch ExRoot (AtLabel "top")
+          form term = ExFormation [BiTau (AtLabel "x") term, BiLambda (Function "L_f")]
+      first <- named ctx._sides (form foot)
+      next <- named ctx._sides (form top)
+      placed memo foot 16
+      kindle ctx._sides memo Nothing first (Firing "L_f" [Left 16] [] Nothing) (Joined foot)
+      _ <- kindred ctx{_memo = memo} next
+      placed memo top 9
+      kin <- kindred ctx{_memo = memo} next
+      either (const Map.empty) (\(_, pairing, _) -> pairing) kin `shouldBe` Map.singleton 16 9
+
   describe "looks for a kindred firing in a term holding the level below it twice" $
     it "walks every distinct term once" $ do
       let doubled :: T.Text -> Expression -> Expression
