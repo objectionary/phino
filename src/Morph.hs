@@ -23,6 +23,7 @@ import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (first, second)
 import Data.Either (lefts)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
+import qualified Data.IntSet as IntSet
 import Data.List (find, partition, sortOn)
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty (..))
@@ -39,7 +40,7 @@ import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats, getRTSStatsEnabled
 import qualified Inference as In
 import Lambdas (Lambdas, sited, sites, stayed, thrown, unread)
 import Locator (locatedExpression, withLocatedExpression)
-import Matcher (substEmpty)
+import Matcher (substEmpty, subterms)
 import Must (Must (..))
 import Printer (printExpression)
 import Random (shuffle)
@@ -86,7 +87,7 @@ data Spots = Spots (Store Int) (Store ())
 
 data Kindred = Kindred Expression Expression Firing Answer Spots
 
-data Renaming = Renaming (IORef (Map.Map Int Int)) (IORef (Set.Set Firing)) (IORef (Store Expression))
+data Renaming = Renaming (IORef (Map.Map Int Int)) (IORef (Set.Set Firing)) (IORef (Store Expression)) (Int -> IO Bool)
 
 data Answer
   = Answer Expression Expression
@@ -533,15 +534,63 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _) _)} 
 kindred _ _ = pure (Left Nothing)
 
 adopted :: ReduceContext -> (Kindred, Map.Map Int Int, Store Expression) -> Expression -> IO Answer
-adopted ctx@ReduceContext{_memo = Just _} (Kindred key form firing answer _, pairing, swaps) target = do
+adopted ctx@ReduceContext{_memo = Just memo} (Kindred key form firing answer _, pairing, swaps) target = do
   table <- newIORef pairing
   visiting <- newIORef Set.empty
   renamed <- newIORef swaps
-  adopt ctx (Renaming table visiting renamed) firing key form answer (Just target)
+  stable <- unchanged ctx memo table swaps
+  adopt ctx (Renaming table visiting renamed stable) firing key form answer (Just target)
 adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic=plausible")
 
+unchanged :: ReduceContext -> Memo -> IORef (Map.Map Int Int) -> Store Expression -> IO (Int -> IO Bool)
+unchanged ctx (Memo _ ledger _ _ (Kin _ _ producers coins) _) table swaps = do
+  Ledger _ spelt <- readIORef ledger
+  minters <- readIORef producers
+  stamps <- readIORef coins
+  checked <- newIORef IntSet.empty
+  terms <- newIORef Map.empty
+  let go :: Int -> IO Bool
+      go idx = do
+        known <- readIORef table
+        seen <- readIORef checked
+        case Map.lookup idx known of
+          Just other -> pure (idx == other)
+          Nothing | IntSet.member idx seen -> pure False
+          Nothing -> do
+            clocked ctx
+            modifyIORef' checked (IntSet.insert idx)
+            same <- case (Map.lookup idx minters, Map.lookup idx stamps) of
+              (Nothing, _) -> pure True
+              (Just (Firing _ operands [] bindings), Just Stamped) -> do
+                fixed <- maybe (pure True) (once terms static) bindings
+                if fixed then every datum (lefts operands) else pure False
+              (_, Just (Joint condition (left, right) Nothing Nothing)) -> every go (left : right : symbols condition)
+              _ -> pure False
+            when same (modifyIORef' table (Map.insert idx idx))
+            pure same
+      datum :: Int -> IO Bool
+      datum idx = do
+        known <- readIORef table
+        case (Map.lookup idx spelt, Map.lookup idx known) of
+          (Just bytes, Just other) -> pure (Map.lookup other spelt == Just bytes)
+          _ -> go idx
+      static :: Expression -> IO Bool
+      static term
+        | Just other <- lookup term (Map.findWithDefault [] (hashExpression term) swaps) = pure (term == other)
+        | ExMeta name <- term, isName name = pure False
+        | ExFormation bds <- term, any symbolic bds = pure False
+        | otherwise = clocked ctx >> every (once terms static) (subterms term)
+  pure go
+  where
+    every :: (item -> IO Bool) -> [item] -> IO Bool
+    every _ [] = pure True
+    every check (item : rest) = check item >>= \same -> if same then every check rest else pure False
+    symbolic :: Binding -> Bool
+    symbolic (BiLambda (FnSymbol _)) = True
+    symbolic _ = False
+
 adopt :: ReduceContext -> Renaming -> Firing -> Expression -> Expression -> Answer -> Maybe Expression -> IO Answer
-adopt ctx renaming@(Renaming table visiting _) firing key form answer target = do
+adopt ctx renaming@(Renaming table visiting _ _) firing key form answer target = do
   clocked ctx
   modifyIORef' visiting (Set.insert firing)
   firing'@(Firing _ operands _ _) <- refired ctx renaming firing
@@ -558,10 +607,10 @@ adopt ctx renaming@(Renaming table visiting _) firing key form answer target = d
       pure answer'
     Nothing -> do
       minters <- held ctx._memo
-      let own = [idx | idx <- answered answer, Map.lookup idx minters == Just firing]
       known <- readIORef table
+      let own = [idx | idx <- answered answer, Map.lookup idx minters == Just firing, Map.notMember idx known]
       stamps <- coins ctx._memo
-      forM_ [idx | idx <- own, Map.notMember idx known] $ \idx -> do
+      forM_ own $ \idx -> do
         fresh <- coined ctx
         modifyIORef' table (Map.insert idx fresh)
         respell ctx._memo idx fresh
@@ -616,18 +665,20 @@ refired ctx renaming (Firing func operands normals bindings) =
     operand (Left idx) = Left <$> renamedSymbol ctx renaming idx
     operand bytes = pure bytes
 
+once :: IORef (Store answer) -> (Expression -> IO answer) -> Expression -> IO answer
+once table work term = do
+  done <- readIORef table
+  case lookup term (Map.findWithDefault [] (hashExpression term) done) of
+    Just again -> pure again
+    Nothing -> do
+      made <- evaluate =<< work term
+      made <$ modifyIORef' table (Map.insertWith (++) (hashExpression term) [(term, made)])
+
 renamedTerm :: ReduceContext -> Renaming -> Expression -> IO Expression
-renamedTerm ctx renaming@(Renaming _ _ renamed) = goExpr
+renamedTerm ctx renaming@(Renaming _ _ renamed _) = goExpr
   where
     goExpr :: Expression -> IO Expression
-    goExpr expr = do
-      done <- readIORef renamed
-      case lookup expr (Map.findWithDefault [] (hashExpression expr) done) of
-        Just again -> pure again
-        Nothing -> do
-          clocked ctx
-          made <- evaluate =<< nested expr
-          made <$ modifyIORef' renamed (Map.insertWith (++) (hashExpression expr) [(expr, made)])
+    goExpr = once renamed (\expr -> clocked ctx >> nested expr)
     nested :: Expression -> IO Expression
     nested expr@(ExMeta name)
       | isName name = do
@@ -654,12 +705,16 @@ announced ctx name side = do
   when fresh (ctx._saveEval (EvShared ctx._nesting name side))
 
 renamedSymbol :: ReduceContext -> Renaming -> Int -> IO Int
-renamedSymbol ctx renaming@(Renaming table visiting _) idx = do
+renamedSymbol ctx renaming@(Renaming table visiting _ stable) idx = do
   known <- readIORef table
   maybe unknown pure (Map.lookup idx known)
   where
     unknown :: IO Int
     unknown = do
+      same <- stable idx
+      if same then pure idx else replay
+    replay :: IO Int
+    replay = do
       minter <- case ctx._memo of
         Just (Memo _ _ _ _ (Kin _ _ minters _) _) -> Map.lookup idx <$> readIORef minters
         Nothing -> pure Nothing
@@ -1328,14 +1383,6 @@ shared ctx whole = do
           pure (closed, growing || not (path inner))
         judge (ExMeta name) = pure (isName name, True)
         judge term = pure (atomic term, False)
-    once :: IORef (Store answer) -> (Expression -> IO answer) -> Expression -> IO answer
-    once table work term = do
-      done <- readIORef table
-      case lookup term (Map.findWithDefault [] (hashExpression term) done) of
-        Just again -> pure again
-        Nothing -> do
-          made <- evaluate =<< work term
-          made <$ modifyIORef' table (Map.insertWith (++) (hashExpression term) [(term, made)])
     dispatching :: (T.Text -> Maybe Expression) -> Expression -> Bool
     dispatching _ (ExDispatch _ _) = True
     dispatching look (ExApplication inner _) = dispatching look inner

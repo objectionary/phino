@@ -23,7 +23,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
-import Deps (Acyclic (..), Duration (..), Evaluation (EvLooped, EvMorphed, EvNormalized, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
+import Deps (Acyclic (..), Duration (..), Evaluation (EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
 import Engine (Engine (_normal))
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives, withLambdasOf)
@@ -34,10 +34,11 @@ import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Deadline (..), Firing (..), ReduceContext (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, morph, morph', normalized, noted, placed, repeats, shared, voided)
+import Morph (Answer (..), Coin (..), Deadline (..), Firing (..), ReduceContext (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, repeats, shared, spell, struck, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
+import Sides (named)
 import System.FilePath (makeRelative)
 import System.Mem (performMajorGC)
 import System.Timeout (timeout)
@@ -354,6 +355,54 @@ spec = do
         answer <- either (const (pure Raised)) (\found -> adopted ctx{_memo = memo} found (form 2)) kin
         evaluate (hashExpression (ended answer))
       renamed `shouldBe` Just (hashExpression (deep 2))
+
+  describe "adopts a branch using one field of a fork" $ do
+    let replay :: Maybe Int -> Int -> [Int] -> IO ([T.Text], [Int], [Int])
+        replay argument source sites = do
+          let symbol :: Int -> Expression
+              symbol idx = ExFormation [BiLambda (FnSymbol idx)]
+              form :: Int -> Expression
+              form idx = ExFormation [BiLambda (Function "L_outer"), BiTau AtPhi (symbol idx)]
+              side :: Int -> Expression
+              side idx = ExFormation [BiTau AtPhi (symbol idx), BiTau (AtLabel "other") (symbol 4)]
+              fork = Firing "L_fork" [Left 1] [side 6, side 3] Nothing
+              literal = BtOne "1B"
+              result = Answer (symbol 6) (ExFormation [BiTau AtPhi (symbol 6), BiTau (AtLabel "unused") (ExFormation [BiDelta literal])])
+          memo <- memoized (Just Plausible)
+          base <- defaultReduceContext ExRoot
+          spent <- newIORef 100
+          records <- newIORef []
+          body <- maybe (pure ExXi) (named base._sides . symbol) argument
+          let ctx = base{_memo = memo, _minted = spent, _saveEval = \record -> modifyIORef' records (record :)}
+              plus = Firing "L_plus" [Left 2] [] (Just (ExFormation [BiTau (AtLabel "body") body]))
+          spell memo ([(1, BtOne "FF"), (13, BtOne "00"), (51, BtOne "42")] ++ [(idx, literal) | idx <- [2, 17, 26, 39]])
+          struck memo [(6, Stamped), (5, Joint (symbol 1) (6, 3) Nothing Nothing)]
+          remember memo plus (form 2) result
+          minting memo plus result
+          remember memo fork (side 6) (Joined (side 5))
+          minting memo fork (Joined (side 5))
+          kindle ctx._sides memo Nothing (form source) (Firing "L_outer" [] [] (Just (form source))) (Joined (symbol 5))
+          answers <- forM sites $ \idx -> do
+            Right kin <- kindred ctx (form idx)
+            adopted ctx kin (form idx)
+          events <- reverse <$> readIORef records
+          pure
+            ( [func | EvFiring _ func _ _ <- events]
+            , [idx | EvJoined _ (Right (ExFormation [BiLambda (FnSymbol idx)])) _ _ _ _ <- events]
+            , concatMap (symbols . ended) answers
+            )
+    it "does not replay the producer as more sites change an unrelated field" $
+      replay Nothing 4 [13, 27, 38] `shouldReturn` ([], [], [5, 5, 5])
+    it "does not replay the chain when more sites name the same bytes" $
+      replay Nothing 2 [17, 26, 39] `shouldReturn` ([], [], [5, 5, 5])
+    it "replays the producer for each different condition" $
+      replay Nothing 1 [13, 27, 38] `shouldReturn` (replicate 3 "L_fork", [13, 27, 38], [101, 102, 103])
+    it "replays both producers when a data operand changes" $
+      replay Nothing 2 [51, 79] `shouldReturn` (["L_fork", "L_plus", "L_fork", "L_plus"], [1, 1], [102, 104])
+    it "returns to the original result after a different operand" $
+      replay Nothing 2 [17, 51, 39] `shouldReturn` (["L_fork", "L_plus"], [1], [5, 102, 5])
+    it "does not share a result when a named argument changes" $
+      replay (Just 8) 8 [43] `shouldReturn` (["L_fork", "L_plus"], [1], [102])
 
   describe "stops a renaming by the clock of --max-seconds" $
     it "fails an adoption once the deadline has passed" $ do
