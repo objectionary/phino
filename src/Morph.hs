@@ -676,7 +676,7 @@ renamedSymbol ctx renaming@(Renaming table visiting _) idx = do
     framed :: IORef Bool -> T.Text -> SaveEvalFunc
     framed shut func record = do
       closed <- atomicModifyIORef' shut (False,)
-      when closed (ctx._saveEval (EvFiring (ctx._nesting + 1) func ctx._judgment ctx._site))
+      when closed (charged ctx{_nesting = ctx._nesting + 1} >> ctx._saveEval (EvFiring (ctx._nesting + 1) func ctx._judgment ctx._site))
       ctx._saveEval record
     fresh :: IO Int
     fresh = do
