@@ -355,6 +355,19 @@ spec = do
         evaluate (hashExpression (ended answer))
       renamed `shouldBe` Just (hashExpression (deep 2))
 
+  describe "stops a renaming by the clock of --max-seconds" $
+    it "fails an adoption once the deadline has passed" $ do
+      let kept = ExFormation [BiTau (AtLabel "qe") (ExFormation [BiLambda (FnSymbol 3)]), BiTau AtRho (ExFormation [BiLambda (FnSymbol 3)])]
+          form :: Int -> Expression
+          form idx = ExFormation [BiTau (AtLabel "on") (ExFormation [BiLambda (FnSymbol idx)]), BiLambda (Function "L_g")]
+      memo <- memoized (Just Plausible)
+      ctx <- defaultReduceContext ExRoot
+      kindle ctx._sides memo Nothing (form 3) (Firing "L_g" [Left 3] [kept] Nothing) (Joined kept)
+      kin <- kindred ctx{_memo = memo} (form 8)
+      deadline <- overdue 29
+      either (const (pure Raised)) (\found -> adopted ctx{_memo = memo, _deadline = Just deadline} found (form 8)) kin
+        `shouldThrow` (\e -> "--max-seconds=29" `isInfixOf` show (e :: SomeException))
+
   describe "keeps no kindred firing that read a term the memo saw come down to two symbols" $
     it "finds no kin for a firing on another term" $ do
       let foot = ExDispatch (ExDispatch ExRoot (AtLabel "rq")) (AtLabel "foot")
