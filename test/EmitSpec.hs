@@ -36,6 +36,15 @@ spec = do
     it "writes an equation for every rule of contextualization" $
       fromRight "" (emitted Y.normalizationRules [] Y.contextualizationRules Y.morphingRules Y.dataizationRules current)
         `shouldSatisfy` (\source -> all (\rule -> ("(" ++ show rule.name ++ ", ") `isInfixOf` source) Y.contextualizationRules)
+    it "returns the formation cf matches with its cached validation" $
+      fromRight "" (emitted [] [] Y.contextualizationRules [] [] [])
+        `shouldSatisfy` ("contextualizeCf _ term _ =\n  [ (\"cf\", pure (Right (B.validated term)))\n  | ExFormation _ <- [term]\n  ]" `isInfixOf`)
+    it "compares the bindings of a formation it passes through with those of the context" $
+      fromRight "" (emitted [] [] [Y.ContextualizeRule "mg" Nothing (ExFormation [BiMeta "B3"]) (ExFormation [BiMeta "B3"]) (ExFormation [BiMeta "B3"]) []] [] [] [])
+        `shouldSatisfy` ("contextualizeMg _ term context =\n  [ (\"mg\", pure (Right (B.validated term)))\n  | ExFormation x1 <- [term]\n  , ExFormation x2 <- [context]\n  , ExFormation x1 == ExFormation x2\n  ]" `isInfixOf`)
+    it "rebuilds the bindings a contextualization rule takes out of a formation" $
+      fromRight "" (emitted [] [] [Y.ContextualizeRule "el" Nothing (ExFormation [BiVoid (AtLabel "vy"), BiMeta "B7"]) (ExMeta "k1") (ExFormation [BiMeta "B7"]) []] [] [] [])
+        `shouldSatisfy` ("pure (Right (B.formed x3))" `isInfixOf`)
     it "writes a rule of '--rule' beside the built-in ones" $
       fromRight "" (emitted [] [Y.Rule "kwpr" Nothing Nothing (ExDispatch ExXi (AtLabel "hq")) ExRoot Nothing Nothing Nothing] [] [] [] [])
         `shouldSatisfy` ("R.direct \"kwpr\" False (rewriteKwpr nf)" `isInfixOf`)

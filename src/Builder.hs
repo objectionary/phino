@@ -16,6 +16,7 @@ module Builder
   , buildBytes
   , buildBytesThrows
   , formed
+  , validated
   , nameIn
   , pathOf
   , BuildException (..)
@@ -165,7 +166,10 @@ nameIn :: Maybe Expression -> Expression -> Expression
 nameIn universe form = maybe form (`pathOf` form) universe
 
 formed :: [Binding] -> Expression
-formed bds = either (throw . CouldNotBuildExpression (ExFormation bds)) id (unique (ExFormation bds))
+formed = validated . ExFormation
+
+validated :: Expression -> Expression
+validated expr = either (throw . CouldNotBuildExpression expr) id (unique expr)
 
 unique :: Expression -> Built Expression
 unique expr@(ExFormation bds)

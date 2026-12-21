@@ -263,7 +263,7 @@ contextualizing name rule = do
     term <- matching rule.match "term"
     context <- matching rule.cmatch "context"
     premises <- mapM premised rule.premises
-    result <- built True rule.cresult >>= maybe (refuse "its conclusion names a meta nothing binds") pure
+    result <- resulted rule.match rule.cresult >>= maybe (refuse "its conclusion names a meta nothing binds") pure
     pure (term ++ context, conclusion premises result)
   let body = comprehension quals result
       arg var = if var `elem` tokens body then var else "_"
@@ -278,6 +278,10 @@ contextualizing name rule = do
   where
     walked :: Emitting a -> Either String a
     walked (Emitting walk) = either (Left . printf "The contextualization rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty 1))
+    resulted :: Expression -> Expression -> Emitting (Maybe String)
+    resulted (ExFormation [BiMeta matched]) (ExFormation [BiMeta result])
+      | matched == result = pure (Just "B.validated term")
+    resulted _ expr = built True expr
     premised :: Y.Premise -> Emitting (String, String)
     premised (Y.Premise result (Y.OpContextualize inner outer)) = do
       inner' <- built True inner >>= maybe (refuse "a premise names a meta nothing binds") (pure . parens)
