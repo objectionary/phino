@@ -25,8 +25,9 @@ import Grown (Grown (..))
 import Logger (LogLevel (DEBUG, ERROR), setLogConfig)
 import Matcher
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
+import Pointer (identical)
 import Printer (printSubsts)
-import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, meetCondition, normal, normalHeld, redex)
+import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, meetCondition, normal, normalHeld, normalWith, redex)
 import System.FilePath
 import System.IO (stderr)
 import System.IO.Silently (hCapture)
@@ -123,6 +124,11 @@ spec = do
       , ("returns false for a dispatch whose body no rule of contextualization takes", ExDispatch (ExFormation [BiTau (AtLabel "kq") (ExDispatch (ExMeta "e5") (AtLabel "wb"))]) (AtLabel "kq"), False)
       ]
       (\(desc, expr, expected) -> it desc $ isNF expr ctx `shouldBe` expected)
+
+  describe "normalWith" $ do
+    it "does not rebuild a formation before asking whether a rule matches" $ do
+      term <- parseExpressionThrows "⟦ qt ↦ Φ.vw ⟧"
+      normalWith (identical term) term `shouldBe` False
 
   describe "tells a normal form of a chain of nested copies in time" $ do
     let chain :: Int -> Expression

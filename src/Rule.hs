@@ -74,7 +74,7 @@ normalWith _ (ExDispatch ExRoot _) = True
 normalWith _ (ExDispatch ExTermination _) = False
 normalWith _ (ExApplication ExTermination _) = False
 normalWith _ (ExFormation []) = True
-normalWith matching (ExFormation bds) = normalBindings bds || not (matching (ExFormation bds))
+normalWith matching term@(ExFormation bds) = normalBindings bds || not (matching term)
   where
     normalBindings :: [Binding] -> Bool
     normalBindings bds = all inert bds && not (any delta bds && any lambda bds)
