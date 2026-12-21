@@ -23,6 +23,7 @@ import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (first, second)
 import Data.Either (lefts)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
+import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
 import Data.List (find, partition, sortOn)
 import qualified Data.List as List
@@ -79,9 +80,11 @@ data Memo = Memo (IORef (Store (Int, Kept))) (IORef Ledger) (IORef Int) (IORef I
 
 data Ledger = Ledger (Map.Map Firing [(Firing, (Expression, Answer))]) (Map.Map Int Bytes)
 
-data Kin = Kin (IORef Spots) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin))
+data Kin = Kin (IORef Places) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin))
 
 data Coin = Stamped | Joint Expression (Int, Int) (Maybe Int) (Maybe Expression)
+
+data Places = Places !Spots !(Store Abstraction) !(IntMap.IntMap IntSet.IntSet)
 
 data Spots = Spots (Store Int) (Store ())
 
@@ -313,7 +316,7 @@ watched (Just cap) action = do
       if grown then throwTo caller (Overgrown key) else threadDelay 50000 >> watch caller key
 
 memoized :: Maybe Acyclic -> IO (Maybe Memo)
-memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef (Ledger Map.empty Map.empty) <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Spots Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty) <*> newIORef Map.empty)
+memoized (Just Plausible) = Just <$> (Memo <$> newIORef Map.empty <*> newIORef (Ledger Map.empty Map.empty) <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Places (Spots Map.empty Map.empty) Map.empty IntMap.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty) <*> newIORef Map.empty)
 memoized _ = pure Nothing
 
 recalled :: Maybe Memo -> Expression -> Int -> IO (Maybe Kept)
@@ -435,12 +438,16 @@ placed :: Maybe Memo -> Expression -> Int -> IO ()
 placed (Just (Memo _ _ _ _ (Kin places _ _ _) _)) term idx
   | not (bare term) = modifyIORef' places (\spots -> List.foldl' spot spots (List.nub [term, stayed term]))
   where
-    spot :: Spots -> Expression -> Spots
-    spot spots@(Spots known torn) spelling = case spotted spots spelling of
-      Nothing -> Spots (Map.insertWith (++) (hashExpression spelling) [(spelling, idx)] known) torn
+    spot :: Places -> Expression -> Places
+    spot held@(Places spots@(Spots known torn) cache parents) spelling = case spotted spots spelling of
+      Nothing -> forget (hashExpression spelling) (Places (Spots (Map.insertWith (++) (hashExpression spelling) [(spelling, idx)] known) torn) cache parents)
       Just old
-        | old /= idx && not (contested spots spelling) -> Spots known (Map.insertWith (++) (hashExpression spelling) [(spelling, ())] torn)
-        | otherwise -> spots
+        | old /= idx && not (contested spots spelling) -> Places (Spots known (Map.insertWith (++) (hashExpression spelling) [(spelling, ())] torn)) cache parents
+        | otherwise -> held
+    forget :: Int -> Places -> Places
+    forget digest held@(Places spots cache parents)
+      | Map.notMember digest cache = held
+      | otherwise = IntSet.foldl' (flip forget) (Places spots (Map.delete digest cache) (IntMap.delete digest parents)) (IntMap.findWithDefault IntSet.empty digest parents)
     bare :: Expression -> Bool
     bare (ExFormation [BiLambda (FnSymbol _)]) = True
     bare _ = False
@@ -454,49 +461,57 @@ contested (Spots _ torn) term = isJust (lookup term (Map.findWithDefault [] (has
 
 type Abstraction = (Expression, Map.Map Int Expression)
 
-abstracted :: Sides -> Spots -> Expression -> IO (Expression, [(Int, Expression)])
-abstracted store spots form = do
-  cache <- newIORef Map.empty
-  second Map.toList <$> goExpr cache form
+abstracted :: Sides -> IORef Places -> Expression -> IO (Spots, Expression, [(Int, Expression)])
+abstracted store places form = do
+  (key, posed) <- goExpr form
+  Places spots _ _ <- readIORef places
+  pure (spots, key, Map.toList posed)
   where
-    goExpr :: IORef (Map.Map Int [(Expression, Abstraction)]) -> Expression -> IO Abstraction
-    goExpr cache term = do
-      done <- readIORef cache
+    goExpr :: Expression -> IO Abstraction
+    goExpr term = do
+      Places spots done _ <- readIORef places
       case lookup term (Map.findWithDefault [] (hashExpression term) done) of
         Just again -> pure again
         Nothing -> do
-          made@(made', posed) <- maybe (nested cache term) (\idx -> pure (ExFormation [BiLambda (FnSymbol idx)], Map.singleton idx term)) (spotted spots term)
+          made@(made', posed) <- maybe (nested term) (\idx -> pure (ExFormation [BiLambda (FnSymbol idx)], Map.singleton idx term)) (spotted spots term)
           _ <- evaluate made'
           _ <- evaluate posed
-          made <$ modifyIORef' cache (Map.insertWith (++) (hashExpression term) [(term, made)])
-    nested :: IORef (Map.Map Int [(Expression, Abstraction)]) -> Expression -> IO Abstraction
-    nested cache term@(ExMeta name)
+          children <- case term of
+            ExMeta name | isName name -> pure <$> opened store term
+            _ -> pure (subterms term)
+          made <$ modifyIORef' places (keep made children)
+      where
+        keep :: Abstraction -> [Expression] -> Places -> Places
+        keep made children (Places current cache parents) = Places current (Map.insertWith (++) digest [(term, made)] cache) (List.foldl' link parents children)
+        digest = hashExpression term
+        link parents child = IntMap.insertWith IntSet.union (hashExpression child) (IntSet.singleton digest) parents
+    nested :: Expression -> IO Abstraction
+    nested term@(ExMeta name)
       | isName name = do
           side <- opened store term
           if side == term
             then pure (term, Map.empty)
             else do
-              (side', posed) <- goExpr cache side
+              (side', posed) <- goExpr side
               if side' == side then pure (term, posed) else (,posed) <$> named store side'
-    nested cache term@(ExFormation bds) = do
-      parts <- mapM (goBinding cache) bds
+    nested term@(ExFormation bds) = do
+      parts <- mapM goBinding bds
       pure (intact bds term ExFormation (map fst parts), Map.unions (map snd parts))
-    nested cache term@(ExApplication expr arg) = do
-      (expr', one) <- goExpr cache expr
-      (arg', two) <- goArgument cache arg
+    nested term@(ExApplication expr arg) = do
+      (expr', one) <- goExpr expr
+      (arg', two) <- goArgument arg
       pure (intact (expr, arg) term (uncurry ExApplication) (expr', arg'), Map.union one two)
-    nested cache term@(ExDispatch expr attr) = first (intact expr term (`ExDispatch` attr)) <$> goExpr cache expr
-    nested _ term = pure (term, Map.empty)
-    goBinding :: IORef (Map.Map Int [(Expression, Abstraction)]) -> Binding -> IO (Binding, Map.Map Int Expression)
-    goBinding cache bd@(BiTau attr expr) = first (intact expr bd (BiTau attr)) <$> goExpr cache expr
-    goBinding _ bd = pure (bd, Map.empty)
-    goArgument :: IORef (Map.Map Int [(Expression, Abstraction)]) -> Argument -> IO (Argument, Map.Map Int Expression)
-    goArgument cache arg@(ArTau attr expr) = first (intact expr arg (ArTau attr)) <$> goExpr cache expr
+    nested term@(ExDispatch expr attr) = first (intact expr term (`ExDispatch` attr)) <$> goExpr expr
+    nested term = pure (term, Map.empty)
+    goBinding :: Binding -> IO (Binding, Map.Map Int Expression)
+    goBinding bd@(BiTau attr expr) = first (intact expr bd (BiTau attr)) <$> goExpr expr
+    goBinding bd = pure (bd, Map.empty)
+    goArgument :: Argument -> IO (Argument, Map.Map Int Expression)
+    goArgument arg@(ArTau attr expr) = first (intact expr arg (ArTau attr)) <$> goExpr expr
 
 kindle :: Sides -> Maybe Memo -> Maybe Expression -> Expression -> Firing -> Answer -> IO ()
 kindle store (Just (Memo _ _ _ _ (Kin places likes _ _) _)) early form firing answer = do
-  spots <- readIORef places
-  (key, posed) <- abstracted store spots form
+  (spots, key, posed) <- abstracted store places form
   unless (any (contested spots . snd) posed) (modifyIORef' likes (\known -> List.foldl' (\held key' -> Map.insertWith (++) (hashShape key') [Kindred key' form firing answer spots] held) known (List.nub (key : maybeToList early))))
 kindle _ _ _ _ _ _ = pure ()
 
@@ -520,9 +535,8 @@ answered Raised = []
 
 kindred :: ReduceContext -> Expression -> IO (Either (Maybe Expression) (Kindred, Map.Map Int Int, Store Expression))
 kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _) _)} form = do
-  spots <- readIORef places
   known <- readIORef likes
-  (key, posed) <- abstracted ctx._sides spots form
+  (spots, key, posed) <- abstracted ctx._sides places form
   look <- resolver ctx._sides
   let clean = not (any (contested spots . snd) posed)
       found = listToMaybe [(kin, pairing, swaps) | clean, kin@(Kindred before first _ _ kept) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key], Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]]
