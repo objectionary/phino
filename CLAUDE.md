@@ -972,7 +972,10 @@ state it started from and would refund the firings made inside it (#1472).
 `clocked` in `Morph.hs`, off unless given), read by `deeper` at every step and
 by `charged` at every firing, since a run may spend its time rewriting terms
 that fire nothing (#1619), by `normalized` at every step of normalization
-(#2409), and by `enter` while it compares formations, since
+(#2409), by `adopt` at every adoption and by `renamedTerm` at every part
+it copies, since renaming one kept answer may adopt thousands of firings
+and walk a wide graph of shared sides (#2622), and by `enter` while it
+compares formations, since
 under `plausible` one comparison by `within` may outlast the whole run, so a
 timer cuts that comparison where it stands (#1622). The same timer
 (`awaited` of `Morph.hs`) cuts the walk of a `rewrite` line, which takes no
