@@ -1107,10 +1107,17 @@ where a bare symbol faces any other term: a bare symbol of a kept answer may be
 the operand itself or the symbol it came down to, such as the `on🌵` a join
 writes, and an entry may answer a bare operand in another shape, as `joined`
 and `bared` do. Such a firing fires anew and is kept in turn, so it costs one
-firing per shape (#2545). Any other term is renamed inside, so a
-`Φ.bits( φ ↦ 𝜎2 )` brought down after the answer was kept, or one an entry put
-around a bare `𝜎2`, becomes `Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom taken off
-it still fires (#2544). So a
+firing per shape (#2545). Neither does it take a kin where the pairing renames
+a symbol the world spells in an object both calls lead to, such as the `𝜎3` of
+`Φ.m` in a fork of `Φ.m` on `𝜎3` and one of `Φ.m` on `𝜎4`, since the answer
+holds the `𝜎3` of `Φ.m` whoever reads it, and nothing tells it from the `𝜎3`
+the first call was handed. `spells` of `World.hs` finds such symbols, following
+the paths of a call, of the objects they name and of the entries that fire
+there through the normalized world, and `minting` never takes a symbol the
+world spells for one a firing minted, even where no operand of the firing shows
+it (#2640). Any other term is renamed inside, so a `Φ.bits( φ ↦ 𝜎2 )` brought
+down after the answer was kept, or one an entry put around a bare `𝜎2`, becomes
+`Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom taken off it still fires (#2544). So a
 mutual recursion whose rounds differ only in the symbols of their positions
 costs firings linear in its depth, not exponential, while the cut still
 counts every round that is running (#2374). `abstracted` of `Morph.hs`,
