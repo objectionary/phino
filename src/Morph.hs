@@ -1098,8 +1098,25 @@ repeats mode form ctx = do
       | atomic form = akin'' look depth kept before form
       | otherwise = within'' look kept before form
     shrunk :: (T.Text -> Maybe Expression) -> Expression -> Bool
-    shrunk look (ExFormation above) = any (held look [body | BiTau attr body <- above, attr /= AtRho]) (changed above form)
+    shrunk look (ExFormation above) = any (\body -> held look older body || any (`nested` body) older) (changed above form)
+      where
+        older :: [Expression]
+        older = [body | BiTau attr body <- above, attr /= AtRho]
+        nested :: Expression -> Expression -> Bool
+        nested outer inner = named outer inner && not (named inner outer)
+        named :: Expression -> Expression -> Bool
+        named outer = held' (reached look) look [outer]
     shrunk _ _ = False
+    reached :: (T.Text -> Maybe Expression) -> Expression -> [Expression]
+    reached look term = case (bound term, term) of
+      (Just body, _) -> [body]
+      (_, ExApplication callee (ArTau _ arg)) | isJust (bound callee) -> [arg]
+      _ -> parts look term
+    bound :: Expression -> Maybe Expression
+    bound (ExDispatch target attr) = do
+      ExFormation bds <- if target == ExRoot then ctx._universe else bound target
+      listToMaybe [body | BiTau attr' body <- bds, attr' == attr]
+    bound _ = Nothing
     changed :: [Binding] -> Expression -> [Expression]
     changed above (ExFormation bds) = [body | BiTau attr body <- bds, attr /= AtRho, BiTau attr body `notElem` above]
     changed _ _ = []
@@ -1558,7 +1575,10 @@ settled term univ state ctx = do
   pure (morphed, state')
 
 held :: (T.Text -> Maybe Expression) -> [Expression] -> Expression -> Bool
-held look roots part = goHeld Set.empty roots
+held look = held' (parts look) look
+
+held' :: (Expression -> [Expression]) -> (T.Text -> Maybe Expression) -> [Expression] -> Expression -> Bool
+held' inside look roots part = goHeld Set.empty roots
   where
     wanted :: [Expression]
     wanted = part : maybe [] (maybeToList . look) (metaName part)
@@ -1570,7 +1590,7 @@ held look roots part = goHeld Set.empty roots
     goHeld seen (term : rest)
       | term `elem` wanted = True
       | Set.member (hashExpression term) seen = goHeld seen rest
-      | otherwise = goHeld (Set.insert (hashExpression term) seen) (parts look term ++ rest)
+      | otherwise = goHeld (Set.insert (hashExpression term) seen) (inside term ++ rest)
 parts :: (T.Text -> Maybe Expression) -> Expression -> [Expression]
 parts look (ExMeta name) = maybeToList (look name)
 parts _ (ExApplication callee (ArTau _ arg)) = [callee, arg]
