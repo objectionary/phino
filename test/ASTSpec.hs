@@ -436,6 +436,10 @@ spec = do
       fst (akin'' (const Nothing) (const Nothing) (snd (akin'' (const Nothing) (const Nothing) Map.empty three one)) one two) `shouldBe` akin one two
 
   describe "deepness" $ do
+    it "measures many operands sharing a closed term without walking it for each operand" $ do
+      let shared = iterate (`ExDispatch` AtPhi) ExRoot !! 4093
+          measure idx = deepness (const Nothing) (const Nothing) (ExDispatch shared (AtLabel (T.pack (show idx))))
+      timeout 1000000 (evaluate (sum (map measure [1 .. 4099 :: Int]))) `shouldReturn` Just (4099 * 4094)
     it "counts a call one deeper than the deepest of its head and its argument" $
       deepness (const Nothing) (const Nothing) (ExApplication (ExDispatch (ExDispatch ExRoot (AtLabel "f")) (AtLabel "g")) (ArTau (AtLabel "x") ExXi)) `shouldBe` 3
     it "takes the depth of a name it was told instead of walking its term" $
