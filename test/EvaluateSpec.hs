@@ -324,8 +324,9 @@ spec = do
     named' (ExMeta meta) = isName meta
     named' _ = False
     chosen :: Map.Map Int (Int, Int) -> [Bool] -> Expression -> Maybe (Int, [Bool])
-    chosen joins answers (ExFormation bds) = listToMaybe [read' joins answers symbol | BiLambda (FnSymbol symbol) <- bds]
+    chosen joins answers (ExFormation bds) = listToMaybe [go answers symbol | BiLambda (FnSymbol symbol) <- bds]
+      where
+        go :: [Bool] -> Int -> (Int, [Bool])
+        go (answer : rest) symbol | Just (left, right) <- Map.lookup symbol joins = go rest (if answer then left else right)
+        go remaining symbol = (symbol, remaining)
     chosen _ _ _ = Nothing
-    read' :: Map.Map Int (Int, Int) -> [Bool] -> Int -> (Int, [Bool])
-    read' joins (answer : rest) symbol | Just (left, right) <- Map.lookup symbol joins = read' joins rest (if answer then left else right)
-    read' _ answers symbol = (symbol, answers)
