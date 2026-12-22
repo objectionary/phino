@@ -828,7 +828,7 @@ as one walking a ring of objects, never embeds one round in the next
 (`origins` of `repeats`, #2462), unless an argument it binds anew is held
 inside the formation above, as in calls nested by hand, such as
 `Φ.f( n ↦ Φ.f( n ↦ 2A-:Δ ) )`, whose arguments shrink (`shrunk`,
-issue #2533). An argument of the formation above that is, or holds, a path of
+issue #2533). A binding of the formation above that is, or holds, a path of
 `Φ`, such as `Φ.k`, holds whatever the world binds there too, one name after
 another (`reached` of `repeats`), so a call nested by a name is spared as one
 nested by hand, unless the names lead from the new argument back to the older
