@@ -627,7 +627,8 @@ a `Dialect`: `plainly` writes text, and `tersely` of `LaTeX.hs`, which
 `--output=latex` picks, writes one `equation` holding a `split`, not
 `phiquation`, since the protocol is no 𝜑-expression and its brackets, commas
 and colons must not be highlighted as such; only a 𝜑-term inside a line goes
-through `\phiq`.
+through `\phiq`. There `L_number_times` is written as `number.times`, while
+the text keeps the name of the λ function as it is.
 
 The markup alone closes with `<statistics>` (`Statistics`, `tallied` and
 `endEvalXml` of `Deps.hs`, #2638), counted from the records as they arrive.

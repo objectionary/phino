@@ -2506,7 +2506,7 @@ spec = do
         ,
           ( "writes one LaTeX environment"
           , ["--output=latex", "--nonumber"]
-          , "\\begin{equation*}\n\\begin{split}\n  \\sigma_{1} &\\coloneqq \\texttt{L\\_ni\\_ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
+          , "\\begin{equation*}\n\\begin{split}\n  \\sigma_{1} &\\coloneqq \\texttt{ni.ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
           )
         ]
         ( \(desc, options, expected) ->

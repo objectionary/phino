@@ -31,7 +31,7 @@ import CST
 import Canonizer (canonize)
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, ord)
 import Data.List (intercalate, isInfixOf, nub, zipWith4)
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import qualified Data.Text as T
 import Deps (Judgment (..))
 import Encoding
@@ -268,7 +268,7 @@ tersely shape ctx =
     told (Postponed call) = "\\text{deferred } " ++ call
     told (Same term) = term
     lambda :: T.Text -> String
-    lambda = printf "\\texttt{%s}" . T.intercalate "\\_" . map toLaTeX . T.splitOn "_"
+    lambda key = printf "\\texttt{%s}" (toLaTeX (T.replace "_" "." (fromMaybe key (T.stripPrefix "L_" key))))
     operand :: Expression -> String
     operand (ExMeta name) | Just index <- T.stripPrefix "s" name = printf "\\sigma_{%s}" index
     operand ExTermination = "\\bot"
