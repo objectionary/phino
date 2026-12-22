@@ -290,6 +290,7 @@ exMetaHead :: T.Text -> META_HEAD
 exMetaHead mt
   | T.isPrefixOf "n" mt = N
   | T.isPrefixOf "k" mt = K
+  | T.isPrefixOf "s" mt = S
   | otherwise = E
 
 class ToCST a b where

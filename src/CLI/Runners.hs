@@ -199,6 +199,7 @@ runDataize args OptsDataize{..} = do
       _protocol
       _minutes
       _profile
+      _terse
       printCtx
       ( \record -> do
           let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
@@ -232,6 +233,8 @@ runDataize args OptsDataize{..} = do
       when (_headers && not _sequence) (invalidCLIArguments "The option --headers requires --sequence, since only the intermediate steps get headers")
       when (isJust _abridged && isNothing _protocol && isNothing _minutes) (invalidCLIArguments "The option --abridged requires --protocol or --minutes, since only the protocol is abridged")
       when (_profile && isNothing _minutes) (invalidCLIArguments "The option --profile requires --minutes, since only the minutes are profiled")
+      when (_terse && isNothing _minutes) (invalidCLIArguments "The option --terse requires --minutes, since only the minutes are terse")
+      when (_terse && _profile) (invalidCLIArguments "The options --terse and --profile cannot be used together, since terse lines hold symbols only")
       when (_abridgedData && isNothing _abridged) (invalidCLIArguments "The option --abridged-data requires --abridged, since only an abridged protocol cuts its data")
       when (_maxLoops > 0 && not _acyclic) (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
       when (isJust _inside) $ do
@@ -294,6 +297,7 @@ runMorph args OptsMorph{..} = do
       _protocol
       _minutes
       _profile
+      _terse
       printCtx
       ( \record -> do
           let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
@@ -323,6 +327,8 @@ runMorph args OptsMorph{..} = do
       when (_headers && not _sequence) (invalidCLIArguments "The option --headers requires --sequence, since only the intermediate steps get headers")
       when (isJust _abridged && isNothing _protocol && isNothing _minutes) (invalidCLIArguments "The option --abridged requires --protocol or --minutes, since only the protocol is abridged")
       when (_profile && isNothing _minutes) (invalidCLIArguments "The option --profile requires --minutes, since only the minutes are profiled")
+      when (_terse && isNothing _minutes) (invalidCLIArguments "The option --terse requires --minutes, since only the minutes are terse")
+      when (_terse && _profile) (invalidCLIArguments "The options --terse and --profile cannot be used together, since terse lines hold symbols only")
       when (_abridgedData && isNothing _abridged) (invalidCLIArguments "The option --abridged-data requires --abridged, since only an abridged protocol cuts its data")
       when (_maxLoops > 0 && not _acyclic) (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
       when (isJust _inside) $ do

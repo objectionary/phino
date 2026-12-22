@@ -14,3 +14,5 @@ protocol: |
     normalized 𝑛·0·1 ≔ 𝜎1:λ  # Φ.x
     fed 𝜎2:λ ≔ 𝜎1:λ( k ↦ 01-:Δ )
     morphed 𝑛·0·2 ≔ 𝜎2:λ
+terse: |
+  𝜎2 ≔ 𝜎1( k ↦ 01-:Δ )

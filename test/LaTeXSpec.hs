@@ -169,6 +169,11 @@ spec = do
       expressionToLaTeX metas defaultLatexContext
         `shouldBe` "\\begin{phiquation}\n[[ B_{12}, B_3, |x| -> e_{10} ]]{.}\n\\end{phiquation}"
 
+    it "renders a three-digit index of a meta as a whole subscript" $ do
+      meta <- parseExpressionThrows "[[ x -> !e174 ]]"
+      expressionToLaTeX meta defaultLatexContext
+        `shouldBe` "\\begin{phiquation}\ne_{174} : |x|{.}\n\\end{phiquation}"
+
     it "escapes '@' and '^' in an attribute label, same as '$' and '_'" $ do
       let weird = ExFormation [BiTau (AtLabel "a@b^c") ExRoot]
       expressionToLaTeX weird defaultLatexContext

@@ -2493,6 +2493,33 @@ spec = do
         withStdin "[[ D> 01- ]]" $
           testCLIFailed ["dataize", "--profile", "--quiet"] ["The option --profile requires --minutes"]
 
+      it "refuses --terse without --minutes" $
+        withStdin "[[ D> 01- ]]" $
+          testCLIFailed ["dataize", "--terse", "--quiet"] ["The option --terse requires --minutes"]
+
+      it "refuses --terse together with --profile" $
+        withStdin "[[ D> 01- ]]" $
+          testCLIFailed ["morph", "--terse", "--profile", "--minutes=минуты.txt", "--quiet"] ["The options --terse and --profile cannot be used together"]
+
+      forM_
+        [ ("writes one line per symbol", [], "𝜎1 ≔ L_ni_ma( 2.0, 0A-0B )\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2( k🌵 ↦ Φ.o_z )\n")
+        ,
+          ( "writes one LaTeX environment"
+          , ["--output=latex"]
+          , "\\begin{align*}\n  \\sigma_{1} &\\coloneqq L_{\\mathit{ni\\_ma}}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{align*}\n"
+          )
+        ]
+        ( \(desc, options, expected) ->
+            it (desc ++ " under --terse") $
+              withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+                hClose stream
+                withLambdasOf (T.pack "- λ: L_ni_ma\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+                  withStdin "⟦ bytes(φ) ↦ ⟦⟧, number(φ) ↦ ⟦⟧, o_z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 2, b ↦ 0A-0B:Δ ⟧, app ↦ Φ.x.foo( k🌵 ↦ Φ.o_z ) ⟧" $
+                    testCLISucceeded (["morph", "--symbolic=" ++ file, "--locator=Q.app", "--terse", "--minutes=" ++ path, "--quiet"] ++ options) []
+                records <- readUtf8 path
+                records `shouldBe` expected
+        )
+
       it "opens the protocol with a header naming the phino that wrote it" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
           hClose stream

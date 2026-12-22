@@ -15,6 +15,7 @@ module LaTeX
   , explainContextualizeRules
   , rewrittensToLatex
   , expressionToLaTeX
+  , tersely
   , defaultLatexContext
   , defaultMeetLength
   , defaultMeetPopularity
@@ -40,10 +41,12 @@ import Margin (WithMargin, defaultMargin, withLines)
 import Matcher
 import Metas (lonely)
 import Misc
+import Printer (printBytes, printExpression')
 import Render (Render (render))
 import Replacer (replaceExpression)
 import Rewriter (Rewritten, Rewrittens', stepHeaders)
 import Sugar (SugarType (SWEET), ToSalty, withSugarType, withoutRho)
+import Terse (Dialect (..), Origin (..))
 import Text.Printf (printf)
 import Text.Read (readMaybe)
 import qualified Yaml as Y
@@ -245,6 +248,38 @@ expressionToLaTeX ex ctx =
     , period ctx
     ]
 
+tersely :: (SugarType -> EXPRESSION -> EXPRESSION) -> LatexContext -> Dialect
+tersely shape ctx =
+  Dialect
+    "\\begin{align*}\n  "
+    " \\\\\n  "
+    "\n\\end{align*}\n"
+    (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told origin)))
+  where
+    told :: Origin Expression -> String
+    told (Drawn key []) = lambda key
+    told (Drawn key operands) = printf "%s(%s)" (lambda key) (intercalate ", " (map operand operands))
+    told (Chosen on left right) = printf "%s \\mathbin{?} %s : %s" (operand on) (operand left) (operand right)
+    told (Cut call) = "\\text{looped } " ++ operand call
+    told (Postponed call) = "\\text{deferred } " ++ operand call
+    told (Same term) = operand term
+    lambda :: T.Text -> String
+    lambda key = case T.stripPrefix "L_" key of
+      Just name -> printf "L_{\\mathit{%s}}" (underscored name)
+      Nothing -> printf "\\mathit{%s}" (underscored key)
+    underscored :: T.Text -> String
+    underscored = T.unpack . T.intercalate "\\_" . map toLaTeX . T.splitOn "_"
+    operand :: Expression -> String
+    operand (ExMeta name) | Just index <- T.stripPrefix "s" name = printf "\\sigma_{%s}" (T.unpack index)
+    operand ExTermination = "\\bot"
+    operand (ExBytes bytes) = printf "\\texttt{%s}" (printBytes bytes)
+    operand term@(DataNumber _)
+      | all (`elem` ("-.0123456789" :: String)) digits = digits
+      where
+        digits :: String
+        digits = printExpression' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
+    operand term = printf "\\text{\\phiq{%s}}" (renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE})
+
 piped :: T.Text -> T.Text
 piped str = "|" <> toLaTeX str <> "|"
 
@@ -330,7 +365,7 @@ instance ToLaTeX META where
     let idx = readMaybe (T.unpack rest) :: Maybe Int
         rest'
           | T.length rest == 1 && isJust idx = T.cons '_' rest
-          | T.length rest == 2 && isJust idx = "_{" <> rest <> "}"
+          | T.length rest > 1 && isJust idx = "_{" <> rest <> "}"
           | otherwise = rest
      in META NO_EXCL (toLaTeX hd) rest'
 

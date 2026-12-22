@@ -76,3 +76,8 @@ protocol: |
       evaluated 𝑛·1·7 ≔ 𝑛·1·6  # ⟦ x ↦ ⟦ c ↦ 𝜎2:λ, a ↦ 01-:Δ, b ↦ 𝑛·2·3, λ ⤍ L_fork ⟧, λ ⤍ L_use ⟧
     normalized 𝑛·0·1 ≔ 𝜎6:λ  # 𝑛·1·7.φ
     morphed 𝑛·0·2 ≔ 𝑛·0·1
+terse: |
+  𝜎1 ≔ 01-
+  𝜎3 ≔ deferred Φ.step( tup ↦ 𝜎2 )
+  𝜎5 ≔ 𝜎4 ? 𝜎1 : 𝜎3
+  𝜎6 ≔ L_use( 𝜎5 )

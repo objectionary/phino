@@ -419,7 +419,7 @@ spec = do
           let ctx = base{_memo = memo, _minted = spent, _saveEval = \record -> modifyIORef' records (record :)}
               plus = Firing "L_plus" [Left 2] [] (Just (ExFormation [BiTau (AtLabel "body") body]))
           spell memo ([(1, BtOne "FF"), (13, BtOne "00"), (51, BtOne "42")] ++ [(idx, literal) | idx <- [2, 17, 26, 39]])
-          struck memo [(6, Stamped), (5, Joint (symbol 1) (6, 3) Nothing Nothing)]
+          struck memo [(6, Stamped), (5, Joint (symbol 1) (Left 1) (6, 3) Nothing Nothing)]
           remember memo plus (form 2) result
           minting ctx plus result
           remember memo fork (side 6) (Joined (side 5))
@@ -431,7 +431,7 @@ spec = do
           events <- reverse <$> readIORef records
           pure
             ( [func | EvFiring _ func _ _ <- events]
-            , [idx | EvJoined _ (Right (ExFormation [BiLambda (FnSymbol idx)])) _ _ _ _ <- events]
+            , [idx | EvJoined _ (Right (ExFormation [BiLambda (FnSymbol idx)])) _ _ _ _ _ <- events]
             , concatMap (symbols . ended) answers
             )
     it "does not replay the producer as more sites change an unrelated field" $

@@ -174,3 +174,8 @@ protocol: |
       evaluated 𝑛·1·32 ≔ 𝑛·1·31  # 𝑛·0·7
     normalized 𝑛·0·8 ≔ 𝜎13:λ  # 𝑛·1·32.φ
     morphed 𝑛·0·9 ≔ 𝑛·0·8
+terse: |
+  𝜎2 ≔ L_plus( 01-, 𝜎1 )
+  𝜎3 ≔ 01-
+  𝜎4 ≔ 01-
+  𝜎5 ≔ L_three( 𝜎2, 𝜎2, 𝜎2 )
