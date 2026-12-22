@@ -1,5 +1,6 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DuplicateRecordFields #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
@@ -15,11 +16,13 @@ import Control.Exception (SomeException)
 import Control.Monad
 import Data.Aeson (FromJSON (parseJSON), camelTo2, defaultOptions, fieldLabelModifier, genericParseJSON)
 import Data.Char (isDigit)
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (find, isInfixOf)
-import Data.Maybe (fromMaybe, isJust)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
-import Deps (Acyclic, Duration (..), Evaluation (EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), certainty)
+import Deps (Acyclic, Duration (..), Evaluation (EvJoined, EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), certainty)
 import Encoding (Encoding (UNICODE))
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedXml, withLambdas, withLambdasOf)
@@ -219,6 +222,24 @@ spec = do
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testShares pth))
 
+  describe "joins nested forks on one symbol for an atom that answers anew every time it is read" $
+    forM_
+      [ ("comes to the inner right side when the atom answers true and then false", [True, False], (4, []))
+      , ("comes to the inner left side when the atom answers true twice", [True, True], (2, []))
+      , ("comes to the outer right side without reading the atom again when it answers false", [False, True], (3, [True]))
+      ]
+      ( \(desc, answers, expected) -> it desc $ do
+          pack@SymbolPack{..} <- Decode.decodeFileThrow "test-resources/evaluate-packs/tests-one-symbol-again-inside-a-side-it-chose.yaml"
+          expr <- parseExpressionThrows' MONOFORM input
+          loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
+          table <- withLambdasOf (T.pack symbolic) readLambdas
+          joins <- newIORef Map.empty
+          ctx <- contextOf pack loc table (\case EvJoined _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides'); _ -> pure ())
+          (morphed, _, _) <- morph expr emptyState ctx
+          known' <- readIORef joins
+          chosen known' answers morphed `shouldBe` Just expected
+      )
+
   describe "execBuildTerm 'evaluate'" $ do
     let univ = ExFormation []
         runEvaluate args = do
@@ -302,3 +323,9 @@ spec = do
     named' :: Expression -> Bool
     named' (ExMeta meta) = isName meta
     named' _ = False
+    chosen :: Map.Map Int (Int, Int) -> [Bool] -> Expression -> Maybe (Int, [Bool])
+    chosen joins answers (ExFormation bds) = listToMaybe [read' joins answers symbol | BiLambda (FnSymbol symbol) <- bds]
+    chosen _ _ _ = Nothing
+    read' :: Map.Map Int (Int, Int) -> [Bool] -> Int -> (Int, [Bool])
+    read' joins (answer : rest) symbol | Just (left, right) <- Map.lookup symbol joins = read' joins rest (if answer then left else right)
+    read' _ answers symbol = (symbol, answers)

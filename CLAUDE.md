@@ -475,6 +475,11 @@ so that side ends as a raise does and the join keeps the other one
 symbol, which no λ name spells, so a stall the memo replays is caught too.
 An operand of `dataize`, the condition among them, and an entry that
 computes still get stuck.
+A fork inside a side of another fork keeps both of its sides even where both
+test one symbol, since a symbol names an input and not one reading of it, and
+an input is lazy, so the second test may read another value than the first
+one, as from a file that changed (#2637). Nothing says today that two tests
+share one computed boolean, so no side is dropped for being out of reach.
 Two formations of other shapes, neither holding a datum nor a λ (#2041), are
 joined attribute by attribute when the block names a λ function under
 `otherwise` (#2024):
