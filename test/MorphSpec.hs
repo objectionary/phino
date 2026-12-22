@@ -23,7 +23,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
-import Deps (Acyclic (..), Duration (..), Evaluation (EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
+import Deps (Acyclic (..), Duration (..), Evaluation (EvDispatched, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvParented, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
 import Engine (Engine (_normal))
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives, withLambdasOf)
@@ -155,6 +155,33 @@ spec = do
       _ <- morph expr emptyState ctx{_saveEval = \record -> modifyIORef' told (record :)}
       records <- readIORef told
       [source | EvNormalized _ source@(ExApplication _ _) _ <- records] `shouldBe` []
+
+    it "tells the protocol every attribute normalization took off a formation" $ do
+      expr <- parseExpressionThrows "[[ yk -> [[ ub -> [[ zo -> [[ D> 3C- ]] ]] ]], y -> Q.yk.ub.zo ]]"
+      loc <- parseExpressionThrows "Q.y"
+      told <- newIORef []
+      ctx <- defaultReduceContext loc
+      _ <- morph expr emptyState ctx{_saveEval = \record -> modifyIORef' told (record :)}
+      records <- readIORef told
+      length [() | EvDispatched <- records] `shouldBe` 3
+
+    it "tells the protocol no dispatch of an attribute the formation lacks" $ do
+      expr <- parseExpressionThrows "[[ yk -> [[ ]], y -> Q.yk.ub ]]"
+      loc <- parseExpressionThrows "Q.y"
+      told <- newIORef []
+      ctx <- defaultReduceContext loc
+      _ <- morph expr emptyState ctx{_saveEval = \record -> modifyIORef' told (record :)}
+      records <- readIORef told
+      length [() | EvDispatched <- records] `shouldBe` 1
+
+    it "tells the protocol of a formation that took its void ρ from the one it was dispatched from" $ do
+      expr <- parseExpressionThrows "[[ hu -> [[ fi -> [[ ^ -> ?, D> 4B- ]], ox -> [[ D> 5D- ]] ]], y -> Q.hu.fi ]]"
+      loc <- parseExpressionThrows "Q.y"
+      told <- newIORef []
+      ctx <- defaultReduceContext loc
+      _ <- morph expr emptyState ctx{_saveEval = \record -> modifyIORef' told (record :)}
+      records <- readIORef told
+      length [() | EvParented <- records] `shouldBe` 1
 
   describe "morph'" $
     test'

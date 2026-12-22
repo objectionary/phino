@@ -13,7 +13,7 @@ import Control.Exception
 import Control.Monad (forM_, unless)
 import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
 import Data.Char (isDigit)
-import Data.List (intercalate, isInfixOf, isPrefixOf, sort)
+import Data.List (intercalate, isInfixOf, isPrefixOf, nub, sort, stripPrefix)
 import Data.String (fromString)
 import Data.Text qualified as T
 import Data.Time.Clock (addUTCTime, getCurrentTime)
@@ -3263,7 +3263,7 @@ spec = do
             withStdin "[[ D> 01- ]]" $
               testCLISucceeded ["dataize", "--protocol=" ++ path, "--quiet"] []
             records <- readUtf8 path
-            (reverse (lines records) !! 3) `shouldSatisfy` isPrefixOf "  <msec>"
+            filter (isPrefixOf "  <msec>") (lines records) `shouldSatisfy` ((== 1) . length)
 
         it "closes the '<protocol>' root with its firings" $
           withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
@@ -3273,13 +3273,51 @@ spec = do
             records <- readUtf8 path
             lines records `shouldContain` ["  <firings>0</firings>"]
 
-        it "closes the '<protocol>' root with its fps, then '</protocol>' itself" $
+        it "closes the '<protocol>' root with its fps, its statistics, then '</protocol>' itself" $
           withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
             hClose stream
             withStdin "[[ D> 01- ]]" $
               testCLISucceeded ["dataize", "--protocol=" ++ path, "--quiet"] []
             records <- readUtf8 path
-            reverse (take 2 (reverse (lines records))) `shouldBe` ["  <fps>0</fps>", "</protocol>"]
+            dropWhile (/= "  <fps>0</fps>") (lines records)
+              `shouldBe` [ "  <fps>0</fps>"
+                         , "  <statistics>"
+                         , "    <formations>0</formations>"
+                         , "    <applications>0</applications>"
+                         , "    <dispatches>0</dispatches>"
+                         , "    <loops>0</loops>"
+                         , "  </statistics>"
+                         , "</protocol>"
+                         ]
+
+        it "counts every λ function as many times as its element stands in the same file" $
+          withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+            hClose stream
+            withStdin mixed $
+              testCLISucceeded ["dataize", symbolic, "--protocol=" ++ path, "--quiet"] []
+            records <- lines <$> readUtf8 path
+            let named tag = [takeWhile (/= '"') rest | line <- records, Just rest <- [stripPrefix ("<" ++ tag ++ " λ=\"") (dropWhile (== ' ') line)]]
+                fired = named "evaluate"
+            filter (isPrefixOf "    <lambda ") records
+              `shouldMatchList` [printf "    <lambda λ=\"%s\" firings=\"%d\"/>" name (length (filter (== name) fired)) | name <- nub fired]
+
+        it "counts firings of λ functions that sum up to the firings of the run" $
+          withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+            hClose stream
+            withStdin mixed $
+              testCLISucceeded ["dataize", symbolic, "--protocol=" ++ path, "--quiet"] []
+            records <- lines <$> readUtf8 path
+            let counts = map (read . takeWhile isDigit . drop 1 . dropWhile (/= '"') . last . words) (filter (isPrefixOf "    <lambda ") records) :: [Int]
+            records `shouldContain` [printf "  <firings>%d</firings>" (sum counts)]
+
+        it "counts as many applications as it made while reducing" $
+          withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+            hClose stream
+            withStdin mixed $
+              testCLISucceeded ["dataize", symbolic, "--protocol=" ++ path, "--quiet"] []
+            records <- lines <$> readUtf8 path
+            let made = length (filter (\line -> "<applied " `isInfixOf` line && " by=\"" `isInfixOf` line) records)
+            records `shouldContain` [printf "    <applications>%d</applications>" made]
 
         it "nests what a φ body dataizes inside the element of the box rule that entered it" $
           withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do

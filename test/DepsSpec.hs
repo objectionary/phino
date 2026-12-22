@@ -15,7 +15,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Time (LocalTime (LocalTime), TimeOfDay (TimeOfDay), ZonedTime (ZonedTime), fromGregorian, hoursToTimeZone)
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import Deps (Acyclic (Proven), Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
+import Deps (Acyclic (Proven), Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDispatched, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvParented, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
 import Encoding (Encoding (UNICODE))
 import Fixtures (readUtf8, recorded, recordedWhole, recordedXml)
 import Forks (Refusal (..), Side (..))
@@ -52,6 +52,9 @@ withScratchDir =
 
 dated :: Int -> ZonedTime
 dated hours = ZonedTime (LocalTime (fromGregorian 2026 10 27) (TimeOfDay 9 41 12)) (hoursToTimeZone hours)
+
+statistics :: String -> [String]
+statistics = takeWhile (/= "  </statistics>") . drop 1 . dropWhile (/= "  <statistics>") . lines
 
 spec :: Spec
 spec = do
@@ -956,3 +959,23 @@ spec = do
       withFile path WriteMode (\handle -> endEvalXml handle cursor began)
       content <- readUtf8 path
       (lines content !! 2) `shouldSatisfy` isPrefixOf "  <fps>"
+
+    it "counts the firings of every λ function, the most fired one first" $ do
+      (_, written) <- recordedWhole (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ёж" Morphing ExRoot, EvFiring 1 "L_уж" Morphing ExRoot, EvFiring 1 "L_уж" Morphing ExRoot])
+      filter ("    <lambda " `isPrefixOf`) (lines written) `shouldBe` ["    <lambda λ=\"L_уж\" firings=\"2\"/>", "    <lambda λ=\"L_ёж\" firings=\"1\"/>"]
+
+    it "counts an application together with the formation it made" $ do
+      (_, written) <- recordedWhole (\record -> mapM_ record [EvRun Morphing "Φ", EvApplied 1 Morphing (ExApplication ExRoot (ArTau (AtLabel "щ") ExRoot)) (ExFormation []) ExRoot])
+      statistics written `shouldBe` ["    <formations>1</formations>", "    <applications>1</applications>", "    <dispatches>0</dispatches>", "    <loops>0</loops>"]
+
+    it "counts a formation that took its ρ as no application" $ do
+      (_, written) <- recordedWhole (\record -> mapM_ record [EvRun Morphing "Φ", EvParented, EvParented])
+      statistics written `shouldBe` ["    <formations>2</formations>", "    <applications>0</applications>", "    <dispatches>0</dispatches>", "    <loops>0</loops>"]
+
+    it "counts the dispatches that write no element" $ do
+      (_, written) <- recordedWhole (\record -> mapM_ record [EvRun Morphing "Φ", EvDispatched, EvDispatched, EvDispatched])
+      statistics written `shouldBe` ["    <formations>0</formations>", "    <applications>0</applications>", "    <dispatches>3</dispatches>", "    <loops>0</loops>"]
+
+    it "counts the loops it cut" $ do
+      (_, written) <- recordedWhole (\record -> mapM_ record [EvRun Morphing "Φ", EvLooped 1 Morphing Proven (ExFormation []) ExRoot Nothing])
+      statistics written `shouldBe` ["    <formations>0</formations>", "    <applications>0</applications>", "    <dispatches>0</dispatches>", "    <loops>1</loops>"]

@@ -618,6 +618,13 @@ time since the record above and since the start, the depth of the record,
 the firings so far, and the live heap and peak memory of `getRTSStats`
 (`Profile` and `stamped` of `Deps.hs`, issue #2434).
 
+The markup alone closes with `<statistics>` (`Statistics`, `tallied` and
+`endEvalXml` of `Deps.hs`, #2638), counted from the records as they arrive.
+Two of them, `EvDispatched` and `EvParented`, write nothing in either format
+and exist to be counted: `normalized` of `Morph.hs` makes one for every
+dispatch `dot` resolved and one for every void ρ `copy` filled, telling both
+from the redex and its result, so both engines count alike.
+
 An application writes a line too, `𝑛·1·1 ≔ …` (`EvApplied`, #1745). A `Step`
 answers the term it made and the pairs of redex and result it replaced, and
 `rewrite'` hands every pair to `_saveMade` of `RewriteContext`. `normalized` of
