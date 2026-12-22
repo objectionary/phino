@@ -41,6 +41,7 @@ import Margin (WithMargin, defaultMargin, withLines)
 import Matcher
 import Metas (lonely)
 import Misc
+import Printer (printBytes, printExpression')
 import Render (Render (render))
 import Replacer (replaceExpression)
 import Rewriter (Rewritten, Rewrittens', stepHeaders)
@@ -250,20 +251,34 @@ expressionToLaTeX ex ctx =
 tersely :: (SugarType -> EXPRESSION -> EXPRESSION) -> LatexContext -> Dialect
 tersely shape ctx =
   Dialect
-    (printf "\\begin{%s}\n\\begin{split}\n  " (phiquation ctx))
+    (printf "\\begin{%s}\n\\begin{split}\n  " environment)
     " \\\\\n  "
-    (printf "\n\\end{split}\n\\end{%s}\n" (phiquation ctx))
+    (printf "\n\\end{split}\n\\end{%s}\n" environment)
     (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told (operand <$> origin))))
   where
+    environment :: String
+    environment
+      | ctx._nonumber = "equation*"
+      | otherwise = "equation"
     told :: Origin String -> String
-    told (Drawn key []) = T.unpack (piped key)
-    told (Drawn key operands) = printf "%s ( %s )" (T.unpack (piped key)) (intercalate ", " operands)
-    told (Chosen on left right) = printf "%s \\mathbin{\\text{?}} %s : %s" on left right
+    told (Drawn key []) = lambda key
+    told (Drawn key operands) = printf "%s(%s)" (lambda key) (intercalate ", " operands)
+    told (Chosen on left right) = printf "%s \\mathbin{?} %s : %s" on left right
     told (Cut call) = "\\text{looped } " ++ call
     told (Postponed call) = "\\text{deferred } " ++ call
     told (Same term) = term
+    lambda :: T.Text -> String
+    lambda = printf "\\texttt{%s}" . T.intercalate "\\_" . map toLaTeX . T.splitOn "_"
     operand :: Expression -> String
-    operand term = renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE}
+    operand (ExMeta name) | Just index <- T.stripPrefix "s" name = printf "\\sigma_{%s}" index
+    operand ExTermination = "\\bot"
+    operand (ExBytes bytes) = printf "\\texttt{%s}" (printBytes bytes)
+    operand term@(DataNumber _)
+      | all (`elem` ("-.0123456789" :: String)) digits = digits
+      where
+        digits :: String
+        digits = printExpression' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
+    operand term = printf "\\text{\\phiq{%s}}" (renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE})
 
 piped :: T.Text -> T.Text
 piped str = "|" <> toLaTeX str <> "|"
