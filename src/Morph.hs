@@ -364,7 +364,7 @@ remembered ctx@ReduceContext{_memo = Just (Memo _ firings _ _ _)} firing = do
     carries look spelt bytes answer = Strict.evalState (sought goExpr (parts answer)) Map.empty
       where
         parts :: Answer -> [Expression]
-        parts (Answer built normal) = [built, normal]
+        parts (Answer built _) = [built]
         parts (Joined normal) = [normal]
         parts (Fabricated normal) = [normal]
         parts Raised = []

@@ -1016,8 +1016,10 @@ of a loop meets the same call made outside the side, and the loop is cut once
 firing that meets another only through such a reading takes its answer only
 where the answer holds none of the bytes read so, as a datum or as such a
 symbol, names opened: an entry may answer a morphed operand, and the side
-would get `01-` back where it holds `𝜎4`, so a join would diverge. Otherwise
-it fires anew. Such a firing is charged
+would get `01-` back where it holds `𝜎4`, so a join would diverge. An answer an
+entry spelled under `𝑛` is searched as spelled, before it is normalized, since
+the bytes a method of `Φ.number` holds come from the world and not from the
+call (#2631). Otherwise it fires anew. Such a firing is charged
 to `--max-firings` like one made, since the tally charges a firing as it starts
 bringing its operands down, the only place a recursion widening inside its
 operands can be cut, and a recalled answer counts as nothing new to a stall. The
