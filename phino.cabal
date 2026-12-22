@@ -47,6 +47,7 @@ library
     Builder
     Bytes
     Canonizer
+    Chains
     CLI
     CLI.Helpers
     CLI.Parsers
@@ -164,6 +165,7 @@ test-suite spec
     BuilderSpec
     BytesSpec
     CanonizerSpec
+    ChainsSpec
     CLIHelpersSpec
     CLIParsersSpec
     CLISpec

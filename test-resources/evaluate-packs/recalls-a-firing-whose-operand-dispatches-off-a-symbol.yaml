@@ -22,7 +22,7 @@ symbolic: |
       𝑛1: $.x
     𝑛: 𝑛1
 location: 'Q.e1'
-acyclic: plausible
+acyclic: true
 input: '⟦ k ↦ ⟦ q ↦ ⟦⟧ ⟧, id ↦ ⟦ λ ⤍ L_id, x ↦ ⟦ λ ⤍ 𝜎1 ⟧.q ⟧, e1 ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ Δ ⤍ 00- ⟧, left🌵 ↦ Φ.id.φ, right🌵 ↦ Φ.id.φ ⟧.φ ⟧'
 result: '𝜎6:λ'
 protocol: |

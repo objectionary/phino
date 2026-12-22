@@ -11,10 +11,7 @@ import AST
 import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.List (nub, sort)
-import Data.List qualified as List
-import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
-import GHC.Clock (getMonotonicTime)
 import Grown (Grown (..), Shuffled (..))
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldReturn, shouldSatisfy)
@@ -357,152 +354,6 @@ spec = do
     it "does not take two terms that differ by an attribute for the same" $
       alike (ExDispatch (application [3]) (AtLabel "a")) (ExDispatch (application [3]) (AtLabel "b")) `shouldBe` False
 
-  describe "within" $ do
-    let pair :: Expression -> Expression
-        pair tail' = ExApplication (ExDispatch ExRoot (AtLabel "pair")) (ArTau (AtLabel "tail") tail')
-        call :: Int -> Expression -> Expression
-        call idx acc = ExFormation [BiTau (AtLabel "n") (ExFormation [BiLambda (FnSymbol idx)]), BiTau (AtLabel "acc") acc, BiLambda (Function "L_fact")]
-        chain :: Int -> Expression -> Expression
-        chain depth base = iterate (`ExDispatch` AtLabel "qv") base !! depth
-    it "does not search a place again for a term it already failed to find there" $ do
-      start <- getMonotonicTime
-      _ <- evaluate (within (chain 16 ExXi) (chain 32 ExRoot))
-      end <- getMonotonicTime
-      end - start `shouldSatisfy` (< 1)
-    it "finds a round inside the next one that wraps its accumulator once more" $
-      within (call 3 (ExFormation [BiDelta (BtOne "2A")])) (call 8 (pair (ExFormation [BiDelta (BtOne "2A")]))) `shouldBe` True
-    it "does not find a call inside a smaller one nested in it" $
-      within (call 4 (pair (pair ExRoot))) (call 4 (pair ExRoot)) `shouldBe` False
-    it "does not find a formation inside one of other attributes" $
-      within (call 5 ExXi) (ExFormation [BiTau (AtLabel "m") (ExFormation [BiLambda (FnSymbol 5)]), BiTau (AtLabel "acc") ExXi, BiLambda (Function "L_fact")]) `shouldBe` False
-    it "does not find a formation inside one naming another λ function" $
-      within (ExFormation [BiTau (AtLabel "x") ExXi, BiLambda (Function "L_zero")]) (ExFormation [BiTau (AtLabel "x") ExXi, BiLambda (Function "L_dec")]) `shouldBe` False
-    it "does not find a round inside one that differs by a datum" $
-      within (call 1 (ExFormation [BiDelta (BtOne "07")])) (call 1 (pair (ExFormation [BiDelta (BtOne "09")]))) `shouldBe` False
-    it "does not find a formation inside one that only holds it under an attribute" $
-      within (call 2 ExRoot) (ExFormation [BiTau (AtLabel "x") (call 2 ExRoot), BiLambda (Function "L_g")]) `shouldBe` False
-    it "does not find a formation under the ρ of the next one" $
-      within (call 6 ExRoot) (call 6 (ExFormation [BiTau AtRho (call 6 ExRoot)])) `shouldBe` False
-    it "finds a round holding a datum inside one holding a symbol in its place" $
-      within (call 7 (pair (ExFormation [BiDelta (BtOne "1F")]))) (call 7 (ExFormation [BiLambda (FnSymbol 9)])) `shouldBe` True
-    it "finds a round inside one holding a symbol where the first holds one only under ρ" $
-      within (call 3 (ExFormation [BiDelta (BtOne "5C"), BiTau AtRho (call 2 ExRoot)])) (call 3 (ExFormation [BiLambda (FnSymbol 4)])) `shouldBe` True
-    it "does not find a round holding a symbol inside one holding a bare symbol in its place" $
-      within (call 8 (pair (ExFormation [BiLambda (FnSymbol 2)]))) (call 8 (ExFormation [BiLambda (FnSymbol 6)])) `shouldBe` False
-    it "does not find a round holding a method call inside one holding a symbol in its place" $
-      within (call 4 (ExApplication (ExDispatch (pair (ExFormation [BiDelta (BtOne "6B")])) (AtLabel "sub")) (ArTau (AtLabel "b") (pair (ExFormation [BiDelta (BtOne "D2")]))))) (call 4 (ExFormation [BiLambda (FnSymbol 3)])) `shouldBe` False
-    it "does not find a round holding a method call inside one wrapping a symbol in its place" $
-      within (call 9 (ExApplication (ExDispatch (pair (ExFormation [BiDelta (BtOne "E1")])) (AtLabel "sub")) (ArTau (AtLabel "b") (pair (ExFormation [BiDelta (BtOne "37")]))))) (call 9 (pair (ExFormation [BiLambda (FnSymbol 8)]))) `shouldBe` False
-    it "does not find a term inside a bare symbol at the top" $
-      within (ExFormation [BiDelta (BtOne "3E")]) (ExFormation [BiLambda (FnSymbol 5)]) `shouldBe` False
-
-  describe "akin" $ do
-    let down :: Expression -> Expression
-        down idx = ExFormation [BiTau (AtLabel "i") idx, BiTau AtPhi (ExDispatch ExRoot (AtLabel "qo"))]
-        next :: Expression -> Expression
-        next arg = ExApplication (ExDispatch ExRoot (AtLabel "next")) (ArTau (AtLabel "x") arg)
-        atom :: Expression -> Int -> Expression
-        atom side idx = ExFormation [BiTau (AtLabel "on") (ExFormation [BiLambda (FnSymbol idx)]), BiTau AtRho (ExFormation [BiTau (AtLabel "rt") side]), BiLambda (Function "L_vex")]
-    it "finds an atom inside the next one whose boxed formation wraps its argument once more" $
-      akin (atom (down (next (ExFormation [BiLambda (FnSymbol 3)]))) 5) (atom (down (next (next (ExFormation [BiLambda (FnSymbol 3)])))) 8) `shouldBe` True
-    it "does not find an atom inside one whose boxed formation lost a wrapper" $
-      akin (atom (down (next (next ExRoot))) 2) (atom (down (next ExRoot)) 2) `shouldBe` False
-    it "does not find an atom inside one that differs outside its boxed formations" $
-      akin (ExFormation [BiTau (AtLabel "t") (ExDispatch ExRoot (AtLabel "pu")), BiLambda (Function "L_yo")]) (ExFormation [BiTau (AtLabel "t") (next (ExDispatch ExRoot (AtLabel "pu"))), BiLambda (Function "L_yo")]) `shouldBe` False
-    it "does not find an atom inside one naming another λ function" $
-      akin (ExFormation [BiTau (AtLabel "w") (down ExXi), BiLambda (Function "L_ab")]) (ExFormation [BiTau (AtLabel "w") (down (next ExXi)), BiLambda (Function "L_cd")]) `shouldBe` False
-    it "does not map one symbol outside a boxed formation to two others" $
-      akin (atom (down ExRoot) 4) (ExFormation [BiTau (AtLabel "on") (ExFormation [BiLambda (FnSymbol 6)]), BiTau AtRho (ExFormation [BiTau (AtLabel "rt") (down ExRoot), BiTau (AtLabel "of") (ExFormation [BiLambda (FnSymbol 6)])]), BiLambda (Function "L_vex")]) `shouldBe` False
-    it "does not find an atom inside one whose boxed formation is not within, however alike their parts" $
-      akin (atom (ExFormation [BiTau AtPhi ExRoot, BiTau (AtLabel "z") ExXi]) 1) (atom (ExFormation [BiTau AtPhi ExRoot, BiTau (AtLabel "z") ExRoot]) 1) `shouldBe` False
-    prop "finds every term inside itself, as the looser search does" $ \(Grown one) ->
-      (akin one one, within one one) `shouldBe` (True, True)
-    it "does not walk a name it already measured again when it compares how deep two calls are" $ do
-      let named :: Int -> Expression
-          named idx = ExMeta (T.pack ("n·" ++ show idx))
-          term :: Int -> Expression
-          term idx = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "a") (named (pred idx)))) (ArTau (AtLabel "b") (named (pred idx)))
-          look :: T.Text -> Maybe Expression
-          look name = case T.stripPrefix "n·" name of
-            Just idx | idx /= "0" -> Just (term (read (T.unpack idx)))
-            _ -> Nothing
-          depths :: Map.Map T.Text Int
-          depths = List.foldl' (\kept idx -> Map.insert (T.pack ("n·" ++ show idx)) (deepness look (`Map.lookup` kept) (term idx)) kept) Map.empty [1 .. 22 :: Int]
-      start <- getMonotonicTime
-      found <- evaluate (akin' look (`Map.lookup` depths) (ExDispatch (named 21) (AtLabel "q")) (ExDispatch (named 22) (AtLabel "q")))
-      end <- getMonotonicTime
-      (found, end - start < 1) `shouldBe` (True, True)
-    prop "answers the same with what an earlier search kept as with nothing" $ \(Grown one) (Grown two) (Grown three) ->
-      fst (akin'' (const Nothing) (const Nothing) (snd (akin'' (const Nothing) (const Nothing) Map.empty three one)) one two) `shouldBe` akin one two
-
-  describe "deepness" $ do
-    it "measures many operands sharing a closed term without walking it for each operand" $ do
-      let shared = iterate (`ExDispatch` AtPhi) ExRoot !! 4093
-          measure idx = deepness (const Nothing) (const Nothing) (ExDispatch shared (AtLabel (T.pack (show idx))))
-      timeout 1000000 (evaluate (sum (map measure [1 .. 4099 :: Int]))) `shouldReturn` Just (4099 * 4094)
-    it "counts a call one deeper than the deepest of its head and its argument" $
-      deepness (const Nothing) (const Nothing) (ExApplication (ExDispatch (ExDispatch ExRoot (AtLabel "f")) (AtLabel "g")) (ArTau (AtLabel "x") ExXi)) `shouldBe` 3
-    it "takes the depth of a name it was told instead of walking its term" $
-      deepness (const (Just (ExDispatch ExRoot (AtLabel "f")))) (const (Just 7)) (ExDispatch (ExMeta "n·1") (AtLabel "q")) `shouldBe` 8
-    prop "measures a term the same with the depths of its names kept as by walking them" $ \(Grown one) (Grown two) (Grown three) ->
-      let terms :: Map.Map T.Text Expression
-          terms = Map.fromList [("n·1", one), ("n·2", ExApplication two (ArTau (AtLabel "x") (ExMeta "n·1")))]
-          look :: T.Text -> Maybe Expression
-          look = (`Map.lookup` terms)
-          depths :: Map.Map T.Text Int
-          depths = List.foldl' (\kept (name, term) -> Map.insert name (deepness look (`Map.lookup` kept) term) kept) Map.empty (Map.toAscList terms)
-          whole :: Expression
-          whole = ExApplication three (ArTau (AtLabel "arg") (ExMeta "n·2"))
-       in deepness look (`Map.lookup` depths) whole `shouldBe` deepness look (const Nothing) whole
-    it "measures a term holding the level below it twice without walking it as a tree" $ do
-      let doubled :: Expression -> Expression
-          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ko")) (ArTau (AtLabel "ve") inner)) (ArTau (AtLabel "zu") inner)
-          deep :: Expression
-          deep = iterate doubled (ExDispatch (ExMeta "n·7") (AtLabel "ib")) !! 60
-      timeout 10000000 (evaluate (deepness (const Nothing) (const Nothing) deep)) `shouldReturn` Just 121
-
-  describe "reaches" $ do
-    prop "tells a term reaches a depth exactly where it measures at least that deep" $ \(Grown one) ->
-      let deep :: Int
-          deep = deepness (const Nothing) (const Nothing) one
-       in map (\limit -> reaches (const Nothing) (const Nothing) limit one) [0 .. deep + 1] `shouldBe` map (<= deep) [0 .. deep + 1]
-    prop "takes the depth of a name it was told as deepness does" $ \(Grown one) (Grown two) ->
-      let look :: T.Text -> Maybe Expression
-          look name = if name == "n·1" then Just one else Nothing
-          depth :: T.Text -> Maybe Int
-          depth name = if name == "n·1" then Just (deepness look (const Nothing) one) else Nothing
-          whole :: Expression
-          whole = ExApplication two (ArTau (AtLabel "x") (ExMeta "n·1"))
-          deep :: Int
-          deep = deepness look depth whole
-       in map (\limit -> reaches look depth limit whole) [0 .. deep + 1] `shouldBe` map (<= deep) [0 .. deep + 1]
-    it "does not walk an earlier call deeper than the new one when it compares them" $ do
-      let named :: Int -> Expression
-          named idx = ExMeta (T.pack ("n·" ++ show idx))
-          term :: Int -> Expression
-          term idx = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "a") (named (pred idx)))) (ArTau AtRho (named (pred idx)))
-          look :: T.Text -> Maybe Expression
-          look name = case T.stripPrefix "n·" name of
-            Just idx | idx /= "0" -> Just (term (read (T.unpack idx)))
-            _ -> Nothing
-          call :: Expression -> Expression
-          call arg = ExApplication (ExDispatch ExRoot (AtLabel "g")) (ArTau (AtLabel "x") arg)
-      found <- timeout 1000000 (evaluate (akin' look (const Nothing) (call (ExFormation [BiTau AtRho (named 64)])) (call ExRoot)))
-      found `shouldBe` Just False
-    it "tells a term holding the level below it twice does not reach a depth without walking it as a tree" $ do
-      let doubled :: Expression -> Expression
-          doubled inner = ExFormation [BiTau (AtLabel "wa") inner, BiTau (AtLabel "py") inner]
-          deep :: Expression
-          deep = iterate doubled (ExDispatch ExXi (AtLabel "ol")) !! 60
-      timeout 10000000 (evaluate (reaches (const Nothing) (const Nothing) 500 deep)) `shouldReturn` Just False
-
-  describe "hashSkeleton" $ do
-    it "does not tell apart two formations that bind other terms to the same attributes" $
-      hashSkeleton (ExFormation [BiTau (AtLabel "acc") ExRoot, BiLambda (Function "L_f")])
-        `shouldBe` hashSkeleton (ExFormation [BiTau (AtLabel "acc") (ExDispatch ExXi (AtLabel "q")), BiLambda (Function "L_f")])
-    it "does not hash two formations naming different λ functions alike" $
-      hashSkeleton (ExFormation [BiLambda (Function "L_f")]) `shouldNotBe` hashSkeleton (ExFormation [BiLambda (Function "L_g")])
-
   describe "hashShape" $ do
     it "does not tell apart two terms that differ by symbols alone" $
       hashShape (ExFormation [BiTau (AtLabel "n") (ExFormation [BiLambda (FnSymbol 3)])])
@@ -790,10 +641,6 @@ spec = do
       alike one two `shouldBe` True
     prop "pairs its symbols with those of the term as the term pairs them with itself" $ \(Shuffled (one, two)) ->
       bijection one two `shouldBe` bijection one one
-    prop "holds the term within it" $ \(Shuffled (one, two)) ->
-      within one two `shouldBe` True
-    prop "is akin to the term" $ \(Shuffled (one, two)) ->
-      akin one two `shouldBe` True
   describe "placewise" $ do
     it "pairs a bare symbol with a name standing for a bare symbol" $
       placewise (\name -> if name == "n·7" then Just (ExFormation [BiLambda (FnSymbol 41)]) else Nothing) (\_ _ -> True) (ExFormation [BiLambda (FnSymbol 13)]) (ExMeta "n·7")

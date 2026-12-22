@@ -2,18 +2,17 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# A ring of two names, each bound to a call of 'f' with the other one. Each
-# name holds the other, so the arguments do not shrink, however far the names
-# are followed through the world: under '--acyclic=plausible' with
-# '--max-loops=0' the second copy of 'f' repeats the first one and is cut,
-# before the ring closes (#2462, #2646).
+# A ring of two names, each bound to a call of 'f' with the other one. The two
+# calls stand at different places of the world, so neither repeats the other,
+# but the ring closes: under '--acyclic' with '--max-loops=0' the copy of 'f'
+# that comes back after one lap is cut (#2462, #2646, #2645).
 symbolic: |
   - λ: L_d
     dataize:
       𝛿1: $.t
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.e'
-acyclic: plausible
+acyclic: true
 loops: 0
 input: >
   ⟦ d(t) ↦ ⟦ λ ⤍ L_d ⟧,
@@ -44,24 +43,31 @@ protocol: |
           𝑛·1·10 ≔ ⟦ φ ↦ x, x ↦ Φ.a1 ⟧
           remembered 𝑛·1·10 ≡ 𝑛·1·2( x ↦ Φ.a1 )
           morphed 𝑛·1·11 ≔ 𝑛·1·10
-        recalled 𝑛·1·10 ⇒ 𝑛·1·2( x ↦ Φ.a1 )
-        recalled 𝑛·1·2 ⇒ Φ.f
-        𝕄(𝑛·1·11.x):
-          normalized 𝑛·1·12 ≔ 𝑛·1·3  # Φ.a1
-          𝑛·1·13 ≔ Φ.f( x ↦ Φ.a2 )
-          𝑛·1·14 ≔ ⟦ φ ↦ x, x ↦ Φ.a2 ⟧
-          morphed 𝑛·1·15 ≔ 𝑛·1·14
+        boxed 𝑛·1·12 ≔ 𝑛·1·11.φ
+        normalized 𝑛·1·13 ≔ Φ.a1  # 𝑛·1·12
+        𝕄(𝑛·1·12):
+          normalized 𝑛·1·14 ≔ 𝑛·1·3  # Φ.a1
+          𝑛·1·15 ≔ Φ.f( x ↦ Φ.a2 )
+          𝑛·1·16 ≔ ⟦ φ ↦ x, x ↦ Φ.a2 ⟧
+          morphed 𝑛·1·17 ≔ 𝑛·1·16
         recalled 𝑛·1·4 ⇒ 𝑛·1·2( x ↦ Φ.a2 )
         recalled 𝑛·1·2 ⇒ Φ.f
-        looped 𝜎1 ≔ Φ.f( x ↦ Φ.a2 )  # 𝔼(𝑛·1·11.x), plausible, repeats 𝑛·1·15
-        looped 𝜎2 ≔ Φ.f( x ↦ 𝜎1:λ )  # 𝔻(𝑛·1·6), plausible, repeats 𝑛·1·15
+        𝕄(𝑛·1·17.x):
+          normalized 𝑛·1·18 ≔ 𝑛·1·9  # Φ.a2
+          𝑛·1·19 ≔ Φ.f( x ↦ Φ.a1 )
+          𝑛·1·20 ≔ ⟦ φ ↦ x, x ↦ Φ.a1 ⟧
+          morphed 𝑛·1·21 ≔ 𝑛·1·20
+        recalled 𝑛·1·10 ⇒ 𝑛·1·2( x ↦ Φ.a1 )
+        recalled 𝑛·1·2 ⇒ Φ.f
+        looped 𝜎1 ≔ Φ.f( x ↦ Φ.a1 )  # 𝔼(𝑛·1·17.x), repeats 𝑛·1·21
+        looped 𝜎2 ≔ Φ.f( x ↦ 𝜎1:λ )  # 𝔻(𝑛·1·12), repeats 𝑛·1·17
         𝛿·1·1 ≔ 𝔻(𝜎2:λ)
       𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.t)
-      𝑛·1·16 ≔ 𝜎3:λ  # 𝑛 of L_d
-      𝕄(𝑛·1·16):
-        morphed 𝑛·1·17 ≔ 𝜎3:λ
-      𝑛·1·18 ≔ 𝑛·1·17  # 𝕄(𝑛·1·16)
+      𝑛·1·22 ≔ 𝜎3:λ  # 𝑛 of L_d
+      𝕄(𝑛·1·22):
+        morphed 𝑛·1·23 ≔ 𝜎3:λ
+      𝑛·1·24 ≔ 𝑛·1·23  # 𝕄(𝑛·1·22)
       memoized 𝑛·0·3 ⇛ 𝜎3:λ
-      evaluated 𝑛·1·19 ≔ 𝑛·1·18  # 𝑛·0·3
+      evaluated 𝑛·1·25 ≔ 𝑛·1·24  # 𝑛·0·3
     opaque 𝜎4:λ ≔ 𝜎3:λ.q
     morphed 𝑛·0·4 ≔ 𝜎4:λ

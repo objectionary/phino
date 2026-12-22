@@ -6,7 +6,7 @@
 # so the firing fires the same fork inside itself. The entry names the site
 # of a fork, and the fork fired inside holds the site of the one above, takes
 # no argument that is a part of the one above, and holds the same 'ρ', so
-# under '--acyclic=plausible' it repeats the one above and is cut (#2495).
+# under '--acyclic' it repeats the one above and is cut (#2495).
 symbolic: |
   - λ: L_fork
     site: $.site🌵
@@ -23,7 +23,7 @@ symbolic: |
       left: 𝑛3
       right: 𝑛4
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 loops: 0
 partial: true
 input: >
@@ -93,8 +93,8 @@ protocol: |
       recalled 𝑛·0·6 ⇒ 𝑛·0·4( on🌵 ↦ 𝜎1:λ )
       recalled 𝑛·0·4 ⇒ 𝑛·0·2( site🌵 ↦ 01-:Δ )
       recalled 𝑛·0·2 ⇒ Φ.f
-      looped 𝜎3 ≔ 𝑛·1·18( right🌵 ↦ 𝜎2:λ )  # 𝔼(𝑛·1·21.left🌵), plausible, repeats 𝑛·1·21
-      looped 𝜎4 ≔ 𝑛·1·16( left🌵 ↦ 𝜎3:λ, right🌵 ↦ 𝜎2:λ )  # 𝔼(𝑛1 of L_fork), plausible, repeats 𝑛·1·21
+      looped 𝜎3 ≔ 𝑛·1·18( right🌵 ↦ 𝜎2:λ )  # 𝔼(𝑛·1·21.left🌵), repeats 𝑛·1·21
+      looped 𝜎4 ≔ 𝑛·1·16( left🌵 ↦ 𝜎3:λ, right🌵 ↦ 𝜎2:λ )  # 𝔼(𝑛1 of L_fork), repeats 𝑛·1·21
       𝑛3·1 ≔ 𝜎4:λ  # 𝔼(𝑛1 of L_fork)
       joined 𝜎5 ≔ 𝛿1·1 ? 𝜎4 : 𝜎2
       𝑛·1·23 ≔ 𝜎5:λ

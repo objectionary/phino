@@ -26,7 +26,7 @@ symbolic: |
       𝑛1: $.then
     𝑛: 𝑛1
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 input: |
   ⟦
     top ↦ ⟦ λ ⤍ L_top, v ↦ ∅ ⟧,

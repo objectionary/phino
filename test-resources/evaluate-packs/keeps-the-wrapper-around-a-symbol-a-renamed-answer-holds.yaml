@@ -43,7 +43,7 @@ symbolic: |
       right: 𝑛6
       otherwise: L_fork
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 loops: 2
 partial: true
 input: >

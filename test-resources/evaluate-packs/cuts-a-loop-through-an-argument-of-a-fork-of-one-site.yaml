@@ -6,8 +6,8 @@
 # 'half' as its argument 'b', over 'a.twice', so every round makes the next
 # one through an argument and never stops. The fork of each round takes its
 # arguments from 'b' of the branch above, so the site of the fork does not cut
-# it (#2539), but the copies of 'half' the rounds bring down lead back to one
-# object, so under '--acyclic=plausible' the loop is still cut there.
+# it (#2539), but every round makes its copy of 'half' at the same place, so
+# under '--acyclic' the loop is still cut there (#2645).
 symbolic: |
   - λ: L_add
     dataize:
@@ -37,7 +37,7 @@ symbolic: |
       right: 𝑛6
       otherwise: L_fork
 location: 'Q.main'
-acyclic: plausible
+acyclic: true
 loops: 2
 partial: true
 input: >
@@ -501,7 +501,7 @@ protocol: |
                     𝑛·23·1 ≔ Φ.num( φ ↦ Φ.bits( φ ↦ 𝜎11:λ ) )  # 𝑛 of L_add
                     𝑛·23·2 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ Φ.bits( φ ↦ 𝜎11:λ ) ⟧  # 𝕄(𝑛·23·1)
                     evaluated 𝑛·23·3 ≔ 𝑛·23·2  # 𝑛·20·33
-                  looped 𝜎12 ≔ Φ.half( a ↦ 𝑛·23·3 )  # plausible, repeats 𝑛·0·3
+                  looped 𝜎12 ≔ Φ.half( a ↦ 𝑛·23·3 )  # repeats 𝑛·5·13
                   𝛿·20·2 ≔ 𝔻(𝜎12:λ)
                 𝛿2·20 ≔ 𝛿·20·2  # 𝔻(ξ.b)
                 𝑛·20·35 ≔ Φ.num( φ ↦ Φ.bits( φ ↦ 𝜎13:λ ) )  # 𝑛 of L_add

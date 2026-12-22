@@ -35,7 +35,6 @@ import Data.ByteString qualified as BS
 import Data.Char (toLower)
 import Data.IORef (newIORef)
 import Data.List (isPrefixOf, stripPrefix)
-import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
@@ -60,7 +59,7 @@ defaultReduceContext :: Expression -> IO ReduceContext
 defaultReduceContext loc = do
   minted <- newIORef 0
   named <- sides
-  pure (ReduceContext loc loc Nothing barren 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False Nothing 0 Morphing [] Map.empty [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+  pure (ReduceContext loc loc Nothing barren 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False False 0 Morphing [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
 
 linked :: Engine
 linked = fromMaybe yaml compiled

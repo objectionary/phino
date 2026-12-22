@@ -9,7 +9,7 @@
 # Nothing loops here: the inner fork comes from an argument the open fork held
 # before it was fired and that its entry never reads. The open fork is lent
 # to the judgment that starts on that argument, so under
-# '--acyclic=plausible' with '--max-loops=2' the inner fork repeats nothing
+# '--acyclic' with '--max-loops=2' the inner fork repeats nothing
 # and is joined (#2565).
 symbolic: |
   - λ: L_atom
@@ -39,7 +39,7 @@ symbolic: |
       𝛿2: $.v🌵x
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.main'
-acyclic: plausible
+acyclic: true
 loops: 2
 partial: true
 input: >

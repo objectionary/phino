@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The memo of '--acyclic=plausible' serves the operands of a firing as much
+# The memo of '--acyclic' serves the operands of a firing as much
 # as the walk: the two branches of this fork spell one term, so the sum the
 # second one starts from is the formation the first one fired, and the
 # second branch reaches the normal form the first reached, symbol and all,
@@ -29,7 +29,7 @@ symbolic: |
       𝑛2: $.else
     𝑛: 𝑛1
 location: 'Q.@'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ bytes(φ) ↦ ⟦⟧,
     bool(φ) ↦ ⟦ if ↦ ⟦ ρ ↦ ∅, then ↦ ∅, else ↦ ∅, λ ⤍ L_fork ⟧ ⟧,

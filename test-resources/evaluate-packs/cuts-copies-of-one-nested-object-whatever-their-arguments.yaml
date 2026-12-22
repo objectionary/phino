@@ -3,14 +3,13 @@
 ---
 # yamllint disable rule:line-length
 # The recursion of #2462 with 'f' one level down, inside 'o', which binds
-# neither φ nor λ. The facts never hold 'o', yet they lead every copy back to
-# 'Φ.o.f', since a dispatch off 'Φ.o' is traced to that path all the same, so
-# under '--acyclic=plausible' with '--max-loops=1' the third copy is cut, as
-# it is for 'Φ.f' (#2464).
+# neither φ nor λ. The copy that comes back after a lap of the ring repeats
+# the one of the lap before under '--acyclic', as it does for 'Φ.f', and the
+# cut is named after 'Φ.o.f', though the facts never hold 'o' (#2464, #2645).
 symbolic: |
   []
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 loops: 1
 partial: true
 input: >
@@ -39,7 +38,24 @@ protocol: |
     𝑛·0·13 ≔ 𝑛·0·2( x ↦ Φ.a3 )
     𝑛·0·14 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a3 ⟧
     remembered 𝑛·0·14 ≡ 𝑛·0·13
-    recalled 𝑛·0·14 ⇒ 𝑛·0·13
+    normalized 𝑛·0·15 ≔ Φ.a3.call.q  # 𝑛·0·14.φ.q
+    normalized 𝑛·0·16 ≔ Φ.o.f( x ↦ Φ.a1 ):call  # Φ.a3
+    normalized 𝑛·0·17 ≔ Φ.o.f( x ↦ Φ.a1 )  # 𝑛·0·16.call
+    𝑛·0·18 ≔ 𝑛·0·2( x ↦ Φ.a1 )
+    𝑛·0·19 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a1 ⟧
+    normalized 𝑛·0·20 ≔ Φ.a1.call.q  # 𝑛·0·19.φ.q
+    normalized 𝑛·0·21 ≔ Φ.o.f( x ↦ Φ.a2 )  # 𝑛·0·6.call
+    𝑛·0·22 ≔ 𝑛·0·2( x ↦ Φ.a2 )
+    𝑛·0·23 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a2 ⟧
+    normalized 𝑛·0·24 ≔ Φ.a2.call.q  # 𝑛·0·23.φ.q
+    normalized 𝑛·0·25 ≔ Φ.o.f( x ↦ Φ.a3 )  # 𝑛·0·11.call
+    𝑛·0·26 ≔ 𝑛·0·2( x ↦ Φ.a3 )
+    𝑛·0·27 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a3 ⟧
+    normalized 𝑛·0·28 ≔ Φ.a3.call.q  # 𝑛·0·27.φ.q
+    normalized 𝑛·0·29 ≔ Φ.o.f( x ↦ Φ.a1 )  # 𝑛·0·16.call
+    𝑛·0·30 ≔ 𝑛·0·2( x ↦ Φ.a1 )
+    𝑛·0·31 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a1 ⟧
+    recalled 𝑛·0·4 ⇒ 𝑛·0·3
     recalled 𝑛·0·2 ⇒ Φ.o.f
-    looped 𝜎1 ≔ Φ.o.f( x ↦ Φ.a3 ).q  # plausible, repeats 𝑛·0·4
-    morphed 𝑛·0·15 ≔ 𝜎1:λ
+    looped 𝜎1 ≔ Φ.o.f( x ↦ Φ.a1 ).q  # repeats 𝑛·0·31
+    morphed 𝑛·0·32 ≔ 𝜎1:λ

@@ -10,7 +10,7 @@ symbolic: |
   - λ: L_loop
     𝑛: ⟦ λ ⤍ L_loop ⟧
 location: 'Q.x'
-acyclic: proven
+acyclic: true
 steps: 250
 input: '⟦ x ↦ ⟦ λ ⤍ L_loop ⟧.foo ⟧'
 result: '𝜎1:λ'
@@ -21,6 +21,7 @@ protocol: |
       𝕄(𝑛·1·1):
         morphed 𝑛·1·2 ≔ L_loop:λ
       𝑛·1·3 ≔ L_loop:λ  # 𝕄(𝑛·1·1)
-      evaluated 𝑛·1·4 ≔ L_loop:λ  # L_loop:λ
-    looped 𝜎1 ≔ L_loop:λ.foo  # proven, repeats L_loop:λ
+      memoized 𝑛·1·4 ⇛ L_loop:λ  # L_loop:λ
+      evaluated 𝑛·1·5 ≔ 𝑛·1·4  # 𝑛·1·4
+    looped 𝜎1 ≔ 𝑛·1·4.foo  # repeats 𝑛·1·4
     morphed 𝑛·0·1 ≔ 𝜎1:λ

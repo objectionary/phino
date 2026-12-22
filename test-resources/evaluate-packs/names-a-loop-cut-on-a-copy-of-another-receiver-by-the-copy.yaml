@@ -3,11 +3,11 @@
 ---
 # yamllint disable rule:line-length
 # The first copy of 'plus' is taken off what 'L_mk' answers, and the facts
-# lead it back to 'Φ.mk.plus'. 'fr' takes another 'plus' off
-# 'Φ.num( φ ↦ 𝜎1:λ )', which no fact leads anywhere, and that copy is cut as
-# a repeat of the first one. The cut is named after the copy it cut, as
-# '𝑛·2·16', not after the call of the copy it repeats, since '𝜎3' adds to
-# '𝜎1' and not to what 'L_mk' answered (#2574).
+# lead it back to 'Φ.mk.plus'. 'fr' takes another 'plus' off 'Φ.num( φ ↦ 𝜎1:λ
+# )', which no fact leads anywhere, and does so again every round. The first
+# of these copies does not repeat the one of 'Φ.mk', and the second one, made
+# at the same place, is cut. The cut is named after the copy it cut, as
+# '𝑛·3·15', not after the call of any other copy (#2574, #2645).
 symbolic: |
   - λ: L_mk
     𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )
@@ -17,7 +17,7 @@ symbolic: |
       𝛿2: $.x
     𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )
 location: 'Q.e1'
-acyclic: plausible
+acyclic: true
 loops: 0
 partial: true
 hide-rho: true
@@ -26,7 +26,7 @@ input: >
     num(φ) ↦ ⟦ plus(ρ, x) ↦ L_plus:λ ⟧,
     fr(j) ↦ j.plus( x ↦ Φ.fr( j ↦ j ) ):φ,
     e1 ↦ Φ.mk.plus( x ↦ Φ.fr( j ↦ Φ.num( φ ↦ 𝜎1:λ ) ) ).q ⟧
-result: '𝜎5:λ'
+result: '𝜎6:λ'
 protocol: |
   𝕄(Φ.e1):
     remembered 𝑛·0·1 ≡ Φ.mk  # L_mk:λ
@@ -71,21 +71,58 @@ protocol: |
           𝑛·2·15 ≔ 𝑛·2·12.plus( x ↦ Φ.fr( j ↦ 𝑛·2·12 ) )
           𝑛·2·16 ≔ ⟦ λ ⤍ L_plus, x ↦ Φ.fr( j ↦ 𝑛·2·12 ) ⟧
           morphed 𝑛·2·17 ≔ 𝑛·2·16
-        looped 𝜎3 ≔ 𝑛·2·16  # 𝔻(𝑛·2·10), plausible, repeats 𝑛·0·4
-        𝛿·2·2 ≔ 𝔻(𝜎3:λ)
+        𝔼(L_plus):  # 𝔻(𝑛·2·10)
+          𝔻(ξ.ρ):
+            𝕄(ξ.ρ):
+              𝑛·3·1 ≔ Φ.num( φ ↦ 𝜎1:λ )
+              𝑛·3·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
+              morphed 𝑛·3·3 ≔ 𝑛·3·2
+            boxed 𝑛·3·4 ≔ 𝑛·3·3.φ
+            normalized 𝑛·3·5 ≔ 𝜎1:λ  # 𝑛·3·4
+            𝛿·3·1 ≔ 𝔻(𝜎1:λ)
+          𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.ρ)
+          𝔻(𝑛·2·10):
+            𝕄(𝑛·2·10):
+              𝑛·3·6 ≔ Φ.fr( j ↦ 𝑛·3·1 )
+              𝑛·3·7 ≔ ⟦ φ ↦ j.plus( x ↦ Φ.fr( j ↦ j ) ), j ↦ 𝑛·3·1 ⟧
+              remembered 𝑛·3·7 ≡ 𝑛·2·6( j ↦ 𝑛·3·1 )
+              morphed 𝑛·3·8 ≔ 𝑛·3·7
+            boxed 𝑛·3·9 ≔ 𝑛·3·8.φ
+            normalized 𝑛·3·10 ≔ 𝑛·3·1.plus( x ↦ Φ.fr( j ↦ 𝑛·3·1 ) )  # 𝑛·3·9
+            𝕄(𝑛·3·9):
+              𝑛·3·11 ≔ Φ.num( φ ↦ 𝜎1:λ )
+              𝑛·3·12 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎1:λ ⟧
+              normalized 𝑛·3·13 ≔ ⟦ x ↦ ∅, λ ⤍ L_plus ⟧  # 𝑛·3·12.plus
+              𝑛·3·14 ≔ 𝑛·3·11.plus( x ↦ Φ.fr( j ↦ 𝑛·3·11 ) )
+              𝑛·3·15 ≔ ⟦ λ ⤍ L_plus, x ↦ Φ.fr( j ↦ 𝑛·3·11 ) ⟧
+              morphed 𝑛·3·16 ≔ 𝑛·3·15
+            looped 𝜎3 ≔ 𝑛·3·15  # 𝔻(𝑛·3·9), repeats 𝑛·2·16
+            𝛿·3·2 ≔ 𝔻(𝜎3:λ)
+          𝛿2·3 ≔ 𝛿·3·2  # 𝔻(ξ.x)
+          𝑛·3·17 ≔ Φ.num( φ ↦ 𝜎4:λ )  # 𝑛 of L_plus
+          𝕄(𝑛·3·17):
+            𝑛·3·18 ≔ Φ.num( φ ↦ 𝜎4:λ )
+            𝑛·3·19 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎4:λ ⟧
+            morphed 𝑛·3·20 ≔ 𝑛·3·19
+          𝑛·3·21 ≔ 𝑛·3·20  # 𝕄(𝑛·3·17)
+          memoized 𝑛·2·16 ⇛ 𝑛·3·21
+          evaluated 𝑛·3·22 ≔ 𝑛·3·21  # 𝑛·2·16
+        boxed 𝑛·2·18 ≔ 𝑛·3·22.φ
+        normalized 𝑛·2·19 ≔ 𝜎4:λ  # 𝑛·2·18
+        𝛿·2·2 ≔ 𝔻(𝜎4:λ)
       𝛿2·2 ≔ 𝛿·2·2  # 𝔻(ξ.x)
-      𝑛·2·18 ≔ Φ.num( φ ↦ 𝜎4:λ )  # 𝑛 of L_plus
-      𝕄(𝑛·2·18):
-        𝑛·2·19 ≔ Φ.num( φ ↦ 𝜎4:λ )
-        𝑛·2·20 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎4:λ ⟧
-        morphed 𝑛·2·21 ≔ 𝑛·2·20
-      𝑛·2·22 ≔ 𝑛·2·21  # 𝕄(𝑛·2·18)
-      remembered 𝑛·2·22 ≡ 𝑛·0·4
-      memoized 𝑛·0·4 ⇛ 𝑛·2·22
-      evaluated 𝑛·2·23 ≔ 𝑛·2·22  # 𝑛·0·4
-    normalized 𝑛·0·5 ≔ 𝜎4:λ.q  # 𝑛·2·23.φ.q
-    opaque 𝜎5:λ ≔ 𝜎4:λ.q
-    morphed 𝑛·0·6 ≔ 𝜎5:λ
+      𝑛·2·20 ≔ Φ.num( φ ↦ 𝜎5:λ )  # 𝑛 of L_plus
+      𝕄(𝑛·2·20):
+        𝑛·2·21 ≔ Φ.num( φ ↦ 𝜎5:λ )
+        𝑛·2·22 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎5:λ ⟧
+        morphed 𝑛·2·23 ≔ 𝑛·2·22
+      𝑛·2·24 ≔ 𝑛·2·23  # 𝕄(𝑛·2·20)
+      remembered 𝑛·2·24 ≡ 𝑛·0·4
+      memoized 𝑛·0·4 ⇛ 𝑛·2·24
+      evaluated 𝑛·2·25 ≔ 𝑛·2·24  # 𝑛·0·4
+    normalized 𝑛·0·5 ≔ 𝜎5:λ.q  # 𝑛·2·25.φ.q
+    opaque 𝜎6:λ ≔ 𝜎5:λ.q
+    morphed 𝑛·0·6 ≔ 𝜎6:λ
 markup: |
   <?xml version="1.0" encoding="UTF-8"?>
   <morph at="Φ.e1">
@@ -147,24 +184,75 @@ markup: |
           <formed meta="𝑛·2·16" of="𝑛·2·12.plus"><meta attr="x">𝑒·2·4</meta></formed>
           <morphed meta="𝑛·2·17">𝑛·2·16</morphed>
         </morph>
-        <looped symbol="𝜎3" by="dataize" match="plausible" at="𝑛·2·10" of="𝑛·0·4" object="𝑛·2·16"/>
-        <manufactured meta="𝛿·2·2">𝜎3</manufactured>
+        <evaluate λ="L_plus" by="dataize" at="𝑛·2·10">
+          <dataize at="ξ.ρ">
+            <morph at="ξ.ρ">
+              <applied meta="𝑛·3·1" by="morph" at="ξ.ρ" of="Φ.num"><symbol attr="φ">𝜎1</symbol></applied>
+              <formed meta="𝑛·3·2" of="Φ.num"><symbol attr="φ">𝜎1</symbol></formed>
+              <morphed meta="𝑛·3·3">𝑛·3·2</morphed>
+            </morph>
+            <boxed meta="𝑛·3·4">𝑛·3·3.φ</boxed>
+            <normalized meta="𝑛·3·5" of="𝑛·3·4">𝜎1</normalized>
+            <manufactured meta="𝛿·3·1">𝜎1</manufactured>
+          </dataize>
+          <bound meta="𝛿1·3">𝛿·3·1</bound>
+          <dataize at="𝑛·2·10">
+            <morph at="𝑛·2·10">
+              <applied meta="𝑛·3·6" by="morph" at="𝑛·2·10" of="Φ.fr"><meta attr="j">𝑒·2·3</meta></applied>
+              <formed meta="𝑛·3·7" of="Φ.fr"><meta attr="j">𝑒·2·3</meta></formed>
+              <applied meta="𝑒·3·1" of="𝑛·2·6"><meta attr="j">𝑒·2·3</meta></applied>
+              <remembered of="𝑛·3·7" as="𝑒·3·1"/>
+              <morphed meta="𝑛·3·8">𝑛·3·7</morphed>
+            </morph>
+            <boxed meta="𝑛·3·9">𝑛·3·8.φ</boxed>
+            <formed meta="𝑒·3·2"><meta attr="j">𝑒·2·3</meta></formed>
+            <applied meta="𝑒·3·3" of="𝑒·2·3"><meta attr="ρ">𝑒·3·2</meta></applied>
+            <applied meta="𝑒·3·4" of="Φ.fr"><meta attr="j">𝑒·3·3</meta></applied>
+            <applied meta="𝑒·3·5" of="𝑒·3·3.plus"><meta attr="x">𝑒·3·4</meta><meta attr="ρ">𝑛·3·6</meta></applied>
+            <normalized meta="𝑛·3·10" of="𝑛·3·9">𝑒·3·5</normalized>
+            <morph at="𝑛·3·9">
+              <applied meta="𝑛·3·11" by="morph" at="𝑛·3·9" of="Φ.num"><symbol attr="φ">𝜎1</symbol></applied>
+              <formed meta="𝑛·3·12" of="Φ.num"><symbol attr="φ">𝜎1</symbol></formed>
+              <normalized meta="𝑛·3·13" of="𝑛·3·12.plus">𝑛·2·12.plus</normalized>
+              <applied meta="𝑛·3·14" by="morph" at="𝑛·3·9" of="𝑛·3·11.plus"><meta attr="x">𝑒·3·4</meta></applied>
+              <formed meta="𝑛·3·15" of="𝑛·3·11.plus"><meta attr="x">𝑒·3·4</meta></formed>
+              <morphed meta="𝑛·3·16">𝑛·3·15</morphed>
+            </morph>
+            <looped symbol="𝜎3" by="dataize" at="𝑛·3·9" of="𝑛·2·16" object="𝑛·3·15"/>
+            <manufactured meta="𝛿·3·2">𝜎3</manufactured>
+          </dataize>
+          <bound meta="𝛿2·3">𝛿·3·2</bound>
+          <minted symbol="𝜎4">𝜎1 𝜎3</minted>
+          <applied meta="𝑒·3·6" of="Φ.num"><symbol attr="φ">𝜎4</symbol></applied>
+          <built meta="𝑛·3·17">𝑒·3·6</built>
+          <morph at="𝑛·3·17">
+            <applied meta="𝑛·3·18" by="morph" at="𝑛·3·17" of="Φ.num"><symbol attr="φ">𝜎4</symbol></applied>
+            <formed meta="𝑛·3·19" of="Φ.num"><symbol attr="φ">𝜎4</symbol></formed>
+            <morphed meta="𝑛·3·20">𝑛·3·19</morphed>
+          </morph>
+          <answered meta="𝑛·3·21">𝑛·3·20</answered>
+          <memoized of="𝑛·2·16" as="𝑛·3·21"/>
+          <evaluated meta="𝑛·3·22" of="𝑛·2·16">𝑛·3·21</evaluated>
+        </evaluate>
+        <boxed meta="𝑛·2·18">𝑛·3·22.φ</boxed>
+        <normalized meta="𝑛·2·19" of="𝑛·2·18">𝜎4</normalized>
+        <manufactured meta="𝛿·2·2">𝜎4</manufactured>
       </dataize>
       <bound meta="𝛿2·2">𝛿·2·2</bound>
-      <minted symbol="𝜎4">𝜎2 𝜎3</minted>
-      <applied meta="𝑒·2·6" of="Φ.num"><symbol attr="φ">𝜎4</symbol></applied>
-      <built meta="𝑛·2·18">𝑒·2·6</built>
-      <morph at="𝑛·2·18">
-        <applied meta="𝑛·2·19" by="morph" at="𝑛·2·18" of="Φ.num"><symbol attr="φ">𝜎4</symbol></applied>
-        <formed meta="𝑛·2·20" of="Φ.num"><symbol attr="φ">𝜎4</symbol></formed>
-        <morphed meta="𝑛·2·21">𝑛·2·20</morphed>
+      <minted symbol="𝜎5">𝜎2 𝜎4</minted>
+      <applied meta="𝑒·2·6" of="Φ.num"><symbol attr="φ">𝜎5</symbol></applied>
+      <built meta="𝑛·2·20">𝑒·2·6</built>
+      <morph at="𝑛·2·20">
+        <applied meta="𝑛·2·21" by="morph" at="𝑛·2·20" of="Φ.num"><symbol attr="φ">𝜎5</symbol></applied>
+        <formed meta="𝑛·2·22" of="Φ.num"><symbol attr="φ">𝜎5</symbol></formed>
+        <morphed meta="𝑛·2·23">𝑛·2·22</morphed>
       </morph>
-      <answered meta="𝑛·2·22">𝑛·2·21</answered>
-      <remembered of="𝑛·2·22" as="𝑛·0·4"/>
-      <memoized of="𝑛·0·4" as="𝑛·2·22"/>
-      <evaluated meta="𝑛·2·23" of="𝑛·0·4">𝑛·2·22</evaluated>
+      <answered meta="𝑛·2·24">𝑛·2·23</answered>
+      <remembered of="𝑛·2·24" as="𝑛·0·4"/>
+      <memoized of="𝑛·0·4" as="𝑛·2·24"/>
+      <evaluated meta="𝑛·2·25" of="𝑛·0·4">𝑛·2·24</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·5" of="𝑛·2·23.φ.q">𝜎4.q</normalized>
-    <opaque symbol="𝜎5" of="𝜎4.q"/>
-    <morphed meta="𝑛·0·6">𝜎5</morphed>
+    <normalized meta="𝑛·0·5" of="𝑛·2·25.φ.q">𝜎5.q</normalized>
+    <opaque symbol="𝜎6" of="𝜎5.q"/>
+    <morphed meta="𝑛·0·6">𝜎6</morphed>
   </morph>

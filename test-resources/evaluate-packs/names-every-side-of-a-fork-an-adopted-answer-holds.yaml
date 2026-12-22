@@ -26,7 +26,7 @@ symbolic: |
       otherwise: L_fork
 location: 'Q.a'
 partial: true
-acyclic: plausible
+acyclic: true
 loops: 2
 input: >
   ⟦ choose(on🌵, left🌵, right🌵, site🌵) ↦ L_fork:λ,

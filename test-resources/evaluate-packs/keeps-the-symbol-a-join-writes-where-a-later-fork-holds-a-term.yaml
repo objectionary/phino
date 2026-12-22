@@ -30,7 +30,7 @@ symbolic: |
       right: $.right🌵
       otherwise: L_join
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 input: |
   ⟦
     top ↦ ⟦ λ ⤍ L_top, w ↦ ∅, u ↦ ∅, v ↦ ∅ ⟧,

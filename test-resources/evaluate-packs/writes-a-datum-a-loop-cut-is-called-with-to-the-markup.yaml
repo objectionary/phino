@@ -3,7 +3,7 @@
 ---
 # yamllint disable rule:line-length
 # The fork 'd' calls itself with the datum it was called with, so under
-# '--acyclic=plausible' the second call is cut and named after 'Φ.d'. The
+# '--acyclic' the second call is cut and named after 'Φ.d'. The
 # markup writes the datum of that call in '<with>' the way '<applied>' writes
 # it, as '<datum attr="m">02-</datum>', and not as an '𝑒1' nothing defines
 # (#2526).
@@ -21,7 +21,7 @@ symbolic: |
       right: 𝑛4
       otherwise: L_fork
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 partial: true
 input: >
   ⟦ d ↦ ⟦ λ ⤍ L_fork, m ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, left🌵 ↦ ⟦ Δ ⤍ 01- ⟧, right🌵 ↦ Φ.d( m ↦ ⟦ Δ ⤍ 02- ⟧ ) ⟧,
@@ -48,7 +48,7 @@ protocol: |
       recalled 𝑛·0·1 ⇒ Φ.d
       𝕄(𝑛·1·3.m):
         morphed 𝑛·1·5 ≔ 02-:Δ
-      looped 𝜎2 ≔ Φ.d( m ↦ 02-:Δ )  # 𝔼(𝑛2 of L_fork), plausible, repeats 𝑛·1·3
+      looped 𝜎2 ≔ Φ.d( m ↦ 02-:Δ )  # 𝔼(𝑛2 of L_fork), repeats 𝑛·1·3
       𝑛4·1 ≔ 𝜎2:λ  # 𝔼(𝑛2 of L_fork)
       assumed 𝜎2:λ ≡ 01-:Δ
       𝑛·1·6 ≔ 01-:Δ
@@ -83,7 +83,7 @@ markup: |
       <morph at="𝑛·1·3.m">
         <morphed meta="𝑛·1·5">02-</morphed>
       </morph>
-      <looped symbol="𝜎2" by="evaluate" match="plausible" at="𝑛2" of="𝑛·1·3" object="Φ.d"><with><datum attr="m">02-</datum></with></looped>
+      <looped symbol="𝜎2" by="evaluate" at="𝑛2" of="𝑛·1·3" object="Φ.d"><with><datum attr="m">02-</datum></with></looped>
       <bound meta="𝑛4·1">𝜎2</bound>
       <assumed symbol="𝜎2" as="01-"/>
       <answered meta="𝑛·1·6">01-</answered>

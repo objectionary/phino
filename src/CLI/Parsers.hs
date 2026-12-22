@@ -7,7 +7,7 @@ import CLI.Types
 import Data.Char (isDigit, toLower, toUpper)
 import Data.List (intercalate)
 import Data.Version (showVersion)
-import Deps (Acyclic, Duration (..), certainty, sized)
+import Deps (Duration (..), sized)
 import LaTeX (defaultMeetLength, defaultMeetPopularity)
 import Lining (LineFormat (..))
 import Logger
@@ -276,13 +276,8 @@ optStepsDir = optional (strOption (long "steps-dir" <> metavar "FILE" <> help "D
 optPartial :: Parser Bool
 optPartial = switch (long "partial" <> help "Partial evaluation: compute what the known inputs decide and, instead of failing on a λ function that cannot fire (no entry of the --symbolic file answers it), leave it in place and print the residual 𝜑-program")
 
-optAcyclic :: Parser (Maybe Acyclic)
-optAcyclic = optional (option parseAcyclic (long "acyclic" <> metavar "MODE" <> help "Stop reducing as soon as the reduction enters a formation it is already inside (fires its λ function or dataizes its φ body again) instead of going round until --max-steps runs out, answering a copy of an object binding φ with a fresh symbol and leaving any other term in place the way --partial leaves a λ function that cannot fire; 'proven' takes it for the same one up to a renaming of symbols, 'plausible' also when it holds the earlier one under wrappers it gained, such as a growing accumulator"))
-  where
-    parseAcyclic :: ReadM Acyclic
-    parseAcyclic = eitherReader $ \mode -> case filter ((== map toLower mode) . certainty) [minBound .. maxBound] of
-      found : _ -> Right found
-      [] -> Left (printf "The value '%s' can't be used for '--acyclic' option, use --help to check possible values" mode)
+optAcyclic :: Parser Bool
+optAcyclic = switch (long "acyclic" <> help "Stop reducing as soon as the reduction enters a formation it is already inside (fires its λ function or dataizes its φ body again), or one more copy made at the place of the program where the copies it is inside were made, instead of going round until --max-steps runs out, answering a copy of an object binding φ with a fresh symbol and leaving any other term in place the way --partial leaves a λ function that cannot fire")
 
 optMaxLoops :: Parser Int
 optMaxLoops =

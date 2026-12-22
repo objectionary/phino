@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# A join the memo of 'plausible' answered writes no 'joined' line (#2011). The
+# A join the memo of '--acyclic' answered writes no 'joined' line (#2011). The
 # program reads 'f' twice, so the join of 'L_fork' fires twice over the same
 # formation. The first firing brings its condition down to '𝛿1·2', mints 𝜎4
 # and writes 'joined 𝜎4 ≔ 𝛿1·2 ? 𝜎2 : 𝜎3'. The second one takes that answer
@@ -28,7 +28,7 @@ symbolic: |
       left: $.then
       right: $.else
 location: 'Q.@'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ bytes(φ) ↦ ⟦⟧,
     bool(φ) ↦ ⟦ if ↦ ⟦ ρ ↦ ∅, then ↦ ∅, else ↦ ∅, λ ⤍ L_fork ⟧ ⟧,

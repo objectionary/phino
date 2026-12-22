@@ -3,58 +3,86 @@
 ---
 # yamllint disable rule:line-length
 # The 'φ' of 'num' is void, so no fact leads a copy of it back to the world.
-# 'L_a' answers one more copy, holding a symbol, and the dispatch off that
-# answer is cut as a repeat of the first copy. The cut is named after the
-# copy it answered, with the attribute on top, as '𝑛·1·7.q' in the text and
-# '𝑛·1·6.q' in the markup, so the protocol says what '𝜎2' stands for (#2528).
+# 'L_a' answers one more copy holding 'L_a' and a fresh symbol every time, and
+# the dispatch off its second answer is cut as a repeat of the first one. The
+# cut is named after the copy it answered, with the attribute on top, as
+# '𝑛·2·7.q' in the text and '𝑛·2·6.q' in the markup, so the protocol says
+# what '𝜎3' stands for (#2528).
 symbolic: |
   - λ: L_a
-    𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )
+    𝑛: Φ.num( φ ↦ ⟦ λ ⤍ L_a, s ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧ )
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 partial: true
 input: >
   ⟦ num ↦ ⟦ φ ↦ ∅ ⟧,
-    app ↦ Φ.num( φ ↦ ⟦ λ ⤍ L_a ⟧ ).q ⟧
-result: '𝜎2:λ'
+    app ↦ Φ.num( φ ↦ ⟦ λ ⤍ L_a, s ↦ ⟦⟧ ⟧ ).q ⟧
+result: '𝜎3:λ'
 protocol: |
   𝕄(Φ.app):
     normalized 𝑛·0·1 ≔ ∅:φ  # Φ.num
-    𝑛·0·2 ≔ Φ.num( φ ↦ L_a:λ )
-    𝑛·0·3 ≔ L_a:λ:φ
-    normalized 𝑛·0·4 ≔ L_a:λ.q  # 𝑛·0·3.φ.q
+    𝑛·0·2 ≔ Φ.num( φ ↦ ⟦ λ ⤍ L_a, s ↦ ⟦⟧ ⟧ )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_a, s ↦ ⟦⟧ ⟧:φ
+    normalized 𝑛·0·4 ≔ ⟦ λ ⤍ L_a, s ↦ ⟦⟧ ⟧.q  # 𝑛·0·3.φ.q
     𝔼(L_a):
-      𝑛·1·1 ≔ Φ.num( φ ↦ 𝜎1:λ )  # 𝑛 of L_a
+      𝑛·1·1 ≔ Φ.num( φ ↦ ⟦ λ ⤍ L_a, s ↦ 𝜎1:λ ⟧ )  # 𝑛 of L_a
       𝕄(𝑛·1·1):
-        𝑛·1·2 ≔ Φ.num( φ ↦ 𝜎1:λ )
-        𝑛·1·3 ≔ 𝜎1:λ:φ
+        𝑛·1·2 ≔ Φ.num( φ ↦ ⟦ λ ⤍ L_a, s ↦ 𝜎1:λ ⟧ )
+        𝑛·1·3 ≔ ⟦ λ ⤍ L_a, s ↦ 𝜎1:λ ⟧:φ
         morphed 𝑛·1·4 ≔ 𝑛·1·3
       𝑛·1·5 ≔ 𝑛·1·4  # 𝕄(𝑛·1·1)
-      memoized 𝑛·1·6 ⇛ 𝑛·1·5  # L_a:λ
+      memoized 𝑛·1·6 ⇛ 𝑛·1·5  # ⟦ λ ⤍ L_a, s ↦ ⟦⟧ ⟧
       evaluated 𝑛·1·7 ≔ 𝑛·1·5  # 𝑛·1·6
-    looped 𝜎2 ≔ 𝑛·1·7.q  # plausible, repeats 𝑛·0·3
-    morphed 𝑛·0·5 ≔ 𝜎2:λ
+    normalized 𝑛·0·5 ≔ ⟦ λ ⤍ L_a, s ↦ 𝜎1:λ ⟧.q  # 𝑛·1·7.φ.q
+    𝔼(L_a):
+      𝑛·2·1 ≔ Φ.num( φ ↦ ⟦ λ ⤍ L_a, s ↦ 𝜎2:λ ⟧ )  # 𝑛 of L_a
+      𝕄(𝑛·2·1):
+        𝑛·2·2 ≔ Φ.num( φ ↦ ⟦ λ ⤍ L_a, s ↦ 𝜎2:λ ⟧ )
+        𝑛·2·3 ≔ ⟦ λ ⤍ L_a, s ↦ 𝜎2:λ ⟧:φ
+        morphed 𝑛·2·4 ≔ 𝑛·2·3
+      𝑛·2·5 ≔ 𝑛·2·4  # 𝕄(𝑛·2·1)
+      memoized 𝑛·2·6 ⇛ 𝑛·2·5  # ⟦ λ ⤍ L_a, s ↦ 𝜎1:λ ⟧
+      evaluated 𝑛·2·7 ≔ 𝑛·2·5  # 𝑛·2·6
+    looped 𝜎3 ≔ 𝑛·2·7.q  # repeats 𝑛·1·7
+    morphed 𝑛·0·6 ≔ 𝜎3:λ
 markup: |
   <?xml version="1.0" encoding="UTF-8"?>
   <morph at="Φ.app">
     <normalized meta="𝑛·0·1" of="Φ.num">Φ.num</normalized>
-    <formed meta="𝑒·0·1" λ="L_a"/>
-    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.num"><meta attr="φ">𝑒·0·1</meta></applied>
-    <formed meta="𝑛·0·3"><meta attr="φ">𝑒·0·1</meta></formed>
-    <normalized meta="𝑛·0·4" of="𝑛·0·3.φ.q">𝑒·0·1.q</normalized>
+    <formed meta="𝑒·0·1"/>
+    <formed meta="𝑒·0·2" λ="L_a"><meta attr="s">𝑒·0·1</meta></formed>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.num"><meta attr="φ">𝑒·0·2</meta></applied>
+    <formed meta="𝑛·0·3"><meta attr="φ">𝑒·0·2</meta></formed>
+    <normalized meta="𝑛·0·4" of="𝑛·0·3.φ.q">𝑒·0·2.q</normalized>
     <evaluate λ="L_a" by="morph" at="Φ.app">
       <minted symbol="𝜎1"/>
-      <applied meta="𝑒·1·1" of="Φ.num"><symbol attr="φ">𝜎1</symbol></applied>
-      <built meta="𝑛·1·1">𝑒·1·1</built>
+      <formed meta="𝑒·1·1" λ="L_a"><symbol attr="s">𝜎1</symbol></formed>
+      <applied meta="𝑒·1·2" of="Φ.num"><meta attr="φ">𝑒·1·1</meta></applied>
+      <built meta="𝑛·1·1">𝑒·1·2</built>
       <morph at="𝑛·1·1">
-        <applied meta="𝑛·1·2" by="morph" at="𝑛·1·1" of="Φ.num"><symbol attr="φ">𝜎1</symbol></applied>
-        <formed meta="𝑛·1·3"><symbol attr="φ">𝜎1</symbol></formed>
+        <applied meta="𝑛·1·2" by="morph" at="𝑛·1·1" of="Φ.num"><meta attr="φ">𝑒·1·1</meta></applied>
+        <formed meta="𝑛·1·3"><meta attr="φ">𝑒·1·1</meta></formed>
         <morphed meta="𝑛·1·4">𝑛·1·3</morphed>
       </morph>
       <answered meta="𝑛·1·5">𝑛·1·4</answered>
-      <memoized of="𝑒·0·1" as="𝑛·1·5"/>
-      <evaluated meta="𝑛·1·6" of="𝑒·0·1">𝑛·1·5</evaluated>
+      <memoized of="𝑒·0·2" as="𝑛·1·5"/>
+      <evaluated meta="𝑛·1·6" of="𝑒·0·2">𝑛·1·5</evaluated>
     </evaluate>
-    <looped symbol="𝜎2" by="morph" match="plausible" at="Φ.app" of="𝑛·0·3" object="𝑛·1·6.q"/>
-    <morphed meta="𝑛·0·5">𝜎2</morphed>
+    <normalized meta="𝑛·0·5" of="𝑛·1·6.φ.q">𝑒·1·1.q</normalized>
+    <evaluate λ="L_a" by="morph" at="Φ.app">
+      <minted symbol="𝜎2"/>
+      <formed meta="𝑒·2·1" λ="L_a"><symbol attr="s">𝜎2</symbol></formed>
+      <applied meta="𝑒·2·2" of="Φ.num"><meta attr="φ">𝑒·2·1</meta></applied>
+      <built meta="𝑛·2·1">𝑒·2·2</built>
+      <morph at="𝑛·2·1">
+        <applied meta="𝑛·2·2" by="morph" at="𝑛·2·1" of="Φ.num"><meta attr="φ">𝑒·2·1</meta></applied>
+        <formed meta="𝑛·2·3"><meta attr="φ">𝑒·2·1</meta></formed>
+        <morphed meta="𝑛·2·4">𝑛·2·3</morphed>
+      </morph>
+      <answered meta="𝑛·2·5">𝑛·2·4</answered>
+      <memoized of="𝑒·1·1" as="𝑛·2·5"/>
+      <evaluated meta="𝑛·2·6" of="𝑒·1·1">𝑛·2·5</evaluated>
+    </evaluate>
+    <looped symbol="𝜎3" by="morph" at="Φ.app" of="𝑛·1·6" object="𝑛·2·6.q"/>
+    <morphed meta="𝑛·0·6">𝜎3</morphed>
   </morph>

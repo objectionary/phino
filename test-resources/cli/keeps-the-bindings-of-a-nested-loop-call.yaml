@@ -4,30 +4,24 @@
 options:
   - --cheat
   - --partial
-  - --acyclic=plausible
+  - --acyclic
   - --max-loops=0
   - --max-seconds=5
   - --max-memory=2G
-  - --locator=Q.main
+  - --locator=Q.t
 input: |
   ⟦
-    scope(flag) ↦ ⟦
-      step(ρ, arg) ↦ ⟦
-        φ ↦ ⟦
-          λ ⤍ L_fork,
-          ρ ↦ ∅,
-          site🌵 ↦ 01-:Δ,
-          on🌵 ↦ ξ.ρ.ρ.flag,
-          left🌵 ↦ ξ.ρ.arg,
-          right🌵 ↦ ξ.ρ.ρ.step(arg ↦ ξ.ρ.arg.next)
-        ⟧
-      ⟧
+    wrap(v) ↦ ⟦⟧,
+    down(i) ↦ ⟦
+      λ ⤍ L_fork,
+      on🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧,
+      left🌵 ↦ Φ.down( i ↦ Φ.wrap( v ↦ i ) ),
+      right🌵 ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧
     ⟧,
-    main ↦ Φ.scope(flag ↦ 𝜎1:λ).step(arg ↦ 𝜎2:λ)
+    t ↦ Φ.down( i ↦ ⟦ Δ ⤍ 01- ⟧ )
   ⟧
 symbolic: |
   - λ: L_fork
-    site: $.site🌵
     dataize:
       𝛿1: $.on🌵
     morph:
@@ -36,18 +30,17 @@ symbolic: |
     evaluate:
       𝑛3: 𝑛1
       𝑛4: 𝑛2
+    cast:
+      𝑛5: 𝑛3
+      𝑛6: 𝑛4
     join:
       on: 𝛿1
-      left: 𝑛3
-      right: 𝑛4
+      left: 𝑛5
+      right: 𝑛6
       otherwise: L_fork
 protocol:
   - >-
-    <passed meta="𝑛·1·24" by="morph" match="plausible"
-    at="ξ.right🌵" of="𝑛·1·18"
-    object="𝑛·1·19.step"><with><meta attr="arg">𝑛·1</meta></with></passed>
-  - >-
-    <looped symbol="𝜎3" by="evaluate" match="plausible"
-    at="𝑛2" of="𝑛·1·18"
-    object="𝑛·1·19.step"><with><meta attr="arg">𝑛·1</meta></with></looped>
-  - '<joined symbol="𝜎4" on="𝛿1·1" left="𝜎2" right="𝜎3"/>'
+    <looped symbol="𝜎3" by="evaluate" at="𝑛1"
+    of="𝑛·1·2" object="Φ.down"><with><meta attr="i">𝑛·2·8</meta></with></looped>
+  - '<joined symbol="𝜎4" on="𝛿1·2" left="𝜎3" right="𝜎2"/>'
+  - '<joined symbol="𝜎5" on="𝛿1·1" left="𝜎4" right="𝜎2"/>'

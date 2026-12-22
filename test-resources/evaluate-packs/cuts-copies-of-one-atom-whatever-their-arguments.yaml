@@ -4,17 +4,17 @@
 # yamllint disable rule:line-length
 # A recursion through copies of the atom 'f', each one fired inside the one
 # before it, since 'L_g' dataizes its 'x', which comes to the next copy with a
-# new argument, 'Φ.a1', 'Φ.a2', 'Φ.a3' and around again. The facts lead every
-# copy back to 'Φ.f', so under '--acyclic=plausible' each repeats the copies
-# fired above it and '--max-loops=1' lets one repeat through: the third copy is
-# cut, however many objects the ring holds (#2466).
+# new argument, 'Φ.a1', 'Φ.a2', 'Φ.a3' and around again. Every call stands at
+# a place of its own in the world, so under '--acyclic' the copies of one lap
+# repeat nothing, but the copy that comes back after a lap repeats the one of
+# the lap before, and '--max-loops=1' lets one lap through (#2466, #2645).
 symbolic: |
   - λ: L_g
     dataize:
       𝛿1: $.x
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 loops: 1
 partial: true
 input: >
@@ -53,27 +53,101 @@ protocol: |
               𝑛·2·6 ≔ ⟦ λ ⤍ L_g, x ↦ Φ.a3 ⟧
               remembered 𝑛·2·6 ≡ 𝑛·0·1( x ↦ Φ.a3 )
               morphed 𝑛·2·7 ≔ 𝑛·2·6
-            recalled 𝑛·2·6 ⇒ 𝑛·0·1( x ↦ Φ.a3 )
-            recalled 𝑛·0·1 ⇒ Φ.f
-            𝕄(𝑛·2·6.x):
-              remembered 𝑛·2·8 ≡ Φ.a3  # 𝑛·0·2:φ
-              morphed 𝑛·2·9 ≔ 𝑛·2·8
-            looped 𝜎1 ≔ Φ.f( x ↦ 𝑛·2·9 )  # 𝔻(𝑛·2·3), plausible, repeats 𝑛·0·3
-            𝛿·2·1 ≔ 𝔻(𝜎1:λ)
+            𝔼(L_g):  # 𝔻(𝑛·2·3)
+              𝔻(𝑛·2·3):
+                𝕄(𝑛·2·3):
+                  remembered 𝑛·3·1 ≡ Φ.a3  # 𝑛·0·2:φ
+                  morphed 𝑛·3·2 ≔ 𝑛·3·1
+                boxed 𝑛·3·3 ≔ 𝑛·3·2.φ
+                normalized 𝑛·3·4 ≔ 𝑛·0·2  # 𝑛·3·3
+                𝕄(𝑛·3·3):
+                  𝑛·3·5 ≔ Φ.f( x ↦ Φ.a1 )
+                  𝑛·3·6 ≔ ⟦ λ ⤍ L_g, x ↦ Φ.a1 ⟧
+                  morphed 𝑛·3·7 ≔ 𝑛·3·6
+                𝔼(L_g):  # 𝔻(𝑛·3·3)
+                  𝔻(𝑛·3·3):
+                    𝕄(𝑛·3·3):
+                      morphed 𝑛·4·1 ≔ 𝑛·1·2
+                    boxed 𝑛·4·2 ≔ 𝑛·4·1.φ
+                    normalized 𝑛·4·3 ≔ 𝑛·1·5  # 𝑛·4·2
+                    𝕄(𝑛·4·2):
+                      𝑛·4·4 ≔ Φ.f( x ↦ Φ.a2 )
+                      𝑛·4·5 ≔ ⟦ λ ⤍ L_g, x ↦ Φ.a2 ⟧
+                      morphed 𝑛·4·6 ≔ 𝑛·4·5
+                    𝔼(L_g):  # 𝔻(𝑛·4·2)
+                      𝔻(𝑛·4·2):
+                        𝕄(𝑛·4·2):
+                          morphed 𝑛·5·1 ≔ 𝑛·2·2
+                        boxed 𝑛·5·2 ≔ 𝑛·5·1.φ
+                        normalized 𝑛·5·3 ≔ 𝑛·2·5  # 𝑛·5·2
+                        𝕄(𝑛·5·2):
+                          𝑛·5·4 ≔ Φ.f( x ↦ Φ.a3 )
+                          𝑛·5·5 ≔ ⟦ λ ⤍ L_g, x ↦ Φ.a3 ⟧
+                          morphed 𝑛·5·6 ≔ 𝑛·5·5
+                        𝔼(L_g):  # 𝔻(𝑛·5·2)
+                          𝔻(𝑛·5·2):
+                            𝕄(𝑛·5·2):
+                              morphed 𝑛·6·1 ≔ 𝑛·3·2
+                            boxed 𝑛·6·2 ≔ 𝑛·6·1.φ
+                            normalized 𝑛·6·3 ≔ 𝑛·3·5  # 𝑛·6·2
+                            𝕄(𝑛·6·2):
+                              𝑛·6·4 ≔ Φ.f( x ↦ Φ.a1 )
+                              𝑛·6·5 ≔ ⟦ λ ⤍ L_g, x ↦ Φ.a1 ⟧
+                              morphed 𝑛·6·6 ≔ 𝑛·6·5
+                            recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ Φ.a1 )
+                            recalled 𝑛·0·1 ⇒ Φ.f
+                            𝕄(𝑛·6·5.x):
+                              morphed 𝑛·6·7 ≔ 𝑛·4·1
+                            recalled 𝑛·1·1 ⇒ Φ.a1
+                            looped 𝜎1 ≔ Φ.a1  # 𝔼(𝑛·6·5.x), repeats 𝑛·6·7
+                            looped 𝜎2 ≔ Φ.f( x ↦ 𝜎1:λ )  # 𝔻(𝑛·6·2), repeats 𝑛·6·5
+                            𝛿·6·1 ≔ 𝔻(𝜎2:λ)
+                          𝛿1·6 ≔ 𝛿·6·1  # 𝔻(ξ.x)
+                          𝑛·6·8 ≔ 𝜎3:λ  # 𝑛 of L_g
+                          𝕄(𝑛·6·8):
+                            morphed 𝑛·6·9 ≔ 𝜎3:λ
+                          𝑛·6·10 ≔ 𝑛·6·9  # 𝕄(𝑛·6·8)
+                          memoized 𝑛·5·5 ⇛ 𝜎3:λ
+                          evaluated 𝑛·6·11 ≔ 𝑛·6·10  # 𝑛·5·5
+                        𝛿·5·1 ≔ 𝔻(𝜎3:λ)
+                      𝛿1·5 ≔ 𝛿·5·1  # 𝔻(ξ.x)
+                      𝑛·5·7 ≔ 𝜎4:λ  # 𝑛 of L_g
+                      𝕄(𝑛·5·7):
+                        morphed 𝑛·5·8 ≔ 𝜎4:λ
+                      𝑛·5·9 ≔ 𝑛·5·8  # 𝕄(𝑛·5·7)
+                      memoized 𝑛·4·5 ⇛ 𝜎4:λ
+                      evaluated 𝑛·5·10 ≔ 𝑛·5·9  # 𝑛·4·5
+                    𝛿·4·1 ≔ 𝔻(𝜎4:λ)
+                  𝛿1·4 ≔ 𝛿·4·1  # 𝔻(ξ.x)
+                  𝑛·4·7 ≔ 𝜎5:λ  # 𝑛 of L_g
+                  𝕄(𝑛·4·7):
+                    morphed 𝑛·4·8 ≔ 𝜎5:λ
+                  𝑛·4·9 ≔ 𝑛·4·8  # 𝕄(𝑛·4·7)
+                  memoized 𝑛·6·5 ⇛ 𝜎5:λ
+                  evaluated 𝑛·4·10 ≔ 𝑛·4·9  # 𝑛·6·5
+                𝛿·3·1 ≔ 𝔻(𝜎5:λ)
+              𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.x)
+              𝑛·3·8 ≔ 𝜎6:λ  # 𝑛 of L_g
+              𝕄(𝑛·3·8):
+                morphed 𝑛·3·9 ≔ 𝜎6:λ
+              𝑛·3·10 ≔ 𝑛·3·9  # 𝕄(𝑛·3·8)
+              memoized 𝑛·5·5 ⇛ 𝜎6:λ
+              evaluated 𝑛·3·11 ≔ 𝑛·3·10  # 𝑛·5·5
+            𝛿·2·1 ≔ 𝔻(𝜎6:λ)
           𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.x)
-          𝑛·2·10 ≔ 𝜎2:λ  # 𝑛 of L_g
-          𝕄(𝑛·2·10):
-            morphed 𝑛·2·11 ≔ 𝜎2:λ
-          𝑛·2·12 ≔ 𝑛·2·11  # 𝕄(𝑛·2·10)
-          memoized 𝑛·1·6 ⇛ 𝜎2:λ
-          evaluated 𝑛·2·13 ≔ 𝑛·2·12  # 𝑛·1·6
-        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+          𝑛·2·8 ≔ 𝜎7:λ  # 𝑛 of L_g
+          𝕄(𝑛·2·8):
+            morphed 𝑛·2·9 ≔ 𝜎7:λ
+          𝑛·2·10 ≔ 𝑛·2·9  # 𝕄(𝑛·2·8)
+          memoized 𝑛·4·5 ⇛ 𝜎7:λ
+          evaluated 𝑛·2·11 ≔ 𝑛·2·10  # 𝑛·4·5
+        𝛿·1·1 ≔ 𝔻(𝜎7:λ)
       𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.x)
-      𝑛·1·8 ≔ 𝜎3:λ  # 𝑛 of L_g
+      𝑛·1·8 ≔ 𝜎8:λ  # 𝑛 of L_g
       𝕄(𝑛·1·8):
-        morphed 𝑛·1·9 ≔ 𝜎3:λ
+        morphed 𝑛·1·9 ≔ 𝜎8:λ
       𝑛·1·10 ≔ 𝑛·1·9  # 𝕄(𝑛·1·8)
-      memoized 𝑛·0·3 ⇛ 𝜎3:λ
-      evaluated 𝑛·1·11 ≔ 𝑛·1·10  # 𝑛·0·3
-    opaque 𝜎4:λ ≔ 𝜎3:λ.q
-    morphed 𝑛·0·4 ≔ 𝜎4:λ
+      memoized 𝑛·6·5 ⇛ 𝜎8:λ
+      evaluated 𝑛·1·11 ≔ 𝑛·1·10  # 𝑛·6·5
+    opaque 𝜎9:λ ≔ 𝜎8:λ.q
+    morphed 𝑛·0·4 ≔ 𝜎9:λ

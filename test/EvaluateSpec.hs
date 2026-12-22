@@ -17,12 +17,12 @@ import Control.Monad
 import Data.Aeson (FromJSON (parseJSON), camelTo2, defaultOptions, fieldLabelModifier, genericParseJSON)
 import Data.Char (isDigit)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (find, isInfixOf)
+import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
-import Deps (Acyclic, Duration (..), Evaluation (EvJoined, EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), certainty)
+import Deps (Duration (..), Evaluation (EvJoined, EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression))
 import Encoding (Encoding (UNICODE))
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedXml, withLambdas, withLambdasOf)
@@ -48,7 +48,7 @@ data SymbolPack = SymbolPack
   , location :: Maybe String
   , input :: String
   , partial :: Maybe Bool
-  , acyclic :: Maybe String
+  , acyclic :: Maybe Bool
   , loops :: Maybe Int
   , steps :: Maybe Int
   , firings :: Maybe Int
@@ -126,14 +126,14 @@ testReversed pth = do
 
 contextOf :: SymbolPack -> Expression -> Lambdas -> SaveEvalFunc -> IO ReduceContext
 contextOf SymbolPack{..} loc known record = do
-  cells <- memoized mode
-  facts <- factual
+  cells <- memoized (acyclic == Just True)
+  facts <- factual (acyclic == Just True)
   tally <- tallied firings
   base <- defaultReduceContext loc
   pure
     base
       { _partial = partial == Just True
-      , _acyclic = mode
+      , _acyclic = acyclic == Just True
       , _maxLoops = fromMaybe 0 loops
       , _memo = cells
       , _facts = Just facts
@@ -143,9 +143,6 @@ contextOf SymbolPack{..} loc known record = do
       , _saveEval = record
       , _opened = Just (1, Morphing, loc)
       }
-  where
-    mode :: Maybe Acyclic
-    mode = (\name -> fromMaybe (error ("The pack names an unknown mode of acyclic: " ++ name)) (find ((== name) . certainty) [minBound .. maxBound])) <$> acyclic
 
 testRecalls :: FilePath -> Expectation
 testRecalls pth = do
