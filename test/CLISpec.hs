@@ -281,6 +281,16 @@ spec = do
       withTempFileContent "cheat-atomsXXXXXX.yaml" "- λ: L_eq\n  𝑛: '⟦ if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ⟧'\n- λ: L_fork\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    'on': $.on🌵\n    left: 𝑛3\n    right: 𝑛4\n    otherwise: L_fork\n" $ \atoms ->
         withStdin "[[ eq -> L_eq:λ, false -> [[ if(left, right) -> right:φ ]], entry -> [[ φ -> s.if(left -> s, right -> s), s -> Q.outer ]], outer -> [[ φ -> h.if(left -> Q.good, right -> h), h -> Q.inner ]], good -> [[ φ -> Q.eq, text -> [[ D> 00- ]] ]], inner -> Q.eq.if(left -> Q.false, right -> Q.eq.if(left -> Q.false, right -> Q.good)), e1 -> Q.entry.text ]]" $
           testCLISucceeded ["dataize", "--cheat", "--acyclic", "--max-loops=2", "--max-nodes=5000", "--locator=Q.e1", "--symbolic=" ++ atoms] ["00-"]
+    forM_
+      [ ("applies no call of a long chain given to an argument nobody reads", "right", "01-", "<applications>3</applications>")
+      , ("applies every call of a long chain given to an argument somebody reads", "left", "02-", "<applications>83</applications>")
+      ]
+      $ \(name, taken, bytes, applied) -> it name $
+        withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+          hClose stream
+          withStdin ("⟦ pick(left, right) ↦ ⟦ φ ↦ " ++ taken ++ " ⟧, top(z) ↦ ⟦ φ ↦ Φ.pick( left ↦ a40, right ↦ 01-:Δ ), pair(ρ, x, y) ↦ ⟦ φ ↦ x ⟧, a0 ↦ z, " ++ intercalate ", " ["a" ++ show idx ++ " ↦ pair( x ↦ a" ++ show (pred idx) ++ ", y ↦ z )" | idx <- [1 .. 40 :: Int]] ++ " ⟧, e ↦ Φ.top( z ↦ 02-:Δ ) ⟧") $
+            testCLISucceeded ["dataize", "--cheat", "--acyclic", "--locator=Q.e", "--max-cycles=200", "--protocol=" ++ path] [bytes]
+          readUtf8 path >>= (`shouldContain` applied)
     it "lets the terms of nested forks grow while dataizing without it" $
       withTempFileContent "cheat-atomsXXXXXX.yaml" "- λ: L_eq\n  𝑛: '⟦ if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ⟧'\n- λ: L_fork\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    'on': $.on🌵\n    left: 𝑛3\n    right: 𝑛4\n    otherwise: L_fork\n" $ \atoms ->
         withStdin "[[ eq -> L_eq:λ, false -> [[ if(left, right) -> right:φ ]], entry -> [[ φ -> s.if(left -> s, right -> s), s -> Q.outer ]], outer -> [[ φ -> h.if(left -> Q.good, right -> h), h -> Q.inner ]], good -> [[ φ -> Q.eq, text -> [[ D> 00- ]] ]], inner -> Q.eq.if(left -> Q.false, right -> Q.eq.if(left -> Q.false, right -> Q.good)), e1 -> Q.entry.text ]]" $

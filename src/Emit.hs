@@ -74,6 +74,7 @@ emitted builtin custom contextual morphs dataizes sources = do
             , "      , En._morphing = morphings"
             , "      , En._dataization = dataizations"
             , "      , En._sources = sources"
+            , "      , En._cheats = False"
             , "      }"
             , ""
             , "-- The steps of the built-in rules of normalization, in the order of the rules."

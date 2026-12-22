@@ -20,9 +20,8 @@ import Deps (Evaluation (..), Judgment (..), State (..), resited)
 import Engine (Engine (..))
 import qualified Inference as In
 import Locator (locatedExpression)
-import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, parking, severing, starting, universed, vetted)
+import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, parking, primed, salvaged, severing, starting, universed, vetted)
 import Rewriter (Rewritten)
-import Sides (spelled)
 
 type Dataized = (Bytes, [Rewritten])
 
@@ -54,12 +53,13 @@ dataize universe state ctx@ReduceContext{..} = do
     dead = "⊥"
     residual :: NonEmpty Rewritten -> State -> IO (Outcome, [Rewritten], State)
     residual seq parked = do
-      residue <- spelled _sides =<< locatedExpression _locator (fst (NE.head seq))
+      residue <- salvaged ctx =<< locatedExpression _locator (fst (NE.head seq))
       pure (Residual residue, reverse (NE.toList seq), parked)
 
 dataize' :: Dataizable -> Expression -> State -> ReduceContext -> IO (Dataized, State)
-dataize' (start, seq) univ held caller = do
+dataize' (given, seq) univ held caller = do
   let (state, aware) = carried held caller
+  start <- parking seq state (primed given caller)
   (expr, entered) <- severing start univ state =<< parking seq state (universed univ aware{_judgment = Dataization})
   ctx <- opening Dataization =<< deeper entered
   parking seq state $ case unknown expr of

@@ -6,12 +6,33 @@
 module SidesSpec where
 
 import AST
-import Sides (minted, sides, spelled)
+import Sides (late, minted, postponed, ripe, sides, spelled)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec
-spec =
+spec = do
+  describe "postponed" $ do
+    it "keeps the term waiting under the name it gives" $ do
+      store <- sides
+      name <- postponed store (ExDispatch ExXi (AtLabel "жу"))
+      late store name >>= (`shouldBe` Just (ExDispatch ExXi (AtLabel "жу")))
+    it "keeps nothing waiting under a name given before" $ do
+      store <- sides
+      _ <- minted store (ExDispatch ExXi (AtLabel "qw"))
+      name <- postponed store (ExDispatch ExXi (AtLabel "qw"))
+      late store name >>= (`shouldBe` Nothing)
+  describe "ripe" $ do
+    it "keeps the term waiting no more" $ do
+      store <- sides
+      name <- postponed store (ExDispatch ExXi (AtLabel "ñb"))
+      ripe store name (ExFormation [BiVoid (AtLabel "kz")])
+      late store name >>= (`shouldBe` Nothing)
+    it "spells the name as the term it came to" $ do
+      store <- sides
+      name <- postponed store (ExDispatch ExXi (AtLabel "vd"))
+      ripe store name (ExFormation [BiVoid (AtLabel "üp")])
+      spelled store name >>= (`shouldBe` ExFormation [BiVoid (AtLabel "üp")])
   describe "spelled" $
     it "walks every distinct term once in a term holding the level below it twice" $ do
       let doubled :: Expression -> Expression
