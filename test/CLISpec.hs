@@ -2506,7 +2506,7 @@ spec = do
         ,
           ( "writes one LaTeX environment"
           , ["--output=latex", "--nonumber"]
-          , "\\begin{equation*}\n\\begin{split}\n  \\sigma_{1} &\\coloneqq \\texttt{ni.ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
+          , "\\providecommand\\phinoLooped{\\text{looped }}\n\\begin{equation*}\n\\begin{split}\n  \\sigma_{1} &\\coloneqq \\texttt{ni.ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
           )
         ]
         ( \(desc, options, expected) ->
@@ -2519,6 +2519,15 @@ spec = do
                 records <- readUtf8 path
                 records `shouldBe` expected
         )
+
+      it "writes a cut through a macro of its own under --terse" $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_down\n  morph: {𝑛1: $.x}\n  𝑛: Φ.down( x ↦ 𝑛1 )\n") $ \file ->
+            withStdin "⟦ down ↦ ⟦ x ↦ ∅, λ ⤍ L_down ⟧, y ↦ Φ.down( x ↦ ⟦ λ ⤍ 𝜎7 ⟧ ).φ ⟧" $
+              testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--acyclic", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
+          records <- readUtf8 path
+          lines records `shouldContain` ["  \\sigma_{2} &\\coloneqq \\phinoLooped{} \\text{\\phiq{Q . |down| ( |x| -> \\sigma_1 ) . @}}"]
 
       it "opens the protocol with a header naming the phino that wrote it" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do

@@ -251,7 +251,7 @@ expressionToLaTeX ex ctx =
 tersely :: (SugarType -> EXPRESSION -> EXPRESSION) -> LatexContext -> Dialect
 tersely shape ctx =
   Dialect
-    (printf "\\begin{%s}\n\\begin{split}\n  " environment)
+    (printf "\\providecommand\\phinoLooped{\\text{looped }}\n\\begin{%s}\n\\begin{split}\n  " environment)
     " \\\\\n  "
     (printf "\n\\end{split}\n\\end{%s}\n" environment)
     (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told (operand <$> origin))))
@@ -264,7 +264,7 @@ tersely shape ctx =
     told (Drawn key []) = lambda key
     told (Drawn key operands) = printf "%s(%s)" (lambda key) (intercalate ", " operands)
     told (Chosen on left right) = printf "%s \\mathbin{?} %s : %s" on left right
-    told (Cut call) = "\\text{looped } " ++ call
+    told (Cut call) = "\\phinoLooped{} " ++ call
     told (Postponed call) = "\\text{deferred } " ++ call
     told (Same term) = term
     lambda :: T.Text -> String
