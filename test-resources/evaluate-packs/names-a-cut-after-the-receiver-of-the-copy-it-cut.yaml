@@ -3,9 +3,10 @@
 ---
 # yamllint disable rule:line-length
 # Four calls of 'or' are nested through their arguments, each on a receiver
-# of its own. The innermost one is cut, and the cut names the 'or' of its own
-# receiver, holding 𝜎4, not the 'or' of the outermost receiver, holding 𝜎1,
-# though both are the same without ρ (#2604).
+# of its own, and the innermost one takes 'Φ.b' again, which closes a ring. It
+# is cut, and the cut names the 'or' of its own receiver, holding 𝜎4, not the
+# 'or' of the outermost receiver, holding 𝜎1, though both take 'Φ.b' and are
+# the same without ρ (#2604, #2646).
 symbolic: |
   - λ: L_or
     dataize:
@@ -21,7 +22,7 @@ input: >
     a ↦ Φ.bool( val ↦ 𝜎1:λ ).or( x ↦ Φ.b ).φ,
     b ↦ Φ.bool( val ↦ 𝜎2:λ ).or( x ↦ Φ.c ),
     c ↦ Φ.bool( val ↦ 𝜎3:λ ).or( x ↦ Φ.d ),
-    d ↦ Φ.bool( val ↦ 𝜎4:λ ).or( x ↦ 𝜎5:λ ) ⟧
+    d ↦ Φ.bool( val ↦ 𝜎4:λ ).or( x ↦ Φ.b ) ⟧
 protocol: |
   𝕄(Φ.a):
     remembered 𝑛·0·1 ≡ Φ.bool  # ⟦ val ↦ ∅, φ ↦ val, or(x) ↦ L_or:λ ⟧
@@ -86,33 +87,45 @@ protocol: |
               𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.ρ)
               𝔻(ξ.x):
                 𝕄(ξ.x):
-                  normalized 𝑛·3·6 ≔ Φ.bool( val ↦ 𝜎4:λ ).or( x ↦ 𝜎5:λ )  # Φ.d
+                  normalized 𝑛·3·6 ≔ Φ.bool( val ↦ 𝜎4:λ ).or( x ↦ Φ.b )  # Φ.d
                   𝑛·3·7 ≔ Φ.bool( val ↦ 𝜎4:λ )
                   𝑛·3·8 ≔ ⟦ φ ↦ val, or(x) ↦ L_or:λ, val ↦ 𝜎4:λ ⟧
                   remembered 𝑛·3·8 ≡ 𝑛·0·1( val ↦ 𝜎4:λ )
                   remembered 𝑛·3·9 ≡ 𝑛·3·8.or  # ⟦ x ↦ ∅, λ ⤍ L_or ⟧
-                  𝑛·3·10 ≔ 𝑛·3·7.or( x ↦ 𝜎5:λ )
-                  𝑛·3·11 ≔ ⟦ λ ⤍ L_or, x ↦ 𝜎5:λ ⟧
-                  remembered 𝑛·3·11 ≡ 𝑛·3·9( x ↦ 𝜎5:λ )
+                  𝑛·3·10 ≔ 𝑛·3·7.or( x ↦ Φ.b )
+                  𝑛·3·11 ≔ ⟦ λ ⤍ L_or, x ↦ Φ.b ⟧
+                  remembered 𝑛·3·11 ≡ 𝑛·3·9( x ↦ Φ.b )
                   morphed 𝑛·3·12 ≔ 𝑛·3·11
-                recalled 𝑛·3·11 ⇒ 𝑛·3·9( x ↦ 𝜎5:λ )
+                recalled 𝑛·3·11 ⇒ 𝑛·3·9( x ↦ Φ.b )
                 recalled 𝑛·3·9 ⇒ 𝑛·3·8.or
                 recalled 𝑛·3·8 ⇒ 𝑛·0·1( val ↦ 𝜎4:λ )
                 recalled 𝑛·0·1 ⇒ Φ.bool
+                𝕄(𝑛·3·11.x):
+                  normalized 𝑛·3·13 ≔ 𝑛·1·10  # Φ.b
+                  𝑛·3·14 ≔ Φ.bool( val ↦ 𝜎2:λ )
+                  𝑛·3·15 ≔ ⟦ φ ↦ val, or(x) ↦ L_or:λ, val ↦ 𝜎2:λ ⟧
+                  𝑛·3·16 ≔ 𝑛·3·14.or( x ↦ Φ.c )
+                  𝑛·3·17 ≔ ⟦ λ ⤍ L_or, x ↦ Φ.c ⟧
+                  morphed 𝑛·3·18 ≔ 𝑛·3·17
+                recalled 𝑛·1·11 ⇒ 𝑛·1·9( x ↦ Φ.c )
+                recalled 𝑛·1·9 ⇒ 𝑛·1·8.or
+                recalled 𝑛·1·8 ⇒ 𝑛·0·1( val ↦ 𝜎2:λ )
+                recalled 𝑛·0·1 ⇒ Φ.bool
+                looped 𝜎5 ≔ 𝑛·3·14.or( x ↦ Φ.c )  # 𝔼(𝑛·3·11.x), plausible, repeats 𝑛·0·6
                 looped 𝜎6 ≔ 𝑛·3·7.or( x ↦ 𝜎5:λ )  # plausible, repeats 𝑛·0·6
                 𝛿·3·2 ≔ 𝔻(𝜎6:λ)
               𝛿2·3 ≔ 𝛿·3·2  # 𝔻(ξ.x)
-              𝑛·3·13 ≔ Φ.bool( val ↦ 𝜎7:λ )  # 𝑛 of L_or
-              𝕄(𝑛·3·13):
-                𝑛·3·14 ≔ Φ.bool( val ↦ 𝜎7:λ )
-                𝑛·3·15 ≔ ⟦ φ ↦ val, or(x) ↦ L_or:λ, val ↦ 𝜎7:λ ⟧
-                remembered 𝑛·3·15 ≡ 𝑛·0·1( val ↦ 𝜎7:λ )
-                morphed 𝑛·3·16 ≔ 𝑛·3·15
-              𝑛·3·17 ≔ 𝑛·3·16  # 𝕄(𝑛·3·13)
-              remembered 𝑛·3·17 ≡ 𝑛·2·11
-              memoized 𝑛·2·11 ⇛ 𝑛·3·17
-              evaluated 𝑛·3·18 ≔ 𝑛·3·17  # 𝑛·2·11
-            boxed 𝑛·2·13 ≔ 𝑛·3·18.φ
+              𝑛·3·19 ≔ Φ.bool( val ↦ 𝜎7:λ )  # 𝑛 of L_or
+              𝕄(𝑛·3·19):
+                𝑛·3·20 ≔ Φ.bool( val ↦ 𝜎7:λ )
+                𝑛·3·21 ≔ ⟦ φ ↦ val, or(x) ↦ L_or:λ, val ↦ 𝜎7:λ ⟧
+                remembered 𝑛·3·21 ≡ 𝑛·0·1( val ↦ 𝜎7:λ )
+                morphed 𝑛·3·22 ≔ 𝑛·3·21
+              𝑛·3·23 ≔ 𝑛·3·22  # 𝕄(𝑛·3·19)
+              remembered 𝑛·3·23 ≡ 𝑛·2·11
+              memoized 𝑛·2·11 ⇛ 𝑛·3·23
+              evaluated 𝑛·3·24 ≔ 𝑛·3·23  # 𝑛·2·11
+            boxed 𝑛·2·13 ≔ 𝑛·3·24.φ
             normalized 𝑛·2·14 ≔ 𝜎7:λ  # 𝑛·2·13
             𝛿·2·2 ≔ 𝔻(𝜎7:λ)
           𝛿2·2 ≔ 𝛿·2·2  # 𝔻(ξ.x)
@@ -123,9 +136,9 @@ protocol: |
             remembered 𝑛·2·17 ≡ 𝑛·0·1( val ↦ 𝜎8:λ )
             morphed 𝑛·2·18 ≔ 𝑛·2·17
           𝑛·2·19 ≔ 𝑛·2·18  # 𝕄(𝑛·2·15)
-          remembered 𝑛·2·19 ≡ 𝑛·1·11
-          memoized 𝑛·1·11 ⇛ 𝑛·2·19
-          evaluated 𝑛·2·20 ≔ 𝑛·2·19  # 𝑛·1·11
+          remembered 𝑛·2·19 ≡ 𝑛·3·17
+          memoized 𝑛·3·17 ⇛ 𝑛·2·19
+          evaluated 𝑛·2·20 ≔ 𝑛·2·19  # 𝑛·3·17
         boxed 𝑛·1·13 ≔ 𝑛·2·20.φ
         normalized 𝑛·1·14 ≔ 𝜎8:λ  # 𝑛·1·13
         𝛿·1·2 ≔ 𝔻(𝜎8:λ)
@@ -226,16 +239,16 @@ markup: |
               <dataize at="ξ.x">
                 <morph at="ξ.x">
                   <applied meta="𝑒·3·1" of="Φ.bool"><symbol attr="val">𝜎4</symbol></applied>
-                  <applied meta="𝑒·3·2" of="𝑒·3·1.or"><symbol attr="x">𝜎5</symbol><ref attr="ρ">Φ</ref></applied>
+                  <applied meta="𝑒·3·2" of="𝑒·3·1.or"><ref attr="x">Φ.b</ref><ref attr="ρ">Φ</ref></applied>
                   <normalized meta="𝑛·3·6" of="Φ.d">𝑒·3·2</normalized>
                   <applied meta="𝑛·3·7" by="morph" at="ξ.x" of="Φ.bool"><symbol attr="val">𝜎4</symbol></applied>
                   <formed meta="𝑛·3·8" of="Φ.bool"><symbol attr="val">𝜎4</symbol></formed>
                   <applied meta="𝑒·3·3" of="𝑛·0·1"><symbol attr="val">𝜎4</symbol></applied>
                   <remembered of="𝑛·3·8" as="𝑒·3·3"/>
                   <remembered meta="𝑛·3·9" as="𝑛·3·8.or"/>
-                  <applied meta="𝑛·3·10" by="morph" at="ξ.x" of="𝑛·3·7.or"><symbol attr="x">𝜎5</symbol></applied>
-                  <formed meta="𝑛·3·11" of="𝑛·3·7.or"><symbol attr="x">𝜎5</symbol></formed>
-                  <applied meta="𝑒·3·4" of="𝑛·3·9"><symbol attr="x">𝜎5</symbol></applied>
+                  <applied meta="𝑛·3·10" by="morph" at="ξ.x" of="𝑛·3·7.or"><ref attr="x">Φ.b</ref></applied>
+                  <formed meta="𝑛·3·11" of="𝑛·3·7.or"><ref attr="x">Φ.b</ref></formed>
+                  <applied meta="𝑒·3·4" of="𝑛·3·9"><ref attr="x">Φ.b</ref></applied>
                   <remembered of="𝑛·3·11" as="𝑒·3·4"/>
                   <morphed meta="𝑛·3·12">𝑛·3·11</morphed>
                 </morph>
@@ -243,26 +256,39 @@ markup: |
                 <recalled of="𝑛·3·9" as="𝑛·3·8.or"/>
                 <recalled of="𝑛·3·8" as="𝑒·3·3"/>
                 <recalled of="𝑛·0·1" as="Φ.bool"/>
+                <morph at="𝑛·3·11.x">
+                  <normalized meta="𝑛·3·13" of="Φ.b">𝑒·1·2</normalized>
+                  <applied meta="𝑛·3·14" by="morph" at="𝑛·3·11.x" of="Φ.bool"><symbol attr="val">𝜎2</symbol></applied>
+                  <formed meta="𝑛·3·15" of="Φ.bool"><symbol attr="val">𝜎2</symbol></formed>
+                  <applied meta="𝑛·3·16" by="morph" at="𝑛·3·11.x" of="𝑛·3·14.or"><ref attr="x">Φ.c</ref></applied>
+                  <formed meta="𝑛·3·17" of="𝑛·3·14.or"><ref attr="x">Φ.c</ref></formed>
+                  <morphed meta="𝑛·3·18">𝑛·3·17</morphed>
+                </morph>
+                <recalled of="𝑛·1·11" as="𝑒·1·4"/>
+                <recalled of="𝑛·1·9" as="𝑛·1·8.or"/>
+                <recalled of="𝑛·1·8" as="𝑒·1·3"/>
+                <recalled of="𝑛·0·1" as="Φ.bool"/>
+                <looped symbol="𝜎5" by="evaluate" match="plausible" at="𝑛·3·11.x" of="𝑛·0·6" object="𝑛·3·14.or"><with><ref attr="x">Φ.c</ref></with></looped>
                 <looped symbol="𝜎6" by="dataize" match="plausible" at="ξ.x" of="𝑛·0·6" object="𝑛·3·7.or"><with><symbol attr="x">𝜎5</symbol></with></looped>
                 <manufactured meta="𝛿·3·2">𝜎6</manufactured>
               </dataize>
               <bound meta="𝛿2·3">𝛿·3·2</bound>
               <minted symbol="𝜎7">𝜎3 𝜎6</minted>
               <applied meta="𝑒·3·5" of="Φ.bool"><symbol attr="val">𝜎7</symbol></applied>
-              <built meta="𝑛·3·13">𝑒·3·5</built>
-              <morph at="𝑛·3·13">
-                <applied meta="𝑛·3·14" by="morph" at="𝑛·3·13" of="Φ.bool"><symbol attr="val">𝜎7</symbol></applied>
-                <formed meta="𝑛·3·15" of="Φ.bool"><symbol attr="val">𝜎7</symbol></formed>
+              <built meta="𝑛·3·19">𝑒·3·5</built>
+              <morph at="𝑛·3·19">
+                <applied meta="𝑛·3·20" by="morph" at="𝑛·3·19" of="Φ.bool"><symbol attr="val">𝜎7</symbol></applied>
+                <formed meta="𝑛·3·21" of="Φ.bool"><symbol attr="val">𝜎7</symbol></formed>
                 <applied meta="𝑒·3·6" of="𝑛·0·1"><symbol attr="val">𝜎7</symbol></applied>
-                <remembered of="𝑛·3·15" as="𝑒·3·6"/>
-                <morphed meta="𝑛·3·16">𝑛·3·15</morphed>
+                <remembered of="𝑛·3·21" as="𝑒·3·6"/>
+                <morphed meta="𝑛·3·22">𝑛·3·21</morphed>
               </morph>
-              <answered meta="𝑛·3·17">𝑛·3·16</answered>
-              <remembered of="𝑛·3·17" as="𝑛·2·11"/>
-              <memoized of="𝑛·2·11" as="𝑛·3·17"/>
-              <evaluated meta="𝑛·3·18" of="𝑛·2·11">𝑛·3·17</evaluated>
+              <answered meta="𝑛·3·23">𝑛·3·22</answered>
+              <remembered of="𝑛·3·23" as="𝑛·2·11"/>
+              <memoized of="𝑛·2·11" as="𝑛·3·23"/>
+              <evaluated meta="𝑛·3·24" of="𝑛·2·11">𝑛·3·23</evaluated>
             </evaluate>
-            <boxed meta="𝑛·2·13">𝑛·3·18.φ</boxed>
+            <boxed meta="𝑛·2·13">𝑛·3·24.φ</boxed>
             <normalized meta="𝑛·2·14" of="𝑛·2·13">𝜎7</normalized>
             <manufactured meta="𝛿·2·2">𝜎7</manufactured>
           </dataize>
@@ -278,9 +304,9 @@ markup: |
             <morphed meta="𝑛·2·18">𝑛·2·17</morphed>
           </morph>
           <answered meta="𝑛·2·19">𝑛·2·18</answered>
-          <remembered of="𝑛·2·19" as="𝑛·1·11"/>
-          <memoized of="𝑛·1·11" as="𝑛·2·19"/>
-          <evaluated meta="𝑛·2·20" of="𝑛·1·11">𝑛·2·19</evaluated>
+          <remembered of="𝑛·2·19" as="𝑛·3·17"/>
+          <memoized of="𝑛·3·17" as="𝑛·2·19"/>
+          <evaluated meta="𝑛·2·20" of="𝑛·3·17">𝑛·2·19</evaluated>
         </evaluate>
         <boxed meta="𝑛·1·13">𝑛·2·20.φ</boxed>
         <normalized meta="𝑛·1·14" of="𝑛·1·13">𝜎8</normalized>

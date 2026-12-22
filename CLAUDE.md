@@ -828,7 +828,14 @@ as one walking a ring of objects, never embeds one round in the next
 (`origins` of `repeats`, #2462), unless an argument it binds anew is held
 inside the formation above, as in calls nested by hand, such as
 `Φ.f( n ↦ Φ.f( n ↦ 2A-:Δ ) )`, whose arguments shrink (`shrunk`,
-issue #2533). Every fact of a formation counts, not the
+issue #2533). A binding of the formation above that is, or holds, a path of
+`Φ`, such as `Φ.k`, holds whatever the world binds there too, one name after
+another (`reached` of `repeats`), so a call nested by a name is spared as one
+nested by hand, unless the names lead from the new argument back to the older
+one, as in a ring of objects, where nothing shrinks (issue #2646). The object a
+call is made of, such as the `Φ.number` of `Φ.number( φ ↦ … )`, is never
+opened, since its code is no argument.
+Every fact of a formation counts, not the
 newest alone, so a copy an atom gives back as its φ, which gains a fact
 naming the place of the atom, still leads back to its object (#2467).
 An origin is a path of `Φ` the normalized world binds a formation at, all
