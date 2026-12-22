@@ -85,7 +85,7 @@ data Expression
   | ExPhiAgain (Maybe String) Int Expression
   | ExBytes Bytes
 
-data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool
+data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool (Maybe Int)
 
 {-# COMPLETE ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
 
@@ -129,7 +129,7 @@ known (Dispatched facts _ _) = facts
 known term = established term
 
 established :: Expression -> Facts
-established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term)
+established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term) (height term)
 
 instance Eq Expression where
   left == right
@@ -149,7 +149,7 @@ instance Eq Expression where
         _ -> False
     where
       sealed :: Facts -> Facts -> Bool
-      sealed (Facts digest seal _ _ _ _ _ _) (Facts digest' seal' _ _ _ _ _ _) = digest == digest' && seal == seal'
+      sealed (Facts digest seal _ _ _ _ _ _ _) (Facts digest' seal' _ _ _ _ _ _ _) = digest == digest' && seal == seal'
 
 instance Ord Expression where
   compare left right
@@ -246,15 +246,15 @@ instance Show Attribute where
 
 hashExpression :: Expression -> Int
 hashExpression term = case known term of
-  Facts digest _ _ _ _ _ _ _ -> digest
+  Facts digest _ _ _ _ _ _ _ _ -> digest
 
 hashSeal :: Expression -> Int
 hashSeal term = case known term of
-  Facts _ seal _ _ _ _ _ _ -> seal
+  Facts _ seal _ _ _ _ _ _ _ -> seal
 
 hashShape :: Expression -> Int
 hashShape term = case known term of
-  Facts _ _ shape _ _ _ _ _ -> shape
+  Facts _ _ shape _ _ _ _ _ _ -> shape
 
 isName :: Text -> Bool
 isName = T.isPrefixOf "n·"
@@ -388,15 +388,23 @@ akin'' look depth searched one two = case matching look grown searched one two o
     pending (ExDispatch inner _) = pending inner
     pending _ = False
 
+fixed :: Expression -> Maybe Int
+fixed term = case known term of
+  Facts _ _ _ _ _ _ _ _ depth -> depth
+
+height :: Expression -> Maybe Int
+height (ExApplication callee (ArTau _ arg)) = succ <$> (max <$> fixed callee <*> fixed arg)
+height (ExDispatch inner _) = succ <$> fixed inner
+height (ExFormation bds) = succ <$> foldM (\most body -> max most <$> fixed body) 0 [body | BiTau _ body <- bds]
+height (ExMeta _) = Nothing
+height _ = Just 0
+
 deepness :: (Text -> Maybe Expression) -> (Text -> Maybe Int) -> Expression -> Int
 deepness look depth whole = evalState (go whole) IntMap.empty
   where
     go :: Expression -> Gauged Int
-    go term@(ExMeta _) = kept term
-    go term@(ExApplication _ _) = kept term
-    go term@(ExDispatch _ _) = kept term
-    go term@(ExFormation _) = kept term
-    go _ = pure 0
+    go term | Just found <- fixed term = pure found
+    go term = kept term
     kept :: Expression -> Gauged Int
     kept term =
       gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
@@ -415,11 +423,8 @@ reaches look depth limit whole = evalState (go limit whole) IntMap.empty
   where
     go :: Int -> Expression -> Gauged Bool
     go most _ | most <= 0 = pure True
-    go most term@(ExMeta _) = kept most term
-    go most term@(ExApplication _ _) = kept most term
-    go most term@(ExDispatch _ _) = kept most term
-    go most term@(ExFormation _) = kept most term
-    go _ _ = pure False
+    go most term | Just found <- fixed term = pure (found >= most)
+    go most term = kept most term
     kept :: Int -> Expression -> Gauged Bool
     kept most term = do
       failed <- gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
@@ -705,7 +710,7 @@ denoted = goExpr
 
 countNodes :: Expression -> Int
 countNodes term = case known term of
-  Facts _ _ _ size _ _ _ _ -> size
+  Facts _ _ _ size _ _ _ _ _ -> size
 
 tally :: Expression -> Int
 tally (ExFormation bds) = 1 + sum (map nodesInBinding bds) + length bds
@@ -723,19 +728,19 @@ tally _ = 1
 
 inert :: Expression -> Bool
 inert term = case known term of
-  Facts _ _ _ _ still _ _ _ -> still
+  Facts _ _ _ _ still _ _ _ _ -> still
 
 distinct :: Expression -> Bool
 distinct term = case known term of
-  Facts _ _ _ _ _ unique _ _ -> unique
+  Facts _ _ _ _ _ unique _ _ _ -> unique
 
 xiFree :: Expression -> Bool
 xiFree term = case known term of
-  Facts _ _ _ _ _ _ free _ -> free
+  Facts _ _ _ _ _ _ free _ _ -> free
 
 ground :: Expression -> Bool
 ground term = case known term of
-  Facts _ _ _ _ _ _ _ solid -> solid
+  Facts _ _ _ _ _ _ _ solid _ -> solid
 
 unrepeated :: Expression -> Bool
 unrepeated (ExFormation bds) = isNothing (repeated bds)
