@@ -12,6 +12,7 @@ module Evaluate (evaluation) where
 
 import AST
 import Builder (buildExpressionThrows)
+import Chains (follow, unfired)
 import Control.Exception (Exception, catch, evaluate, throwIO, try)
 import Control.Monad (foldM, unless, when)
 import Data.Bool (bool)
@@ -27,7 +28,7 @@ import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rewritten, sited, stayed, symbolized, thrown)
 import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, coined, counted, declaring, deeper, ended, expired, fired, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, recalled, remember, remembered, remembering, repeats, retained, settled, spell, starved, struck, unparked, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, coined, counted, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, settled, spell, starved, struck, tracking, unparked, unstated, voided)
 import Printer (printExpression, printFunction)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
@@ -74,6 +75,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     throwIO (Stuck func)
   Just entry -> do
     charged caller
+    tracking caller (\chains -> unfired chains form self >> unfired chains whole self)
     known <- recalled caller._memo form caller._steps._spent
     maybe (kindred caller form >>= either (made entry) adopting) told known
   where
@@ -81,6 +83,9 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     adopting kin = do
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       answer <- adopted caller kin form
+      let (first', _, _) = kin
+      followed caller form first' (ended answer)
+      planting caller (case answer of Fabricated _ -> "*" <> func; _ -> func) form (ended answer) (ended answer)
       shown (caller._nesting + 1) answer
       closed answer
       pure (ended answer, state)
@@ -102,6 +107,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       case outcome of
         Right (answer, state') -> do
           retained caller._memo form stamp (Answered answer)
+          planting caller (case answer of Fabricated _ -> "*" <> func; _ -> func) form (ended answer) (ended answer)
           when (isJust caller._memo) (caller._saveEval (EvMemoized (caller._nesting + 1) form (ended answer)))
           closed answer
           pure (ended answer, state')
@@ -203,7 +209,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       pure (ended answer, state)
     told (Looped term) = do
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
-      mapM_ (\mode -> caller._saveEval (EvLooped (caller._nesting + 1) caller._judgment mode term caller._site Nothing)) caller._acyclic
+      caller._saveEval (EvLooped (caller._nesting + 1) caller._judgment term caller._site Nothing)
       throwIO (Looping term)
     told (Stalled name _) = do
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
@@ -264,6 +270,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     reshaped ctx side block change meta source (bound, state') = do
       kept <- buildExpressionThrows (ExMeta source._name) bound
       (term, state'') <- blanked side (ExTermination, state') (change state' kept)
+      tracking ctx (\chains -> follow (const Nothing) chains kept term)
       ctx._saveEval
         ( if term == kept
             then EvBound ctx._nesting (ExMeta meta._name) term
@@ -356,15 +363,16 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           if any bare known then bool (Just <$> postponed known) (pure Nothing) =<< recursive else pure Nothing
       where
         recursive :: IO Bool
-        recursive = case ctx._acyclic of
-          Just mode -> do
-            outcome <- try (settled (ExDispatch (ExFormation bds) AtPhi) univ state' reading{_facts = Nothing})
-            case outcome of
-              Right (body, _) | atomic body -> not . null <$> repeats mode body ctx
-              Left (OutOfSteps (Seconds cap)) -> expired ctx cap
-              Left (OutOfStepsAt (Seconds cap) _ _) -> expired ctx cap
-              _ -> pure False
-          Nothing -> pure False
+        recursive
+          | ctx._acyclic = do
+              quiet <- unstated reading
+              outcome <- try (settled (ExDispatch (ExFormation bds) AtPhi) univ state' quiet)
+              case outcome of
+                Right (body, _) | atomic body -> isJust <$> echoed body ctx{_maxLoops = 0}
+                Left (OutOfSteps (Seconds cap)) -> expired ctx cap
+                Left (OutOfStepsAt (Seconds cap) _ _) -> expired ctx cap
+                _ -> pure False
+          | otherwise = pure False
         atomic :: Expression -> Bool
         atomic (ExFormation inner) = any isLambda inner
         atomic _ = False
@@ -400,7 +408,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         reducible (ExApplication _ _) = True
         reducible _ = False
         reading :: ReduceContext
-        reading = ctx{_symbolic = emptyLambdas, _memo = Nothing, _tally = Nothing, _acyclic = Nothing, _saveStep = dontSaveStep, _saveEval = sharing}
+        reading = ctx{_symbolic = emptyLambdas, _memo = Nothing, _tally = Nothing, _acyclic = False, _saveStep = dontSaveStep, _saveEval = sharing}
         sharing :: Evaluation -> IO ()
         sharing (EvShared _ name value) = ctx._saveEval (EvShared ctx._nesting name value)
         sharing _ = pure ()
@@ -423,6 +431,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       struck ctx._memo [(idx, Stamped) | (_, FnSymbol idx) <- fresh]
       symbolic <- foldM mint bound fresh
       built <- buildExpressionThrows template symbolic
+      planting caller func form built built
       ctx._saveEval (EvBuilt ctx._nesting built)
       (normal, state'') <- settled built univ state' =<< opening Morphing ctx{_saveEval = ctx._saveEval . resited ctx._site built}
       ctx._saveEval (EvAnswer ctx._nesting normal)
@@ -510,7 +519,9 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       Just bound' -> pure bound'
       Nothing -> throwIO (userError (printf "A fresh symbol of λ function '%s' clashes with an existing binding" (T.unpack func)))
     operand :: Expression -> IO Expression
-    operand term = caller._engine._contextualize term self
+    operand term = do
+      made <- caller._engine._contextualize term self
+      made <$ planting caller (func <> ":" <> T.pack (printExpression term)) form term made
     bind :: Meta -> MetaValue -> Subst -> IO Subst
     bind meta (MvExpression term) _
       | not (caller._engine._normal term) =

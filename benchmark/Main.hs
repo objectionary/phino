@@ -10,11 +10,10 @@ import Control.Exception (evaluate)
 import Control.Monad (replicateM, replicateM_)
 import Data.IORef (IORef, newIORef)
 import qualified Data.List.NonEmpty as NE
-import qualified Data.Map.Strict as Map
 import Data.String (fromString)
 import Data.Time.Clock
 import Dataize (Outcome (Dataized, Residual), dataize, reduction)
-import Deps (Acyclic (Plausible, Proven), Judgment (Dataization, Morphing), dontSaveEval, dontSaveMade, dontSaveStep)
+import Deps (Judgment (Dataization, Morphing), dontSaveEval, dontSaveMade, dontSaveStep)
 import Encoding (Encoding (UNICODE))
 import Engine (Engine (_matching, _normal), building, stepOf, yaml)
 import Evaluate (evaluation)
@@ -63,8 +62,8 @@ rewriteCtx engine =
     dontSaveStep
     dontSaveMade
 
-symbolicCtx :: Engine -> Acyclic -> Int -> Maybe Memo -> Maybe Facts -> IORef Int -> Sides -> Lambdas -> Expression -> ReduceContext
-symbolicCtx engine acyclic loops memo facts minted named lambdas locator =
+symbolicCtx :: Engine -> Int -> Maybe Memo -> Maybe Facts -> IORef Int -> Sides -> Lambdas -> Expression -> ReduceContext
+symbolicCtx engine loops memo facts minted named lambdas locator =
   ReduceContext
     locator
     locator
@@ -85,11 +84,11 @@ symbolicCtx engine acyclic loops memo facts minted named lambdas locator =
     False
     False
     True
-    (Just acyclic)
+    True
     loops
     Morphing
     []
-    Map.empty
+    []
     []
     facts
     lambdas
@@ -203,13 +202,13 @@ main = do
     aimed :: Engine -> String -> String -> Expression -> Lambdas -> String -> IO ()
     aimed engine label world universe lambdas name = do
       locator <- parseExpressionThrows ("Φ.l🌵." ++ name)
-      runBench (printf "morph/%s/%s/%s" label world name) (symbolic engine Proven 0 universe lambdas locator)
+      runBench (printf "morph/%s/%s/%s" label world name) (symbolic engine 0 universe lambdas locator)
     paddings :: [Int]
     paddings = [0, 400]
     looped :: Engine -> String -> Int -> Expression -> Lambdas -> IO ()
     looped engine label count universe counters = do
       locator <- parseExpressionThrows "Φ.l🌵.e1"
-      runBench (printf "morph/%s/accum/%d" label count) (symbolic engine Plausible 0 universe counters locator)
+      runBench (printf "morph/%s/accum/%d" label count) (symbolic engine 0 universe counters locator)
     padded :: Expression -> Int -> Expression -> Expression
     padded method count (ExFormation bds) = ExFormation (map grown bds)
       where
@@ -221,26 +220,26 @@ main = do
         copy :: Int -> Binding
         copy index = BiTau (AtLabel (fromString (printf "m%d" index))) method
     padded _ _ universe = universe
-    symbolic :: Engine -> Acyclic -> Int -> Expression -> Lambdas -> Expression -> IO Int
-    symbolic engine acyclic loops universe lambdas locator = do
-      ctx <- prepared engine acyclic loops universe lambdas locator
+    symbolic :: Engine -> Int -> Expression -> Lambdas -> Expression -> IO Int
+    symbolic engine loops universe lambdas locator = do
+      ctx <- prepared engine loops universe lambdas locator
       (answer, _, _) <- morph universe emptyState ctx
       pure (hashExpression answer)
     dataized :: Engine -> Int -> Expression -> Lambdas -> Expression -> IO Int
     dataized engine loops universe lambdas locator = do
-      ctx <- prepared engine Plausible loops universe lambdas locator
+      ctx <- prepared engine loops universe lambdas locator
       (outcome, _, _) <- dataize universe emptyState ctx{_judgment = Dataization, _opened = Just (1, Dataization, locator)}
       pure
         ( case outcome of
             Dataized bts -> length (show bts)
             Residual residue -> hashExpression residue
         )
-    prepared :: Engine -> Acyclic -> Int -> Expression -> Lambdas -> Expression -> IO ReduceContext
-    prepared engine acyclic loops universe lambdas locator = do
+    prepared :: Engine -> Int -> Expression -> Lambdas -> Expression -> IO ReduceContext
+    prepared engine loops universe lambdas locator = do
       seedTaus universe
-      memo <- memoized (Just acyclic)
-      facts <- Just <$> factual
+      memo <- memoized True
+      facts <- Just <$> factual True
       minted <- newIORef 0
       named <- sides
-      let ctx = symbolicCtx engine acyclic loops memo facts minted named lambdas locator
+      let ctx = symbolicCtx engine loops memo facts minted named lambdas locator
       ctx <$ started universe ctx

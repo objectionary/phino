@@ -38,7 +38,7 @@ symbolic: |
       𝛿2: $.b
     𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
 location: 'Q.y'
-acyclic: plausible
+acyclic: true
 input: '⟦ if(on🌵, left🌵, right🌵) ↦ ⟦ λ ⤍ L_fork ⟧, plus(a, b) ↦ ⟦ λ ⤍ L_plus ⟧, two(a, b) ↦ ⟦ λ ⤍ L_two ⟧, k(i) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ i, left🌵 ↦ Φ.plus( a ↦ i, b ↦ 01-:Δ ), right🌵 ↦ i ) ⟧, y ↦ Φ.two( a ↦ Φ.k( i ↦ 𝜎1:λ ), b ↦ Φ.if( on🌵 ↦ 𝜎2:λ, left🌵 ↦ Φ.k( i ↦ 𝜎1:λ ), right🌵 ↦ 𝜎3:λ ) ).φ ⟧'
 result: '𝜎6:λ'
 protocol: |

@@ -7,7 +7,7 @@
 # 'site🌵' void, so the branch for 'if' hands the site on to its sides together
 # with 'left' and 'right', which are then the sides of that 'if' and not plain
 # arguments. The left side dispatches off the next copy of 'half', so the loop
-# never stops, and under '--acyclic=plausible' the branch of the next round
+# never stops, and under '--acyclic' the branch of the next round
 # repeats the open branch of the 'if' above (#2539).
 symbolic: |
   - λ: L_add
@@ -38,7 +38,7 @@ symbolic: |
       right: 𝑛6
       otherwise: L_fork
 location: 'Q.main'
-acyclic: plausible
+acyclic: true
 loops: 2
 partial: true
 input: >
@@ -350,7 +350,7 @@ protocol: |
                       remembered 𝑛·15·2 ≡ 𝑛·0·1( a ↦ 𝑛·15 )
                       recalled 𝑛·15·2 ⇒ 𝑛·0·1( a ↦ 𝑛·15 )
                       recalled 𝑛·0·1 ⇒ Φ.half
-                      looped 𝜎13 ≔ 𝑛·15·1.q  # plausible, repeats 𝑛·0·3
+                      looped 𝜎13 ≔ 𝑛·15·1.q  # repeats 𝑛·4·2
                       morphed 𝑛·15·3 ≔ 𝜎13:λ
                     𝑛1·15 ≔ 𝑛·15·3  # 𝕄(ξ.left🌵)
                     𝕄(ξ.right🌵):
@@ -401,7 +401,7 @@ protocol: |
                       𝑛·17·11 ≔ ⟦ φ ↦ a.ok.if( left ↦ Φ.half( a ↦ a.twice ).q, right ↦ a, site🌵 ↦ 03-:Δ ), a ↦ 𝑛·15 ⟧
                       recalled 𝑛·15·2 ⇒ 𝑛·0·1( a ↦ 𝑛·15 )
                       recalled 𝑛·0·1 ⇒ Φ.half
-                      looped 𝜎14 ≔ 𝑛·17·10.q  # plausible, repeats 𝑛·0·3
+                      looped 𝜎14 ≔ 𝑛·17·10.q  # repeats 𝑛·4·2
                       morphed 𝑛·17·12 ≔ 𝜎14:λ
                     𝑛2·17 ≔ 𝑛·17·12  # 𝕄(ξ.right🌵)
                     cast 𝑛6·17 ≔ 𝜎14:λ:φ  # 𝑛2·17 up to 𝑛·17·9
@@ -416,7 +416,7 @@ protocol: |
                   memoized 𝑛·9·27 ⇛ 𝑛·14·15
                   evaluated 𝑛·14·16 ≔ 𝑛·14·15  # 𝑛·9·27
                 normalized 𝑛·9·28 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎10:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # 𝑛·14·16.φ.q
-                looped 𝜎15 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎10:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # plausible, repeats 𝑛·4·21
+                looped 𝜎15 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎10:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # repeats 𝑛·4·21
                 morphed 𝑛·9·29 ≔ 𝜎15:λ
               𝑛1·9 ≔ 𝑛·9·29  # 𝕄(ξ.left🌵)
               𝕄(ξ.right🌵):
@@ -490,7 +490,7 @@ protocol: |
                   𝑛·24·1 ≔ 𝑛·14·16
                   evaluated 𝑛·24·2 ≔ 𝑛·24·1  # 𝑛·19·28
                 normalized 𝑛·19·29 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎10:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # 𝑛·24·2.φ.q
-                looped 𝜎16 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎10:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # plausible, repeats 𝑛·4·21
+                looped 𝜎16 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎10:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # repeats 𝑛·4·21
                 morphed 𝑛·19·30 ≔ 𝜎16:λ
               𝑛2·19 ≔ 𝑛·19·30  # 𝕄(ξ.right🌵)
               cast 𝑛6·19 ≔ 𝜎16:λ:φ  # 𝑛2·19 up to 𝑛·19·3
@@ -505,7 +505,7 @@ protocol: |
             memoized 𝑛·4·21 ⇛ 𝑛·8·15
             evaluated 𝑛·8·16 ≔ 𝑛·8·15  # 𝑛·4·21
           normalized 𝑛·4·22 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # 𝑛·8·16.φ.q
-          looped 𝜎17 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # plausible, repeats 𝑛·0·16
+          looped 𝜎17 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # repeats 𝑛·0·16
           morphed 𝑛·4·23 ≔ 𝜎17:λ
         𝑛1·4 ≔ 𝑛·4·23  # 𝕄(ξ.left🌵)
         𝕄(ξ.right🌵):
@@ -568,7 +568,7 @@ protocol: |
             𝑛·29·1 ≔ 𝑛·8·16
             evaluated 𝑛·29·2 ≔ 𝑛·29·1  # 𝑛·25·22
           normalized 𝑛·25·23 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # 𝑛·29·2.φ.q
-          looped 𝜎18 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # plausible, repeats 𝑛·0·16
+          looped 𝜎18 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # repeats 𝑛·0·16
           morphed 𝑛·25·24 ≔ 𝜎18:λ
         𝑛2·25 ≔ 𝑛·25·24  # 𝕄(ξ.right🌵)
         cast 𝑛6·25 ≔ ⟦ add(b) ↦ L_add:λ, ok ↦ L_ok:λ, twice ↦ ρ.add( b ↦ ρ ):φ, φ ↦ 𝜎18:λ ⟧  # 𝑛2·25 up to 𝑛1·25

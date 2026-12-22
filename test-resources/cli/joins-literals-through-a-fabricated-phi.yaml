@@ -4,7 +4,7 @@
 options:
   - --cheat
   - --partial
-  - --acyclic=plausible
+  - --acyclic
   - --max-loops=0
   - --max-seconds=5
   - --locator=Q.main

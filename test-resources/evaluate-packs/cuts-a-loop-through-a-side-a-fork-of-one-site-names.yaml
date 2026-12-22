@@ -6,7 +6,7 @@
 # copy of 'half', over 'a.twice', so the loop never stops. The fork binds
 # 'left🌵' to 'ξ.left', and its entry reads 'left🌵', so 'left' is a side of
 # the fork, not an argument it holds: the fork of the next round comes from a
-# side, and under '--acyclic=plausible' it still repeats the fork above
+# side, and under '--acyclic' it still repeats the fork above
 # (#2539).
 symbolic: |
   - λ: L_add
@@ -37,7 +37,7 @@ symbolic: |
       right: 𝑛6
       otherwise: L_fork
 location: 'Q.main'
-acyclic: plausible
+acyclic: true
 loops: 2
 partial: true
 input: >
@@ -319,7 +319,7 @@ protocol: |
           𝑛·8·32 ≔ ⟦ λ ⤍ L_add, b ↦ 𝑛·8·28 ⟧
           morphed 𝑛·8·33 ≔ 𝑛·8·32
         𝑛2·8 ≔ 𝑛·8·32  # 𝕄(ξ.right🌵)
-        looped 𝜎7 ≔ 𝑛·8·26  # 𝔼(𝑛1 of L_fork), plausible, repeats 𝑛·3·26
+        looped 𝜎7 ≔ 𝑛·8·26  # 𝔼(𝑛1 of L_fork), repeats 𝑛·3·26
         𝑛3·8 ≔ 𝜎7:λ  # 𝔼(𝑛1 of L_fork)
         𝔼(L_add):  # 𝔼(𝑛2 of L_fork)
           recalled 𝑛·3·9 ⇒ 𝑛·4·21
@@ -341,5 +341,5 @@ protocol: |
       memoized 𝑛·7·4 ⇛ 𝑛·7·3  # ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
       evaluated 𝑛·7·5 ≔ 𝑛·7·3  # 𝑛·7·4
     normalized 𝑛·0·22 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # 𝑛·7·5.φ.q
-    looped 𝜎8 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # plausible, repeats 𝑛·0·19
+    looped 𝜎8 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧.q  # repeats 𝑛·0·19
     morphed 𝑛·0·23 ≔ 𝜎8:λ

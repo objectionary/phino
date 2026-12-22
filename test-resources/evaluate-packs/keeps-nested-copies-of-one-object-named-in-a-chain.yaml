@@ -4,17 +4,16 @@
 # yamllint disable rule:line-length
 # Four calls of 'f' nested in each other, each inner one by a name: 'Φ.k1'
 # holds a call with 'Φ.k2', which holds a call with 'Φ.k3', which holds a call
-# with a datum. The argument of every copy is reached from the argument of any
-# copy above it by following the names through the world, so under
-# '--acyclic=plausible' none of them repeats another, even with
-# '--max-loops=0' (#2646).
+# with a datum. Every call stands at a place of its own in the world, so under
+# '--acyclic' none of them repeats another, even with '--max-loops=0' (#2646,
+# #2645).
 symbolic: |
   - λ: L_d
     dataize:
       𝛿1: $.t
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.e'
-acyclic: plausible
+acyclic: true
 loops: 0
 input: >
   ⟦ d(t) ↦ ⟦ λ ⤍ L_d ⟧,

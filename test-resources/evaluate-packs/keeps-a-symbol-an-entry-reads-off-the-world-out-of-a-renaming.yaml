@@ -23,7 +23,7 @@ symbolic: |
       𝛿2: $.b
     𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
 location: 'Q.t'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ m ↦ 𝜎3:λ,
     k ↦ 𝜎5:λ,

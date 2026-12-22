@@ -18,7 +18,6 @@ module AST
   , Function (..)
   , hashExpression
   , hashShape
-  , hashSkeleton
   , inert
   , xiFree
   , ground
@@ -32,18 +31,9 @@ module AST
   , bijection
   , bijection'
   , placewise
-  , akin
-  , akin'
-  , akin''
-  , deepness
-  , reaches
   , boxed
   , intact
   , suffixed
-  , within
-  , within'
-  , within''
-  , Searched
   , isName
   , symbols
   , lifted
@@ -55,8 +45,6 @@ module AST
   )
 where
 
-import Control.Monad (foldM, unless)
-import Control.Monad.Trans.State.Strict (State, evalState, gets, modify')
 import Data.Bits (shiftR, xor)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
@@ -85,7 +73,7 @@ data Expression
   | ExPhiAgain (Maybe String) Int Expression
   | ExBytes Bytes
 
-data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool (Maybe Int)
+data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool
 
 {-# COMPLETE ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
 
@@ -129,7 +117,7 @@ known (Dispatched facts _ _) = facts
 known term = established term
 
 established :: Expression -> Facts
-established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term) (height term)
+established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term)
 
 instance Eq Expression where
   left == right
@@ -149,7 +137,7 @@ instance Eq Expression where
         _ -> False
     where
       sealed :: Facts -> Facts -> Bool
-      sealed (Facts digest seal _ _ _ _ _ _ _) (Facts digest' seal' _ _ _ _ _ _ _) = digest == digest' && seal == seal'
+      sealed (Facts digest seal _ _ _ _ _ _) (Facts digest' seal' _ _ _ _ _ _) = digest == digest' && seal == seal'
 
 instance Ord Expression where
   compare left right
@@ -246,32 +234,18 @@ instance Show Attribute where
 
 hashExpression :: Expression -> Int
 hashExpression term = case known term of
-  Facts digest _ _ _ _ _ _ _ _ -> digest
+  Facts digest _ _ _ _ _ _ _ -> digest
 
 hashSeal :: Expression -> Int
 hashSeal term = case known term of
-  Facts _ seal _ _ _ _ _ _ _ -> seal
+  Facts _ seal _ _ _ _ _ _ -> seal
 
 hashShape :: Expression -> Int
 hashShape term = case known term of
-  Facts _ _ shape _ _ _ _ _ _ -> shape
+  Facts _ _ shape _ _ _ _ _ -> shape
 
 isName :: Text -> Bool
 isName = T.isPrefixOf "n·"
-
-hashSkeleton :: Expression -> Int
-hashSkeleton =
-  hashShape . \case
-    ExFormation bds -> ExFormation (map bare bds)
-    ExApplication _ (ArTau attr _) -> ExApplication ExXi (ArTau attr ExXi)
-    ExDispatch _ attr -> ExDispatch ExXi attr
-    ExPhiMeet prefix idx _ -> ExPhiMeet prefix idx ExXi
-    ExPhiAgain prefix idx _ -> ExPhiAgain prefix idx ExXi
-    term -> term
-  where
-    bare :: Binding -> Binding
-    bare (BiTau attr _) = BiTau attr ExXi
-    bare binding = binding
 
 data Lane = Lane (Int -> Int -> Int) (Int -> Int -> Int) (Int -> Int)
 
@@ -361,88 +335,6 @@ alike = alike' (const Nothing)
 
 alike' :: (Text -> Maybe Expression) -> Expression -> Expression -> Bool
 alike' = likened
-
-akin :: Expression -> Expression -> Bool
-akin = akin' (const Nothing) (const Nothing)
-
-akin' :: (Text -> Maybe Expression) -> (Text -> Maybe Int) -> Expression -> Expression -> Bool
-akin' look depth before after = fst (akin'' look depth Map.empty before after)
-
-akin'' :: (Text -> Maybe Expression) -> (Text -> Maybe Int) -> Searched -> Expression -> Expression -> (Bool, Searched)
-akin'' look depth searched one two = case matching look grown searched one two of
-  (found, searched') -> (isJust found, searched')
-  where
-    grown :: Expression -> Expression -> Searched -> (Maybe Bool, Searched)
-    grown before@(ExFormation left) after@(ExFormation right) kept
-      | boxed left && boxed right = decided (within'' look kept before after)
-    grown before after kept
-      | pending before && pending after && deeper before after = decided (within'' look kept before after)
-    grown _ _ kept = (Nothing, kept)
-    decided :: (Bool, Searched) -> (Maybe Bool, Searched)
-    decided (found, kept) = (Just found, kept)
-    deeper :: Expression -> Expression -> Bool
-    deeper before after = not (reaches look depth (deepness look depth after) before)
-    pending :: Expression -> Bool
-    pending (ExMeta name) = maybe False pending (look name)
-    pending (ExApplication _ _) = True
-    pending (ExDispatch inner _) = pending inner
-    pending _ = False
-
-fixed :: Expression -> Maybe Int
-fixed term = case known term of
-  Facts _ _ _ _ _ _ _ _ depth -> depth
-
-height :: Expression -> Maybe Int
-height (ExApplication callee (ArTau _ arg)) = succ <$> (max <$> fixed callee <*> fixed arg)
-height (ExDispatch inner _) = succ <$> fixed inner
-height (ExFormation bds) = succ <$> foldM (\most body -> max most <$> fixed body) 0 [body | BiTau _ body <- bds]
-height (ExMeta _) = Nothing
-height _ = Just 0
-
-deepness :: (Text -> Maybe Expression) -> (Text -> Maybe Int) -> Expression -> Int
-deepness look depth whole = evalState (go whole) IntMap.empty
-  where
-    go :: Expression -> Gauged Int
-    go term | Just found <- fixed term = pure found
-    go term = kept term
-    kept :: Expression -> Gauged Int
-    kept term =
-      gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
-        >>= maybe (measured term >>= \found -> found <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, found)])) pure
-    measured :: Expression -> Gauged Int
-    measured (ExMeta name) = maybe (maybe (pure 0) go (look name)) pure (depth name)
-    measured (ExApplication callee (ArTau _ arg)) = deepest [callee, arg]
-    measured (ExDispatch inner _) = deepest [inner]
-    measured (ExFormation bds) = deepest [body | BiTau _ body <- bds]
-    measured _ = pure 0
-    deepest :: [Expression] -> Gauged Int
-    deepest = foldM (\most part -> max most . succ <$> go part) 1
-
-reaches :: (Text -> Maybe Expression) -> (Text -> Maybe Int) -> Int -> Expression -> Bool
-reaches look depth limit whole = evalState (go limit whole) IntMap.empty
-  where
-    go :: Int -> Expression -> Gauged Bool
-    go most _ | most <= 0 = pure True
-    go most term | Just found <- fixed term = pure (found >= most)
-    go most term = kept most term
-    kept :: Int -> Expression -> Gauged Bool
-    kept most term = do
-      failed <- gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
-      if maybe False (<= most) failed
-        then pure False
-        else do
-          found <- walked most term
-          found <$ unless found (modify' (IntMap.insertWith (++) (hashExpression term) [(term, most)]))
-    walked :: Int -> Expression -> Gauged Bool
-    walked most (ExMeta name) = maybe (maybe (pure False) (go most) (look name)) (pure . (>= most)) (depth name)
-    walked most (ExApplication callee (ArTau _ arg)) = below most [callee, arg]
-    walked most (ExDispatch inner _) = below most [inner]
-    walked most (ExFormation bds) = below most [body | BiTau _ body <- bds]
-    walked _ _ = pure False
-    below :: Int -> [Expression] -> Gauged Bool
-    below most parts
-      | most <= 1 = pure True
-      | otherwise = foldM (\found part -> if found then pure True else go (pred most) part) False parts
 
 boxed :: [Binding] -> Bool
 boxed bds = any phi bds && not (any lambda bds) && not (any delta bds)
@@ -542,107 +434,6 @@ matching look loose initial one two = case goExpr (Map.empty, Map.empty, Map.emp
       (Just right', Just _) | right' == right -> Just (forward, backward, met)
       _ -> Nothing
 
-type Gauged = State (IntMap.IntMap [(Expression, Int)])
-
-type Searched = Map.Map (Int, Int) [(Expression, Expression, Bool)]
-
-type Search = Searched -> (Bool, Searched)
-
-within :: Expression -> Expression -> Bool
-within = within' (const Nothing)
-
-within' :: (Text -> Maybe Expression) -> Expression -> Expression -> Bool
-within' look before after = fst (within'' look Map.empty before after)
-
-within'' :: (Text -> Maybe Expression) -> Searched -> Expression -> Expression -> (Bool, Searched)
-within'' look start before after = coupled (opened before) (opened after) start
-  where
-    opened :: Expression -> Expression
-    opened term = maybe term opened (through term)
-    through :: Expression -> Maybe Expression
-    through (ExMeta name) = look name
-    through _ = Nothing
-    embedded :: Expression -> Expression -> Search
-    embedded inner' outer' searched = case recalled inner outer searched of
-      Just found -> (found, searched)
-      Nothing -> remembered inner outer (some [answered (general inner outer), coupled inner outer, some (map (embedded inner) (children outer))] searched)
-      where
-        inner :: Expression
-        inner = opened inner'
-        outer :: Expression
-        outer = opened outer'
-    recalled :: Expression -> Expression -> Searched -> Maybe Bool
-    recalled inner outer searched = listToMaybe [found | (inner', outer', found) <- Map.findWithDefault [] (digests inner outer) searched, inner' == inner, outer' == outer]
-    remembered :: Expression -> Expression -> (Bool, Searched) -> (Bool, Searched)
-    remembered inner outer (found, searched) = (found, Map.insertWith (++) (digests inner outer) [(inner, outer, found)] searched)
-    digests :: Expression -> Expression -> (Int, Int)
-    digests inner outer = (hashExpression inner, hashExpression outer)
-    general :: Expression -> Expression -> Bool
-    general inner (ExFormation [BiLambda (FnSymbol _)]) = plain inner && not (pending inner)
-    general _ _ = False
-    pending :: Expression -> Bool
-    pending (ExMeta name) = maybe False pending (look name)
-    pending (ExApplication expr (ArTau AtRho _)) = pending expr
-    pending (ExApplication expr (ArTau _ arg)) = pending expr || pending arg
-    pending (ExDispatch expr _) = not (rooted expr)
-    pending (ExPhiMeet _ _ expr) = pending expr
-    pending (ExPhiAgain _ _ expr) = pending expr
-    pending _ = False
-    rooted :: Expression -> Bool
-    rooted (ExDispatch expr _) = rooted expr
-    rooted ExRoot = True
-    rooted _ = False
-    plain :: Expression -> Bool
-    plain (ExFormation bds) = all plainBinding bds
-    plain (ExApplication expr (ArTau AtRho _)) = plain expr
-    plain (ExApplication expr (ArTau _ arg)) = plain expr && plain arg
-    plain (ExDispatch expr _) = plain expr
-    plain (ExPhiMeet _ _ expr) = plain expr
-    plain (ExPhiAgain _ _ expr) = plain expr
-    plain _ = True
-    plainBinding :: Binding -> Bool
-    plainBinding (BiTau AtRho _) = True
-    plainBinding (BiTau _ expr) = plain expr
-    plainBinding (BiLambda (FnSymbol _)) = False
-    plainBinding _ = True
-    coupled :: Expression -> Expression -> Search
-    coupled (ExFormation left) (ExFormation right) = every (answered (length left == length right) : uncurry (zipWith goBinding) (aligned left right))
-    coupled (ExApplication left arg) (ExApplication right arg') = every [embedded left right, goArgument arg arg']
-    coupled (ExDispatch left attr) (ExDispatch right attr') = every [answered (attr == attr'), embedded left right]
-    coupled (ExPhiMeet prefix idx left) (ExPhiMeet prefix' idx' right) = every [answered (prefix == prefix' && idx == idx'), embedded left right]
-    coupled (ExPhiAgain prefix idx left) (ExPhiAgain prefix' idx' right) = every [answered (prefix == prefix' && idx == idx'), embedded left right]
-    coupled (ExMeta left) (ExMeta right) | left == right = answered True
-    coupled left@(ExMeta _) right
-      | Just left' <- through left = coupled left' right
-    coupled left right@(ExMeta _)
-      | Just right' <- through right = coupled left right'
-    coupled left right = answered (left == right)
-    goBinding :: Binding -> Binding -> Search
-    goBinding (BiTau attr left) (BiTau attr' right) = every [answered (attr == attr'), embedded left right]
-    goBinding (BiLambda (FnSymbol _)) (BiLambda (FnSymbol _)) = answered True
-    goBinding left right = answered (left == right)
-    goArgument :: Argument -> Argument -> Search
-    goArgument (ArTau attr left) (ArTau attr' right) = every [answered (attr == attr'), embedded left right]
-    answered :: Bool -> Search
-    answered = (,)
-    every :: [Search] -> Search
-    every [] searched = (True, searched)
-    every (search : rest) searched = case search searched of
-      (True, searched') -> every rest searched'
-      failed -> failed
-    some :: [Search] -> Search
-    some [] searched = (False, searched)
-    some (search : rest) searched = case search searched of
-      (False, searched') -> some rest searched'
-      found -> found
-    children :: Expression -> [Expression]
-    children (ExFormation bds) = [expr | BiTau attr expr <- bds, attr /= AtRho]
-    children (ExApplication expr (ArTau _ arg)) = [expr, arg]
-    children (ExDispatch expr _) = [expr]
-    children (ExPhiMeet _ _ expr) = [expr]
-    children (ExPhiAgain _ _ expr) = [expr]
-    children _ = []
-
 symbols :: Expression -> [Int]
 symbols whole = case goExpr (IntMap.empty, IntSet.empty, []) whole of
   (_, _, found) -> reverse found
@@ -710,7 +501,7 @@ denoted = goExpr
 
 countNodes :: Expression -> Int
 countNodes term = case known term of
-  Facts _ _ _ size _ _ _ _ _ -> size
+  Facts _ _ _ size _ _ _ _ -> size
 
 tally :: Expression -> Int
 tally (ExFormation bds) = 1 + sum (map nodesInBinding bds) + length bds
@@ -728,19 +519,19 @@ tally _ = 1
 
 inert :: Expression -> Bool
 inert term = case known term of
-  Facts _ _ _ _ still _ _ _ _ -> still
+  Facts _ _ _ _ still _ _ _ -> still
 
 distinct :: Expression -> Bool
 distinct term = case known term of
-  Facts _ _ _ _ _ unique _ _ _ -> unique
+  Facts _ _ _ _ _ unique _ _ -> unique
 
 xiFree :: Expression -> Bool
 xiFree term = case known term of
-  Facts _ _ _ _ _ _ free _ _ -> free
+  Facts _ _ _ _ _ _ free _ -> free
 
 ground :: Expression -> Bool
 ground term = case known term of
-  Facts _ _ _ _ _ _ _ solid _ -> solid
+  Facts _ _ _ _ _ _ _ solid -> solid
 
 unrepeated :: Expression -> Bool
 unrepeated (ExFormation bds) = isNothing (repeated bds)

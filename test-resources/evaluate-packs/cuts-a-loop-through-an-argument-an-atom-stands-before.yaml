@@ -6,7 +6,7 @@
 # the next one through that argument and never stops. The open fork of 'not'
 # is lent to the judgment that starts on the argument, so the site alone no
 # longer cuts the fork of the next round, but a lent fork still repeats where
-# it is the same fork again, so under '--acyclic=plausible' the loop is cut
+# it is the same fork again, so under '--acyclic' the loop is cut
 # early all the same (#2565).
 symbolic: |
   - λ: L_atom
@@ -36,7 +36,7 @@ symbolic: |
       𝛿2: $.v🌵x
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.main'
-acyclic: plausible
+acyclic: true
 loops: 2
 partial: true
 input: >
@@ -233,7 +233,7 @@ protocol: |
                         𝑛·12·12 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧( v🌵x ↦ Φ.rec )
                         𝑛·12·13 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ), v🌵x ↦ Φ.rec ⟧
                         morphed 𝑛·12·14 ≔ 𝑛·12·13
-                      looped 𝜎2 ≔ 𝑛·12·13  # plausible, repeats 𝑛·12·13
+                      looped 𝜎2 ≔ 𝑛·12·13  # repeats 𝑛·12·13
                       𝛿·12·1 ≔ 𝔻(𝜎2:λ)
                     𝛿2·12 ≔ 𝛿·12·1  # 𝔻(ξ.v🌵x)
                     𝑛·12·15 ≔ 𝜎3:λ  # 𝑛 of L_and
@@ -271,7 +271,7 @@ protocol: |
                         𝑛·15·12 ≔ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ) ⟧( v🌵x ↦ Φ.rec )
                         𝑛·15·13 ≔ ⟦ λ ⤍ L_fork, site🌵 ↦ 03-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.and( v🌵x ↦ v🌵x ), right🌵 ↦ ρ.right🌵.and( v🌵x ↦ v🌵x ), v🌵x ↦ Φ.rec ⟧
                         morphed 𝑛·15·14 ≔ 𝑛·15·13
-                      looped 𝜎4 ≔ 𝑛·15·13  # plausible, repeats 𝑛·15·13
+                      looped 𝜎4 ≔ 𝑛·15·13  # repeats 𝑛·15·13
                       𝛿·15·1 ≔ 𝔻(𝜎4:λ)
                     𝛿2·15 ≔ 𝛿·15·1  # 𝔻(ξ.v🌵x)
                     𝑛·15·15 ≔ 𝜎5:λ  # 𝑛 of L_and

@@ -3,15 +3,15 @@
 ---
 # yamllint disable rule:line-length
 # A recursion through copies of 'f', each one made inside the one before it
-# with a new argument, 'Φ.a1', 'Φ.a2', 'Φ.a3' and around again. No copy is
-# embedded in the one before it, yet the facts lead every one of them back to
-# 'Φ.f', so under '--acyclic=plausible' each repeats the copies above it and
-# '--max-loops=2' lets two repeats through: the fourth copy is cut, however many
-# objects the ring holds (#2462).
+# with a new argument, 'Φ.a1', 'Φ.a2', 'Φ.a3' and around again. Every call
+# stands at a place of its own in the world, so under '--acyclic' the copies
+# of one lap repeat nothing, but the copy that comes back after a lap repeats
+# the one of the lap before, and '--max-loops=2' lets two laps through (#2462,
+# #2645).
 symbolic: |
   []
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 loops: 2
 partial: true
 input: >
@@ -44,7 +44,31 @@ protocol: |
     normalized 𝑛·0·16 ≔ 𝑛·0·2  # 𝑛·0·15.call
     𝑛·0·17 ≔ Φ.f( x ↦ Φ.a1 )
     𝑛·0·18 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a1 ⟧
+    normalized 𝑛·0·19 ≔ Φ.a1.call.q  # 𝑛·0·18.φ.q
+    normalized 𝑛·0·20 ≔ 𝑛·0·7  # 𝑛·0·5.call
+    𝑛·0·21 ≔ Φ.f( x ↦ Φ.a2 )
+    𝑛·0·22 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a2 ⟧
+    normalized 𝑛·0·23 ≔ Φ.a2.call.q  # 𝑛·0·22.φ.q
+    normalized 𝑛·0·24 ≔ 𝑛·0·12  # 𝑛·0·10.call
+    𝑛·0·25 ≔ Φ.f( x ↦ Φ.a3 )
+    𝑛·0·26 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a3 ⟧
+    normalized 𝑛·0·27 ≔ Φ.a3.call.q  # 𝑛·0·26.φ.q
+    normalized 𝑛·0·28 ≔ 𝑛·0·17  # 𝑛·0·15.call
+    𝑛·0·29 ≔ Φ.f( x ↦ Φ.a1 )
+    𝑛·0·30 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a1 ⟧
+    normalized 𝑛·0·31 ≔ Φ.a1.call.q  # 𝑛·0·30.φ.q
+    normalized 𝑛·0·32 ≔ 𝑛·0·21  # 𝑛·0·5.call
+    𝑛·0·33 ≔ Φ.f( x ↦ Φ.a2 )
+    𝑛·0·34 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a2 ⟧
+    normalized 𝑛·0·35 ≔ Φ.a2.call.q  # 𝑛·0·34.φ.q
+    normalized 𝑛·0·36 ≔ 𝑛·0·25  # 𝑛·0·10.call
+    𝑛·0·37 ≔ Φ.f( x ↦ Φ.a3 )
+    𝑛·0·38 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a3 ⟧
+    normalized 𝑛·0·39 ≔ Φ.a3.call.q  # 𝑛·0·38.φ.q
+    normalized 𝑛·0·40 ≔ 𝑛·0·29  # 𝑛·0·15.call
+    𝑛·0·41 ≔ Φ.f( x ↦ Φ.a1 )
+    𝑛·0·42 ≔ ⟦ φ ↦ x.call, x ↦ Φ.a1 ⟧
     recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ Φ.a1 )
     recalled 𝑛·0·1 ⇒ Φ.f
-    looped 𝜎1 ≔ 𝑛·0·17.q  # plausible, repeats 𝑛·0·18
-    morphed 𝑛·0·19 ≔ 𝜎1:λ
+    looped 𝜎1 ≔ 𝑛·0·41.q  # repeats 𝑛·0·42
+    morphed 𝑛·0·43 ≔ 𝜎1:λ

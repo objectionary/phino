@@ -24,7 +24,7 @@ symbolic: |
       𝑛1: $.x
     𝑛: ⟦ φ ↦ Φ.bits( φ ↦ 𝑛1 ) ⟧
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ top ↦ ⟦ λ ⤍ L_top, w ↦ ∅, v ↦ ∅ ⟧,
     wrap ↦ ⟦ λ ⤍ L_wrap, x ↦ ∅ ⟧,

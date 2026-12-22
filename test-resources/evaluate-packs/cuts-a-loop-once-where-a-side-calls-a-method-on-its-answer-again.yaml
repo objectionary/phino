@@ -38,7 +38,7 @@ symbolic: |
       𝛿2: $.x
     𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )
 location: 'Q.e'
-acyclic: plausible
+acyclic: true
 loops: 1
 input: '⟦ if(on🌵, left🌵, right🌵, site🌵) ↦ ⟦ λ ⤍ L_fork ⟧, num(φ) ↦ ⟦ plus(ρ, x) ↦ L_plus:λ ⟧, scan(i) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ i, left🌵 ↦ Φ.scan( i ↦ i.plus( x ↦ Φ.num( φ ↦ 01-:Δ ) ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ) ⟧, e ↦ Φ.if( on🌵 ↦ Φ.scan( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ).plus( x ↦ Φ.num( φ ↦ 02-:Δ ) ), left🌵 ↦ ⟦ φ ↦ Φ.scan( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ).plus( x ↦ Φ.num( φ ↦ 02-:Δ ) ) ⟧, right🌵 ↦ 01-:Δ, site🌵 ↦ 02-:Δ ).φ.φ ⟧'
 result: '𝜎7:λ'
@@ -182,7 +182,7 @@ protocol: |
                 morphed 𝑛·4·11 ≔ 𝑛·4·10
                 recalled 𝑛·4·10 ⇒ 𝑛·1·1( i ↦ 𝑛·9 )
                 recalled 𝑛·1·1 ⇒ Φ.scan
-                passed 𝑛·4·12 ≔ Φ.scan( i ↦ 𝑛·9 )  # plausible, repeats 𝑛·2·9
+                passed 𝑛·4·12 ≔ Φ.scan( i ↦ 𝑛·9 )  # repeats 𝑛·2·9
               𝑛1·4 ≔ 𝑛·4·12  # 𝕄(ξ.left🌵)
               𝕄(ξ.right🌵):
                 𝑛·4·13 ≔ Φ.num( φ ↦ 𝜎1:λ )
@@ -248,7 +248,7 @@ protocol: |
               recalled 𝑛·7·5 ⇒ 𝑛·7·4
               recalled 𝑛·7·3 ⇒ 𝑛·0·1( on🌵 ↦ 𝑛·9 )
               recalled 𝑛·0·1 ⇒ Φ.if
-              looped 𝜎3 ≔ 𝑛·7·2( left🌵 ↦ 𝑛·20, right🌵 ↦ 𝑛·9, site🌵 ↦ 01-:Δ ).plus  # plausible, repeats 𝑛·1·15
+              looped 𝜎3 ≔ 𝑛·7·2( left🌵 ↦ 𝑛·20, right🌵 ↦ 𝑛·9, site🌵 ↦ 01-:Δ ).plus  # repeats 𝑛·1·15
               fed 𝜎4:λ ≔ 𝜎3:λ( x ↦ Φ.num( φ ↦ 02-:Δ ) )
               morphed 𝑛·7·10 ≔ 𝜎4:λ
             𝑛1·7 ≔ 𝑛·7·10  # 𝕄(ξ.left🌵)

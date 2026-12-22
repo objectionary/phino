@@ -32,7 +32,7 @@ symbolic: |
       𝛿1: $.x
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.e'
-acyclic: plausible
+acyclic: true
 loops: 0
 partial: true
 input: >
@@ -99,12 +99,12 @@ protocol: |
           𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.on🌵)
           𝕄(ξ.left🌵):
             morphed 𝑛·3·1 ≔ 𝑛·1·11
-            passed 𝑛·3·2 ≔ 𝑛·3·1  # plausible, repeats 𝑛·3·1
+            passed 𝑛·3·2 ≔ 𝑛·3·1  # repeats 𝑛·3·1
           𝑛1·3 ≔ 𝑛·3·2  # 𝕄(ξ.left🌵)
           𝕄(ξ.right🌵):
             morphed 𝑛·3·3 ≔ 00-:Δ
           𝑛2·3 ≔ 00-:Δ  # 𝕄(ξ.right🌵)
-          looped 𝜎2 ≔ 𝑛·3·2  # 𝔼(𝑛1 of L_fork), plausible, repeats 𝑛·3·2
+          looped 𝜎2 ≔ 𝑛·3·2  # 𝔼(𝑛1 of L_fork), repeats 𝑛·3·2
           𝑛3·3 ≔ 𝜎2:λ  # 𝔼(𝑛1 of L_fork)
           assumed 𝜎2:λ ≡ 00-:Δ
           𝑛·3·4 ≔ 00-:Δ
@@ -196,14 +196,14 @@ markup: |
           <bound meta="𝛿1·3">𝛿·3·1</bound>
           <morph at="ξ.left🌵">
             <morphed meta="𝑛·3·1">𝑛·1·11</morphed>
-            <passed meta="𝑛·3·2" by="morph" match="plausible" at="ξ.left🌵" of="𝑛·3·1" object="𝑛·3·1"/>
+            <passed meta="𝑛·3·2" by="morph" at="ξ.left🌵" of="𝑛·3·1" object="𝑛·3·1"/>
           </morph>
           <bound meta="𝑛1·3">𝑛·3·2</bound>
           <morph at="ξ.right🌵">
             <morphed meta="𝑛·3·3">00-</morphed>
           </morph>
           <bound meta="𝑛2·3">00-</bound>
-          <looped symbol="𝜎2" by="evaluate" match="plausible" at="𝑛1" of="𝑛·3·2" object="𝑛·3·2"/>
+          <looped symbol="𝜎2" by="evaluate" at="𝑛1" of="𝑛·3·2" object="𝑛·3·2"/>
           <bound meta="𝑛3·3">𝜎2</bound>
           <assumed symbol="𝜎2" as="00-"/>
           <answered meta="𝑛·3·4">00-</answered>

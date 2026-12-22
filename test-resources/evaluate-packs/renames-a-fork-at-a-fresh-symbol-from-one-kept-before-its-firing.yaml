@@ -39,7 +39,7 @@ symbolic: |
   - λ: L_at
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 loops: 2
 partial: true
 input: >
@@ -370,7 +370,7 @@ protocol: |
                   recalled 𝑛·14·5 ⇒ 𝑛·14·4
                   recalled 𝑛·14·3 ⇒ 𝑛·1·6( on🌵 ↦ 𝑛·29 )
                   recalled 𝑛·1·6 ⇒ Φ.if
-                  looped 𝜎10 ≔ 𝑛·14·2( left🌵 ↦ 𝑛·31, right🌵 ↦ 𝑛·16, site🌵 ↦ 01-:Δ ).plus  # plausible, repeats 𝑛·1·17
+                  looped 𝜎10 ≔ 𝑛·14·2( left🌵 ↦ 𝑛·31, right🌵 ↦ 𝑛·16, site🌵 ↦ 01-:Δ ).plus  # repeats 𝑛·1·17
                   fed 𝜎11:λ ≔ 𝜎10:λ( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) )
                   morphed 𝑛·14·10 ≔ 𝜎11:λ
                 𝑛1·14 ≔ 𝑛·14·10  # 𝕄(ξ.left🌵)
@@ -549,7 +549,7 @@ protocol: |
                       recalled 𝑛·22·20 ⇒ 𝑛·22·19
                       recalled 𝑛·22·18 ⇒ 𝑛·1·6( on🌵 ↦ 𝑛·44 )
                       recalled 𝑛·1·6 ⇒ Φ.if
-                      looped 𝜎16 ≔ 𝑛·22·17( left🌵 ↦ 𝑛·46, right🌵 ↦ 𝑛·42, site🌵 ↦ 01-:Δ )  # 𝔼(𝑛·22·8.left🌵.φ), plausible, repeats 𝑛·15·18
+                      looped 𝜎16 ≔ 𝑛·22·17( left🌵 ↦ 𝑛·46, right🌵 ↦ 𝑛·42, site🌵 ↦ 01-:Δ )  # 𝔼(𝑛·22·8.left🌵.φ), repeats 𝑛·15·18
                       𝕄(𝑛·22·8.right🌵):
                         𝑛·22·26 ≔ Φ.num( φ ↦ 𝜎2:λ )
                         𝑛·22·27 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎2:λ ⟧
@@ -600,7 +600,7 @@ protocol: |
                         evaluated 𝑛·25·17 ≔ 𝑛·25·16  # 𝑛·22·33
                       𝕄(𝑛·22·8.site🌵):
                         morphed 𝑛·22·35 ≔ 01-:Δ
-                      looped 𝜎18 ≔ Φ.if( on🌵 ↦ 𝜎15:λ, left🌵 ↦ 𝜎16:λ, right🌵 ↦ 𝑛·25·17, site🌵 ↦ 01-:Δ )  # 𝔼(𝑛1 of L_fork), plausible, repeats 𝑛·15·18
+                      looped 𝜎18 ≔ Φ.if( on🌵 ↦ 𝜎15:λ, left🌵 ↦ 𝜎16:λ, right🌵 ↦ 𝑛·25·17, site🌵 ↦ 01-:Δ )  # 𝔼(𝑛1 of L_fork), repeats 𝑛·15·18
                       𝑛3·22 ≔ 𝜎18:λ  # 𝔼(𝑛1 of L_fork)
                       joined 𝜎19 ≔ 𝛿1·22 ? 𝜎18 : 𝜎14
                       𝑛·22·36 ≔ 𝜎19:λ

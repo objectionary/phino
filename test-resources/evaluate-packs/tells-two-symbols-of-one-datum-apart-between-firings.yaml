@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The memo of '--acyclic=plausible' keeps an answer by the operands a firing
+# The memo of '--acyclic' keeps an answer by the operands a firing
 # brought down, and a symbol is an operand of its own: every symbol dataizes
 # to the one manufactured datum, so two firings over two symbols come down to
 # the same bytes, yet they stand for two values nobody worked out. A memo
@@ -23,7 +23,7 @@ symbolic: |
       𝑛2: $.y
     𝑛: ⟦ φ ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧
 location: 'Q.@'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ bytes(φ) ↦ ⟦⟧,
     dataized(target) ↦ L_dataized:λ,

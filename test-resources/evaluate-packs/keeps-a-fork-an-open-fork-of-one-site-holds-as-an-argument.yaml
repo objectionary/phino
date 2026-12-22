@@ -8,7 +8,7 @@
 # opens the fork of 'y', of the same site, while the branch is still open.
 # Nothing loops here: the fork of 'y' takes its arguments from 'b', a binding
 # the branch held before it was fired and that its entry never reads, not
-# from a side. So under '--acyclic=plausible' the fork of 'y' repeats nothing
+# from a side. So under '--acyclic' the fork of 'y' repeats nothing
 # above it, and neither do the branches fired after it, even with
 # '--max-loops=2', where the fork of 'y' and its own branch already count
 # twice (#2539).
@@ -41,7 +41,7 @@ symbolic: |
       right: 𝑛6
       otherwise: L_fork
 location: 'Q.main'
-acyclic: plausible
+acyclic: true
 loops: 2
 partial: true
 input: >

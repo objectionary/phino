@@ -3,7 +3,7 @@
 ---
 # yamllint disable rule:line-length
 # The term 'ξ.ρ.v' comes down to '𝜎2' in 'Φ.p1.f' and to '𝜎6' in 'Φ.p2.f',
-# so the memo of '--acyclic=plausible' may not stand '𝜎2' for it in the key
+# so the memo of '--acyclic' may not stand '𝜎2' for it in the key
 # of a kindred firing. It used to, and took the firing of 'Φ.p2.g' for a
 # renaming of the one of 'Φ.p2.f', pairing '𝜎2' with the '𝜎4' of 'ξ.ρ.w':
 # 'Φ.p2.g' answered '𝜎6' and 'L_all' read it twice. Now 'Φ.p2.g' fires and
@@ -25,7 +25,7 @@ symbolic: |
       𝛿4: $.d
     𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ mk ↦ ⟦ λ ⤍ L_mk, x ↦ ∅ ⟧,
     all ↦ ⟦ λ ⤍ L_all, a ↦ ∅, b ↦ ∅, c ↦ ∅, d ↦ ∅ ⟧,

@@ -8,7 +8,7 @@ module CLI.Types where
 
 import AST
 import Control.Exception (Exception)
-import Deps (Acyclic, Duration)
+import Deps (Duration)
 import Lining (LineFormat)
 import Logger (LogLevel)
 import Must (Must)
@@ -113,7 +113,7 @@ data OptsDataize = OptsDataize
   , _seed :: Int
   , _quiet :: Bool
   , _partial :: Bool
-  , _acyclic :: Maybe Acyclic
+  , _acyclic :: Bool
   , _maxLoops :: Int
   , _compress :: Bool
   , _maxDepth :: Int
@@ -165,7 +165,7 @@ data OptsMorph = OptsMorph
   , _seed :: Int
   , _quiet :: Bool
   , _partial :: Bool
-  , _acyclic :: Maybe Acyclic
+  , _acyclic :: Bool
   , _maxLoops :: Int
   , _compress :: Bool
   , _maxDepth :: Int

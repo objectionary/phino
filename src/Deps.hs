@@ -104,15 +104,6 @@ data Duration = Duration
   }
   deriving (Eq, Show)
 
-data Acyclic
-  = Proven
-  | Plausible
-  deriving (Bounded, Enum, Eq, Show)
-
-certainty :: Acyclic -> String
-certainty Proven = "proven"
-certainty Plausible = "plausible"
-
 refused :: Refusal -> String
 refused refusal = case refusal of
   Unnamed -> "the join names no otherwise"
@@ -144,8 +135,8 @@ data Evaluation
   | EvBoxed Int Expression
   | EvShared Int Expression Expression
   | EvUndressed Int Expression
-  | EvLooped Int Judgment Acyclic Expression Expression (Maybe (Int, Expression))
-  | EvPassed Int Judgment Acyclic Expression Expression Expression (Maybe Expression)
+  | EvLooped Int Judgment Expression Expression (Maybe (Int, Expression))
+  | EvPassed Int Judgment Expression Expression Expression (Maybe Expression)
   | EvStuck Int T.Text Judgment Expression
   | EvOpaque Int Int Judgment Expression
   | EvStall Int T.Text
@@ -200,8 +191,8 @@ resited from to = record
     record :: Evaluation -> Evaluation
     record (EvFiring depth key judgment site) = EvFiring depth key judgment (moved site)
     record (EvStarted depth judgment site) = EvStarted depth judgment (moved site)
-    record (EvLooped depth judgment mode self site answered) = EvLooped depth judgment mode self (moved site) answered
-    record (EvPassed depth judgment mode self site term call) = EvPassed depth judgment mode self (moved site) term call
+    record (EvLooped depth judgment self site answered) = EvLooped depth judgment self (moved site) answered
+    record (EvPassed depth judgment self site term call) = EvPassed depth judgment self (moved site) term call
     record (EvStarved depth limit judgment site) = EvStarved depth limit judgment (moved site)
     record (EvTimeout depth limit judgment site) = EvTimeout depth limit judgment (moved site)
     record (EvSpent depth limit judgment site) = EvSpent depth limit judgment (moved site)
@@ -230,8 +221,8 @@ tier (EvManufactured depth _) = depth
 tier (EvBoxed depth _) = depth
 tier (EvShared depth _ _) = depth
 tier (EvUndressed depth _) = depth
-tier (EvLooped depth _ _ _ _ _) = depth
-tier (EvPassed depth _ _ _ _ _ _) = depth
+tier (EvLooped depth _ _ _ _) = depth
+tier (EvPassed depth _ _ _ _ _) = depth
 tier (EvStuck depth _ _ _) = depth
 tier (EvOpaque depth _ _ _) = depth
 tier (EvStall depth _) = depth
@@ -529,11 +520,11 @@ saveEval handle cursor printed printed' profile report = do
       value <- printed (letteredInside protocol._made term)
       pure (protocol, Just (indented at (printf "shared %s ≔ %s" label value)))
     written at (EvUndressed _ term) protocol = taking at "undressed" term protocol
-    written at (EvLooped _ judgment mode self site answered) protocol = do
+    written at (EvLooped _ judgment self site answered) protocol = do
       form <- render self
       remarks <- context protocol judgment site
       (line, notes) <- maybe (pure (printf "looped %s" form, [])) (severed form) answered
-      pure (protocol, Just (indented at (remarked line (remarks ++ certainty mode : notes))))
+      pure (protocol, Just (indented at (remarked line (remarks ++ notes))))
       where
         severed :: String -> (Int, Expression) -> IO (String, [String])
         severed form (symbol, call) = do
@@ -542,14 +533,14 @@ saveEval handle cursor printed printed' profile report = do
         stood :: Expression -> IO String
         stood call@(ExFormation _) = borrowed protocol call
         stood call = printed (letteredInside protocol._made call)
-    written at (EvPassed _ judgment mode self site term call) protocol = do
+    written at (EvPassed _ judgment self site term call) protocol = do
       form <- render self
       remarks <- context protocol judgment site
       let (index, counted) = numbered protocol
           naming :: String
           naming = printf "%s·%d" (labelled protocol answer) index
       value <- maybe (borrowed protocol term) (printed . letteredInside protocol._made) call
-      pure (counted{_made = namedFormation term (alias (opener protocol) index) counted._made}, Just (indented at (remarked (printf "passed %s ≔ %s" naming value) (remarks ++ [certainty mode, printf "repeats %s" form]))))
+      pure (counted{_made = namedFormation term (alias (opener protocol) index) counted._made}, Just (indented at (remarked (printf "passed %s ≔ %s" naming value) (remarks ++ [printf "repeats %s" form]))))
     written at (EvStuck _ key judgment self) protocol = do
       form <- render self
       pure (protocol, Just (indented at (printf "unanswered %s  # %s(%s)" (T.unpack key) (letter judgment) form)))
@@ -930,25 +921,25 @@ saveEvalXml handle cursor printed report = do
         pending :: [(Int, Judgment, Expression)]
         pending = dropWhile (\(level, _, _) -> level > at) nesting._pending
         (kept, closers) = closed at nesting._closing
-    elements at (EvLooped depth judgment mode self site Nothing) nesting =
+    elements at (EvLooped depth judgment self site Nothing) nesting =
       placed at nesting $ do
         locator <- located depth site
         origin <- sole depth self
-        pure (enclosed "looped" (printf "<looped by=\"%s\" match=\"%s\" at=\"%s\"" (opened judgment) (certainty mode) (escapeXML locator)) origin)
-    elements at (EvLooped depth judgment mode self site (Just (symbol, call))) nesting =
+        pure (enclosed "looped" (printf "<looped by=\"%s\" at=\"%s\"" (opened judgment) (escapeXML locator)) origin)
+    elements at (EvLooped depth judgment self site (Just (symbol, call))) nesting =
       placed at nesting $ do
         locator <- located depth site
         origin <- leaf depth self
         (object, given) <- called depth call
-        pure (printf "<looped symbol=\"%s\" by=\"%s\" match=\"%s\" at=\"%s\" of=\"%s\" object=\"%s\"%s%s" (sigma symbol) (opened judgment) (certainty mode) (escapeXML locator) (escapeXML origin) (escapeXML object) (trailed call) (closing "looped" given))
-    elements at (EvPassed depth judgment mode self site term call) nesting =
+        pure (printf "<looped symbol=\"%s\" by=\"%s\" at=\"%s\" of=\"%s\" object=\"%s\"%s%s" (sigma symbol) (opened judgment) (escapeXML locator) (escapeXML origin) (escapeXML object) (trailed call) (closing "looped" given))
+    elements at (EvPassed depth judgment self site term call) nesting =
       placed at nesting $ do
         locator <- located depth site
         origin <- leaf depth self
         (object, given) <- maybe ((,"") <$> leaf depth term) (called depth) call
         (naming, aliased) <- counted
         modify (first (\nesting' -> nesting'{_objects = namedFormation term aliased nesting'._objects}))
-        pure (printf "<passed meta=\"%s\" by=\"%s\" match=\"%s\" at=\"%s\" of=\"%s\" object=\"%s\"%s%s" (escapeXML naming) (opened judgment) (certainty mode) (escapeXML locator) (escapeXML origin) (escapeXML object) (maybe "" trailed call) (closing "passed" given))
+        pure (printf "<passed meta=\"%s\" by=\"%s\" at=\"%s\" of=\"%s\" object=\"%s\"%s%s" (escapeXML naming) (opened judgment) (escapeXML locator) (escapeXML origin) (escapeXML object) (maybe "" trailed call) (closing "passed" given))
     elements at (EvStuck depth key judgment self) nesting =
       placed at nesting (printf "<unanswered λ=\"%s\" by=\"%s\">%s</unanswered>" (quoted key) (opened judgment) . escapeXMLText <$> leaf depth self)
     elements at (EvOpaque depth symbol judgment self) nesting =

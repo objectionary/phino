@@ -25,8 +25,6 @@ symbolic: |
       otherwise: L_fork
 location: 'Q.a'
 partial: true
-acyclic: proven
-loops: 2
 input: >
   ⟦ choose(on🌵, left🌵, right🌵, site🌵) ↦ L_fork:λ,
     b ↦ Φ.choose( on🌵 ↦ 𝜎1:λ, left🌵 ↦ ⟦ ok ↦ 𝜎2:λ, x ↦ 01-:Δ ⟧, right🌵 ↦ ⟦ ok ↦ 𝜎3:λ, y ↦ 02-:Δ ⟧, site🌵 ↦ A1-:Δ ),

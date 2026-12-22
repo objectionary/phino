@@ -2,19 +2,17 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# Two calls of 'f' nested in each other, as in 'Φ.f( x ↦ Φ.f( x ↦ 02- ) )', but
-# the inner one goes by a name, 'Φ.k'. The facts lead both copies back to
-# 'Φ.f', yet the argument of the inner one is held in what the world binds to
-# 'Φ.k', the argument of the outer one: the calls shrink and end, so under
-# '--acyclic=plausible' none of them repeats another, even with
-# '--max-loops=0' (#2646).
+# Two calls of 'f' nested in each other, as in 'Φ.f( x ↦ Φ.f( x ↦ 02- ) )',
+# but the inner one goes by a name, 'Φ.k'. The two calls stand at different
+# places, so they end, and under '--acyclic' none of them repeats another,
+# even with '--max-loops=0' (#2646, #2645).
 symbolic: |
   - λ: L_d
     dataize:
       𝛿1: $.t
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.e'
-acyclic: plausible
+acyclic: true
 loops: 0
 input: >
   ⟦ d(t) ↦ ⟦ λ ⤍ L_d ⟧,

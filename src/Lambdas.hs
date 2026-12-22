@@ -20,7 +20,6 @@ module Lambdas
   , minted
   , readLambdas
   , sited
-  , sites
   , rewritten
   , sized
   , stayed

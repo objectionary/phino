@@ -11,7 +11,7 @@
 # another one of the same site, holding no argument that is a part of it,
 # still repeats nothing, since the formation in its 'ρ' is held inside the
 # formation in the 'ρ' of the one above: the walk goes down a chain that
-# already exists, so under '--acyclic=plausible' it is not cut, even with
+# already exists, so under '--acyclic' it is not cut, even with
 # '--max-loops=0' and a chain deeper than that (#2495).
 symbolic: |
   - λ: L_fork
@@ -30,7 +30,7 @@ symbolic: |
       right: 𝑛4
       otherwise: L_fork
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 loops: 0
 partial: true
 input: >

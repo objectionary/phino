@@ -23,7 +23,7 @@ symbolic: |
       right: 𝑛4
       otherwise: L_fork
 location: 'Q.t'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ if(on🌵, left🌵, right🌵, site🌵) ↦ ⟦ λ ⤍ L_fork ⟧,
     num(φ) ↦ ⟦⟧,

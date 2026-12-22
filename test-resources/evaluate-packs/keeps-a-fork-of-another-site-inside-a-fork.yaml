@@ -4,10 +4,9 @@
 # yamllint disable rule:line-length
 # Two copies of the fork 'f', each of another 'if', the second one fired
 # inside the first, since the left side of the first one is the second one.
-# The facts lead both copies back to 'Φ.f', and the arguments of the second
-# one are no part of the first one, yet the entry names the site of a fork,
-# and the two copies hold different sites, so under '--acyclic=plausible'
-# the second one repeats nothing, even with '--max-loops=0' (#2495).
+# The entry names the site of a fork, and the two copies hold different sites,
+# so under '--acyclic' the second one repeats nothing, even with
+# '--max-loops=0' (#2495).
 symbolic: |
   - λ: L_fork
     site: $.site🌵
@@ -24,7 +23,7 @@ symbolic: |
       left: 𝑛3
       right: 𝑛4
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 loops: 0
 partial: true
 input: >

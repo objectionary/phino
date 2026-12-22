@@ -3,10 +3,10 @@
 ---
 # yamllint disable rule:line-length
 # The 'if' of 'false' is a plain selector, with no λ, and every call of it
-# binds 'site🌵', the attribute the table names as the site of a fork. The
-# call in 'a' reaches the call in 'b', and both lead back to 'Φ.bool.f', but
-# their sites differ, so neither repeats the other and nothing is cut under
-# '--acyclic=plausible', even with '--max-loops' at 0 (#2608).
+# binds 'site🌵', the attribute the table names as the site of a fork. The call
+# in 'a' reaches the call in 'b', but their sites differ, so neither repeats
+# the other and nothing is cut under '--acyclic', even with '--max-loops' at 0
+# (#2608).
 symbolic: |
   - λ: L_take
     site: $.site🌵
@@ -14,7 +14,7 @@ symbolic: |
       𝛿1: $.x
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.main'
-acyclic: plausible
+acyclic: true
 loops: 0
 partial: true
 input: >

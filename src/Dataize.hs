@@ -20,7 +20,7 @@ import Deps (Evaluation (..), Judgment (..), State (..), resited)
 import Engine (Engine (..))
 import qualified Inference as In
 import Locator (locatedExpression)
-import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, parking, severing, universed, vetted)
+import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, parking, severing, starting, universed, vetted)
 import Rewriter (Rewritten)
 import Sides (spelled)
 
@@ -37,6 +37,7 @@ dataize :: Expression -> State -> ReduceContext -> IO (Outcome, [Rewritten], Sta
 dataize universe state ctx@ReduceContext{..} = do
   expr <- locatedExpression _locator universe
   vetted Dataization expr ctx
+  starting ctx expr
   result <- try (dataize' (expr, (universe, Nothing) :| []) universe state ctx)
   case result of
     Right ((bytes, seq), state') -> pure (Dataized bytes, reverse seq, state')
