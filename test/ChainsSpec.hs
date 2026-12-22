@@ -8,6 +8,8 @@ module ChainsSpec where
 import AST
 import Chains (Chains, chained, copying, dotted, follow, planted, renamed, rounds, started, unfired)
 import Control.Monad (foldM)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NE
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
 
 spec :: Spec
@@ -25,16 +27,16 @@ spec = do
     it "takes a copy made where the copy that made it was made for one more round" $ do
       chains <- chained
       made <- called chains 3
-      rounds chains 0 (tail made) (head made) `shouldReturn` Just (made !! 1)
+      rounds chains 0 (NE.tail made) (NE.head made) `shouldReturn` Just (made NE.!! 1)
     it "takes the first copy made inside another one for no round" $ do
       chains <- chained
       made <- called chains 2
-      rounds chains 0 (tail made) (head made) `shouldReturn` Nothing
+      rounds chains 0 (NE.tail made) (NE.head made) `shouldReturn` Nothing
     it "counts the rounds a recursion is allowed" $ do
       chains <- chained
       made <- called chains 5
-      found <- mapM (\allowed -> rounds chains allowed (tail made) (head made)) [2, 3, 4]
-      found `shouldBe` [Just (made !! 2), Just (made !! 3), Nothing]
+      found <- mapM (\allowed -> rounds chains allowed (NE.tail made) (NE.head made)) [2, 3, 4]
+      found `shouldBe` [Just (made NE.!! 2), Just (made NE.!! 3), Nothing]
     it "takes calls nested by hand for no round" $ do
       chains <- chained
       started chains ExRoot (call (call (datum "C4")))
@@ -69,14 +71,14 @@ spec = do
     it "hands the place of a term on to what it was rewritten to" $ do
       chains <- chained
       made <- called chains 3
-      follow (const Nothing) chains (head made) (copy (datum "E8"))
-      rounds chains 0 (tail made) (copy (datum "E8")) `shouldReturn` Just (made !! 1)
+      follow (const Nothing) chains (NE.head made) (copy (datum "E8"))
+      rounds chains 0 (NE.tail made) (copy (datum "E8")) `shouldReturn` Just (made NE.!! 1)
   describe "renamed" $
     it "takes the answer of the memo for one made by the firing that took it" $ do
       chains <- chained
       made <- called chains 3
-      renamed (const Nothing) chains (made !! 1) (head made) (copy (datum "5D"))
-      rounds chains 0 (tail made) (copy (datum "5D")) `shouldReturn` Just (made !! 1)
+      renamed (const Nothing) chains (made NE.!! 1) (NE.head made) (copy (datum "5D"))
+      rounds chains 0 (NE.tail made) (copy (datum "5D")) `shouldReturn` Just (made NE.!! 1)
   where
     datum :: String -> Expression
     datum byte = ExFormation [BiDelta (BtOne byte)]
@@ -88,17 +90,17 @@ spec = do
     call = ExApplication (ExFormation [BiVoid (AtLabel "ka"), BiTau AtPhi (body (ExDispatch ExXi (AtLabel "ka")))]) . argument
     copy :: Expression -> Expression
     copy arg = ExFormation [BiTau (AtLabel "ka") arg, BiTau AtPhi (body (ExDispatch ExXi (AtLabel "ka")))]
-    called :: Chains -> Int -> IO [Expression]
+    called :: Chains -> Int -> IO (NonEmpty Expression)
     called chains count = do
       started chains ExRoot (call (value 0))
       copying chains (call (value 0)) (copy (value 0))
-      foldM again [copy (value 0)] [1 .. pred count]
+      foldM again (copy (value 0) :| []) [1 .. pred count]
       where
         value :: Int -> Expression
         value index = iterate (`ExDispatch` AtLabel "ti") ExRoot !! index
-        again :: [Expression] -> Int -> IO [Expression]
+        again :: NonEmpty Expression -> Int -> IO (NonEmpty Expression)
         again made index = do
-          dotted chains False (ExDispatch (head made) AtPhi) (body (value index))
+          dotted chains False (ExDispatch (NE.head made) AtPhi) (body (value index))
           follow (const Nothing) chains (body (value index)) (call (value index))
           copying chains (call (value index)) (copy (value index))
-          pure (copy (value index) : made)
+          pure (NE.cons (copy (value index)) made)
