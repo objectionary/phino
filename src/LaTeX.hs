@@ -251,21 +251,17 @@ expressionToLaTeX ex ctx =
 tersely :: (SugarType -> EXPRESSION -> EXPRESSION) -> LatexContext -> Dialect
 tersely shape ctx =
   Dialect
-    (printf "\\providecommand\\phinoLooped{\\text{looped }}\n\\begin{%s}\n\\begin{split}\n  " environment)
+    "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{equation*}\n\\begin{split}\n  "
     " \\\\\n  "
-    (printf "\n\\end{split}\n\\end{%s}\n" environment)
+    "\n\\end{split}\n\\end{equation*}\n"
     (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told (operand <$> origin))))
   where
-    environment :: String
-    environment
-      | ctx._nonumber = "equation*"
-      | otherwise = "equation"
     told :: Origin String -> String
     told (Drawn key []) = lambda key
     told (Drawn key operands) = printf "%s(%s)" (lambda key) (intercalate ", " operands)
     told (Chosen on left right) = printf "%s \\mathbin{?} %s : %s" on left right
-    told (Cut call) = "\\phinoLooped{} " ++ call
-    told (Postponed call) = "\\text{deferred } " ++ call
+    told (Cut call) = printf "\\phinoLooped{%s}" call
+    told (Postponed call) = printf "\\phinoDeferred{%s}" call
     told (Same term) = term
     lambda :: T.Text -> String
     lambda key = printf "\\texttt{%s}" (toLaTeX (T.replace "_" "." (fromMaybe key (T.stripPrefix "L_" key))))

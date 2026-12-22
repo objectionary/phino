@@ -2505,8 +2505,8 @@ spec = do
         [ ("writes one line per symbol", [], "𝜎1 ≔ L_ni_ma( 2.0, 0A-0B )\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2( k🌵 ↦ Φ.o_z )\n")
         ,
           ( "writes one LaTeX environment"
-          , ["--output=latex", "--nonumber"]
-          , "\\providecommand\\phinoLooped{\\text{looped }}\n\\begin{equation*}\n\\begin{split}\n  \\sigma_{1} &\\coloneqq \\texttt{ni.ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
+          , ["--output=latex"]
+          , "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{equation*}\n\\begin{split}\n  \\sigma_{1} &\\coloneqq \\texttt{ni.ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
           )
         ]
         ( \(desc, options, expected) ->
@@ -2527,7 +2527,16 @@ spec = do
             withStdin "⟦ down ↦ ⟦ x ↦ ∅, λ ⤍ L_down ⟧, y ↦ Φ.down( x ↦ ⟦ λ ⤍ 𝜎7 ⟧ ).φ ⟧" $
               testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--acyclic", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
           records <- readUtf8 path
-          lines records `shouldContain` ["  \\sigma_{2} &\\coloneqq \\phinoLooped{} \\text{\\phiq{Q . |down| ( |x| -> \\sigma_1 ) . @}}"]
+          lines records `shouldContain` ["  \\sigma_{2} &\\coloneqq \\phinoLooped{\\text{\\phiq{Q . |down| ( |x| -> \\sigma_1 ) . @}}}"]
+
+      it "writes a deferred call through a macro of its own under --terse" $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_late\n  morph: {𝑛1: $.x}\n  defer: {𝑛2: 𝑛1}\n  𝑛: 𝑛2\n") $ \file ->
+            withStdin "⟦ kid ↦ ⟦ u ↦ ∅, φ ↦ ξ.u ⟧, y ↦ ⟦ λ ⤍ L_late, x ↦ Φ.kid( u ↦ ⟦ λ ⤍ 𝜎7 ⟧ ) ⟧.φ ⟧" $
+              testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
+          records <- readUtf8 path
+          lines records `shouldContain` ["  \\sigma_{2} &\\coloneqq \\phinoDeferred{\\text{\\phiq{Q . |kid| ( |u| -> \\sigma_1 )}}} \\\\"]
 
       it "opens the protocol with a header naming the phino that wrote it" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
