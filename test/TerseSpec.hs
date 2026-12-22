@@ -7,9 +7,10 @@ module TerseSpec (spec) where
 
 import AST
 import Control.Monad (forM_)
+import Data.ByteString qualified as BS
 import Data.IORef (newIORef)
 import Deps (Evaluation (..), Judgment (Morphing), standing)
-import Fixtures (recordedTerse)
+import Fixtures (recordedTerse, withTemp)
 import System.IO (IOMode (WriteMode), withFile)
 import System.Timeout (timeout)
 import Terse (Dialect (..), emptyTerse, endTerse, saveTerse)
@@ -51,7 +52,8 @@ spec =
           dialect :: Dialect
           dialect = Dialect "" "" "" (\_ origin -> pure (show (sum (length . symbols <$> origin))))
       done <- timeout 10000000 $
-        withFile "/dev/null" WriteMode $ \handle -> do
-          saveTerse handle cursor dialect (EvFed 2 77 deep)
-          endTerse handle cursor dialect
+        withTemp "phino-terse-.txt" BS.empty $ \path ->
+          withFile path WriteMode $ \handle -> do
+            saveTerse handle cursor dialect (EvFed 2 77 deep)
+            endTerse handle cursor dialect
       done `shouldBe` Just ()

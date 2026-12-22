@@ -460,10 +460,8 @@ $ cat terse.txt
 𝜎2 ≔ L_number_plus( 𝜎1, 7.0 )
 ```
 
-The numbers may differ from those in the printed result, and a symbol that
-no line defines is one the program held from the start.
-With `--output=latex`, the same lines make one `align*` environment, which
-needs the `mathtools` and `eolang` packages.
+With `--output=latex`, the same lines make one `align*` environment, for the
+`mathtools` and `eolang` packages.
 
 The `--abridged` option folds every formation longer than sixty-four
 characters, or than `--abridged=WIDTH`, into its `φ`, `Δ` and `λ` and a count
