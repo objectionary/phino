@@ -2505,8 +2505,8 @@ spec = do
         [ ("writes one line per symbol", [], "𝜎1 ≔ L_ni_ma( 2.0, 0A-0B )\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2( k🌵 ↦ Φ.o_z )\n")
         ,
           ( "writes one LaTeX environment"
-          , ["--output=latex"]
-          , "\\begin{align*}\n  \\sigma_{1} &\\coloneqq L_{\\mathit{ni\\_ma}}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{align*}\n"
+          , ["--output=latex", "--nonumber"]
+          , "\\begin{phiquation*}\n\\begin{split}\n  \\sigma_1 &\\coloneqq |L\\char95{}ni\\char95{}ma| ( |2.0|, |0A-0B| ) \\\\\n  \\sigma_2 &\\coloneqq \\sigma_1 . |foo| \\\\\n  \\sigma_3 &\\coloneqq \\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )\n\\end{split}\n\\end{phiquation*}\n"
           )
         ]
         ( \(desc, options, expected) ->

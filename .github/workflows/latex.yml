@@ -72,8 +72,8 @@ jobs:
             "${e}" explain --normalize
             printf '[[ x -> [[ y -> ? ]].y ]]' | "${e}" rewrite --normalize --output=latex --sequence
             printf '[[ @ -> $.f(y -> [[ ]]), f -> [[ D> 00-, y -> ? ]] ]]' | "${e}" dataize --output=latex --sequence --quiet
-            printf -- '- λ: L_ni_ma\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n' > terse.yaml
-            printf '⟦ o_z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 0A-:Δ, b ↦ 0B-0C:Δ ⟧, app ↦ Φ.x.foo( k🌵 ↦ Φ.o_z ) ⟧' | "${e}" morph --symbolic=terse.yaml --locator=Q.app --terse --minutes=terse.tex --output=latex --quiet
+            printf -- '- λ: L_ni_ma\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_fork\n  dataize: {𝛿1: $.c}\n  morph: {𝑛1: $.l, 𝑛2: $.r}\n  join: {"on": 𝛿1, left: 𝑛1, right: 𝑛2}\n' > terse.yaml
+            printf '⟦ o_z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 0A-:Δ, b ↦ 0B-0C:Δ ⟧, app ↦ ⟦ λ ⤍ L_fork, c ↦ Φ.x, l ↦ ⟦ λ ⤍ 𝜎1 ⟧, r ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧.foo( k🌵 ↦ Φ.o_z ) ⟧' | "${e}" morph --symbolic=terse.yaml --locator=Q.app --terse --minutes=terse.tex --output=latex --quiet
             cat terse.tex
             printf '\\end{document}\n'
           ) > article.tex

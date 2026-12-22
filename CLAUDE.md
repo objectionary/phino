@@ -624,8 +624,10 @@ the names `EvShared` gave and prints a term whose φ chain ends in a symbol or a
 datum as that value. A record of a join carries the value of its condition
 beside its spelling for these lines alone. What a line looks like is up to
 a `Dialect`: `plainly` writes text, and `tersely` of `LaTeX.hs`, which
-`--output=latex` picks, writes one `align*`, not `phiquation`, since that one
-turns `L` into λ and `?` into ∅; only a 𝜑-term goes through `\phiq`.
+`--output=latex` picks, writes one `phiquation` holding a `split`, which keeps
+the `≔` signs aligned. The `?` of a join stands inside `\text`, since
+`phiquation` turns a bare one into ∅, and a λ name goes through `piped`, since
+a bare `_` breaks there.
 
 The markup alone closes with `<statistics>` (`Statistics`, `tallied` and
 `endEvalXml` of `Deps.hs`, #2638), counted from the records as they arrive.

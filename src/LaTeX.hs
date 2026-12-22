@@ -41,7 +41,6 @@ import Margin (WithMargin, defaultMargin, withLines)
 import Matcher
 import Metas (lonely)
 import Misc
-import Printer (printBytes, printExpression')
 import Render (Render (render))
 import Replacer (replaceExpression)
 import Rewriter (Rewritten, Rewrittens', stepHeaders)
@@ -251,34 +250,20 @@ expressionToLaTeX ex ctx =
 tersely :: (SugarType -> EXPRESSION -> EXPRESSION) -> LatexContext -> Dialect
 tersely shape ctx =
   Dialect
-    "\\begin{align*}\n  "
+    (printf "\\begin{%s}\n\\begin{split}\n  " (phiquation ctx))
     " \\\\\n  "
-    "\n\\end{align*}\n"
-    (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told origin)))
+    (printf "\n\\end{split}\n\\end{%s}\n" (phiquation ctx))
+    (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told (operand <$> origin))))
   where
-    told :: Origin Expression -> String
-    told (Drawn key []) = lambda key
-    told (Drawn key operands) = printf "%s(%s)" (lambda key) (intercalate ", " (map operand operands))
-    told (Chosen on left right) = printf "%s \\mathbin{?} %s : %s" (operand on) (operand left) (operand right)
-    told (Cut call) = "\\text{looped } " ++ operand call
-    told (Postponed call) = "\\text{deferred } " ++ operand call
-    told (Same term) = operand term
-    lambda :: T.Text -> String
-    lambda key = case T.stripPrefix "L_" key of
-      Just name -> printf "L_{\\mathit{%s}}" (underscored name)
-      Nothing -> printf "\\mathit{%s}" (underscored key)
-    underscored :: T.Text -> String
-    underscored = T.unpack . T.intercalate "\\_" . map toLaTeX . T.splitOn "_"
+    told :: Origin String -> String
+    told (Drawn key []) = T.unpack (piped key)
+    told (Drawn key operands) = printf "%s ( %s )" (T.unpack (piped key)) (intercalate ", " operands)
+    told (Chosen on left right) = printf "%s \\mathbin{\\text{?}} %s : %s" on left right
+    told (Cut call) = "\\text{looped } " ++ call
+    told (Postponed call) = "\\text{deferred } " ++ call
+    told (Same term) = term
     operand :: Expression -> String
-    operand (ExMeta name) | Just index <- T.stripPrefix "s" name = printf "\\sigma_{%s}" (T.unpack index)
-    operand ExTermination = "\\bot"
-    operand (ExBytes bytes) = printf "\\texttt{%s}" (printBytes bytes)
-    operand term@(DataNumber _)
-      | all (`elem` ("-.0123456789" :: String)) digits = digits
-      where
-        digits :: String
-        digits = printExpression' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
-    operand term = printf "\\text{\\phiq{%s}}" (renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE})
+    operand term = renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE}
 
 piped :: T.Text -> T.Text
 piped str = "|" <> toLaTeX str <> "|"
