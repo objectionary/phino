@@ -1113,10 +1113,11 @@ a symbol the world spells in an object both calls lead to, such as the `𝜎3` o
 holds the `𝜎3` of `Φ.m` whoever reads it, and nothing tells it from the `𝜎3`
 the first call was handed. `spells` of `World.hs` finds such symbols, following
 the paths of a call, of the objects they name and of the entries that fire
-there through the normalized world (#2640). Any other term is renamed inside,
-so a `Φ.bits( φ ↦ 𝜎2 )` brought down after the answer was kept, or one an entry
-put around a bare `𝜎2`, becomes `Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom taken
-off it still fires (#2544). So a
+there through the normalized world, and `minting` never takes a symbol the
+world spells for one a firing minted, even where no operand of the firing shows
+it (#2640). Any other term is renamed inside, so a `Φ.bits( φ ↦ 𝜎2 )` brought
+down after the answer was kept, or one an entry put around a bare `𝜎2`, becomes
+`Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom taken off it still fires (#2544). So a
 mutual recursion whose rounds differ only in the symbols of their positions
 costs firings linear in its depth, not exponential, while the cut still
 counts every round that is running (#2374). `abstracted` of `Morph.hs`,

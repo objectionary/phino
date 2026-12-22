@@ -3,7 +3,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module World (World, barren, spells, world) where
+module World (World, barren, holds, spells, world) where
 
 import AST
 import Control.Monad (unless)
@@ -60,14 +60,15 @@ world written whole = World written (IntSet.fromList (symbols whole)) (place [] 
     inside path (ExFormation bds) = Map.fromList ([(attr, Nothing) | BiVoid attr <- bds] ++ [(attr, Just (place (path ++ [attr]) expr)) | BiTau attr expr <- bds])
     inside _ _ = Map.empty
 
+holds :: World -> Int -> Bool
+holds (World _ spelled _) idx = IntSet.member idx spelled
+
 spells :: (Text -> Maybe Expression) -> World -> [Expression] -> [Int] -> Bool
-spells look (World written spelled root) terms idxs = not (null (foldl narrowed (among spelled idxs) terms))
+spells look whole@(World written _ root) terms idxs = not (null (foldl narrowed (filter (holds whole) idxs) terms))
   where
-    among :: IntSet -> [Int] -> [Int]
-    among known = filter (`IntSet.member` known)
     narrowed :: [Int] -> Expression -> [Int]
     narrowed [] _ = []
-    narrowed left term = among (gathered Set.empty IntSet.empty (Set.toList (scanned written look [] term)._paths)) left
+    narrowed left term = filter (`IntSet.member` gathered Set.empty IntSet.empty (Set.toList (scanned written look [] term)._paths)) left
     gathered :: Set Path -> IntSet -> [Path] -> IntSet
     gathered _ held [] = held
     gathered seen held (path : rest)

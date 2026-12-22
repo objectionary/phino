@@ -431,9 +431,9 @@ spec = do
           spell memo ([(1, BtOne "FF"), (13, BtOne "00"), (51, BtOne "42")] ++ [(idx, literal) | idx <- [2, 17, 26, 39]])
           struck memo [(6, Stamped), (5, Joint (symbol 1) (6, 3) Nothing Nothing)]
           remember memo plus (form 2) result
-          minting memo plus result
+          minting ctx plus result
           remember memo fork (side 6) (Joined (side 5))
-          minting memo fork (Joined (side 5))
+          minting ctx fork (Joined (side 5))
           kindle ctx._sides memo Nothing (form source) (Firing "L_outer" [] [] (Just (form source))) (Joined (symbol 5))
           answers <- forM sites $ \idx -> do
             Right kin <- kindred ctx (form idx)

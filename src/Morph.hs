@@ -50,7 +50,7 @@ import Rule (RuleContext (RuleContext))
 import Sides (Sides, gauge, minted, named, opened, resolver, spelled, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
-import World (World, spells, world)
+import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
 
 type Morphed = (Expression, NonEmpty Rewritten)
@@ -517,9 +517,9 @@ kindle store (Just (Memo _ _ _ _ (Kin places likes _ _) _)) early form firing an
   unless (any (contested spots . snd) posed) (modifyIORef' likes (\known -> List.foldl' (\held key' -> Map.insertWith (++) (hashShape key') [Kindred key' form firing answer spots] held) known (List.nub (key : maybeToList early))))
 kindle _ _ _ _ _ _ = pure ()
 
-minting :: Maybe Memo -> Firing -> Answer -> IO ()
-minting (Just (Memo _ _ _ _ (Kin _ _ minters _) _)) firing@(Firing _ operands normals bindings) answer =
-  modifyIORef' minters (\known -> List.foldl' (\held idx -> Map.insertWith (\_ old -> old) idx firing held) known [idx | idx <- answered answer, idx `notElem` inputs])
+minting :: ReduceContext -> Firing -> Answer -> IO ()
+minting ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin _ _ minters _) _)} firing@(Firing _ operands normals bindings) answer =
+  modifyIORef' minters (\known -> List.foldl' (\held idx -> Map.insertWith (\_ old -> old) idx firing held) known [idx | idx <- answered answer, idx `notElem` inputs, not (holds ctx._world idx)])
   where
     inputs :: [Int]
     inputs = lefts operands ++ concatMap symbols normals ++ foldMap symbols bindings

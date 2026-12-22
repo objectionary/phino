@@ -115,7 +115,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       (lined, state'') <- foldM (passing ctx entry) (bound, state') entry._lines
       (answer, state''') <- concluded ctx entry operands lined state''
       remember caller._memo firing form answer
-      minting caller._memo firing answer
+      minting caller firing answer
       known <- remembering caller._facts form
       when (known && spoken (ended answer)) (noted ctx (ended answer) form)
       pure (answer, state''')

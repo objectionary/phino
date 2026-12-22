@@ -13,7 +13,7 @@ import Data.Text (Text)
 import Parser (parseExpressionThrows)
 import System.Timeout (timeout)
 import Test.Hspec
-import World (barren, spells, world)
+import World (barren, holds, spells, world)
 
 spec :: Spec
 spec = do
@@ -81,6 +81,10 @@ spec = do
         two <- parseExpressionThrows other
         spells (const Nothing) (world (const []) univ) [one, two] [2, 7] `shouldBe` expected
     )
+
+  it "tells a symbol the world spells from one it does not" $ do
+    univ <- parseExpressionThrows "⟦ lípa ↦ ⟦ x ↦ 𝜎12:λ ⟧ ⟧"
+    map (holds (world (const []) univ)) [12, 21] `shouldBe` [True, False]
 
   it "finds no symbol before the world is known" $
     spells (const Nothing) barren [ExDispatch ExRoot (AtLabel "lípa")] [2] `shouldBe` False
