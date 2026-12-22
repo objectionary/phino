@@ -1,0 +1,131 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Both forks take 'Φ.m', which holds '𝜎3', and the first one tests '𝜎3' too.
+# The second one tests '𝜎4', so the two calls differ in '𝜎3' and '𝜎4' alone,
+# and the answer of the first one used to be renamed for the second one. That
+# made '𝜎4' of the '𝜎3' that came out of 'Φ.m' as well, and phino wrote
+# 'joined 𝜎7 ≔ 𝜎4 ? 𝜎4 : 𝜎5'. Now the second fork fires anew and joins '𝜎3',
+# which 'Φ.m' holds whoever reads it (#2640).
+symbolic: |
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on
+    morph:
+      𝑛1: $.left
+      𝑛2: $.right
+    join:
+      'on': 𝛿1
+      left: 𝑛1
+      right: 𝑛2
+  - λ: L_plus
+    dataize:
+      𝛿1: $.ρ
+      𝛿2: $.x
+    𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )
+location: 'Q.t'
+acyclic: plausible
+input: >
+  ⟦ if(on, left, right) ↦ ⟦ λ ⤍ L_fork ⟧,
+    num(φ) ↦ ⟦ plus(ρ, x) ↦ L_plus:λ ⟧,
+    m ↦ Φ.num( φ ↦ 𝜎3:λ ),
+    k ↦ Φ.num( φ ↦ 𝜎5:λ ),
+    e ↦ Φ.if( on ↦ 𝜎3:λ, left ↦ Φ.m, right ↦ Φ.k ).plus( x ↦ Φ.if( on ↦ 𝜎4:λ, left ↦ Φ.m, right ↦ Φ.k ) ),
+    t ↦ Φ.e.φ ⟧
+result: '𝜎8:λ'
+protocol: |
+  𝕄(Φ.t):
+    normalized 𝑛·0·1 ≔ Φ.if( on ↦ 𝜎3:λ, left ↦ Φ.m, right ↦ Φ.k ).plus( x ↦ Φ.if( on ↦ 𝜎4:λ, left ↦ Φ.m, right ↦ Φ.k ) )  # Φ.e
+    remembered 𝑛·0·2 ≡ Φ.if  # ⟦ on ↦ ∅, left ↦ ∅, right ↦ ∅, λ ⤍ L_fork ⟧
+    𝑛·0·3 ≔ Φ.if( on ↦ 𝜎3:λ )
+    𝑛·0·4 ≔ ⟦ left ↦ ∅, right ↦ ∅, λ ⤍ L_fork, on ↦ 𝜎3:λ ⟧
+    remembered 𝑛·0·4 ≡ 𝑛·0·2( on ↦ 𝜎3:λ )
+    𝑛·0·5 ≔ 𝑛·0·3( left ↦ Φ.m )
+    𝑛·0·6 ≔ ⟦ right ↦ ∅, λ ⤍ L_fork, on ↦ 𝜎3:λ, left ↦ Φ.m ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·4( left ↦ Φ.m )
+    𝑛·0·7 ≔ 𝑛·0·5( right ↦ Φ.k )
+    𝑛·0·8 ≔ ⟦ λ ⤍ L_fork, on ↦ 𝜎3:λ, left ↦ Φ.m, right ↦ Φ.k ⟧
+    remembered 𝑛·0·8 ≡ 𝑛·0·6( right ↦ Φ.k )
+    𝔼(L_fork):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎3:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        normalized 𝑛·1·1 ≔ Φ.num( φ ↦ 𝜎3:λ )  # Φ.m
+        normalized 𝑛·1·2 ≔ ⟦ φ ↦ ∅, plus(x) ↦ L_plus:λ ⟧  # Φ.num
+        𝑛·1·3 ≔ Φ.num( φ ↦ 𝜎3:λ )
+        𝑛·1·4 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎3:λ ⟧
+        morphed 𝑛·1·5 ≔ 𝑛·1·4
+      𝑛1·1 ≔ 𝑛·1·5  # 𝕄(ξ.left)
+      𝕄(ξ.right):
+        normalized 𝑛·1·6 ≔ Φ.num( φ ↦ 𝜎5:λ )  # Φ.k
+        𝑛·1·7 ≔ Φ.num( φ ↦ 𝜎5:λ )
+        𝑛·1·8 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎5:λ ⟧
+        morphed 𝑛·1·9 ≔ 𝑛·1·8
+      𝑛2·1 ≔ 𝑛·1·9  # 𝕄(ξ.right)
+      joined 𝜎6 ≔ 𝛿1·1 ? 𝜎3 : 𝜎5
+      𝑛·1·10 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎6:λ ⟧
+      remembered 𝑛·1·10 ≡ 𝑛·0·8
+      memoized 𝑛·0·8 ⇛ 𝑛·1·10
+      evaluated 𝑛·1·11 ≔ 𝑛·1·10  # 𝑛·0·8
+    remembered 𝑛·0·9 ≡ 𝑛·1·11.plus  # ⟦ x ↦ ∅, λ ⤍ L_plus ⟧
+    𝑛·0·10 ≔ Φ.num( φ ↦ 𝜎6:λ ).plus( x ↦ Φ.if( on ↦ 𝜎4:λ, left ↦ Φ.m, right ↦ Φ.k ) )
+    𝑛·0·11 ≔ ⟦ λ ⤍ L_plus, x ↦ Φ.if( on ↦ 𝜎4:λ, left ↦ Φ.m, right ↦ Φ.k ) ⟧
+    remembered 𝑛·0·11 ≡ 𝑛·0·9( x ↦ Φ.if( on ↦ 𝜎4:λ, left ↦ Φ.m, right ↦ Φ.k ) )
+    𝔼(L_plus):
+      𝔻(ξ.ρ):
+        𝕄(ξ.ρ):
+          𝑛·2·1 ≔ Φ.num( φ ↦ 𝜎6:λ )
+          𝑛·2·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎6:λ ⟧
+          morphed 𝑛·2·3 ≔ 𝑛·1·10
+        boxed 𝑛·2·4 ≔ 𝑛·2·3.φ
+        normalized 𝑛·2·5 ≔ 𝜎6:λ  # 𝑛·2·4
+        𝛿·2·1 ≔ 𝔻(𝜎6:λ)
+      𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.ρ)
+      𝔻(ξ.x):
+        𝕄(ξ.x):
+          𝑛·2·6 ≔ Φ.if( on ↦ 𝜎4:λ )
+          𝑛·2·7 ≔ ⟦ left ↦ ∅, right ↦ ∅, λ ⤍ L_fork, on ↦ 𝜎4:λ ⟧
+          remembered 𝑛·2·7 ≡ 𝑛·0·2( on ↦ 𝜎4:λ )
+          𝑛·2·8 ≔ 𝑛·2·6( left ↦ Φ.m )
+          𝑛·2·9 ≔ ⟦ right ↦ ∅, λ ⤍ L_fork, on ↦ 𝜎4:λ, left ↦ Φ.m ⟧
+          remembered 𝑛·2·9 ≡ 𝑛·2·7( left ↦ Φ.m )
+          𝑛·2·10 ≔ 𝑛·2·8( right ↦ Φ.k )
+          𝑛·2·11 ≔ ⟦ λ ⤍ L_fork, on ↦ 𝜎4:λ, left ↦ Φ.m, right ↦ Φ.k ⟧
+          remembered 𝑛·2·11 ≡ 𝑛·2·9( right ↦ Φ.k )
+          morphed 𝑛·2·12 ≔ 𝑛·2·11
+        𝔼(L_fork):
+          𝔻(ξ.on):
+            𝛿·3·1 ≔ 𝔻(𝜎4:λ)
+          𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.on)
+          𝕄(ξ.left):
+            𝑛·3·1 ≔ Φ.num( φ ↦ 𝜎3:λ )
+            𝑛·3·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎3:λ ⟧
+            morphed 𝑛·3·3 ≔ 𝑛1·1
+          𝑛1·3 ≔ 𝑛1·1  # 𝕄(ξ.left)
+          𝕄(ξ.right):
+            𝑛·3·4 ≔ Φ.num( φ ↦ 𝜎5:λ )
+            𝑛·3·5 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎5:λ ⟧
+            morphed 𝑛·3·6 ≔ 𝑛2·1
+          𝑛2·3 ≔ 𝑛2·1  # 𝕄(ξ.right)
+          joined 𝜎7 ≔ 𝛿1·3 ? 𝜎3 : 𝜎5
+          𝑛·3·7 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎7:λ ⟧
+          remembered 𝑛·3·7 ≡ 𝑛·2·11
+          memoized 𝑛·2·11 ⇛ 𝑛·3·7
+          evaluated 𝑛·3·8 ≔ 𝑛·3·7  # 𝑛·2·11
+        boxed 𝑛·2·13 ≔ 𝑛·3·8.φ
+        normalized 𝑛·2·14 ≔ 𝜎7:λ  # 𝑛·2·13
+        𝛿·2·2 ≔ 𝔻(𝜎7:λ)
+      𝛿2·2 ≔ 𝛿·2·2  # 𝔻(ξ.x)
+      𝑛·2·15 ≔ Φ.num( φ ↦ 𝜎8:λ )  # 𝑛 of L_plus
+      𝕄(𝑛·2·15):
+        𝑛·2·16 ≔ Φ.num( φ ↦ 𝜎8:λ )
+        𝑛·2·17 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎8:λ ⟧
+        morphed 𝑛·2·18 ≔ 𝑛·2·17
+      𝑛·2·19 ≔ 𝑛·2·18  # 𝕄(𝑛·2·15)
+      remembered 𝑛·2·19 ≡ 𝑛·0·11
+      memoized 𝑛·0·11 ⇛ 𝑛·2·19
+      evaluated 𝑛·2·20 ≔ 𝑛·2·19  # 𝑛·0·11
+    normalized 𝑛·0·12 ≔ 𝜎8:λ  # 𝑛·2·20.φ
+    morphed 𝑛·0·13 ≔ 𝑛·0·12

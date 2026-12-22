@@ -31,6 +31,7 @@ import Sides (Sides, sides)
 import Sugar (SugarType (SALTY, SWEET))
 import Tau (seedTaus)
 import Text.Printf (printf)
+import World (barren)
 import XMIR (parseXMIRThrows, xmirToPhi)
 import Yaml (normalizationRules)
 
@@ -68,6 +69,7 @@ symbolicCtx engine acyclic loops memo facts minted named lambdas locator =
     locator
     locator
     Nothing
+    barren
     25
     25
     Nothing

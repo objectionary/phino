@@ -52,6 +52,7 @@ import System.FilePath (takeDirectory, (</>))
 import System.Random (mkStdGen, setStdGen)
 import Tau (seedTaus)
 import Text.Printf (printf)
+import World (barren)
 import XMIR
 import qualified Yaml as Y
 
@@ -200,7 +201,7 @@ runDataize args OptsDataize{..} = do
       _profile
       printCtx
       ( \record -> do
-          let ctx = ReduceContext loc loc Nothing _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] Map.empty [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
+          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] Map.empty [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
           (universe, aiming) <- aimed printCtx Dataization header _inside expr ctx
           started universe aiming
           (,universe,aiming._locator) <$> dataize universe emptyState aiming
@@ -295,7 +296,7 @@ runMorph args OptsMorph{..} = do
       _profile
       printCtx
       ( \record -> do
-          let ctx = ReduceContext loc loc Nothing _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] Map.empty [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
+          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] Map.empty [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
           (universe, aiming) <- aimed printCtx Morphing header _inside expr ctx
           started universe aiming
           (,universe,aiming._locator) <$> morph universe emptyState aiming

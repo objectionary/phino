@@ -39,7 +39,7 @@ import Engine (Engine (..))
 import GHC.Clock (getMonotonicTime)
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats, getRTSStatsEnabled)
 import qualified Inference as In
-import Lambdas (Lambdas, sited, sites, stayed, thrown, unread)
+import Lambdas (Lambdas, sited, sites, stayed, templates, thrown, unread)
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty, subterms)
 import Must (Must (..))
@@ -50,6 +50,7 @@ import Rule (RuleContext (RuleContext))
 import Sides (Sides, gauge, minted, named, opened, resolver, spelled, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
+import World (World, spells, world)
 import Yaml (ExtraArgument (..))
 
 type Morphed = (Expression, NonEmpty Rewritten)
@@ -130,6 +131,7 @@ data ReduceContext = ReduceContext
   { _locator :: Expression
   , _site :: Expression
   , _universe :: Maybe Expression
+  , _world :: World
   , _maxDepth :: Int
   , _maxCycles :: Int
   , _maxNodes :: Maybe Int
@@ -539,7 +541,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _) _)} 
   (spots, key, posed) <- abstracted ctx._sides places form
   look <- resolver ctx._sides
   let clean = not (any (contested spots . snd) posed)
-      found = listToMaybe [(kin, pairing, swaps) | clean, kin@(Kindred before first _ _ kept) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key], Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]]
+      found = listToMaybe [(kin, pairing, swaps) | clean, kin@(Kindred before first _ _ kept) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key], not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other]), Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]]
   awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
   where
     place :: Spots -> Expression -> Bool
@@ -1525,7 +1527,7 @@ universed _ ctx@ReduceContext{_universe = Just _} = pure ctx
 universed univ ctx = do
   (normal, _) <- normalized univ ((univ, Nothing) :| []) ctx{_locator = ExRoot, _maxNodes = Nothing, _saveStep = dontSaveStep}
   ctx._saveEval (EvWorld normal)
-  pure ctx{_universe = Just normal}
+  pure ctx{_universe = Just normal, _world = world (templates ctx._symbolic) normal}
 
 insideUniverse :: Expression -> Expression -> ReduceContext -> IO (Expression, ReduceContext)
 insideUniverse expr univ ctx@ReduceContext{_buildTerm = buildTerm} = case univ of

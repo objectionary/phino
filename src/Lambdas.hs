@@ -26,6 +26,7 @@ module Lambdas
   , stayed
   , symbolized
   , taken
+  , templates
   , thrown
   , unread
   )
@@ -462,6 +463,18 @@ sited known bds = case [name | BiLambda (Function name) <- bds] of
 
 sites :: Lambdas -> [Attribute]
 sites (Lambdas entries) = mapMaybe (_located . snd) entries
+
+templates :: Lambdas -> Text -> [Expression]
+templates known name = maybe [] spelled (matched known name)
+  where
+    spelled :: Lambda -> [Expression]
+    spelled entry = map snd (entry._dataized ++ entry._morphed ++ entry._undressed) ++ concatMap ruled entry._lines ++ ended entry._ending
+    ruled :: Line -> [Expression]
+    ruled (Rewritten _ _ rules) = concat [rule.result : [expr | extra <- fromMaybe [] rule.where_, Y.ArgExpression expr <- extra.args] | rule <- rules]
+    ruled _ = []
+    ended :: Ending -> [Expression]
+    ended (Answering expr) = [expr]
+    ended (Joining on left right _) = either (const id) (:) on [left, right]
 
 unread :: Lambdas -> [Binding] -> [Expression]
 unread known bds = case [name | BiLambda (Function name) <- bds] of

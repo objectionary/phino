@@ -95,6 +95,7 @@ library
     Slots
     Sugar
     Tau
+    World
     XMIR
     Yaml
 
@@ -211,6 +212,7 @@ test-suite spec
     Spec
     SugarSpec
     TauSpec
+    WorldSpec
     XMIRSpec
     YamlSpec
 
