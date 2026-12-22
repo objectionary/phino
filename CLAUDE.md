@@ -624,13 +624,13 @@ the names `EvShared` gave and prints a term whose φ chain ends in a symbol or a
 datum as that value. A record of a join carries the value of its condition
 beside its spelling for these lines alone. What a line looks like is up to
 a `Dialect`: `plainly` writes text, and `tersely` of `LaTeX.hs`, which
-`--output=latex` picks, writes one `equation*` holding a `split`, not
-`phiquation`, since the protocol is no 𝜑-expression and its brackets, commas
+`--output=latex` picks, writes one `equation`, or `equation*`
+given `--nonumber`, holding a `split`, not `phiquation`, since the protocol is no 𝜑-expression and its brackets, commas
 and colons must not be highlighted as such; only a 𝜑-term inside a line goes
 through `\phiq`. There `L_number_times` is written as `number.times`, while
 the text keeps the name of the λ function as it is. A cut is written as
 `\phinoLooped{…}` and a deferred call as `\phinoDeferred{…}`, and a
-`\providecommand` before the `equation*` defines each unless the document did.
+`\providecommand` before the `equation` defines each unless the document did.
 
 The markup alone closes with `<statistics>` (`Statistics`, `tallied` and
 `endEvalXml` of `Deps.hs`, #2638), counted from the records as they arrive.

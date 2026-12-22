@@ -460,7 +460,7 @@ $ cat terse.txt
 𝜎2 ≔ L_number_plus( 𝜎1, 7.0 )
 ```
 
-With `--output=latex`, the same lines make one `equation*`, for the `mathtools`
+With `--output=latex`, the same lines make one `equation`, for the `mathtools`
 and `eolang` packages.
 
 The `--abridged` option folds every formation longer than sixty-four

@@ -2505,7 +2505,7 @@ spec = do
         [ ("writes one line per symbol", [], "𝜎1 ≔ L_ni_ma( 2.0, 0A-0B )\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2( k🌵 ↦ Φ.o_z )\n")
         ,
           ( "writes one LaTeX environment"
-          , ["--output=latex"]
+          , ["--output=latex", "--nonumber"]
           , "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{equation*}\n\\begin{split}\n  \\sigma_{1} &\\coloneqq \\texttt{ni.ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
           )
         ]
@@ -2537,6 +2537,15 @@ spec = do
               testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
           records <- readUtf8 path
           lines records `shouldContain` ["  \\sigma_{2} &\\coloneqq \\phinoDeferred{\\text{\\phiq{Q . |kid| ( |u| -> \\sigma_1 )}}} \\\\"]
+
+      it "numbers the equation of --terse without --nonumber" $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_one\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+            withStdin "⟦ y ↦ ⟦ λ ⤍ L_one ⟧.φ ⟧" $
+              testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
+          records <- readUtf8 path
+          filter (isInfixOf "{equation") (lines records) `shouldBe` ["\\begin{equation}", "\\end{equation}"]
 
       it "opens the protocol with a header naming the phino that wrote it" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
