@@ -1,0 +1,106 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 's ? (s ? a : e) : b', where 's' is the symbol '𝜎1' in both forks. A symbol
+# names an input and not one reading of it, and an input is lazy, so the two
+# tests may read it twice and see two different values, as a file that changed
+# between them. So the left side of the outer fork says nothing of how the
+# inner test goes. Both tests stay, and '𝜎4', which only a second reading
+# takes, stays in the answer (#2637).
+symbolic: |
+  - λ: L_fork
+    site: $.site🌵
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    join:
+      'on': 𝛿1
+      left: 𝑛3
+      right: 𝑛4
+      otherwise: L_fork
+location: 'Q.t'
+acyclic: plausible
+input: >
+  ⟦ if(on🌵, left🌵, right🌵, site🌵) ↦ ⟦ λ ⤍ L_fork ⟧,
+    num(φ) ↦ ⟦⟧,
+    e ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 02-:Δ ), right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ), site🌵 ↦ 01-:Δ ),
+    t ↦ Φ.e.φ ⟧
+result: '𝜎6:λ'
+protocol: |
+  𝕄(Φ.t):
+    normalized 𝑛·0·1 ≔ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.if( on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 02-:Δ ), right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ), site🌵 ↦ 01-:Δ )  # Φ.e
+    remembered 𝑛·0·2 ≡ Φ.if  # ⟦ on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork ⟧
+    𝑛·0·3 ≔ Φ.if( on🌵 ↦ 𝜎1:λ )
+    𝑛·0·4 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ ⟧
+    remembered 𝑛·0·4 ≡ 𝑛·0·2( on🌵 ↦ 𝜎1:λ )
+    𝑛·0·5 ≔ 𝑛·0·3( left🌵 ↦ 𝑛·0·3( left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 02-:Δ ) )
+    𝑛·0·6 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ 𝑛·0·3( left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 02-:Δ ) ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·4( left🌵 ↦ 𝑛·0·3( left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 02-:Δ ) )
+    𝑛·0·7 ≔ 𝑛·0·5( right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ) )
+    𝑛·0·8 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ 𝑛·0·3( left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 02-:Δ ), right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ) ⟧
+    remembered 𝑛·0·8 ≡ 𝑛·0·6( right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ) )
+    𝑛·0·9 ≔ 𝑛·0·7( site🌵 ↦ 01-:Δ )
+    𝑛·0·10 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ 𝑛·0·3( left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 02-:Δ ), right🌵 ↦ Φ.num( φ ↦ 𝜎3:λ ), site🌵 ↦ 01-:Δ ⟧
+    remembered 𝑛·0·10 ≡ 𝑛·0·8( site🌵 ↦ 01-:Δ )
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on🌵)
+      𝕄(ξ.left🌵):
+        𝑛·1·1 ≔ Φ.if( on🌵 ↦ 𝜎1:λ )
+        𝑛·1·2 ≔ ⟦ left🌵 ↦ ∅, right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ ⟧
+        𝑛·1·3 ≔ 𝑛·1·1( left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ) )
+        𝑛·1·4 ≔ ⟦ right🌵 ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ) ⟧
+        remembered 𝑛·1·4 ≡ 𝑛·1·2( left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ) )
+        𝑛·1·5 ≔ 𝑛·1·3( right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ) )
+        𝑛·1·6 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ) ⟧
+        remembered 𝑛·1·6 ≡ 𝑛·1·4( right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ) )
+        𝑛·1·7 ≔ 𝑛·1·5( site🌵 ↦ 02-:Δ )
+        𝑛·1·8 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ), right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 02-:Δ ⟧
+        remembered 𝑛·1·8 ≡ 𝑛·1·6( site🌵 ↦ 02-:Δ )
+        morphed 𝑛·1·9 ≔ 𝑛·1·8
+      𝑛1·1 ≔ 𝑛·1·8  # 𝕄(ξ.left🌵)
+      𝕄(ξ.right🌵):
+        normalized 𝑛·1·10 ≔ ∅:φ  # Φ.num
+        𝑛·1·11 ≔ Φ.num( φ ↦ 𝜎3:λ )
+        𝑛·1·12 ≔ 𝜎3:λ:φ
+        morphed 𝑛·1·13 ≔ 𝑛·1·12
+      𝑛2·1 ≔ 𝑛·1·13  # 𝕄(ξ.right🌵)
+      recalled 𝑛·1·8 ⇒ 𝑛·1·6( site🌵 ↦ 02-:Δ )
+      recalled 𝑛·1·6 ⇒ 𝑛·1·4( right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ) )
+      recalled 𝑛·1·4 ⇒ 𝑛·1·2( left🌵 ↦ Φ.num( φ ↦ 𝜎2:λ ) )
+      recalled 𝑛·0·4 ⇒ 𝑛·0·2( on🌵 ↦ 𝜎1:λ )
+      recalled 𝑛·0·2 ⇒ Φ.if
+      𝔼(L_fork):  # 𝔼(𝑛1 of L_fork)
+        𝔻(ξ.on🌵):
+          𝛿·2·1 ≔ 𝔻(𝜎1:λ)
+        𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on🌵)
+        𝕄(ξ.left🌵):
+          𝑛·2·1 ≔ Φ.num( φ ↦ 𝜎2:λ )
+          𝑛·2·2 ≔ 𝜎2:λ:φ
+          morphed 𝑛·2·3 ≔ 𝑛·2·2
+        𝑛1·2 ≔ 𝑛·2·3  # 𝕄(ξ.left🌵)
+        𝕄(ξ.right🌵):
+          𝑛·2·4 ≔ Φ.num( φ ↦ 𝜎4:λ )
+          𝑛·2·5 ≔ 𝜎4:λ:φ
+          morphed 𝑛·2·6 ≔ 𝑛·2·5
+        𝑛2·2 ≔ 𝑛·2·6  # 𝕄(ξ.right🌵)
+        joined 𝜎5 ≔ 𝛿1·2 ? 𝜎2 : 𝜎4
+        𝑛·2·7 ≔ 𝜎5:λ:φ
+        remembered 𝑛·2·7 ≡ 𝑛·1·8
+        memoized 𝑛·1·8 ⇛ 𝑛·2·7
+        evaluated 𝑛·2·8 ≔ 𝑛·2·7  # 𝑛·1·8
+      𝑛3·1 ≔ 𝑛·2·7  # 𝔼(𝑛1 of L_fork)
+      joined 𝜎6 ≔ 𝛿1·1 ? 𝜎5 : 𝜎3
+      𝑛·1·14 ≔ 𝜎6:λ:φ
+      remembered 𝑛·1·14 ≡ 𝑛·0·10
+      memoized 𝑛·0·10 ⇛ 𝑛·1·14
+      evaluated 𝑛·1·15 ≔ 𝑛·1·14  # 𝑛·0·10
+    normalized 𝑛·0·11 ≔ 𝜎6:λ  # 𝑛·1·15.φ
+    morphed 𝑛·0·12 ≔ 𝑛·0·11
