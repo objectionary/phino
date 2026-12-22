@@ -36,7 +36,7 @@ import Files (ensuredFile, overwrite)
 import qualified Filter as F
 import Functions (buildFunctions, execFunctions)
 import GHC.Clock (getMonotonicTime)
-import LaTeX (LatexContext (LatexContext), defaultMeetLength, defaultMeetPopularity, expressionToLaTeX, rewrittensToLatex)
+import LaTeX (LatexContext (LatexContext), defaultMeetLength, defaultMeetPopularity, expressionToLaTeX, rewrittensToLatex, tersely)
 import Lambdas (Lambdas, emptyLambdas, readLambdas, sized, taken)
 import Lining (LineFormat (SINGLELINE))
 import Locator (LocatorException, locatedExpression, withLocatedExpression)
@@ -48,10 +48,11 @@ import Paths_phino (version)
 import qualified Printer as P
 import qualified Random as R
 import Rewriter (Rewrittens', stepHeaders)
-import Sugar (SugarType (SALTY), withoutRho)
+import Sugar (SugarType (SALTY, SWEET), withoutRho)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, removeFile)
 import System.FilePath (splitExtension, takeDirectory, (</>))
 import System.IO (Handle, IOMode (WriteMode), getContents', hClose, hSetEncoding, openFile, utf8)
+import Terse (Dialect, emptyTerse, endTerse, plainly, saveTerse)
 import Text.Printf (printf)
 import XMIR (Atoms, expressionToXMIR, gitRevision, parseXMIRThrows, printXMIR, renameAtoms, xmirAtoms, xmirToPhi)
 import Yaml (normalizationRules)
@@ -109,8 +110,8 @@ saveStepFunc stepsDir ctx@PrintCtx{..} included excluded start = do
       | _canonize && isJust stepsDir = (snd . (`canonizeExpression` emptyCanon) <$> shown start) `catch` (\(_ :: LocatorException) -> pure emptyCanon)
       | otherwise = pure emptyCanon
 
-withEvalFunc :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
-withEvalFunc xml text profile ctx action = withEvalFunc' xml text profile ctx (tracked >=> action)
+withEvalFunc :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withEvalFunc xml text profile terse ctx action = withEvalFunc' xml text profile terse ctx (tracked >=> action)
   where
     tracked :: SaveEvalFunc -> IO SaveEvalFunc
     tracked record = do
@@ -121,8 +122,8 @@ withEvalFunc xml text profile ctx action = withEvalFunc' xml text profile ctx (t
           pure (progressed cursor 5 (flattened ctx) record)
         else pure record
 
-withEvalFunc' :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
-withEvalFunc' xml text profile ctx action =
+withEvalFunc' :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withEvalFunc' xml text profile terse ctx action =
   markedUp xml (\marked -> plain text (\lined -> action (\record -> marked record >> lined record)))
   where
     markedUp :: Maybe FilePath -> (SaveEvalFunc -> IO a) -> IO a
@@ -135,6 +136,12 @@ withEvalFunc' xml text profile ctx action =
         go (saveEvalXml protocol cursor (flattened ctx))
     plain :: Maybe FilePath -> (SaveEvalFunc -> IO a) -> IO a
     plain Nothing go = go dontSaveEval
+    plain (Just file) go
+      | terse = do
+          logDebug (printf "The options '--minutes' and '--terse' are specified, every new symbol will be recorded in '%s'" file)
+          cursor <- newIORef emptyTerse
+          bracket (opened file) (\protocol -> endTerse protocol cursor dialect `finally` hClose protocol) $ \protocol ->
+            go (saveTerse protocol cursor dialect)
     plain (Just file) go = do
       logDebug (printf "The option '--minutes' is specified, every firing will be recorded in '%s' as text" file)
       cursor <- newIORef emptyProtocol
@@ -142,6 +149,12 @@ withEvalFunc' xml text profile ctx action =
       watch <- if profile then Just <$> profiling else pure Nothing
       bracket (opened file) (\protocol -> endEval protocol cursor began `finally` hClose protocol) $ \protocol ->
         go (saveEval protocol cursor (flattened ctx) (salted ctx) watch)
+    dialect :: Dialect
+    dialect
+      | ctx._outputFormat == LATEX = tersely (shaped compact) (printCtxToLatexCtx compact)
+      | otherwise = plainly (flattened compact)
+    compact :: PrintContext
+    compact = case ctx of PrintCtx{_sugar = _, _hideRho = _, ..} -> PrintCtx{_sugar = SWEET, _hideRho = True, ..}
     opened :: FilePath -> IO Handle
     opened file = do
       createDirectoryIfMissing True (takeDirectory file)
@@ -166,10 +179,10 @@ heading record ctx judgment locator =
 
 flattened :: PrintContext -> Expression -> IO String
 flattened ctx@PrintCtx{..} expr =
-  pure (P.printExpressionWith shaped expr (_sugar, UNICODE, SINGLELINE, _margin))
-  where
-    shaped :: SugarType -> EXPRESSION -> EXPRESSION
-    shaped sugar = maybe id (abridged _abridgedData) _abridged . hidden ctx sugar
+  pure (P.printExpressionWith (shaped ctx) expr (_sugar, UNICODE, SINGLELINE, _margin))
+
+shaped :: PrintContext -> SugarType -> EXPRESSION -> EXPRESSION
+shaped ctx@PrintCtx{..} sugar = maybe id (abridged _abridgedData) _abridged . hidden ctx sugar
 
 salted :: PrintContext -> Expression -> IO String
 salted ctx = flattened ctx{_sugar = SALTY}

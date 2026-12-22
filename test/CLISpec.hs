@@ -2493,6 +2493,60 @@ spec = do
         withStdin "[[ D> 01- ]]" $
           testCLIFailed ["dataize", "--profile", "--quiet"] ["The option --profile requires --minutes"]
 
+      it "refuses --terse without --minutes" $
+        withStdin "[[ D> 01- ]]" $
+          testCLIFailed ["dataize", "--terse", "--quiet"] ["The option --terse requires --minutes"]
+
+      it "refuses --terse together with --profile" $
+        withStdin "[[ D> 01- ]]" $
+          testCLIFailed ["morph", "--terse", "--profile", "--minutes=минуты.txt", "--quiet"] ["The options --terse and --profile cannot be used together"]
+
+      forM_
+        [ ("writes one line per symbol", [], "𝜎1 ≔ L_ni_ma( 2.0, 0A-0B )\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2( k🌵 ↦ Φ.o_z )\n")
+        ,
+          ( "writes one LaTeX environment"
+          , ["--output=latex", "--nonumber"]
+          , "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{equation*}\n\\begin{split}\n  \\sigma_{1} &\\coloneqq \\texttt{ni.ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
+          )
+        ]
+        ( \(desc, options, expected) ->
+            it (desc ++ " under --terse") $
+              withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+                hClose stream
+                withLambdasOf (T.pack "- λ: L_ni_ma\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+                  withStdin "⟦ bytes(φ) ↦ ⟦⟧, number(φ) ↦ ⟦⟧, o_z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 2, b ↦ 0A-0B:Δ ⟧, app ↦ Φ.x.foo( k🌵 ↦ Φ.o_z ) ⟧" $
+                    testCLISucceeded (["morph", "--symbolic=" ++ file, "--locator=Q.app", "--terse", "--minutes=" ++ path, "--quiet"] ++ options) []
+                records <- readUtf8 path
+                records `shouldBe` expected
+        )
+
+      it "writes a cut through a macro of its own under --terse" $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_down\n  morph: {𝑛1: $.x}\n  𝑛: Φ.down( x ↦ 𝑛1 )\n") $ \file ->
+            withStdin "⟦ down ↦ ⟦ x ↦ ∅, λ ⤍ L_down ⟧, y ↦ Φ.down( x ↦ ⟦ λ ⤍ 𝜎7 ⟧ ).φ ⟧" $
+              testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--acyclic", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
+          records <- readUtf8 path
+          lines records `shouldContain` ["  \\sigma_{2} &\\coloneqq \\phinoLooped{\\text{\\phiq{Q . |down| ( |x| -> \\sigma_1 ) . @}}}"]
+
+      it "writes a deferred call through a macro of its own under --terse" $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_late\n  morph: {𝑛1: $.x}\n  defer: {𝑛2: 𝑛1}\n  𝑛: 𝑛2\n") $ \file ->
+            withStdin "⟦ kid ↦ ⟦ u ↦ ∅, φ ↦ ξ.u ⟧, y ↦ ⟦ λ ⤍ L_late, x ↦ Φ.kid( u ↦ ⟦ λ ⤍ 𝜎7 ⟧ ) ⟧.φ ⟧" $
+              testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
+          records <- readUtf8 path
+          lines records `shouldContain` ["  \\sigma_{2} &\\coloneqq \\phinoDeferred{\\text{\\phiq{Q . |kid| ( |u| -> \\sigma_1 )}}} \\\\"]
+
+      it "numbers the equation of --terse without --nonumber" $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_one\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+            withStdin "⟦ y ↦ ⟦ λ ⤍ L_one ⟧.φ ⟧" $
+              testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
+          records <- readUtf8 path
+          filter (isInfixOf "{equation") (lines records) `shouldBe` ["\\begin{equation}", "\\end{equation}"]
+
       it "opens the protocol with a header naming the phino that wrote it" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
           hClose stream

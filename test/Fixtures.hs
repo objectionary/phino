@@ -17,6 +17,7 @@ module Fixtures
   , recorded
   , recorded'
   , recordedWhole
+  , recordedTerse
   , recordedXml
   , recording
   , withLambdas
@@ -115,21 +116,28 @@ recorded = recorded' False
 recorded' :: Bool -> (SaveEvalFunc -> IO a) -> IO (a, String)
 recorded' hidden action =
   withTemp "phino-protocol-.txt" BS.empty $ \path -> do
-    answer <- withEvalFunc Nothing (Just path) False (printing hidden) action
+    answer <- withEvalFunc Nothing (Just path) False False (printing hidden) action
     written <- withoutTotals <$> readUtf8 path
+    pure (answer, written)
+
+recordedTerse :: (SaveEvalFunc -> IO a) -> IO (a, String)
+recordedTerse action =
+  withTemp "phino-protocol-.txt" BS.empty $ \path -> do
+    answer <- withEvalFunc Nothing (Just path) False True (printing False) action
+    written <- readUtf8 path
     pure (answer, written)
 
 recordedXml :: (SaveEvalFunc -> IO a) -> IO (a, String)
 recordedXml action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) Nothing False (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False False (printing False) action
     written <- readProtocol path
     pure (answer, written)
 
 recordedWhole :: (SaveEvalFunc -> IO a) -> IO (a, String)
 recordedWhole action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) Nothing False (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False False (printing False) action
     written <- readUtf8 path
     pure (answer, written)
 

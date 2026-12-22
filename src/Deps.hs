@@ -162,7 +162,7 @@ data Evaluation
   | EvNormalized Int Expression Expression
   | EvFed Int Int Expression
   | EvOpaqued Int Int Expression
-  | EvJoined Int (Either T.Text Expression) Int (Int, Int) (Maybe Int) (Maybe Expression)
+  | EvJoined Int (Either T.Text Expression) (Either Int Bytes) Int (Int, Int) (Maybe Int) (Maybe Expression)
   | EvGuarded Int (Either T.Text Expression) (Expression, Expression) (Expression, Expression) Side (Maybe Expression)
   | EvAssumed Int (Expression, Expression) (Expression, Expression)
   | EvDiverged Int (Expression, Expression) (Expression, Expression) [Attribute] Refusal
@@ -248,7 +248,7 @@ tier (EvMorphed depth _) = depth
 tier (EvNormalized depth _ _) = depth
 tier (EvFed depth _ _) = depth
 tier (EvOpaqued depth _ _) = depth
-tier (EvJoined depth _ _ _ _ _) = depth
+tier (EvJoined depth _ _ _ _ _ _) = depth
 tier (EvGuarded depth _ _ _ _ _) = depth
 tier (EvAssumed depth _ _) = depth
 tier (EvDiverged depth _ _ _ _) = depth
@@ -286,7 +286,10 @@ type Shortening = Strict.State (IntMap.IntMap [(Expression, Expression)])
 abbreviated :: Named Expression -> Expression -> Expression
 abbreviated names term
   | Map.null names = term
-  | otherwise = evalState (shortened names term) IntMap.empty
+  | otherwise = substituted (`namedLookup` names) term
+
+substituted :: (Expression -> Maybe Expression) -> Expression -> Expression
+substituted chosen term = evalState (shortened chosen term) IntMap.empty
 
 lettered :: Named Expression -> Expression -> Expression
 lettered names term
@@ -306,21 +309,21 @@ letteredInside names term
     binding (BiTau attr expr) = BiTau attr (lettered names expr)
     binding bd = bd
 
-shortened :: Named Expression -> Expression -> Shortening Expression
-shortened names term = case namedLookup term names of
+shortened :: (Expression -> Maybe Expression) -> Expression -> Shortening Expression
+shortened chosen term = case chosen term of
   Just name -> pure name
   Nothing ->
     gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
-      >>= maybe (shortenedInside names term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, made)])) pure
+      >>= maybe (shortenedInside chosen term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, made)])) pure
 
-shortenedInside :: Named Expression -> Expression -> Shortening Expression
-shortenedInside names term@(ExFormation bds) = intact bds term ExFormation <$> mapM binding bds
+shortenedInside :: (Expression -> Maybe Expression) -> Expression -> Shortening Expression
+shortenedInside chosen term@(ExFormation bds) = intact bds term ExFormation <$> mapM binding bds
   where
     binding :: Binding -> Shortening Binding
-    binding bd@(BiTau attr expr) = intact expr bd (BiTau attr) <$> shortened names expr
+    binding bd@(BiTau attr expr) = intact expr bd (BiTau attr) <$> shortened chosen expr
     binding bd = pure bd
-shortenedInside names term@(ExApplication expr arg@(ArTau attr inner)) = intact (expr, arg) term (uncurry ExApplication) <$> ((,) <$> shortened names expr <*> (intact inner arg (ArTau attr) <$> shortened names inner))
-shortenedInside names term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) <$> shortened names expr
+shortenedInside chosen term@(ExApplication expr arg@(ArTau attr inner)) = intact (expr, arg) term (uncurry ExApplication) <$> ((,) <$> shortened chosen expr <*> (intact inner arg (ArTau attr) <$> shortened chosen inner))
+shortenedInside chosen term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) <$> shortened chosen expr
 shortenedInside _ term = pure term
 
 sized :: Int -> String
@@ -638,7 +641,7 @@ saveEval handle cursor printed printed' profile report = do
       fresh <- render (ExFormation [BiLambda (FnSymbol symbol)])
       origin <- render term
       pure (protocol, Just (indented at (printf "opaque %s ≔ %s" fresh origin)))
-    written at (EvJoined _ condition symbol (left, right) bottom raised) protocol = do
+    written at (EvJoined _ condition _ symbol (left, right) bottom raised) protocol = do
       on <- weighed protocol condition
       termination <- render ExTermination
       raiser <- traverse (salted Map.empty) raised
@@ -1037,7 +1040,7 @@ saveEvalXml handle cursor printed report = do
       placed at nesting $ do
         origin <- leaf depth term
         pure (printf "<opaque symbol=\"%s\" of=\"%s\"/>" (sigma symbol) (escapeXML origin))
-    elements at (EvJoined depth condition symbol (left, right) bottom raised) nesting =
+    elements at (EvJoined depth condition _ symbol (left, right) bottom raised) nesting =
       placed at nesting $ do
         on <- either (pure . labelled nesting) (lift . traced) condition
         raiser <- traverse (leaf depth) [term | Just idx <- [bottom], idx `elem` [left, right], Just term <- [raised]]

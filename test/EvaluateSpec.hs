@@ -12,12 +12,12 @@ module EvaluateSpec (spec) where
 import AST
 import CLI.Helpers (started)
 import Control.Applicative ((<|>))
-import Control.Exception (SomeException)
+import Control.Exception (SomeException, try)
 import Control.Monad
 import Data.Aeson (FromJSON (parseJSON), camelTo2, defaultOptions, fieldLabelModifier, genericParseJSON)
 import Data.Char (isDigit)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text qualified as T
@@ -25,7 +25,7 @@ import Data.Yaml qualified as Decode
 import Deps (Duration (..), Evaluation (EvJoined, EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression))
 import Encoding (Encoding (UNICODE))
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedXml, withLambdas, withLambdasOf)
+import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
@@ -54,6 +54,7 @@ data SymbolPack = SymbolPack
   , firings :: Maybe Int
   , protocol :: String
   , markup :: Maybe String
+  , terse :: Maybe String
   , result :: Maybe String
   , fails :: Maybe String
   , hideRho :: Maybe Bool
@@ -104,6 +105,41 @@ testMarkup pth = do
       started expr ctx
       morph expr emptyState ctx
     written `shouldBe` fromMaybe "" markup
+
+tersely :: FilePath -> IO (SymbolPack, Expression, String)
+tersely pth = do
+  pack@SymbolPack{..} <- Decode.decodeFileThrow pth
+  expr <- parseExpressionThrows' MONOFORM input
+  seedTaus expr
+  loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
+  withLambdasOf (T.pack symbolic) $ \file -> do
+    known <- readLambdas file
+    (_, written) <- recordedTerse $ \record -> do
+      ctx <- contextOf pack loc known record
+      started expr ctx
+      try (void (morph expr emptyState ctx)) :: IO (Either SomeException ())
+    pure (pack, expr, written)
+
+testTerse :: FilePath -> Expectation
+testTerse pth = do
+  (SymbolPack{..}, _, written) <- tersely pth
+  written `shouldBe` fromMaybe "" terse
+
+testDefined :: FilePath -> Expectation
+testDefined pth = do
+  (_, expr, written) <- tersely pth
+  dangling (length (symbols expr)) [] [] (T.lines (T.pack written)) `shouldBe` []
+  where
+    dangling :: Int -> [T.Text] -> [T.Text] -> [T.Text] -> [T.Text]
+    dangling given _ strange [] = drop given strange
+    dangling given defined strange (line : rest)
+      | (made : _) <- numerals line, made `elem` (defined ++ strange') = [line]
+      | otherwise = dangling given (take 1 (numerals line) ++ defined) strange' rest
+      where
+        strange' :: [T.Text]
+        strange' = nub (strange ++ filter (`notElem` defined) (drop 1 (numerals line)))
+    numerals :: T.Text -> [T.Text]
+    numerals = map (T.takeWhile isDigit) . drop 1 . T.splitOn "𝜎"
 
 testReversed :: FilePath -> Expectation
 testReversed pth = do
@@ -209,6 +245,16 @@ spec = do
     packs <- runIO (allPathsIn resources >>= filterM (fmap (isJust . markup) . Decode.decodeFileThrow))
     forM_ packs (\pth -> it (makeRelative resources pth) (testMarkup pth))
 
+  describe "evaluate with the λ functions of '--symbolic' into the terse minutes" $ do
+    let resources = "test-resources/evaluate-packs"
+    packs <- runIO (allPathsIn resources >>= filterM (fmap (isJust . terse) . Decode.decodeFileThrow))
+    forM_ packs (\pth -> it (makeRelative resources pth) (testTerse pth))
+
+  describe "defines every symbol the terse minutes of a pack mention" $ do
+    let resources = "test-resources/evaluate-packs"
+    packs <- runIO (allPathsIn resources)
+    forM_ packs (\pth -> it (makeRelative resources pth) (testDefined pth))
+
   describe "recalls only what the protocol of a pack remembered above" $ do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources)
@@ -231,7 +277,7 @@ spec = do
           loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
           table <- withLambdasOf (T.pack symbolic) readLambdas
           joins <- newIORef Map.empty
-          ctx <- contextOf pack loc table (\case EvJoined _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides'); _ -> pure ())
+          ctx <- contextOf pack loc table (\case EvJoined _ _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides'); _ -> pure ())
           (morphed, _, _) <- morph expr emptyState ctx
           known' <- readIORef joins
           chosen known' answers morphed `shouldBe` Just expected

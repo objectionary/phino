@@ -166,3 +166,7 @@ markup: |
     <normalized meta="𝑛·0·6" of="𝑛·1·11.φ">𝜎7</normalized>
     <morphed meta="𝑛·0·7">𝜎7</morphed>
   </morph>
+terse: |
+  𝜎4 ≔ 𝜎1 ? 𝜎2 : 𝜎3
+  𝜎6 ≔ 𝜎5 ? 𝜎2 : 𝜎3
+  𝜎7 ≔ L_and( 𝜎4, 𝜎6 )

@@ -443,6 +443,26 @@ the dispatches it did not repeat do not.
 A symbolic run fires both sides of a fork, so its totals are not those of
 a real execution.
 
+With `--terse`, the minutes hold nothing but one line per new symbol, and
+the symbols are numbered from one, in the order they appear:
+
+```bash
+$ cat terse.phi
+⟦
+  bytes ↦ ⟦ φ ↦ ∅ ⟧,
+  number ↦ ⟦ φ ↦ ∅, plus(ρ, x) ↦ ⟦ λ ⤍ L_number_plus ⟧ ⟧,
+  φ ↦ 5.plus( x ↦ 6 ).plus( x ↦ 7 )
+⟧
+$ phino dataize --symbolic=atoms.yaml --quiet \
+    --minutes=terse.txt --terse terse.phi
+$ cat terse.txt
+𝜎1 ≔ L_number_plus( 5.0, 6.0 )
+𝜎2 ≔ L_number_plus( 𝜎1, 7.0 )
+```
+
+With `--output=latex`, the same lines make one `equation`, for the `mathtools`
+and `eolang` packages.
+
 The `--abridged` option folds every formation longer than sixty-four
 characters, or than `--abridged=WIDTH`, into its `φ`, `Δ` and `λ` and a count
 of the rest, and every application that long into its head and a count of its

@@ -356,6 +356,16 @@ optProfile =
           \so a slow or memory-hungry spot shows next to the lines that caused it"
     )
 
+optTerse :: Parser Bool
+optTerse =
+  switch
+    ( long "terse"
+        <> help
+          "Write to the --minutes file nothing but one line per new symbol, telling where it came from, with \
+          \the symbols numbered from one in the order they appear; with --output=latex the lines make one LaTeX \
+          \environment"
+    )
+
 optAbridged :: Parser (Maybe Int)
 optAbridged =
   optional
@@ -502,6 +512,7 @@ dataizeParser =
             <*> optProtocol
             <*> optMinutes
             <*> optProfile
+            <*> optTerse
             <*> optAbridged
             <*> optAbridgedData
             <*> optSymbolic
@@ -557,6 +568,7 @@ morphParser =
             <*> optProtocol
             <*> optMinutes
             <*> optProfile
+            <*> optTerse
             <*> optAbridged
             <*> optAbridgedData
             <*> optSymbolic

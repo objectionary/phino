@@ -15,6 +15,7 @@ module LaTeX
   , explainContextualizeRules
   , rewrittensToLatex
   , expressionToLaTeX
+  , tersely
   , defaultLatexContext
   , defaultMeetLength
   , defaultMeetPopularity
@@ -30,7 +31,7 @@ import CST
 import Canonizer (canonize)
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, ord)
 import Data.List (intercalate, isInfixOf, nub, zipWith4)
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import qualified Data.Text as T
 import Deps (Judgment (..))
 import Encoding
@@ -40,10 +41,12 @@ import Margin (WithMargin, defaultMargin, withLines)
 import Matcher
 import Metas (lonely)
 import Misc
+import Printer (printBytes, printExpression')
 import Render (Render (render))
 import Replacer (replaceExpression)
 import Rewriter (Rewritten, Rewrittens', stepHeaders)
 import Sugar (SugarType (SWEET), ToSalty, withSugarType, withoutRho)
+import Terse (Dialect (..), Origin (..))
 import Text.Printf (printf)
 import Text.Read (readMaybe)
 import qualified Yaml as Y
@@ -245,6 +248,38 @@ expressionToLaTeX ex ctx =
     , period ctx
     ]
 
+tersely :: (SugarType -> EXPRESSION -> EXPRESSION) -> LatexContext -> Dialect
+tersely shape ctx =
+  Dialect
+    (printf "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{%s}\n\\begin{split}\n  " environment)
+    " \\\\\n  "
+    (printf "\n\\end{split}\n\\end{%s}\n" environment)
+    (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told (operand <$> origin))))
+  where
+    environment :: String
+    environment
+      | ctx._nonumber = "equation*"
+      | otherwise = "equation"
+    told :: Origin String -> String
+    told (Drawn key []) = lambda key
+    told (Drawn key operands) = printf "%s(%s)" (lambda key) (intercalate ", " operands)
+    told (Chosen on left right) = printf "%s \\mathbin{?} %s : %s" on left right
+    told (Cut call) = printf "\\phinoLooped{%s}" call
+    told (Postponed call) = printf "\\phinoDeferred{%s}" call
+    told (Same term) = term
+    lambda :: T.Text -> String
+    lambda key = printf "\\texttt{%s}" (toLaTeX (T.replace "_" "." (fromMaybe key (T.stripPrefix "L_" key))))
+    operand :: Expression -> String
+    operand (ExMeta name) | Just index <- T.stripPrefix "s" name = printf "\\sigma_{%s}" index
+    operand ExTermination = "\\bot"
+    operand (ExBytes bytes) = printf "\\texttt{%s}" (printBytes bytes)
+    operand term@(DataNumber _)
+      | all (`elem` ("-.0123456789" :: String)) digits = digits
+      where
+        digits :: String
+        digits = printExpression' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
+    operand term = printf "\\text{\\phiq{%s}}" (renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE})
+
 piped :: T.Text -> T.Text
 piped str = "|" <> toLaTeX str <> "|"
 
@@ -330,7 +365,7 @@ instance ToLaTeX META where
     let idx = readMaybe (T.unpack rest) :: Maybe Int
         rest'
           | T.length rest == 1 && isJust idx = T.cons '_' rest
-          | T.length rest == 2 && isJust idx = "_{" <> rest <> "}"
+          | T.length rest > 1 && isJust idx = "_{" <> rest <> "}"
           | otherwise = rest
      in META NO_EXCL (toLaTeX hd) rest'
 

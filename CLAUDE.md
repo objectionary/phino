@@ -612,6 +612,27 @@ MB`: the time since the record above and since the start, the depth of the
 record, the firings so far, and the live heap and peak memory of `getRTSStats`
 (`Profile` and `stamped` of `Deps.hs`, issue #2434).
 
+Given `--terse`, which needs `--minutes` and refuses `--profile`, `saveTerse` of
+`Terse.hs` writes the text instead (#2648): no header, no totals and one line
+per symbol a record introduces (`EvMinted`, `EvSymbolized`, `EvJoined`,
+`EvLooped` with an answer, `EvDeferred`, `EvFed` and `EvOpaqued`), as
+`𝜎4 ≔ L_times( 𝜎2, 𝜎3 )`. A fresh symbol only the pairs of an `EvRenamed` hold,
+such as one standing for a symbol of `symbolize`, repeats the line of the
+symbol it was renamed from. Symbols are numbered from one in the order they
+appear, those of the program too, which no line defines. `distilled` spells back
+the names `EvShared` gave and prints a term whose φ chain ends in a symbol or a
+datum as that value. A record of a join carries the value of its condition
+beside its spelling for these lines alone. What a line looks like is up to
+a `Dialect`: `plainly` writes text, and `tersely` of `LaTeX.hs`, which
+`--output=latex` picks, writes one `equation`, or `equation*` given
+`--nonumber`, holding a `split`, not `phiquation`, since the protocol is no
+𝜑-expression and its brackets, commas and colons must not be highlighted as
+such; only a 𝜑-term inside a line goes through `\phiq`. There `L_number_times`
+is written as `number.times`, while the text keeps the name of the λ function as
+it is. A cut is written as `\phinoLooped{…}` and a deferred call as
+`\phinoDeferred{…}`, and a `\providecommand` before the `equation` defines each
+unless the document did.
+
 The markup alone closes with `<statistics>` (`Statistics`, `tallied` and
 `endEvalXml` of `Deps.hs`, #2638), counted from the records as they arrive.
 Two of them, `EvDispatched` and `EvParented`, write nothing in either format
@@ -1181,7 +1202,8 @@ pack of `rewriter-packs` may say `preserve-order: true` to match as
 `--preserve-order` does, or `cheat: true` to rewrite as `--cheat` does. A
 pack of `evaluate-packs` may hold under `markup` the whole XML protocol it
 expects beside the text one under `protocol`, since
-some records, such as `<minted>`, have no line in the text (#2520).
+some records, such as `<minted>`, have no line in the text (#2520), and under
+`terse` the lines `--terse` writes.
 
 IMPORTANT: Always cover a bug with a YAML pack that reproduces it, whenever
 a pack format can express it. Shrink the example of the issue until a pack

@@ -138,6 +138,7 @@ data OptsDataize = OptsDataize
   , _protocol :: Maybe FilePath
   , _minutes :: Maybe FilePath
   , _profile :: Bool
+  , _terse :: Bool
   , _abridged :: Maybe Int
   , _abridgedData :: Bool
   , _symbolic :: Maybe FilePath
@@ -190,6 +191,7 @@ data OptsMorph = OptsMorph
   , _protocol :: Maybe FilePath
   , _minutes :: Maybe FilePath
   , _profile :: Bool
+  , _terse :: Bool
   , _abridged :: Maybe Int
   , _abridgedData :: Bool
   , _symbolic :: Maybe FilePath

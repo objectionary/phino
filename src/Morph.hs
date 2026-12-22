@@ -84,7 +84,7 @@ data Ledger = Ledger (Map.Map Firing [(Firing, (Expression, Answer))]) (Map.Map 
 
 data Kin = Kin (IORef Places) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin))
 
-data Coin = Stamped | Joint Expression (Int, Int) (Maybe Int) (Maybe Expression)
+data Coin = Stamped | Joint Expression (Either Int Bytes) (Int, Int) (Maybe Int) (Maybe Expression)
 
 data Places = Places !Spots !(Store Abstraction) !(IntMap.IntMap IntSet.IntSet)
 
@@ -586,7 +586,7 @@ unchanged ctx (Memo _ ledger _ _ (Kin _ _ producers coins)) table swaps = do
               (Just (Firing _ operands [] bindings), Just Stamped) -> do
                 fixed <- maybe (pure True) (once terms static) bindings
                 if fixed then every datum (lefts operands) else pure False
-              (_, Just (Joint condition (left, right) Nothing Nothing)) -> every go (left : right : symbols condition)
+              (_, Just (Joint condition _ (left, right) Nothing Nothing)) -> every go (left : right : symbols condition)
               _ -> pure False
             when same (modifyIORef' table (Map.insert idx idx))
             pure same
@@ -662,16 +662,17 @@ adopt ctx renaming@(Renaming table visiting _ _) firing key form answer target =
     recoined operands fresh Stamped = do
       ctx._saveEval (EvMinted (ctx._nesting + 1) fresh operands)
       struck ctx._memo [(fresh, Stamped)]
-    recoined _ fresh (Joint condition (left, right) bottom raised) = do
+    recoined _ fresh (Joint condition weight (left, right) bottom raised) = do
       forM_ bottom $ \idx -> do
         known <- readIORef table
         when (Map.notMember idx known) (coined ctx >>= modifyIORef' table . Map.insert idx)
       condition' <- reconditioned condition
+      weight' <- (\known -> first (\idx -> Map.findWithDefault idx idx known) weight) <$> readIORef table
       pair <- (,) <$> renamedSymbol ctx renaming left <*> renamedSymbol ctx renaming right
       bottom' <- traverse (renamedSymbol ctx renaming) bottom
       raised' <- traverse (renamedTerm ctx renaming) raised
-      ctx._saveEval (EvJoined (ctx._nesting + 1) (Right condition') fresh pair bottom' raised')
-      struck ctx._memo [(fresh, Joint condition' pair bottom' raised')]
+      ctx._saveEval (EvJoined (ctx._nesting + 1) (Right condition') weight' fresh pair bottom' raised')
+      struck ctx._memo [(fresh, Joint condition' weight' pair bottom' raised')]
     reconditioned :: Expression -> IO Expression
     reconditioned (ExFormation [BiLambda (FnSymbol idx)]) = (\idx' -> ExFormation [BiLambda (FnSymbol idx')]) <$> renamedSymbol ctx renaming idx
     reconditioned term = pure term
