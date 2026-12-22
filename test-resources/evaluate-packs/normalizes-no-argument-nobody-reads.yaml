@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 # SPDX-License-Identifier: MIT
 ---
+# yamllint disable rule:line-length
+# The φ of 'pick' never reads 'left', so under --cheat the run names the chain of
+# calls given to it and makes none of them: no line applies 'pair' (#2644).
 cheat: true
 acyclic: true
 symbolic: |
