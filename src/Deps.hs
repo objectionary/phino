@@ -183,6 +183,8 @@ data Evaluation
   | EvEvaluated Int Expression Expression
   | EvRecalled Int Expression Expression
   | EvRenamed Int Expression Expression Expression [(Int, Int)]
+  | EvDispatched
+  | EvParented
   | EvWorld Expression
   | EvHeader Header Expression Expression
 
@@ -267,6 +269,8 @@ tier (EvMemoized depth _ _) = depth
 tier (EvEvaluated depth _ _) = depth
 tier (EvRecalled depth _ _) = depth
 tier (EvRenamed depth _ _ _ _) = depth
+tier EvDispatched = maxBound
+tier EvParented = maxBound
 tier EvWorld{} = maxBound
 tier EvHeader{} = 0
 
@@ -374,12 +378,32 @@ data Nesting = Nesting
   , _opaque :: Int
   , _unmarked :: Map.Map Int (Named Expression)
   , _attested :: Named [(Expression, (T.Text, T.Text))]
+  , _statistics :: Statistics
   }
+
+data Statistics = Statistics
+  { _lambdaCounts :: !(Map.Map T.Text Int)
+  , _formationCount :: !Int
+  , _applicationCount :: !Int
+  , _dispatchCount :: !Int
+  , _loopCount :: !Int
+  }
+
+emptyStatistics :: Statistics
+emptyStatistics = Statistics Map.empty 0 0 0 0
+
+tallied :: Evaluation -> Statistics -> Statistics
+tallied (EvFiring _ key _ _) statistics = statistics{_lambdaCounts = Map.insertWith (+) key 1 statistics._lambdaCounts}
+tallied EvApplied{} statistics = statistics{_formationCount = statistics._formationCount + 1, _applicationCount = statistics._applicationCount + 1}
+tallied EvParented statistics = statistics{_formationCount = statistics._formationCount + 1}
+tallied EvDispatched statistics = statistics{_dispatchCount = statistics._dispatchCount + 1}
+tallied EvLooped{} statistics = statistics{_loopCount = statistics._loopCount + 1}
+tallied _ statistics = statistics
 
 type Naming = StateT (Nesting, [String]) IO
 
 emptyNesting :: Nesting
-emptyNesting = Nesting 0 [] [] Map.empty Map.empty Map.empty Map.empty Nothing [] [] [] Map.empty Map.empty 0 Map.empty Map.empty
+emptyNesting = Nesting 0 [] [] Map.empty Map.empty Map.empty Map.empty Nothing [] [] [] Map.empty Map.empty 0 Map.empty Map.empty emptyStatistics
 
 stated :: Expression -> Expression -> String -> String -> Named [(Expression, (T.Text, T.Text))] -> Named [(Expression, (T.Text, T.Text))]
 stated object source left right facts = packed `seq` namedInsert object ((source, packed) : fromMaybe [] (namedLookup object facts)) facts
@@ -406,6 +430,8 @@ saveEval handle cursor printed printed' profile report = do
     forgotten EvBound{} protocol = protocol
     forgotten EvDelta{} protocol = protocol
     forgotten EvManufactured{} protocol = protocol
+    forgotten EvDispatched protocol = protocol
+    forgotten EvParented protocol = protocol
     forgotten EvWorld{} protocol = protocol
     forgotten _ protocol = protocol{_found = Nothing}
     beside :: Int -> Evaluation -> Protocol -> Protocol
@@ -669,6 +695,8 @@ saveEval handle cursor printed printed' profile report = do
     written at (EvRenamed _ form reply source pairs) protocol = do
       origin <- render source
       stating' at "renamed" "⇛" form reply (("from " ++ origin) : [printf "%s as %s" (printFunction (FnSymbol old)) (printFunction (FnSymbol new)) | (old, new) <- pairs]) protocol
+    written _ EvDispatched protocol = pure (protocol, Nothing)
+    written _ EvParented protocol = pure (protocol, Nothing)
     written _ (EvWorld world) protocol = pure (protocol{_made = namedInsert world ExRoot protocol._made}, Nothing)
     written _ (EvHeader (Header release revision dated command (World file count size tops bindings) table) locator expression) protocol = do
       place <- printed locator
@@ -815,10 +843,15 @@ perSecond firings taken = round (fromIntegral firings * 1000 / fromIntegral (max
 
 saveEvalXml :: Handle -> IORef Nesting -> (Expression -> IO String) -> SaveEvalFunc
 saveEvalXml handle cursor printed report = do
-  written <- atomicModify cursor (flushed . beside (tier report) report . outer (tier report) >=> opened' (tier report))
+  written <- atomicModify cursor (flushed . beside (tier report) report . outer (tier report) . counting >=> opened' (tier report))
   mapM_ (hPutStrLn handle) written
   logDebug (printf "Saved %d line(s) of the XML protocol" (length written))
   where
+    counting :: Nesting -> Nesting
+    counting nesting = statistics `seq` nesting{_statistics = statistics}
+      where
+        statistics :: Statistics
+        statistics = tallied report nesting._statistics
     opened' :: Int -> (Nesting, [String]) -> IO (Nesting, [String])
     opened' at (nesting, openings) = bimap (forgotten report) (openings ++) <$> elements at report nesting
     beside :: Int -> Evaluation -> Nesting -> Nesting
@@ -838,6 +871,8 @@ saveEvalXml handle cursor printed report = do
     skipped _ _ = False
     silent :: Evaluation -> Bool
     silent EvStarted{} = True
+    silent EvDispatched = True
+    silent EvParented = True
     silent EvWorld{} = True
     silent EvBound{} = True
     silent _ = False
@@ -845,6 +880,8 @@ saveEvalXml handle cursor printed report = do
     forgotten EvBound{} nesting = nesting
     forgotten EvDelta{} nesting = nesting
     forgotten EvManufactured{} nesting = nesting
+    forgotten EvDispatched nesting = nesting
+    forgotten EvParented nesting = nesting
     forgotten EvWorld{} nesting = nesting
     forgotten _ nesting = nesting{_held = Nothing}
     staged :: Int -> Nesting -> Naming String -> IO (Nesting, [String])
@@ -1057,6 +1094,8 @@ saveEvalXml handle cursor printed report = do
         origin <- leaf depth source
         told <- testified depth nesting form reply
         pure (printf "<renamed %s from=\"%s\">%s</renamed>" told (escapeXML origin) (concat [printf "<as symbol=\"%s\" by=\"%s\"/>" (sigma old) (sigma new) :: String | (old, new) <- pairs]))
+    elements _ EvDispatched nesting = pure (nesting, [])
+    elements _ EvParented nesting = pure (nesting, [])
     elements _ (EvWorld world) nesting = pure (known world nesting, [])
     prologue :: Nesting -> [String]
     prologue nesting
@@ -1367,8 +1406,20 @@ endEvalXml handle cursor began = do
     hPutStrLn handle (indentedXml 0 (printf "<msec>%d</msec>" taken))
     hPutStrLn handle (indentedXml 0 (printf "<firings>%d</firings>" nesting._fires))
     hPutStrLn handle (indentedXml 0 (printf "<fps>%d</fps>" (perSecond nesting._fires taken)))
+    mapM_ (hPutStrLn handle) (summary nesting._statistics)
     hPutStrLn handle "</protocol>"
   writeIORef cursor nesting{_closing = []}
+  where
+    summary :: Statistics -> [String]
+    summary statistics =
+      [indentedXml 0 "<statistics>"]
+        ++ [indentedXml 1 (printf "<lambda λ=\"%s\" firings=\"%d\"/>" (escapeXML (T.unpack key)) count) | (key, count) <- sortOn (negate . snd) (Map.toList statistics._lambdaCounts)]
+        ++ [ indentedXml 1 (printf "<formations>%d</formations>" statistics._formationCount)
+           , indentedXml 1 (printf "<applications>%d</applications>" statistics._applicationCount)
+           , indentedXml 1 (printf "<dispatches>%d</dispatches>" statistics._dispatchCount)
+           , indentedXml 1 (printf "<loops>%d</loops>" statistics._loopCount)
+           , indentedXml 0 "</statistics>"
+           ]
 
 commanded :: [String] -> String
 commanded command = unwords (map shelled ("phino" : command))

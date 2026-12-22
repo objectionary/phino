@@ -212,10 +212,9 @@ withoutWrapper text = case lines text of
     told :: String -> Bool
     told line = any (`isPrefixOf` line) ["  <written ", "  <command>", "  <world ", "  <symbolic ", "  <locator>"]
     withoutRunTotals :: [String] -> Maybe [String]
-    withoutRunTotals rest = case reverse rest of
-      (closing : fps : firings : msec : kept)
-        | closing == "</protocol>"
-        , "<fps>" `isPrefixOf` dropWhile (== ' ') fps
+    withoutRunTotals rest = case reverse (takeWhile (/= "  <statistics>") rest) of
+      (fps : firings : msec : kept)
+        | "<fps>" `isPrefixOf` dropWhile (== ' ') fps
         , "<firings>" `isPrefixOf` dropWhile (== ' ') firings
         , "<msec>" `isPrefixOf` dropWhile (== ' ') msec ->
             Just (reverse kept)

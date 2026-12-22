@@ -1465,14 +1465,19 @@ normalized expr seq ctx@ReduceContext{..} = do
                   else when (isJust whole._acyclic) $ do
                     path <- maybe target (._call) <$> application whole._facts head'
                     when (nested path) (registered whole._facts object (Application (ExApplication path arg) False))
-    made taken _ _ whole redex@(ExApplication _ (ArTau AtRho _)) object@(ExFormation bds) = do
+    made taken _ _ whole redex@(ExApplication head' (ArTau AtRho _)) object@(ExFormation bds) = do
+      when (orphan head') (whole._saveEval EvParented)
       pending <- readIORef taken
       forM_ (lookup redex (Map.findWithDefault [] (hashExpression redex) pending)) (if copied bds then noted whole object else located whole object)
-    made taken peeled _ whole redex@(ExDispatch target attr) object
-      | attr /= AtRho = do
-          stripped peeled whole target attr
-          dispatched taken peeled whole redex object
+    made taken peeled _ whole redex@(ExDispatch target attr) object = do
+      when (object /= ExTermination) (whole._saveEval EvDispatched)
+      when (attr /= AtRho) $ do
+        stripped peeled whole target attr
+        dispatched taken peeled whole redex object
     made _ _ _ _ _ _ = pure ()
+    orphan :: Expression -> Bool
+    orphan (ExFormation bds) = AtRho `elem` [attr | BiVoid attr <- bds]
+    orphan _ = False
     stripped :: IORef (Store Expression) -> ReduceContext -> Expression -> Attribute -> IO ()
     stripped peeled whole target@(ExFormation bds) attr = do
       known <- remembering whole._facts target
