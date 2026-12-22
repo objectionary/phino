@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The operand of 'L_h' is 'ξ.c', which is one thing in the first copy of 'h'
+# and another one in the second copy. The memo never takes it for the symbol
+# the first copy brought it down to, so the second call reads '𝜎2' (#2651).
+symbolic: |
+  - λ: L_(neg|h)
+    dataize:
+      𝛿1: $.a
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_and
+    dataize:
+      𝛿1: $.a
+      𝛿2: $.b
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: 'Q.app'
+acyclic: true
+input: >
+  ⟦ h(c) ↦ ⟦ λ ⤍ L_h, a ↦ ξ.c ⟧,
+    neg(a) ↦ ⟦ λ ⤍ L_neg ⟧,
+    and(a, b) ↦ ⟦ λ ⤍ L_and ⟧,
+    app ↦ Φ.and( a ↦ Φ.h( c ↦ Φ.neg( a ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ), b ↦ Φ.h( c ↦ Φ.neg( a ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ) ).φ ⟧
+result: '𝜎8:λ'
+terse: |
+  𝜎2 ≔ L_neg( 𝜎1 )
+  𝜎3 ≔ L_h( 𝜎2 )
+  𝜎5 ≔ L_neg( 𝜎4 )
+  𝜎6 ≔ L_h( 𝜎5 )
+  𝜎7 ≔ L_and( 𝜎3, 𝜎6 )
+  𝜎8 ≔ 𝜎7.φ
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.and  # ⟦ a ↦ ∅, b ↦ ∅, λ ⤍ L_and ⟧
+    𝑛·0·2 ≔ Φ.and( a ↦ Φ.h( c ↦ Φ.neg( a ↦ 𝜎1:λ ) ) )
+    𝑛·0·3 ≔ ⟦ b ↦ ∅, λ ⤍ L_and, a ↦ Φ.h( c ↦ Φ.neg( a ↦ 𝜎1:λ ) ) ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( a ↦ Φ.h( c ↦ Φ.neg( a ↦ 𝜎1:λ ) ) )
+    𝑛·0·4 ≔ 𝑛·0·2( b ↦ Φ.h( c ↦ Φ.neg( a ↦ 𝜎2:λ ) ) )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_and, a ↦ Φ.h( c ↦ Φ.neg( a ↦ 𝜎1:λ ) ), b ↦ Φ.h( c ↦ Φ.neg( a ↦ 𝜎2:λ ) ) ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( b ↦ Φ.h( c ↦ Φ.neg( a ↦ 𝜎2:λ ) ) )
+    𝔼(L_and):
+      𝔻(ξ.a):
+        𝕄(ξ.a):
+          remembered 𝑛·1·1 ≡ Φ.h  # ⟦ c ↦ ∅, λ ⤍ L_h, a ↦ c ⟧
+          𝑛·1·2 ≔ Φ.h( c ↦ Φ.neg( a ↦ 𝜎1:λ ) )
+          𝑛·1·3 ≔ ⟦ λ ⤍ L_h, a ↦ c, c ↦ Φ.neg( a ↦ 𝜎1:λ ) ⟧
+          remembered 𝑛·1·3 ≡ 𝑛·1·1( c ↦ Φ.neg( a ↦ 𝜎1:λ ) )
+          morphed 𝑛·1·4 ≔ 𝑛·1·3
+        𝔼(L_h):
+          𝔻(ξ.a):
+            𝕄(ξ.a):
+              remembered 𝑛·2·1 ≡ Φ.neg  # ⟦ a ↦ ∅, λ ⤍ L_neg ⟧
+              𝑛·2·2 ≔ Φ.neg( a ↦ 𝜎1:λ )
+              𝑛·2·3 ≔ ⟦ λ ⤍ L_neg, a ↦ 𝜎1:λ ⟧
+              remembered 𝑛·2·3 ≡ 𝑛·2·1( a ↦ 𝜎1:λ )
+              morphed 𝑛·2·4 ≔ 𝑛·2·3
+            𝔼(L_neg):
+              𝔻(ξ.a):
+                𝛿·3·1 ≔ 𝔻(𝜎1:λ)
+              𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.a)
+              𝑛·3·1 ≔ 𝜎3:λ  # 𝑛 of L_neg
+              𝕄(𝑛·3·1):
+                morphed 𝑛·3·2 ≔ 𝜎3:λ
+              𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
+              memoized 𝑛·2·3 ⇛ 𝜎3:λ
+              evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·2·3
+            𝛿·2·1 ≔ 𝔻(𝜎3:λ)
+          𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.a)
+          𝑛·2·5 ≔ 𝜎4:λ  # 𝑛 of L_h
+          𝕄(𝑛·2·5):
+            morphed 𝑛·2·6 ≔ 𝜎4:λ
+          𝑛·2·7 ≔ 𝑛·2·6  # 𝕄(𝑛·2·5)
+          memoized 𝑛·1·3 ⇛ 𝜎4:λ
+          evaluated 𝑛·2·8 ≔ 𝑛·2·7  # 𝑛·1·3
+        𝛿·1·1 ≔ 𝔻(𝜎4:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.a)
+      𝔻(ξ.b):
+        𝕄(ξ.b):
+          𝑛·1·5 ≔ Φ.h( c ↦ Φ.neg( a ↦ 𝜎2:λ ) )
+          𝑛·1·6 ≔ ⟦ λ ⤍ L_h, a ↦ c, c ↦ Φ.neg( a ↦ 𝜎2:λ ) ⟧
+          remembered 𝑛·1·6 ≡ 𝑛·1·1( c ↦ Φ.neg( a ↦ 𝜎2:λ ) )
+          morphed 𝑛·1·7 ≔ 𝑛·1·6
+        𝔼(L_h):
+          𝔼(L_neg):  # 𝔻(ξ.b)
+            renamed 𝑛·5·1 ⇛ 𝜎5:λ  # ⟦ λ ⤍ L_neg, a ↦ 𝜎2:λ ⟧, from 𝑛·2·3, 𝜎1 as 𝜎2, 𝜎3 as 𝜎5
+          renamed 𝑛·1·6 ⇛ 𝜎6:λ  # from 𝑛·1·3, 𝜎1 as 𝜎2, 𝜎4 as 𝜎6
+          𝑛·4·1 ≔ 𝜎6:λ  # 𝑛 of L_h
+          𝑛·4·2 ≔ 𝜎6:λ  # 𝕄(𝑛·4·1)
+          evaluated 𝑛·4·3 ≔ 𝑛·4·2  # 𝑛·1·6
+        𝛿·1·2 ≔ 𝔻(𝜎6:λ)
+      𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.b)
+      𝑛·1·8 ≔ 𝜎7:λ  # 𝑛 of L_and
+      𝕄(𝑛·1·8):
+        morphed 𝑛·1·9 ≔ 𝜎7:λ
+      𝑛·1·10 ≔ 𝑛·1·9  # 𝕄(𝑛·1·8)
+      memoized 𝑛·0·5 ⇛ 𝜎7:λ
+      evaluated 𝑛·1·11 ≔ 𝑛·1·10  # 𝑛·0·5
+    opaque 𝜎8:λ ≔ 𝜎7:λ.φ
+    morphed 𝑛·0·6 ≔ 𝜎8:λ
