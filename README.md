@@ -407,6 +407,47 @@ A protocol may hold these lines:
 * `msec …`, `firings …` and `fps …` close the file, and the listing above
   leaves them and the `# …` lines out, since they differ from run to run.
 
+The XML closes with the same three numbers and then, unlike the text, with
+the `<statistics>` of the run.
+Here they are for `two.phi`, dataized as [above](#morph):
+
+```xml
+<statistics>
+  <lambda λ="L_number_plus" firings="2"/>
+  <formations>14</formations>
+  <applications>12</applications>
+  <dispatches>25</dispatches>
+  <loops>0</loops>
+</statistics>
+```
+
+* `<lambda>` tells how many times one λ function fired, the most fired first.
+  There is one for every name an `<evaluate>` element holds, its `firings`
+  is the number of such elements, and all of them sum up to `<firings>`.
+* `<applications>` is how many times a formation got an argument for one of
+  its void attributes other than `ρ`, so a call with two arguments counts
+  twice.
+  It is the number of `<applied>` elements that have a `by` attribute, since
+  those with no `by` only name a term.
+* `<dispatches>` is how many times normalization took an attribute off a
+  formation, `φ`, `ρ` and every name of a path such as `Φ.number` included.
+  A dispatch has no element of its own, and one that ends in `⊥` or is
+  taken off a symbol does not count.
+* `<formations>` is how many new formations the run made by filling a void
+  of another one: one per application, and one per formation whose void `ρ`
+  got the object it was dispatched from.
+  A formation written in the answer of a λ function, or fabricated by
+  a `join`, does not count.
+* `<loops>` is how many loops `--acyclic` cut, the number of `<looped>`
+  elements.
+
+One step of normalization handles equal terms once, wherever they stand, so
+they count once.
+A firing answered from memory counts as a firing, but the applications and
+the dispatches it did not repeat do not.
+A symbolic run fires both sides of a fork, so its totals are not those of
+a real execution.
+
 The `--abridged` option folds every formation longer than sixty-four
 characters, or than `--abridged=WIDTH`, into its `φ`, `Δ` and `λ` and a count
 of the rest, and every application that long into its head and a count of its
