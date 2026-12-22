@@ -20,7 +20,7 @@ import Bytes (btsSize)
 import Control.Applicative ((<|>))
 import Control.Monad (unless)
 import Data.Bifunctor (second)
-import Data.Foldable (foldlM, toList)
+import Data.Foldable (foldlM)
 import Data.IORef (IORef, readIORef, writeIORef)
 import qualified Data.IntMap.Strict as IntMap
 import Data.List (intercalate, sortOn)
@@ -93,7 +93,7 @@ saveTerse handle cursor dialect report = readIORef cursor >>= written report . o
         settled :: Origin Expression
         settled = distilled terse._sharing <$> origin
         mentioned :: [Int]
-        mentioned = concatMap symbols (toList settled)
+        mentioned = concatMap symbols settled
         numbers :: IntMap.IntMap Int
         numbers = foldl (\known idx -> IntMap.insertWith (\_ old -> old) idx (IntMap.size known + 1) known) terse._numbers (mentioned ++ [symbol])
         numeral :: Int -> Expression
