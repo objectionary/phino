@@ -183,7 +183,7 @@ file:
   No entry of the file may answer such a name.
 * `site` is a path of one attribute from `$`, as in `$.site🌵`, naming the
   place of the `if` a fork comes from.
-  Under `--acyclic=plausible`, a formation of the entry repeats one above it
+  Under `--acyclic`, a formation of the entry repeats one above it
   only when both hold the same site, and `symbolize` leaves the site as it is.
 
 An entry holds either `𝑛` or `join`, never both.
@@ -279,20 +279,16 @@ It takes every option of `dataize`.
 `phino` stops no recursion by itself, so a run that never ends fails once
 `--max-steps` runs out, with `Morphing did not finish before reaching the
 limit of steps: --max-steps=<n>`.
-The `--acyclic=<mode>` option makes the run notice a loop instead.
+The `--acyclic` option makes the run notice a loop instead.
 When a reduction is about to enter a formation it is already inside, the run
 answers a copy of an object binding φ with a fresh symbol and goes on, and
 stops at any other formation and leaves the term in place, as `--partial`
 does.
-The mode says when two formations are the same:
-
-* `proven` means equal up to a renaming of symbols;
-* `plausible` also means that the later one holds the earlier one under
-  wrappers it gained, such as a growing accumulator, so it may cut a
-  recursion that would have stopped.
-
-Under `plausible`, a formation is fired only once, and a later firing of it
-takes the answer of the first one.
+It is the same formation when it is equal to one the run is inside, or when it
+is one more copy of an object, made at the same place of the program by a
+call the run is inside.
+A formation is fired only once, and a later firing of it takes the answer of
+the first one.
 The `--max-loops=<n>` option lets a reduction enter such a formation `n` more
 times before it is cut.
 `dataize` takes `--acyclic` too, and fails on a term left in place unless
@@ -306,23 +302,23 @@ The `--minutes` option writes the same tree as indented text, and one run
 may take both.
 With `--profile`, every record of the minutes ends with the milliseconds
 it took, the time since the start, and the memory in use.
-Here, `L_down` answers with a call of its own object over a fresh symbol, so
+Here, `L_down` answers with a call of its own object over the same argument, so
 without `--acyclic` the run would go on until `--max-steps` runs out:
 
 ```bash
 $ cat down.yaml
 - λ: L_down
-  dataize:
-    𝛿1: $.x
-  𝑛: Φ.down( x ↦ ⟦ λ ⤍ 𝜎 ⟧ )
+  morph:
+    𝑛1: $.x
+  𝑛: Φ.down( x ↦ 𝑛1 )
 $ cat down.phi
 ⟦
   down ↦ ⟦ x ↦ ∅, λ ⤍ L_down ⟧,
   y ↦ Φ.down( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).φ
 ⟧
-$ phino morph --symbolic=down.yaml --locator=Q.y --acyclic=proven \
+$ phino morph --symbolic=down.yaml --locator=Q.y --acyclic \
     --minutes=down.txt --sweet --hide-rho down.phi
-𝜎3:λ
+𝜎2:λ
 $ cat down.txt
 𝕄(Φ.y):
   remembered 𝑛·0·1 ≡ Φ.down  # ⟦ x ↦ ∅, λ ⤍ L_down ⟧
@@ -330,23 +326,22 @@ $ cat down.txt
   𝑛·0·3 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎1:λ ⟧
   remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ 𝜎1:λ )
   𝔼(L_down):
-    𝔻(ξ.x):
-      𝛿·1·1 ≔ 𝔻(𝜎1:λ)
-    𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.x)
-    𝑛·1·1 ≔ Φ.down( x ↦ 𝜎2:λ )  # 𝑛 of L_down
-    𝕄(𝑛·1·1):
-      𝑛·1·2 ≔ Φ.down( x ↦ 𝜎2:λ )
-      𝑛·1·3 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎2:λ ⟧
-      remembered 𝑛·1·3 ≡ 𝑛·0·1( x ↦ 𝜎2:λ )
-      morphed 𝑛·1·4 ≔ 𝑛·1·3
-    𝑛·1·5 ≔ 𝑛·1·3  # 𝕄(𝑛·1·1)
-    remembered 𝑛·1·3 ≡ 𝑛·0·3
-    evaluated 𝑛·1·6 ≔ 𝑛·1·3  # 𝑛·0·3
-  recalled 𝑛·1·3 ⇒ 𝑛·0·3
+    𝕄(ξ.x):
+      morphed 𝑛·1·1 ≔ 𝜎1:λ
+    𝑛1·1 ≔ 𝑛·1·1  # 𝕄(ξ.x)
+    𝑛·1·2 ≔ 𝑛·0·2  # 𝑛 of L_down
+    𝕄(𝑛·1·2):
+      𝑛·1·3 ≔ Φ.down( x ↦ 𝜎1:λ )
+      𝑛·1·4 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎1:λ ⟧
+      morphed 𝑛·1·5 ≔ 𝑛·1·4
+    𝑛·1·6 ≔ 𝑛·1·4  # 𝕄(𝑛·1·2)
+    remembered 𝑛·1·4 ≡ 𝑛·1·4
+    memoized 𝑛·1·4 ⇛ 𝑛·1·4
+    evaluated 𝑛·1·7 ≔ 𝑛·1·4  # 𝑛·1·4
   recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ 𝜎1:λ )
   recalled 𝑛·0·1 ⇒ Φ.down
-  looped 𝜎3 ≔ 𝑛·0·2.φ  # proven, repeats 𝑛·0·3
-  morphed 𝑛·0·4 ≔ 𝜎3:λ
+  looped 𝜎2 ≔ 𝑛·1·3.φ  # repeats 𝑛·1·4
+  morphed 𝑛·0·4 ≔ 𝜎2:λ
 ```
 
 In a name such as `𝑛·1·2`, the first number counts the firings, `0` outside
@@ -386,11 +381,11 @@ A protocol may hold these lines:
   nothing can fire; the comment names the term 𝕄 or 𝔻 worked on.
   `opaque 𝜎2:λ ≔ 𝜎1:λ.foo` is the new symbol an attribute of a symbol gives.
 * `stuck …` closes a firing that got stuck, and `stall …` stands under one
-  that `--acyclic=plausible` answered with an earlier stall.
+  that `--acyclic` answered with an earlier stall.
 * `remembered 𝑛·0·1 ≡ Φ.down` is a fact the run keeps: the term on the
   left came from the one on the right, a path or a call of the world, or
   a formation it was the answer of.
-* `memoized 𝑛·0·5 ⇛ 𝑛·1·9` is what `--acyclic=plausible` keeps: the
+* `memoized 𝑛·0·5 ⇛ 𝑛·1·9` is what `--acyclic` keeps: the
   formation on the left fired to the term on the right.
 * `renamed 𝑛·1·10 ⇛ 𝜎5:λ` is a memo entry used for a formation alike it up
   to symbols, with the symbols the comment lists renamed.
@@ -447,6 +442,26 @@ A firing answered from memory counts as a firing, but the applications and
 the dispatches it did not repeat do not.
 A symbolic run fires both sides of a fork, so its totals are not those of
 a real execution.
+
+With `--terse`, the minutes hold nothing but one line per new symbol, and
+the symbols are numbered from one, in the order they appear:
+
+```bash
+$ cat terse.phi
+⟦
+  bytes ↦ ⟦ φ ↦ ∅ ⟧,
+  number ↦ ⟦ φ ↦ ∅, plus(ρ, x) ↦ ⟦ λ ⤍ L_number_plus ⟧ ⟧,
+  φ ↦ 5.plus( x ↦ 6 ).plus( x ↦ 7 )
+⟧
+$ phino dataize --symbolic=atoms.yaml --quiet \
+    --minutes=terse.txt --terse terse.phi
+$ cat terse.txt
+𝜎1 ≔ L_number_plus( 5.0, 6.0 )
+𝜎2 ≔ L_number_plus( 𝜎1, 7.0 )
+```
+
+With `--output=latex`, the same lines make one `equation`, for the `mathtools`
+and `eolang` packages.
 
 The `--abridged` option folds every formation longer than sixty-four
 characters, or than `--abridged=WIDTH`, into its `φ`, `Δ` and `λ` and a count

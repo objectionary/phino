@@ -1,0 +1,927 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" type="text/css" href="style.css" /><script type="text/javascript" src="highlight.js"></script></head><body><pre><span class="hs-pragma">{-# LANGUAGE DeriveTraversable #-}</span><span>
+</span><span id="line-2"></span><span class="hs-pragma">{-# LANGUAGE OverloadedRecordDot #-}</span><span>
+</span><span id="line-3"></span><span class="hs-pragma">{-# LANGUAGE OverloadedStrings #-}</span><span>
+</span><span id="line-4"></span><span>
+</span><span id="line-5"></span><span class="hs-comment">-- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com</span><span>
+</span><span id="line-6"></span><span class="hs-comment">-- SPDX-License-Identifier: MIT</span><span>
+</span><span id="line-7"></span><span>
+</span><span id="line-8"></span><span class="hs-keyword">module</span><span> </span><span class="hs-identifier">Terse</span><span>
+</span><span id="line-9"></span><span>  </span><span class="hs-special">(</span><span> </span><span class="annot"><a href="Terse.html#Origin"><span class="hs-identifier">Origin</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span>
+</span><span id="line-10"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Terse.html#Dialect"><span class="hs-identifier">Dialect</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span>
+</span><span id="line-11"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier">Terse</span></a></span><span>
+</span><span id="line-12"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Terse.html#emptyTerse"><span class="hs-identifier">emptyTerse</span></a></span><span>
+</span><span id="line-13"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Terse.html#saveTerse"><span class="hs-identifier">saveTerse</span></a></span><span>
+</span><span id="line-14"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Terse.html#endTerse"><span class="hs-identifier">endTerse</span></a></span><span>
+</span><span id="line-15"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Terse.html#plainly"><span class="hs-identifier">plainly</span></a></span><span>
+</span><span id="line-16"></span><span>  </span><span class="hs-special">)</span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-17"></span><span>
+</span><span id="line-18"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="AST.html"><span class="hs-identifier">AST</span></a></span><span>
+</span><span id="line-19"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="Bytes.html"><span class="hs-identifier">Bytes</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Bytes.html#btsSize"><span class="hs-identifier">btsSize</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-20"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Control.Applicative.html"><span class="hs-identifier">Control.Applicative</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3C%7C%3E"><span class="hs-operator">(&lt;|&gt;)</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-21"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Control.Monad.html"><span class="hs-identifier">Control.Monad</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Control.Monad.html#unless"><span class="hs-identifier">unless</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-22"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Bifunctor.html"><span class="hs-identifier">Data.Bifunctor</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Bifunctor.html#second"><span class="hs-identifier">second</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-23"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html"><span class="hs-identifier">Data.Foldable</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#foldlM"><span class="hs-identifier">foldlM</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-24"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.IORef.html"><span class="hs-identifier">Data.IORef</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IORef.html#IORef"><span class="hs-identifier">IORef</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IORef.html#readIORef"><span class="hs-identifier">readIORef</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IORef.html#writeIORef"><span class="hs-identifier">writeIORef</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-25"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Strict.html"><span class="hs-identifier">Data.IntMap.Strict</span></a></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">IntMap</span></span><span>
+</span><span id="line-26"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.List.html"><span class="hs-identifier">Data.List</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.OldList.html#intercalate"><span class="hs-identifier">intercalate</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.OldList.html#sortOn"><span class="hs-identifier">sortOn</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-27"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.Map.Strict.html"><span class="hs-identifier">Data.Map.Strict</span></a></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">Map</span></span><span>
+</span><span id="line-28"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Maybe.html"><span class="hs-identifier">Data.Maybe</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Maybe.html#fromMaybe"><span class="hs-identifier">fromMaybe</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Maybe.html#listToMaybe"><span class="hs-identifier">listToMaybe</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-29"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.html"><span class="hs-identifier">Data.Text</span></a></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">T</span></span><span>
+</span><span id="line-30"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="Deps.html"><span class="hs-identifier">Deps</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#Evaluation"><span class="hs-identifier">Evaluation</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#Named"><span class="hs-identifier">Named</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#SaveEvalFunc"><span class="hs-identifier">SaveEvalFunc</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#namedInsert"><span class="hs-identifier">namedInsert</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#namedLookup"><span class="hs-identifier">namedLookup</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#standing"><span class="hs-identifier">standing</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#substituted"><span class="hs-identifier">substituted</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#tier"><span class="hs-identifier">tier</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-31"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/System.IO.html"><span class="hs-identifier">System.IO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.Handle.Types.html#Handle"><span class="hs-identifier">Handle</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.Handle.Text.html#hPutStr"><span class="hs-identifier">hPutStr</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-32"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html"><span class="hs-identifier">Text.Printf</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier">printf</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-33"></span><span>
+</span><span id="line-34"></span><span class="hs-keyword">data</span><span> </span><span id="Origin"><span class="annot"><a href="Terse.html#Origin"><span class="hs-identifier hs-var">Origin</span></a></span></span><span> </span><span id="local-6989586621679735776"><span class="annot"><a href="#local-6989586621679735776"><span class="hs-identifier hs-type">term</span></a></span></span><span>
+</span><span id="line-35"></span><span>  </span><span class="hs-glyph">=</span><span> </span><span id="Drawn"><span class="annot"><a href="Terse.html#Drawn"><span class="hs-identifier hs-var">Drawn</span></a></span></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.Internal.html#Text"><span class="hs-identifier hs-type">T.Text</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="#local-6989586621679735776"><span class="hs-identifier hs-type">term</span></a></span><span class="hs-special">]</span><span>
+</span><span id="line-36"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="Chosen"><span class="annot"><a href="Terse.html#Chosen"><span class="hs-identifier hs-var">Chosen</span></a></span></span><span> </span><span class="annot"><a href="#local-6989586621679735776"><span class="hs-identifier hs-type">term</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679735776"><span class="hs-identifier hs-type">term</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679735776"><span class="hs-identifier hs-type">term</span></a></span><span>
+</span><span id="line-37"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="Cut"><span class="annot"><a href="Terse.html#Cut"><span class="hs-identifier hs-var">Cut</span></a></span></span><span> </span><span class="annot"><a href="#local-6989586621679735776"><span class="hs-identifier hs-type">term</span></a></span><span>
+</span><span id="line-38"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="Postponed"><span class="annot"><a href="Terse.html#Postponed"><span class="hs-identifier hs-var">Postponed</span></a></span></span><span> </span><span class="annot"><a href="#local-6989586621679735776"><span class="hs-identifier hs-type">term</span></a></span><span>
+</span><span id="line-39"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="Same"><span class="annot"><a href="Terse.html#Same"><span class="hs-identifier hs-var">Same</span></a></span></span><span> </span><span class="annot"><a href="#local-6989586621679735776"><span class="hs-identifier hs-type">term</span></a></span><span>
+</span><span id="line-40"></span><span>  </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679735959"><span id="local-6989586621679735970"><span class="annot"><span class="annottext">Origin term -&gt; Origin term -&gt; Bool
+(Origin term -&gt; Origin term -&gt; Bool)
+-&gt; (Origin term -&gt; Origin term -&gt; Bool) -&gt; Eq (Origin term)
+forall term. Eq term =&gt; Origin term -&gt; Origin term -&gt; Bool
+forall a. (a -&gt; a -&gt; Bool) -&gt; (a -&gt; a -&gt; Bool) -&gt; Eq a
+$c== :: forall term. Eq term =&gt; Origin term -&gt; Origin term -&gt; Bool
+== :: Origin term -&gt; Origin term -&gt; Bool
+$c/= :: forall term. Eq term =&gt; Origin term -&gt; Origin term -&gt; Bool
+/= :: Origin term -&gt; Origin term -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#Eq"><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></a></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679735976"><span id="local-6989586621679735993"><span id="local-6989586621679735997"><span class="annot"><span class="annottext">Int -&gt; Origin term -&gt; String -&gt; String
+[Origin term] -&gt; String -&gt; String
+Origin term -&gt; String
+(Int -&gt; Origin term -&gt; String -&gt; String)
+-&gt; (Origin term -&gt; String)
+-&gt; ([Origin term] -&gt; String -&gt; String)
+-&gt; Show (Origin term)
+forall term. Show term =&gt; Int -&gt; Origin term -&gt; String -&gt; String
+forall term. Show term =&gt; [Origin term] -&gt; String -&gt; String
+forall term. Show term =&gt; Origin term -&gt; String
+forall a.
+(Int -&gt; a -&gt; String -&gt; String)
+-&gt; (a -&gt; String) -&gt; ([a] -&gt; String -&gt; String) -&gt; Show a
+$cshowsPrec :: forall term. Show term =&gt; Int -&gt; Origin term -&gt; String -&gt; String
+showsPrec :: Int -&gt; Origin term -&gt; String -&gt; String
+$cshow :: forall term. Show term =&gt; Origin term -&gt; String
+show :: Origin term -&gt; String
+$cshowList :: forall term. Show term =&gt; [Origin term] -&gt; String -&gt; String
+showList :: [Origin term] -&gt; String -&gt; String
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Show.html#Show"><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Show</span></a></span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679736001"><span id="local-6989586621679736005"><span class="annot"><span class="annottext">(forall a b. (a -&gt; b) -&gt; Origin a -&gt; Origin b)
+-&gt; (forall a b. a -&gt; Origin b -&gt; Origin a) -&gt; Functor Origin
+forall a b. a -&gt; Origin b -&gt; Origin a
+forall a b. (a -&gt; b) -&gt; Origin a -&gt; Origin b
+forall (f :: * -&gt; *).
+(forall a b. (a -&gt; b) -&gt; f a -&gt; f b)
+-&gt; (forall a b. a -&gt; f b -&gt; f a) -&gt; Functor f
+$cfmap :: forall a b. (a -&gt; b) -&gt; Origin a -&gt; Origin b
+fmap :: forall a b. (a -&gt; b) -&gt; Origin a -&gt; Origin b
+$c&lt;$ :: forall a b. a -&gt; Origin b -&gt; Origin a
+&lt;$ :: forall a b. a -&gt; Origin b -&gt; Origin a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#Functor"><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Functor</span></a></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679736009"><span id="local-6989586621679736014"><span id="local-6989586621679736021"><span id="local-6989586621679736026"><span id="local-6989586621679736029"><span id="local-6989586621679736032"><span id="local-6989586621679736035"><span id="local-6989586621679736038"><span id="local-6989586621679736041"><span id="local-6989586621679736044"><span id="local-6989586621679736047"><span id="local-6989586621679736050"><span id="local-6989586621679736053"><span id="local-6989586621679736058"><span id="local-6989586621679736063"><span id="local-6989586621679736068"><span id="local-6989586621679736073"><span class="annot"><span class="annottext">(forall m. Monoid m =&gt; Origin m -&gt; m)
+-&gt; (forall m a. Monoid m =&gt; (a -&gt; m) -&gt; Origin a -&gt; m)
+-&gt; (forall m a. Monoid m =&gt; (a -&gt; m) -&gt; Origin a -&gt; m)
+-&gt; (forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; Origin a -&gt; b)
+-&gt; (forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; Origin a -&gt; b)
+-&gt; (forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; Origin a -&gt; b)
+-&gt; (forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; Origin a -&gt; b)
+-&gt; (forall a. (a -&gt; a -&gt; a) -&gt; Origin a -&gt; a)
+-&gt; (forall a. (a -&gt; a -&gt; a) -&gt; Origin a -&gt; a)
+-&gt; (forall a. Origin a -&gt; [a])
+-&gt; (forall a. Origin a -&gt; Bool)
+-&gt; (forall a. Origin a -&gt; Int)
+-&gt; (forall a. Eq a =&gt; a -&gt; Origin a -&gt; Bool)
+-&gt; (forall a. Ord a =&gt; Origin a -&gt; a)
+-&gt; (forall a. Ord a =&gt; Origin a -&gt; a)
+-&gt; (forall a. Num a =&gt; Origin a -&gt; a)
+-&gt; (forall a. Num a =&gt; Origin a -&gt; a)
+-&gt; Foldable Origin
+forall a. Eq a =&gt; a -&gt; Origin a -&gt; Bool
+forall a. Num a =&gt; Origin a -&gt; a
+forall a. Ord a =&gt; Origin a -&gt; a
+forall m. Monoid m =&gt; Origin m -&gt; m
+forall a. Origin a -&gt; Bool
+forall a. Origin a -&gt; Int
+forall a. Origin a -&gt; [a]
+forall a. (a -&gt; a -&gt; a) -&gt; Origin a -&gt; a
+forall m a. Monoid m =&gt; (a -&gt; m) -&gt; Origin a -&gt; m
+forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+forall (t :: * -&gt; *).
+(forall m. Monoid m =&gt; t m -&gt; m)
+-&gt; (forall m a. Monoid m =&gt; (a -&gt; m) -&gt; t a -&gt; m)
+-&gt; (forall m a. Monoid m =&gt; (a -&gt; m) -&gt; t a -&gt; m)
+-&gt; (forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; t a -&gt; b)
+-&gt; (forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; t a -&gt; b)
+-&gt; (forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; t a -&gt; b)
+-&gt; (forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; t a -&gt; b)
+-&gt; (forall a. (a -&gt; a -&gt; a) -&gt; t a -&gt; a)
+-&gt; (forall a. (a -&gt; a -&gt; a) -&gt; t a -&gt; a)
+-&gt; (forall a. t a -&gt; [a])
+-&gt; (forall a. t a -&gt; Bool)
+-&gt; (forall a. t a -&gt; Int)
+-&gt; (forall a. Eq a =&gt; a -&gt; t a -&gt; Bool)
+-&gt; (forall a. Ord a =&gt; t a -&gt; a)
+-&gt; (forall a. Ord a =&gt; t a -&gt; a)
+-&gt; (forall a. Num a =&gt; t a -&gt; a)
+-&gt; (forall a. Num a =&gt; t a -&gt; a)
+-&gt; Foldable t
+$cfold :: forall m. Monoid m =&gt; Origin m -&gt; m
+fold :: forall m. Monoid m =&gt; Origin m -&gt; m
+$cfoldMap :: forall m a. Monoid m =&gt; (a -&gt; m) -&gt; Origin a -&gt; m
+foldMap :: forall m a. Monoid m =&gt; (a -&gt; m) -&gt; Origin a -&gt; m
+$cfoldMap' :: forall m a. Monoid m =&gt; (a -&gt; m) -&gt; Origin a -&gt; m
+foldMap' :: forall m a. Monoid m =&gt; (a -&gt; m) -&gt; Origin a -&gt; m
+$cfoldr :: forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+foldr :: forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+$cfoldr' :: forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+foldr' :: forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+$cfoldl :: forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+foldl :: forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+$cfoldl' :: forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+foldl' :: forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; Origin a -&gt; b
+$cfoldr1 :: forall a. (a -&gt; a -&gt; a) -&gt; Origin a -&gt; a
+foldr1 :: forall a. (a -&gt; a -&gt; a) -&gt; Origin a -&gt; a
+$cfoldl1 :: forall a. (a -&gt; a -&gt; a) -&gt; Origin a -&gt; a
+foldl1 :: forall a. (a -&gt; a -&gt; a) -&gt; Origin a -&gt; a
+$ctoList :: forall a. Origin a -&gt; [a]
+toList :: forall a. Origin a -&gt; [a]
+$cnull :: forall a. Origin a -&gt; Bool
+null :: forall a. Origin a -&gt; Bool
+$clength :: forall a. Origin a -&gt; Int
+length :: forall a. Origin a -&gt; Int
+$celem :: forall a. Eq a =&gt; a -&gt; Origin a -&gt; Bool
+elem :: forall a. Eq a =&gt; a -&gt; Origin a -&gt; Bool
+$cmaximum :: forall a. Ord a =&gt; Origin a -&gt; a
+maximum :: forall a. Ord a =&gt; Origin a -&gt; a
+$cminimum :: forall a. Ord a =&gt; Origin a -&gt; a
+minimum :: forall a. Ord a =&gt; Origin a -&gt; a
+$csum :: forall a. Num a =&gt; Origin a -&gt; a
+sum :: forall a. Num a =&gt; Origin a -&gt; a
+$cproduct :: forall a. Num a =&gt; Origin a -&gt; a
+product :: forall a. Num a =&gt; Origin a -&gt; a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#Foldable"><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Foldable</span></a></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679736083"><span id="local-6989586621679736096"><span id="local-6989586621679736101"><span id="local-6989586621679736106"><span class="annot"><span class="annottext">Functor Origin
+Foldable Origin
+(Functor Origin, Foldable Origin) =&gt;
+(forall (f :: * -&gt; *) a b.
+ Applicative f =&gt;
+ (a -&gt; f b) -&gt; Origin a -&gt; f (Origin b))
+-&gt; (forall (f :: * -&gt; *) a.
+    Applicative f =&gt;
+    Origin (f a) -&gt; f (Origin a))
+-&gt; (forall (m :: * -&gt; *) a b.
+    Monad m =&gt;
+    (a -&gt; m b) -&gt; Origin a -&gt; m (Origin b))
+-&gt; (forall (m :: * -&gt; *) a.
+    Monad m =&gt;
+    Origin (m a) -&gt; m (Origin a))
+-&gt; Traversable Origin
+forall (t :: * -&gt; *).
+(Functor t, Foldable t) =&gt;
+(forall (f :: * -&gt; *) a b.
+ Applicative f =&gt;
+ (a -&gt; f b) -&gt; t a -&gt; f (t b))
+-&gt; (forall (f :: * -&gt; *) a. Applicative f =&gt; t (f a) -&gt; f (t a))
+-&gt; (forall (m :: * -&gt; *) a b.
+    Monad m =&gt;
+    (a -&gt; m b) -&gt; t a -&gt; m (t b))
+-&gt; (forall (m :: * -&gt; *) a. Monad m =&gt; t (m a) -&gt; m (t a))
+-&gt; Traversable t
+forall (m :: * -&gt; *) a. Monad m =&gt; Origin (m a) -&gt; m (Origin a)
+forall (f :: * -&gt; *) a.
+Applicative f =&gt;
+Origin (f a) -&gt; f (Origin a)
+forall (m :: * -&gt; *) a b.
+Monad m =&gt;
+(a -&gt; m b) -&gt; Origin a -&gt; m (Origin b)
+forall (f :: * -&gt; *) a b.
+Applicative f =&gt;
+(a -&gt; f b) -&gt; Origin a -&gt; f (Origin b)
+$ctraverse :: forall (f :: * -&gt; *) a b.
+Applicative f =&gt;
+(a -&gt; f b) -&gt; Origin a -&gt; f (Origin b)
+traverse :: forall (f :: * -&gt; *) a b.
+Applicative f =&gt;
+(a -&gt; f b) -&gt; Origin a -&gt; f (Origin b)
+$csequenceA :: forall (f :: * -&gt; *) a.
+Applicative f =&gt;
+Origin (f a) -&gt; f (Origin a)
+sequenceA :: forall (f :: * -&gt; *) a.
+Applicative f =&gt;
+Origin (f a) -&gt; f (Origin a)
+$cmapM :: forall (m :: * -&gt; *) a b.
+Monad m =&gt;
+(a -&gt; m b) -&gt; Origin a -&gt; m (Origin b)
+mapM :: forall (m :: * -&gt; *) a b.
+Monad m =&gt;
+(a -&gt; m b) -&gt; Origin a -&gt; m (Origin b)
+$csequence :: forall (m :: * -&gt; *) a. Monad m =&gt; Origin (m a) -&gt; m (Origin a)
+sequence :: forall (m :: * -&gt; *) a. Monad m =&gt; Origin (m a) -&gt; m (Origin a)
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Traversable.html#Traversable"><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Traversable</span></a></span></span></span></span></span><span class="hs-special">)</span><span>
+</span><span id="line-41"></span><span>
+</span><span id="line-42"></span><span class="hs-keyword">data</span><span> </span><span id="Dialect"><span class="annot"><a href="Terse.html#Dialect"><span class="hs-identifier hs-var">Dialect</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="Dialect"><span class="annot"><a href="Terse.html#Dialect"><span class="hs-identifier hs-var">Dialect</span></a></span></span><span>
+</span><span id="line-43"></span><span>  </span><span class="hs-special">{</span><span> </span><span id="_prologue"><span class="annot"><span class="annottext">Dialect -&gt; String
+</span><a href="Terse.html#_prologue"><span class="hs-identifier hs-var hs-var">_prologue</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
+</span><span id="line-44"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="_separator"><span class="annot"><span class="annottext">Dialect -&gt; String
+</span><a href="Terse.html#_separator"><span class="hs-identifier hs-var hs-var">_separator</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
+</span><span id="line-45"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="_epilogue"><span class="annot"><span class="annottext">Dialect -&gt; String
+</span><a href="Terse.html#_epilogue"><span class="hs-identifier hs-var hs-var">_epilogue</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
+</span><span id="line-46"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="_lined"><span class="annot"><span class="annottext">Dialect -&gt; Expression -&gt; Origin Expression -&gt; IO String
+</span><a href="Terse.html#_lined"><span class="hs-identifier hs-var hs-var">_lined</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Terse.html#Origin"><span class="hs-identifier hs-type">Origin</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
+</span><span id="line-47"></span><span>  </span><span class="hs-special">}</span><span>
+</span><span id="line-48"></span><span>
+</span><span id="line-49"></span><span class="hs-keyword">data</span><span> </span><span id="Terse"><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-var">Terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="Terse"><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-var">Terse</span></a></span></span><span>
+</span><span id="line-50"></span><span>  </span><span class="hs-special">{</span><span> </span><span id="_numbers"><span class="annot"><span class="annottext">Terse -&gt; IntMap Int
+</span><a href="Terse.html#_numbers"><span class="hs-identifier hs-var hs-var">_numbers</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#IntMap"><span class="hs-identifier hs-type">IntMap.IntMap</span></a></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span>
+</span><span id="line-51"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="_origins"><span class="annot"><span class="annottext">Terse -&gt; IntMap (Origin Expression)
+</span><a href="Terse.html#_origins"><span class="hs-identifier hs-var hs-var">_origins</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#IntMap"><span class="hs-identifier hs-type">IntMap.IntMap</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Terse.html#Origin"><span class="hs-identifier hs-type">Origin</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-52"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="_sharing"><span class="annot"><span class="annottext">Terse -&gt; Named Expression
+</span><a href="Terse.html#_sharing"><span class="hs-identifier hs-var hs-var">_sharing</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Deps.html#Named"><span class="hs-identifier hs-type">Named</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-53"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="_firing"><span class="annot"><span class="annottext">Terse -&gt; [(Int, Text)]
+</span><a href="Terse.html#_firing"><span class="hs-identifier hs-var hs-var">_firing</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.Internal.html#Text"><span class="hs-identifier hs-type">T.Text</span></a></span><span class="hs-special">)</span><span class="hs-special">]</span><span>
+</span><span id="line-54"></span><span>  </span><span class="hs-special">}</span><span>
+</span><span id="line-55"></span><span>
+</span><span id="line-56"></span><span class="annot"><a href="Terse.html#emptyTerse"><span class="hs-identifier hs-type">emptyTerse</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-type">Terse</span></a></span><span>
+</span><span id="line-57"></span><span id="emptyTerse"><span class="annot"><span class="annottext">emptyTerse :: Terse
+</span><a href="Terse.html#emptyTerse"><span class="hs-identifier hs-var hs-var">emptyTerse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IntMap Int
+-&gt; IntMap (Origin Expression)
+-&gt; Named Expression
+-&gt; [(Int, Text)]
+-&gt; Terse
+</span><a href="Terse.html#Terse"><span class="hs-identifier hs-var">Terse</span></a></span><span> </span><span class="annot"><span class="annottext">IntMap Int
+forall a. IntMap a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#empty"><span class="hs-identifier hs-var">IntMap.empty</span></a></span><span> </span><span class="annot"><span class="annottext">IntMap (Origin Expression)
+forall a. IntMap a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#empty"><span class="hs-identifier hs-var">IntMap.empty</span></a></span><span> </span><span class="annot"><span class="annottext">Named Expression
+forall k a. Map k a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.Map.Internal.html#empty"><span class="hs-identifier hs-var">Map.empty</span></a></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span id="line-58"></span><span>
+</span><span id="line-59"></span><span class="annot"><a href="Terse.html#saveTerse"><span class="hs-identifier hs-type">saveTerse</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.Handle.Types.html#Handle"><span class="hs-identifier hs-type">Handle</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IORef.html#IORef"><span class="hs-identifier hs-type">IORef</span></a></span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-type">Terse</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Terse.html#Dialect"><span class="hs-identifier hs-type">Dialect</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Deps.html#SaveEvalFunc"><span class="hs-identifier hs-type">SaveEvalFunc</span></a></span><span>
+</span><span id="line-60"></span><span id="saveTerse"><span class="annot"><span class="annottext">saveTerse :: Handle -&gt; IORef Terse -&gt; Dialect -&gt; SaveEvalFunc
+</span><a href="Terse.html#saveTerse"><span class="hs-identifier hs-var hs-var">saveTerse</span></a></span></span><span> </span><span id="local-6989586621679736124"><span class="annot"><span class="annottext">Handle
+</span><a href="#local-6989586621679736124"><span class="hs-identifier hs-var">handle</span></a></span></span><span> </span><span id="local-6989586621679736125"><span class="annot"><span class="annottext">IORef Terse
+</span><a href="#local-6989586621679736125"><span class="hs-identifier hs-var">cursor</span></a></span></span><span> </span><span id="local-6989586621679736126"><span class="annot"><span class="annottext">Dialect
+</span><a href="#local-6989586621679736126"><span class="hs-identifier hs-var">dialect</span></a></span></span><span> </span><span id="local-6989586621679736127"><span class="annot"><span class="annottext">Evaluation
+</span><a href="#local-6989586621679736127"><span class="hs-identifier hs-var">report</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IORef Terse -&gt; IO Terse
+forall a. IORef a -&gt; IO a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IORef.html#readIORef"><span class="hs-identifier hs-var">readIORef</span></a></span><span> </span><span class="annot"><span class="annottext">IORef Terse
+</span><a href="#local-6989586621679736125"><span class="hs-identifier hs-var">cursor</span></a></span><span> </span><span class="annot"><span class="annottext">IO Terse -&gt; (Terse -&gt; IO Terse) -&gt; IO Terse
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3E%3E%3D"><span class="hs-operator hs-var">&gt;&gt;=</span></a></span><span> </span><span class="annot"><span class="annottext">Evaluation -&gt; Terse -&gt; IO Terse
+</span><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="annot"><span class="annottext">Evaluation
+</span><a href="#local-6989586621679736127"><span class="hs-identifier hs-var">report</span></a></span><span> </span><span class="annot"><span class="annottext">(Terse -&gt; IO Terse) -&gt; (Terse -&gt; Terse) -&gt; Terse -&gt; IO Terse
+forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#."><span class="hs-operator hs-var">.</span></a></span><span> </span><span class="annot"><span class="annottext">Terse -&gt; Terse
+</span><a href="#local-6989586621679736130"><span class="hs-identifier hs-var">outer</span></a></span><span> </span><span class="annot"><span class="annottext">IO Terse -&gt; (Terse -&gt; IO ()) -&gt; IO ()
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3E%3E%3D"><span class="hs-operator hs-var">&gt;&gt;=</span></a></span><span> </span><span class="annot"><span class="annottext">IORef Terse -&gt; Terse -&gt; IO ()
+forall a. IORef a -&gt; a -&gt; IO ()
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IORef.html#writeIORef"><span class="hs-identifier hs-var">writeIORef</span></a></span><span> </span><span class="annot"><span class="annottext">IORef Terse
+</span><a href="#local-6989586621679736125"><span class="hs-identifier hs-var">cursor</span></a></span><span>
+</span><span id="line-61"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-62"></span><span>    </span><span class="annot"><a href="#local-6989586621679736130"><span class="hs-identifier hs-type">outer</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-type">Terse</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-type">Terse</span></a></span><span>
+</span><span id="line-63"></span><span>    </span><span id="local-6989586621679736130"><span class="annot"><span class="annottext">outer :: Terse -&gt; Terse
+</span><a href="#local-6989586621679736130"><span class="hs-identifier hs-var hs-var">outer</span></a></span></span><span> </span><span id="local-6989586621679736131"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736131"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736131"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Terse.html#_firing"><span class="hs-identifier hs-var">_firing</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.List.html#dropWhile"><span class="hs-identifier hs-type">dropWhile</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-special">(</span><span class="annot"><span class="hs-operator">&gt;=</span></span><span> </span><span class="annot"><span class="hs-identifier">tier</span></span><span> </span><span class="annot"><span class="hs-identifier">report</span></span><span class="hs-special">)</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#."><span class="hs-operator hs-type">.</span></a></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Tuple.html#fst"><span class="hs-identifier hs-type">fst</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="hs-identifier">terse</span></span><span class="hs-operator">.</span><span class="hs-identifier">_firing</span><span class="hs-special">}</span><span>
+</span><span id="line-64"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-type">written</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Deps.html#Evaluation"><span class="hs-identifier hs-type">Evaluation</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-type">Terse</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-type">Terse</span></a></span><span>
+</span><span id="line-65"></span><span>    </span><span id="local-6989586621679736128"><span class="annot"><span class="annottext">written :: Evaluation -&gt; Terse -&gt; IO Terse
+</span><a href="#local-6989586621679736128"><span class="hs-identifier hs-var hs-var">written</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvFiring"><span class="hs-identifier hs-type">EvFiring</span></a></span><span> </span><span id="local-6989586621679736135"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736135"><span class="hs-identifier hs-var">depth</span></a></span></span><span> </span><span id="local-6989586621679736136"><span class="annot"><span class="annottext">Text
+</span><a href="#local-6989586621679736136"><span class="hs-identifier hs-var">key</span></a></span></span><span> </span><span class="annot"><span class="annottext">Judgment
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736137"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736137"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; IO Terse
+forall a. a -&gt; IO a
+forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736137"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Terse.html#_firing"><span class="hs-identifier hs-var">_firing</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="#local-6989586621679736135"><span class="hs-identifier hs-type">depth</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="#local-6989586621679736136"><span class="hs-identifier hs-type">key</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#%3A"><span class="hs-glyph hs-type">:</span></a></span><span> </span><span class="annot"><span class="hs-identifier">terse</span></span><span class="hs-operator">.</span><span class="hs-identifier">_firing</span><span class="hs-special">}</span><span>
+</span><span id="line-66"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvShared"><span class="hs-identifier hs-type">EvShared</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736139"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736139"><span class="hs-identifier hs-var">name</span></a></span></span><span> </span><span id="local-6989586621679736140"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736140"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736141"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736141"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; IO Terse
+forall a. a -&gt; IO a
+forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736141"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Terse.html#_sharing"><span class="hs-identifier hs-var">_sharing</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="Deps.html#namedInsert"><span class="hs-identifier hs-type">namedInsert</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679736139"><span class="hs-identifier hs-type">name</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679736140"><span class="hs-identifier hs-type">term</span></a></span><span> </span><span class="annot"><span class="hs-identifier">terse</span></span><span class="hs-operator">.</span><span class="hs-identifier">_sharing</span><span class="hs-special">}</span><span>
+</span><span id="line-67"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvMinted"><span class="hs-identifier hs-type">EvMinted</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736143"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736143"><span class="hs-identifier hs-var">symbol</span></a></span></span><span> </span><span id="local-6989586621679736144"><span class="annot"><span class="annottext">[Either Int Bytes]
+</span><a href="#local-6989586621679736144"><span class="hs-identifier hs-var">operands</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736145"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736145"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; (Int, Origin Expression) -&gt; IO Terse
+</span><a href="#local-6989586621679736146"><span class="hs-identifier hs-var">introduced</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736145"><span class="hs-identifier hs-var">terse</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736143"><span class="hs-identifier hs-var">symbol</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Text -&gt; [Expression] -&gt; Origin Expression
+forall term. Text -&gt; [term] -&gt; Origin term
+</span><a href="Terse.html#Drawn"><span class="hs-identifier hs-var">Drawn</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Text -&gt; ((Int, Text) -&gt; Text) -&gt; Maybe (Int, Text) -&gt; Text
+forall b a. b -&gt; (a -&gt; b) -&gt; Maybe a -&gt; b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Maybe.html#maybe"><span class="hs-identifier hs-var">maybe</span></a></span><span> </span><span class="annot"><span class="annottext">Text
+</span><span class="hs-string">&quot;&quot;</span></span><span> </span><span class="annot"><span class="annottext">(Int, Text) -&gt; Text
+forall a b. (a, b) -&gt; b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Tuple.html#snd"><span class="hs-identifier hs-var">snd</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[(Int, Text)] -&gt; Maybe (Int, Text)
+forall a. [a] -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Maybe.html#listToMaybe"><span class="hs-identifier hs-var">listToMaybe</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736145"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_firing</span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(Either Int Bytes -&gt; Expression)
+-&gt; [Either Int Bytes] -&gt; [Expression]
+forall a b. (a -&gt; b) -&gt; [a] -&gt; [b]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#map"><span class="hs-identifier hs-var">map</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(Int -&gt; Expression)
+-&gt; (Bytes -&gt; Expression) -&gt; Either Int Bytes -&gt; Expression
+forall a c b. (a -&gt; c) -&gt; (b -&gt; c) -&gt; Either a b -&gt; c
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#either"><span class="hs-identifier hs-var">either</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="Deps.html#standing"><span class="hs-identifier hs-var">standing</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes -&gt; Expression
+</span><a href="Terse.html#datum"><span class="hs-identifier hs-var">datum</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[Either Int Bytes]
+</span><a href="#local-6989586621679736144"><span class="hs-identifier hs-var">operands</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-68"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvSymbolized"><span class="hs-identifier hs-type">EvSymbolized</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736152"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736152"><span class="hs-identifier hs-var">symbol</span></a></span></span><span> </span><span id="local-6989586621679736153"><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736153"><span class="hs-identifier hs-var">bytes</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736154"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736154"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; (Int, Origin Expression) -&gt; IO Terse
+</span><a href="#local-6989586621679736146"><span class="hs-identifier hs-var">introduced</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736154"><span class="hs-identifier hs-var">terse</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736152"><span class="hs-identifier hs-var">symbol</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Origin Expression
+forall term. term -&gt; Origin term
+</span><a href="Terse.html#Same"><span class="hs-identifier hs-var">Same</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Bytes -&gt; Expression
+</span><a href="Terse.html#datum"><span class="hs-identifier hs-var">datum</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736153"><span class="hs-identifier hs-var">bytes</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-69"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvJoined"><span class="hs-identifier hs-type">EvJoined</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Either Text Expression
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736156"><span class="annot"><span class="annottext">Either Int Bytes
+</span><a href="#local-6989586621679736156"><span class="hs-identifier hs-var">weight</span></a></span></span><span> </span><span id="local-6989586621679736157"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736157"><span class="hs-identifier hs-var">symbol</span></a></span></span><span> </span><span class="hs-special">(</span><span id="local-6989586621679736158"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736158"><span class="hs-identifier hs-var">left</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679736159"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736159"><span class="hs-identifier hs-var">right</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736160"><span class="annot"><span class="annottext">Maybe Int
+</span><a href="#local-6989586621679736160"><span class="hs-identifier hs-var">bottom</span></a></span></span><span> </span><span class="annot"><span class="annottext">Maybe Expression
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736161"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736161"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; (Int, Origin Expression) -&gt; IO Terse
+</span><a href="#local-6989586621679736146"><span class="hs-identifier hs-var">introduced</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736161"><span class="hs-identifier hs-var">terse</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736157"><span class="hs-identifier hs-var">symbol</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; Expression -&gt; Origin Expression
+forall term. term -&gt; term -&gt; term -&gt; Origin term
+</span><a href="Terse.html#Chosen"><span class="hs-identifier hs-var">Chosen</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(Int -&gt; Expression)
+-&gt; (Bytes -&gt; Expression) -&gt; Either Int Bytes -&gt; Expression
+forall a c b. (a -&gt; c) -&gt; (b -&gt; c) -&gt; Either a b -&gt; c
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#either"><span class="hs-identifier hs-var">either</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="Deps.html#standing"><span class="hs-identifier hs-var">standing</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes -&gt; Expression
+</span><a href="Terse.html#datum"><span class="hs-identifier hs-var">datum</span></a></span><span> </span><span class="annot"><span class="annottext">Either Int Bytes
+</span><a href="#local-6989586621679736156"><span class="hs-identifier hs-var">weight</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="#local-6989586621679736162"><span class="hs-identifier hs-var">side</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736158"><span class="hs-identifier hs-var">left</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="#local-6989586621679736162"><span class="hs-identifier hs-var">side</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736159"><span class="hs-identifier hs-var">right</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-70"></span><span>      </span><span class="hs-keyword">where</span><span>
+</span><span id="line-71"></span><span>        </span><span class="annot"><a href="#local-6989586621679736162"><span class="hs-identifier hs-type">side</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-72"></span><span>        </span><span id="local-6989586621679736162"><span class="annot"><span class="annottext">side :: Int -&gt; Expression
+</span><a href="#local-6989586621679736162"><span class="hs-identifier hs-var hs-var">side</span></a></span></span><span> </span><span id="local-6989586621679736163"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736163"><span class="hs-identifier hs-var">idx</span></a></span></span><span>
+</span><span id="line-73"></span><span>          </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Int -&gt; Maybe Int
+forall a. a -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-var">Just</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736163"><span class="hs-identifier hs-var">idx</span></a></span><span> </span><span class="annot"><span class="annottext">Maybe Int -&gt; Maybe Int -&gt; Bool
+forall a. Eq a =&gt; a -&gt; a -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#%3D%3D"><span class="hs-operator hs-var">==</span></a></span><span> </span><span class="annot"><span class="annottext">Maybe Int
+</span><a href="#local-6989586621679736160"><span class="hs-identifier hs-var">bottom</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="AST.html#ExTermination"><span class="hs-identifier hs-var">ExTermination</span></a></span><span>
+</span><span id="line-74"></span><span>          </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#otherwise"><span class="hs-identifier hs-var">otherwise</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="Deps.html#standing"><span class="hs-identifier hs-var">standing</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736163"><span class="hs-identifier hs-var">idx</span></a></span><span>
+</span><span id="line-75"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvLooped"><span class="hs-identifier hs-type">EvLooped</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Judgment
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="hs-special">(</span><span id="local-6989586621679736166"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736166"><span class="hs-identifier hs-var">symbol</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679736167"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736167"><span class="hs-identifier hs-var">call</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736168"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736168"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; (Int, Origin Expression) -&gt; IO Terse
+</span><a href="#local-6989586621679736146"><span class="hs-identifier hs-var">introduced</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736168"><span class="hs-identifier hs-var">terse</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736166"><span class="hs-identifier hs-var">symbol</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Origin Expression
+forall term. term -&gt; Origin term
+</span><a href="Terse.html#Cut"><span class="hs-identifier hs-var">Cut</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736167"><span class="hs-identifier hs-var">call</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-76"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvDeferred"><span class="hs-identifier hs-type">EvDeferred</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736170"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736170"><span class="hs-identifier hs-var">symbol</span></a></span></span><span> </span><span class="annot"><span class="annottext">Judgment
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736171"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736171"><span class="hs-identifier hs-var">copy</span></a></span></span><span> </span><span id="local-6989586621679736172"><span class="annot"><span class="annottext">Maybe Expression
+</span><a href="#local-6989586621679736172"><span class="hs-identifier hs-var">call</span></a></span></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736173"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736173"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; (Int, Origin Expression) -&gt; IO Terse
+</span><a href="#local-6989586621679736146"><span class="hs-identifier hs-var">introduced</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736173"><span class="hs-identifier hs-var">terse</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736170"><span class="hs-identifier hs-var">symbol</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Origin Expression
+forall term. term -&gt; Origin term
+</span><a href="Terse.html#Postponed"><span class="hs-identifier hs-var">Postponed</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression -&gt; Expression
+forall a. a -&gt; Maybe a -&gt; a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Maybe.html#fromMaybe"><span class="hs-identifier hs-var">fromMaybe</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736171"><span class="hs-identifier hs-var">copy</span></a></span><span> </span><span class="annot"><span class="annottext">Maybe Expression
+</span><a href="#local-6989586621679736172"><span class="hs-identifier hs-var">call</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-77"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvFed"><span class="hs-identifier hs-type">EvFed</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736175"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736175"><span class="hs-identifier hs-var">symbol</span></a></span></span><span> </span><span id="local-6989586621679736176"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736176"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736177"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736177"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; (Int, Origin Expression) -&gt; IO Terse
+</span><a href="#local-6989586621679736146"><span class="hs-identifier hs-var">introduced</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736177"><span class="hs-identifier hs-var">terse</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736175"><span class="hs-identifier hs-var">symbol</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Origin Expression
+forall term. term -&gt; Origin term
+</span><a href="Terse.html#Same"><span class="hs-identifier hs-var">Same</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736176"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-78"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvOpaqued"><span class="hs-identifier hs-type">EvOpaqued</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736179"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736179"><span class="hs-identifier hs-var">symbol</span></a></span></span><span> </span><span id="local-6989586621679736180"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736180"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736181"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736181"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; (Int, Origin Expression) -&gt; IO Terse
+</span><a href="#local-6989586621679736146"><span class="hs-identifier hs-var">introduced</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736181"><span class="hs-identifier hs-var">terse</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736179"><span class="hs-identifier hs-var">symbol</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Origin Expression
+forall term. term -&gt; Origin term
+</span><a href="Terse.html#Same"><span class="hs-identifier hs-var">Same</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736180"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-79"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Deps.html#EvRenamed"><span class="hs-identifier hs-type">EvRenamed</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736183"><span class="annot"><span class="annottext">[(Int, Int)]
+</span><a href="#local-6989586621679736183"><span class="hs-identifier hs-var">pairs</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679736184"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736184"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Terse -&gt; (Int, Origin Expression) -&gt; IO Terse)
+-&gt; Terse -&gt; [(Int, Origin Expression)] -&gt; IO Terse
+forall (t :: * -&gt; *) (m :: * -&gt; *) b a.
+(Foldable t, Monad m) =&gt;
+(b -&gt; a -&gt; m b) -&gt; b -&gt; t a -&gt; m b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#foldlM"><span class="hs-identifier hs-var">foldlM</span></a></span><span> </span><span class="annot"><span class="annottext">Terse -&gt; (Int, Origin Expression) -&gt; IO Terse
+</span><a href="#local-6989586621679736146"><span class="hs-identifier hs-var">introduced</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736184"><span class="hs-identifier hs-var">terse</span></a></span><span> </span><span class="hs-special">[</span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736185"><span class="hs-identifier hs-var">new</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">(Expression -&gt; Maybe Expression) -&gt; Expression -&gt; Expression
+</span><a href="Deps.html#substituted"><span class="hs-identifier hs-var">substituted</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Named Expression -&gt; Maybe Expression
+forall a. Expression -&gt; Named a -&gt; Maybe a
+</span><a href="Deps.html#namedLookup"><span class="hs-operator hs-var">`namedLookup`</span></a></span><span> </span><span class="annot"><span class="annottext">Named Expression
+</span><a href="#local-6989586621679736186"><span class="hs-identifier hs-var">renaming</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">(Expression -&gt; Expression)
+-&gt; Origin Expression -&gt; Origin Expression
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Functor.html#%3C%24%3E"><span class="hs-operator hs-var">&lt;$&gt;</span></a></span><span> </span><span class="annot"><span class="annottext">Origin Expression
+</span><a href="#local-6989586621679736188"><span class="hs-identifier hs-var">origin</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">|</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679736189"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736189"><span class="hs-identifier hs-var">old</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679736185"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736185"><span class="hs-identifier hs-var">new</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">((Int, Int) -&gt; Int) -&gt; [(Int, Int)] -&gt; [(Int, Int)]
+forall b a. Ord b =&gt; (a -&gt; b) -&gt; [a] -&gt; [a]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.OldList.html#sortOn"><span class="hs-identifier hs-var">sortOn</span></a></span><span> </span><span class="annot"><span class="annottext">(Int, Int) -&gt; Int
+forall a b. (a, b) -&gt; a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Tuple.html#fst"><span class="hs-identifier hs-var">fst</span></a></span><span> </span><span class="annot"><span class="annottext">[(Int, Int)]
+</span><a href="#local-6989586621679736183"><span class="hs-identifier hs-var">pairs</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736185"><span class="hs-identifier hs-var">new</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Bool
+forall a. Ord a =&gt; a -&gt; a -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#%3E"><span class="hs-operator hs-var">&gt;</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736189"><span class="hs-identifier hs-var">old</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span id="local-6989586621679736188"><span class="annot"><span class="annottext">Origin Expression
+</span><a href="#local-6989586621679736188"><span class="hs-identifier hs-var">origin</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Int -&gt; IntMap (Origin Expression) -&gt; Maybe (Origin Expression)
+forall a. Int -&gt; IntMap a -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#lookup"><span class="hs-identifier hs-var">IntMap.lookup</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736189"><span class="hs-identifier hs-var">old</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736184"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_origins</span><span class="hs-special">]</span><span class="hs-special">]</span><span>
+</span><span id="line-80"></span><span>      </span><span class="hs-keyword">where</span><span>
+</span><span id="line-81"></span><span>        </span><span class="annot"><a href="#local-6989586621679736186"><span class="hs-identifier hs-type">renaming</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Deps.html#Named"><span class="hs-identifier hs-type">Named</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-82"></span><span>        </span><span id="local-6989586621679736186"><span class="annot"><span class="annottext">renaming :: Named Expression
+</span><a href="#local-6989586621679736186"><span class="hs-identifier hs-var hs-var">renaming</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">((Int, Int) -&gt; Named Expression -&gt; Named Expression)
+-&gt; Named Expression -&gt; [(Int, Int)] -&gt; Named Expression
+forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; [a] -&gt; b
+forall (t :: * -&gt; *) a b.
+Foldable t =&gt;
+(a -&gt; b -&gt; b) -&gt; b -&gt; t a -&gt; b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#foldr"><span class="hs-identifier hs-var">foldr</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span class="hs-special">(</span><span id="local-6989586621679736193"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736193"><span class="hs-identifier hs-var">old</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679736194"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736194"><span class="hs-identifier hs-var">new</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; Named Expression -&gt; Named Expression
+forall a. Expression -&gt; a -&gt; Named a -&gt; Named a
+</span><a href="Deps.html#namedInsert"><span class="hs-identifier hs-var">namedInsert</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="Deps.html#standing"><span class="hs-identifier hs-var">standing</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736193"><span class="hs-identifier hs-var">old</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="Deps.html#standing"><span class="hs-identifier hs-var">standing</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736194"><span class="hs-identifier hs-var">new</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Named Expression
+forall k a. Map k a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.Map.Internal.html#empty"><span class="hs-identifier hs-var">Map.empty</span></a></span><span> </span><span class="annot"><span class="annottext">[(Int, Int)]
+</span><a href="#local-6989586621679736183"><span class="hs-identifier hs-var">pairs</span></a></span><span>
+</span><span id="line-83"></span><span>    </span><span class="annot"><a href="#local-6989586621679736128"><span class="hs-identifier hs-var">written</span></a></span><span> </span><span class="annot"><span class="annottext">Evaluation
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736195"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736195"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; IO Terse
+forall a. a -&gt; IO a
+forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736195"><span class="hs-identifier hs-var">terse</span></a></span><span>
+</span><span id="line-84"></span><span>    </span><span class="annot"><a href="#local-6989586621679736146"><span class="hs-identifier hs-type">introduced</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-type">Terse</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Terse.html#Origin"><span class="hs-identifier hs-type">Origin</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-type">Terse</span></a></span><span>
+</span><span id="line-85"></span><span>    </span><span id="local-6989586621679736146"><span class="annot"><span class="annottext">introduced :: Terse -&gt; (Int, Origin Expression) -&gt; IO Terse
+</span><a href="#local-6989586621679736146"><span class="hs-identifier hs-var hs-var">introduced</span></a></span></span><span> </span><span id="local-6989586621679736196"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736196"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-special">(</span><span id="local-6989586621679736197"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736197"><span class="hs-identifier hs-var">symbol</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679736198"><span class="annot"><span class="annottext">Origin Expression
+</span><a href="#local-6989586621679736198"><span class="hs-identifier hs-var">origin</span></a></span></span><span class="hs-special">)</span><span>
+</span><span id="line-86"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Int -&gt; IntMap (Origin Expression) -&gt; Bool
+forall a. Int -&gt; IntMap a -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#member"><span class="hs-identifier hs-var">IntMap.member</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736197"><span class="hs-identifier hs-var">symbol</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736196"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_origins</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Terse -&gt; IO Terse
+forall a. a -&gt; IO a
+forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736196"><span class="hs-identifier hs-var">terse</span></a></span><span>
+</span><span id="line-87"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#otherwise"><span class="hs-identifier hs-var">otherwise</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-88"></span><span>          </span><span id="local-6989586621679736200"><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736200"><span class="hs-identifier hs-var">line</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Dialect
+</span><a href="#local-6989586621679736126"><span class="hs-identifier hs-var">dialect</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_lined</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="#local-6989586621679736201"><span class="hs-identifier hs-var">numeral</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736197"><span class="hs-identifier hs-var">symbol</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(Expression -&gt; Maybe Expression) -&gt; Expression -&gt; Expression
+</span><a href="Deps.html#substituted"><span class="hs-identifier hs-var">substituted</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Named Expression -&gt; Maybe Expression
+forall a. Expression -&gt; Named a -&gt; Maybe a
+</span><a href="Deps.html#namedLookup"><span class="hs-operator hs-var">`namedLookup`</span></a></span><span> </span><span class="annot"><span class="annottext">Named Expression
+</span><a href="#local-6989586621679736202"><span class="hs-identifier hs-var">numerals</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">(Expression -&gt; Expression)
+-&gt; Origin Expression -&gt; Origin Expression
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Functor.html#%3C%24%3E"><span class="hs-operator hs-var">&lt;$&gt;</span></a></span><span> </span><span class="annot"><span class="annottext">Origin Expression
+</span><a href="#local-6989586621679736203"><span class="hs-identifier hs-var">settled</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-89"></span><span>          </span><span class="annot"><span class="annottext">Handle -&gt; String -&gt; IO ()
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.Handle.Text.html#hPutStr"><span class="hs-identifier hs-var">hPutStr</span></a></span><span> </span><span class="annot"><span class="annottext">Handle
+</span><a href="#local-6989586621679736124"><span class="hs-identifier hs-var">handle</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-keyword">if</span><span> </span><span class="annot"><span class="annottext">IntMap (Origin Expression) -&gt; Bool
+forall a. IntMap a -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#null"><span class="hs-identifier hs-var">IntMap.null</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736196"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_origins</span><span> </span><span class="hs-keyword">then</span><span> </span><span class="annot"><span class="annottext">Dialect
+</span><a href="#local-6989586621679736126"><span class="hs-identifier hs-var">dialect</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_prologue</span><span> </span><span class="hs-keyword">else</span><span> </span><span class="annot"><span class="annottext">Dialect
+</span><a href="#local-6989586621679736126"><span class="hs-identifier hs-var">dialect</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_separator</span><span class="hs-special">)</span><span>
+</span><span id="line-90"></span><span>          </span><span class="annot"><span class="annottext">Handle -&gt; String -&gt; IO ()
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.Handle.Text.html#hPutStr"><span class="hs-identifier hs-var">hPutStr</span></a></span><span> </span><span class="annot"><span class="annottext">Handle
+</span><a href="#local-6989586621679736124"><span class="hs-identifier hs-var">handle</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736200"><span class="hs-identifier hs-var">line</span></a></span><span>
+</span><span id="line-91"></span><span>          </span><span class="annot"><span class="annottext">Terse -&gt; IO Terse
+forall a. a -&gt; IO a
+forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736196"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Terse.html#_numbers"><span class="hs-identifier hs-var">_numbers</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="#local-6989586621679736205"><span class="hs-identifier hs-type">numbers</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Terse.html#_origins"><span class="hs-identifier hs-var">_origins</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Strict.Internal.html#insert"><span class="hs-identifier hs-type">IntMap.insert</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679736197"><span class="hs-identifier hs-type">symbol</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679736198"><span class="hs-identifier hs-type">origin</span></a></span><span> </span><span class="annot"><span class="hs-identifier">terse</span></span><span class="hs-operator">.</span><span class="hs-identifier">_origins</span><span class="hs-special">}</span><span>
+</span><span id="line-92"></span><span>      </span><span class="hs-keyword">where</span><span>
+</span><span id="line-93"></span><span>        </span><span class="annot"><a href="#local-6989586621679736203"><span class="hs-identifier hs-type">settled</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Terse.html#Origin"><span class="hs-identifier hs-type">Origin</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-94"></span><span>        </span><span id="local-6989586621679736203"><span class="annot"><span class="annottext">settled :: Origin Expression
+</span><a href="#local-6989586621679736203"><span class="hs-identifier hs-var hs-var">settled</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Named Expression -&gt; Expression -&gt; Expression
+</span><a href="Terse.html#distilled"><span class="hs-identifier hs-var">distilled</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736196"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_sharing</span><span> </span><span class="annot"><span class="annottext">(Expression -&gt; Expression)
+-&gt; Origin Expression -&gt; Origin Expression
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Functor.html#%3C%24%3E"><span class="hs-operator hs-var">&lt;$&gt;</span></a></span><span> </span><span class="annot"><span class="annottext">Origin Expression
+</span><a href="#local-6989586621679736198"><span class="hs-identifier hs-var">origin</span></a></span><span>
+</span><span id="line-95"></span><span>        </span><span class="annot"><a href="#local-6989586621679736208"><span class="hs-identifier hs-type">mentioned</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span class="hs-special">]</span><span>
+</span><span id="line-96"></span><span>        </span><span id="local-6989586621679736208"><span class="annot"><span class="annottext">mentioned :: [Int]
+</span><a href="#local-6989586621679736208"><span class="hs-identifier hs-var hs-var">mentioned</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Expression -&gt; [Int]) -&gt; Origin Expression -&gt; [Int]
+forall (t :: * -&gt; *) a b. Foldable t =&gt; (a -&gt; [b]) -&gt; t a -&gt; [b]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#concatMap"><span class="hs-identifier hs-var">concatMap</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; [Int]
+</span><a href="AST.html#symbols"><span class="hs-identifier hs-var">symbols</span></a></span><span> </span><span class="annot"><span class="annottext">Origin Expression
+</span><a href="#local-6989586621679736203"><span class="hs-identifier hs-var">settled</span></a></span><span>
+</span><span id="line-97"></span><span>        </span><span class="annot"><a href="#local-6989586621679736205"><span class="hs-identifier hs-type">numbers</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#IntMap"><span class="hs-identifier hs-type">IntMap.IntMap</span></a></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span>
+</span><span id="line-98"></span><span>        </span><span id="local-6989586621679736205"><span class="annot"><span class="annottext">numbers :: IntMap Int
+</span><a href="#local-6989586621679736205"><span class="hs-identifier hs-var hs-var">numbers</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(IntMap Int -&gt; Int -&gt; IntMap Int)
+-&gt; IntMap Int -&gt; [Int] -&gt; IntMap Int
+forall b a. (b -&gt; a -&gt; b) -&gt; b -&gt; [a] -&gt; b
+forall (t :: * -&gt; *) b a.
+Foldable t =&gt;
+(b -&gt; a -&gt; b) -&gt; b -&gt; t a -&gt; b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#foldl"><span class="hs-identifier hs-var">foldl</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span id="local-6989586621679736212"><span class="annot"><span class="annottext">IntMap Int
+</span><a href="#local-6989586621679736212"><span class="hs-identifier hs-var">known</span></a></span></span><span> </span><span id="local-6989586621679736213"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736213"><span class="hs-identifier hs-var">idx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(Int -&gt; Int -&gt; Int) -&gt; Int -&gt; Int -&gt; IntMap Int -&gt; IntMap Int
+forall a. (a -&gt; a -&gt; a) -&gt; Int -&gt; a -&gt; IntMap a -&gt; IntMap a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Strict.Internal.html#insertWith"><span class="hs-identifier hs-var">IntMap.insertWith</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679736215"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736215"><span class="hs-identifier hs-var">old</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736215"><span class="hs-identifier hs-var">old</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736213"><span class="hs-identifier hs-var">idx</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">IntMap Int -&gt; Int
+forall a. IntMap a -&gt; Int
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#size"><span class="hs-identifier hs-var">IntMap.size</span></a></span><span> </span><span class="annot"><span class="annottext">IntMap Int
+</span><a href="#local-6989586621679736212"><span class="hs-identifier hs-var">known</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Int
+forall a. Num a =&gt; a -&gt; a -&gt; a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Num.html#%2B"><span class="hs-operator hs-var">+</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-number">1</span></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">IntMap Int
+</span><a href="#local-6989586621679736212"><span class="hs-identifier hs-var">known</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736196"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_numbers</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Int]
+</span><a href="#local-6989586621679736208"><span class="hs-identifier hs-var">mentioned</span></a></span><span> </span><span class="annot"><span class="annottext">[Int] -&gt; [Int] -&gt; [Int]
+forall a. [a] -&gt; [a] -&gt; [a]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%2B%2B"><span class="hs-operator hs-var">++</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736197"><span class="hs-identifier hs-var">symbol</span></a></span><span class="hs-special">]</span><span class="hs-special">)</span><span>
+</span><span id="line-99"></span><span>        </span><span class="annot"><a href="#local-6989586621679736201"><span class="hs-identifier hs-type">numeral</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-100"></span><span>        </span><span id="local-6989586621679736201"><span class="annot"><span class="annottext">numeral :: Int -&gt; Expression
+</span><a href="#local-6989586621679736201"><span class="hs-identifier hs-var hs-var">numeral</span></a></span></span><span> </span><span id="local-6989586621679736218"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736218"><span class="hs-identifier hs-var">idx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Text -&gt; Expression
+</span><a href="AST.html#ExMeta"><span class="hs-identifier hs-var">ExMeta</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">String -&gt; Text
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.Internal.html#pack"><span class="hs-identifier hs-var">T.pack</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">String -&gt; Int -&gt; String
+forall r. PrintfType r =&gt; String -&gt; r
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;s%d&quot;</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; IntMap Int -&gt; Int
+forall a. a -&gt; Int -&gt; IntMap a -&gt; a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Strict.Internal.html#findWithDefault"><span class="hs-identifier hs-var">IntMap.findWithDefault</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736218"><span class="hs-identifier hs-var">idx</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736218"><span class="hs-identifier hs-var">idx</span></a></span><span> </span><span class="annot"><span class="annottext">IntMap Int
+</span><a href="#local-6989586621679736205"><span class="hs-identifier hs-var">numbers</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-101"></span><span>        </span><span class="annot"><a href="#local-6989586621679736202"><span class="hs-identifier hs-type">numerals</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Deps.html#Named"><span class="hs-identifier hs-type">Named</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-102"></span><span>        </span><span id="local-6989586621679736202"><span class="annot"><span class="annottext">numerals :: Named Expression
+</span><a href="#local-6989586621679736202"><span class="hs-identifier hs-var hs-var">numerals</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Int -&gt; Named Expression -&gt; Named Expression)
+-&gt; Named Expression -&gt; [Int] -&gt; Named Expression
+forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; [a] -&gt; b
+forall (t :: * -&gt; *) a b.
+Foldable t =&gt;
+(a -&gt; b -&gt; b) -&gt; b -&gt; t a -&gt; b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#foldr"><span class="hs-identifier hs-var">foldr</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span id="local-6989586621679736222"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736222"><span class="hs-identifier hs-var">idx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; Named Expression -&gt; Named Expression
+forall a. Expression -&gt; a -&gt; Named a -&gt; Named a
+</span><a href="Deps.html#namedInsert"><span class="hs-identifier hs-var">namedInsert</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="Deps.html#standing"><span class="hs-identifier hs-var">standing</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736222"><span class="hs-identifier hs-var">idx</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Expression
+</span><a href="#local-6989586621679736201"><span class="hs-identifier hs-var">numeral</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679736222"><span class="hs-identifier hs-var">idx</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Named Expression
+forall k a. Map k a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.Map.Internal.html#empty"><span class="hs-identifier hs-var">Map.empty</span></a></span><span> </span><span class="annot"><span class="annottext">[Int]
+</span><a href="#local-6989586621679736208"><span class="hs-identifier hs-var">mentioned</span></a></span><span>
+</span><span id="line-103"></span><span>
+</span><span id="line-104"></span><span class="annot"><a href="Terse.html#endTerse"><span class="hs-identifier hs-type">endTerse</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.Handle.Types.html#Handle"><span class="hs-identifier hs-type">Handle</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IORef.html#IORef"><span class="hs-identifier hs-type">IORef</span></a></span><span> </span><span class="annot"><a href="Terse.html#Terse"><span class="hs-identifier hs-type">Terse</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Terse.html#Dialect"><span class="hs-identifier hs-type">Dialect</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-105"></span><span id="endTerse"><span class="annot"><span class="annottext">endTerse :: Handle -&gt; IORef Terse -&gt; Dialect -&gt; IO ()
+</span><a href="Terse.html#endTerse"><span class="hs-identifier hs-var hs-var">endTerse</span></a></span></span><span> </span><span id="local-6989586621679736223"><span class="annot"><span class="annottext">Handle
+</span><a href="#local-6989586621679736223"><span class="hs-identifier hs-var">handle</span></a></span></span><span> </span><span id="local-6989586621679736224"><span class="annot"><span class="annottext">IORef Terse
+</span><a href="#local-6989586621679736224"><span class="hs-identifier hs-var">cursor</span></a></span></span><span> </span><span id="local-6989586621679736225"><span class="annot"><span class="annottext">Dialect
+</span><a href="#local-6989586621679736225"><span class="hs-identifier hs-var">dialect</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-106"></span><span>  </span><span id="local-6989586621679736226"><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736226"><span class="hs-identifier hs-var">terse</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">IORef Terse -&gt; IO Terse
+forall a. IORef a -&gt; IO a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IORef.html#readIORef"><span class="hs-identifier hs-var">readIORef</span></a></span><span> </span><span class="annot"><span class="annottext">IORef Terse
+</span><a href="#local-6989586621679736224"><span class="hs-identifier hs-var">cursor</span></a></span><span>
+</span><span id="line-107"></span><span>  </span><span class="annot"><span class="annottext">Bool -&gt; IO () -&gt; IO ()
+forall (f :: * -&gt; *). Applicative f =&gt; Bool -&gt; f () -&gt; f ()
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Control.Monad.html#unless"><span class="hs-identifier hs-var">unless</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">IntMap (Origin Expression) -&gt; Bool
+forall a. IntMap a -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#null"><span class="hs-identifier hs-var">IntMap.null</span></a></span><span> </span><span class="annot"><span class="annottext">Terse
+</span><a href="#local-6989586621679736226"><span class="hs-identifier hs-var">terse</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_origins</span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Handle -&gt; String -&gt; IO ()
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.Handle.Text.html#hPutStr"><span class="hs-identifier hs-var">hPutStr</span></a></span><span> </span><span class="annot"><span class="annottext">Handle
+</span><a href="#local-6989586621679736223"><span class="hs-identifier hs-var">handle</span></a></span><span> </span><span class="annot"><span class="annottext">Dialect
+</span><a href="#local-6989586621679736225"><span class="hs-identifier hs-var">dialect</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_epilogue</span><span class="hs-special">)</span><span>
+</span><span id="line-108"></span><span>
+</span><span id="line-109"></span><span class="annot"><a href="Terse.html#plainly"><span class="hs-identifier hs-type">plainly</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Terse.html#Dialect"><span class="hs-identifier hs-type">Dialect</span></a></span><span>
+</span><span id="line-110"></span><span id="plainly"><span class="annot"><span class="annottext">plainly :: (Expression -&gt; IO String) -&gt; Dialect
+</span><a href="Terse.html#plainly"><span class="hs-identifier hs-var hs-var">plainly</span></a></span></span><span> </span><span id="local-6989586621679736227"><span class="annot"><span class="annottext">Expression -&gt; IO String
+</span><a href="#local-6989586621679736227"><span class="hs-identifier hs-var">printed</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String
+-&gt; String
+-&gt; String
+-&gt; (Expression -&gt; Origin Expression -&gt; IO String)
+-&gt; Dialect
+</span><a href="Terse.html#Dialect"><span class="hs-identifier hs-var">Dialect</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;&quot;</span></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;\n&quot;</span></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;\n&quot;</span></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span id="local-6989586621679736228"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736228"><span class="hs-identifier hs-var">symbol</span></a></span></span><span> </span><span id="local-6989586621679736229"><span class="annot"><span class="annottext">Origin Expression
+</span><a href="#local-6989586621679736229"><span class="hs-identifier hs-var">origin</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">String -&gt; String -&gt; String -&gt; String
+forall r. PrintfType r =&gt; String -&gt; r
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;%s &#8788; %s&quot;</span></span><span> </span><span class="annot"><span class="annottext">(String -&gt; String -&gt; String) -&gt; IO String -&gt; IO (String -&gt; String)
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Functor.html#%3C%24%3E"><span class="hs-operator hs-var">&lt;$&gt;</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; IO String
+</span><a href="#local-6989586621679736227"><span class="hs-identifier hs-var">printed</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736228"><span class="hs-identifier hs-var">symbol</span></a></span><span> </span><span class="annot"><span class="annottext">IO (String -&gt; String) -&gt; IO String -&gt; IO String
+forall a b. IO (a -&gt; b) -&gt; IO a -&gt; IO b
+forall (f :: * -&gt; *) a b. Applicative f =&gt; f (a -&gt; b) -&gt; f a -&gt; f b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3C%2A%3E"><span class="hs-operator hs-var">&lt;*&gt;</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Origin String -&gt; String
+</span><a href="#local-6989586621679736230"><span class="hs-identifier hs-var">told</span></a></span><span> </span><span class="annot"><span class="annottext">(Origin String -&gt; String) -&gt; IO (Origin String) -&gt; IO String
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Functor.html#%3C%24%3E"><span class="hs-operator hs-var">&lt;$&gt;</span></a></span><span> </span><span class="annot"><span class="annottext">(Expression -&gt; IO String)
+-&gt; Origin Expression -&gt; IO (Origin String)
+forall (t :: * -&gt; *) (f :: * -&gt; *) a b.
+(Traversable t, Applicative f) =&gt;
+(a -&gt; f b) -&gt; t a -&gt; f (t b)
+forall (f :: * -&gt; *) a b.
+Applicative f =&gt;
+(a -&gt; f b) -&gt; Origin a -&gt; f (Origin b)
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Traversable.html#traverse"><span class="hs-identifier hs-var">traverse</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; IO String
+</span><a href="#local-6989586621679736227"><span class="hs-identifier hs-var">printed</span></a></span><span> </span><span class="annot"><span class="annottext">Origin Expression
+</span><a href="#local-6989586621679736229"><span class="hs-identifier hs-var">origin</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-111"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-112"></span><span>    </span><span class="annot"><a href="#local-6989586621679736230"><span class="hs-identifier hs-type">told</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Terse.html#Origin"><span class="hs-identifier hs-type">Origin</span></a></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
+</span><span id="line-113"></span><span>    </span><span id="local-6989586621679736230"><span class="annot"><span class="annottext">told :: Origin String -&gt; String
+</span><a href="#local-6989586621679736230"><span class="hs-identifier hs-var hs-var">told</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Terse.html#Drawn"><span class="hs-identifier hs-type">Drawn</span></a></span><span> </span><span id="local-6989586621679736232"><span class="annot"><span class="annottext">Text
+</span><a href="#local-6989586621679736232"><span class="hs-identifier hs-var">key</span></a></span></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Text -&gt; String
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.Show.html#unpack"><span class="hs-identifier hs-var">T.unpack</span></a></span><span> </span><span class="annot"><span class="annottext">Text
+</span><a href="#local-6989586621679736232"><span class="hs-identifier hs-var">key</span></a></span><span>
+</span><span id="line-114"></span><span>    </span><span class="annot"><a href="#local-6989586621679736230"><span class="hs-identifier hs-var">told</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Terse.html#Drawn"><span class="hs-identifier hs-type">Drawn</span></a></span><span> </span><span id="local-6989586621679736234"><span class="annot"><span class="annottext">Text
+</span><a href="#local-6989586621679736234"><span class="hs-identifier hs-var">key</span></a></span></span><span> </span><span id="local-6989586621679736235"><span class="annot"><span class="annottext">[String]
+</span><a href="#local-6989586621679736235"><span class="hs-identifier hs-var">operands</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String -&gt; String -&gt; String -&gt; String
+forall r. PrintfType r =&gt; String -&gt; r
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;%s( %s )&quot;</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Text -&gt; String
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.Show.html#unpack"><span class="hs-identifier hs-var">T.unpack</span></a></span><span> </span><span class="annot"><span class="annottext">Text
+</span><a href="#local-6989586621679736234"><span class="hs-identifier hs-var">key</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">String -&gt; [String] -&gt; String
+forall a. [a] -&gt; [[a]] -&gt; [a]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.OldList.html#intercalate"><span class="hs-identifier hs-var">intercalate</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;, &quot;</span></span><span> </span><span class="annot"><span class="annottext">[String]
+</span><a href="#local-6989586621679736235"><span class="hs-identifier hs-var">operands</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-115"></span><span>    </span><span class="annot"><a href="#local-6989586621679736230"><span class="hs-identifier hs-var">told</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Terse.html#Chosen"><span class="hs-identifier hs-type">Chosen</span></a></span><span> </span><span id="local-6989586621679736236"><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736236"><span class="hs-identifier hs-var">on</span></a></span></span><span> </span><span id="local-6989586621679736237"><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736237"><span class="hs-identifier hs-var">left</span></a></span></span><span> </span><span id="local-6989586621679736238"><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736238"><span class="hs-identifier hs-var">right</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String -&gt; String -&gt; String -&gt; String -&gt; String
+forall r. PrintfType r =&gt; String -&gt; r
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;%s ? %s : %s&quot;</span></span><span> </span><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736236"><span class="hs-identifier hs-var">on</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736237"><span class="hs-identifier hs-var">left</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736238"><span class="hs-identifier hs-var">right</span></a></span><span>
+</span><span id="line-116"></span><span>    </span><span class="annot"><a href="#local-6989586621679736230"><span class="hs-identifier hs-var">told</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Terse.html#Cut"><span class="hs-identifier hs-type">Cut</span></a></span><span> </span><span id="local-6989586621679736239"><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736239"><span class="hs-identifier hs-var">call</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;looped &quot;</span></span><span> </span><span class="annot"><span class="annottext">String -&gt; String -&gt; String
+forall a. [a] -&gt; [a] -&gt; [a]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%2B%2B"><span class="hs-operator hs-var">++</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736239"><span class="hs-identifier hs-var">call</span></a></span><span>
+</span><span id="line-117"></span><span>    </span><span class="annot"><a href="#local-6989586621679736230"><span class="hs-identifier hs-var">told</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Terse.html#Postponed"><span class="hs-identifier hs-type">Postponed</span></a></span><span> </span><span id="local-6989586621679736240"><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736240"><span class="hs-identifier hs-var">call</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;deferred &quot;</span></span><span> </span><span class="annot"><span class="annottext">String -&gt; String -&gt; String
+forall a. [a] -&gt; [a] -&gt; [a]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%2B%2B"><span class="hs-operator hs-var">++</span></a></span><span> </span><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736240"><span class="hs-identifier hs-var">call</span></a></span><span>
+</span><span id="line-118"></span><span>    </span><span class="annot"><a href="#local-6989586621679736230"><span class="hs-identifier hs-var">told</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Terse.html#Same"><span class="hs-identifier hs-type">Same</span></a></span><span> </span><span id="local-6989586621679736241"><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736241"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679736241"><span class="hs-identifier hs-var">term</span></a></span><span>
+</span><span id="line-119"></span><span>
+</span><span id="line-120"></span><span class="annot"><a href="Terse.html#datum"><span class="hs-identifier hs-type">datum</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Bytes"><span class="hs-identifier hs-type">Bytes</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-121"></span><span id="datum"><span class="annot"><span class="annottext">datum :: Bytes -&gt; Expression
+</span><a href="Terse.html#datum"><span class="hs-identifier hs-var hs-var">datum</span></a></span></span><span> </span><span id="local-6989586621679736242"><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736242"><span class="hs-identifier hs-var">bytes</span></a></span></span><span>
+</span><span id="line-122"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bytes -&gt; Int
+</span><a href="Bytes.html#btsSize"><span class="hs-identifier hs-var">btsSize</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736242"><span class="hs-identifier hs-var">bytes</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Bool
+forall a. Eq a =&gt; a -&gt; a -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#%3D%3D"><span class="hs-operator hs-var">==</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-number">8</span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bytes -&gt; Expression
+</span><a href="AST.html#DataNumber"><span class="hs-identifier hs-var">DataNumber</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736242"><span class="hs-identifier hs-var">bytes</span></a></span><span>
+</span><span id="line-123"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#otherwise"><span class="hs-identifier hs-var">otherwise</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bytes -&gt; Expression
+</span><a href="AST.html#ExBytes"><span class="hs-identifier hs-var">ExBytes</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736242"><span class="hs-identifier hs-var">bytes</span></a></span><span>
+</span><span id="line-124"></span><span>
+</span><span id="line-125"></span><span class="annot"><a href="Terse.html#distilled"><span class="hs-identifier hs-type">distilled</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Deps.html#Named"><span class="hs-identifier hs-type">Named</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-126"></span><span id="distilled"><span class="annot"><span class="annottext">distilled :: Named Expression -&gt; Expression -&gt; Expression
+</span><a href="Terse.html#distilled"><span class="hs-identifier hs-var hs-var">distilled</span></a></span></span><span> </span><span id="local-6989586621679736245"><span class="annot"><span class="annottext">Named Expression
+</span><a href="#local-6989586621679736245"><span class="hs-identifier hs-var">names</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression
+</span><a href="#local-6989586621679736246"><span class="hs-identifier hs-var">whole</span></a></span><span>
+</span><span id="line-127"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-128"></span><span>    </span><span class="annot"><a href="#local-6989586621679736247"><span class="hs-identifier hs-type">known</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Deps.html#Named"><span class="hs-identifier hs-type">Named</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-129"></span><span>    </span><span id="local-6989586621679736247"><span class="annot"><span class="annottext">known :: Named Expression
+</span><a href="#local-6989586621679736247"><span class="hs-identifier hs-var hs-var">known</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">([(Expression, Expression)] -&gt; [(Expression, Expression)])
+-&gt; Named Expression -&gt; Named Expression
+forall a b k. (a -&gt; b) -&gt; Map k a -&gt; Map k b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.Map.Strict.Internal.html#map"><span class="hs-identifier hs-var">Map.map</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">((Expression, Expression) -&gt; (Expression, Expression))
+-&gt; [(Expression, Expression)] -&gt; [(Expression, Expression)]
+forall a b. (a -&gt; b) -&gt; [a] -&gt; [b]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#map"><span class="hs-identifier hs-var">map</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(Expression -&gt; Expression)
+-&gt; (Expression, Expression) -&gt; (Expression, Expression)
+forall b c a. (b -&gt; c) -&gt; (a, b) -&gt; (a, c)
+forall (p :: * -&gt; * -&gt; *) b c a.
+Bifunctor p =&gt;
+(b -&gt; c) -&gt; p a b -&gt; p a c
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Bifunctor.html#second"><span class="hs-identifier hs-var">second</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression
+</span><a href="#local-6989586621679736246"><span class="hs-identifier hs-var">whole</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Named Expression
+</span><a href="#local-6989586621679736245"><span class="hs-identifier hs-var">names</span></a></span><span>
+</span><span id="line-130"></span><span>    </span><span class="annot"><a href="#local-6989586621679736246"><span class="hs-identifier hs-type">whole</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-131"></span><span>    </span><span id="local-6989586621679736246"><span class="annot"><span class="annottext">whole :: Expression -&gt; Expression
+</span><a href="#local-6989586621679736246"><span class="hs-identifier hs-var hs-var">whole</span></a></span></span><span> </span><span id="local-6989586621679736249"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736249"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736249"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-132"></span><span>      </span><span class="annot"><a href="AST.html#DataObject"><span class="hs-identifier hs-type">DataObject</span></a></span><span> </span><span class="annot"><span class="annottext">Text
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><span class="hs-identifier">_</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736249"><span class="hs-identifier hs-var">term</span></a></span><span>
+</span><span id="line-133"></span><span>      </span><span class="annot"><a href="AST.html#ExApplication"><span class="hs-identifier hs-type">ExApplication</span></a></span><span> </span><span id="local-6989586621679736252"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736252"><span class="hs-identifier hs-var">target</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ArTau"><span class="hs-identifier hs-type">ArTau</span></a></span><span> </span><span id="local-6989586621679736254"><span class="annot"><span class="annottext">Attribute
+</span><a href="#local-6989586621679736254"><span class="hs-identifier hs-var">attr</span></a></span></span><span> </span><span id="local-6989586621679736255"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736255"><span class="hs-identifier hs-var">arg</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Argument -&gt; Expression
+</span><a href="AST.html#ExApplication"><span class="hs-identifier hs-var">ExApplication</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Expression
+</span><a href="#local-6989586621679736246"><span class="hs-identifier hs-var">whole</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736252"><span class="hs-identifier hs-var">target</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Attribute -&gt; Expression -&gt; Argument
+</span><a href="AST.html#ArTau"><span class="hs-identifier hs-var">ArTau</span></a></span><span> </span><span class="annot"><span class="annottext">Attribute
+</span><a href="#local-6989586621679736254"><span class="hs-identifier hs-var">attr</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Expression
+</span><a href="#local-6989586621679736256"><span class="hs-identifier hs-var">inner</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736255"><span class="hs-identifier hs-var">arg</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-134"></span><span>      </span><span class="annot"><a href="AST.html#ExDispatch"><span class="hs-identifier hs-type">ExDispatch</span></a></span><span> </span><span id="local-6989586621679736258"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736258"><span class="hs-identifier hs-var">target</span></a></span></span><span> </span><span id="local-6989586621679736259"><span class="annot"><span class="annottext">Attribute
+</span><a href="#local-6989586621679736259"><span class="hs-identifier hs-var">attr</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Attribute -&gt; Expression
+</span><a href="AST.html#ExDispatch"><span class="hs-identifier hs-var">ExDispatch</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Expression
+</span><a href="#local-6989586621679736256"><span class="hs-identifier hs-var">inner</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736258"><span class="hs-identifier hs-var">target</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Attribute
+</span><a href="#local-6989586621679736259"><span class="hs-identifier hs-var">attr</span></a></span><span>
+</span><span id="line-135"></span><span>      </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression
+</span><a href="#local-6989586621679736256"><span class="hs-identifier hs-var">inner</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736249"><span class="hs-identifier hs-var">term</span></a></span><span>
+</span><span id="line-136"></span><span>    </span><span class="annot"><a href="#local-6989586621679736256"><span class="hs-identifier hs-type">inner</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-137"></span><span>    </span><span id="local-6989586621679736256"><span class="annot"><span class="annottext">inner :: Expression -&gt; Expression
+</span><a href="#local-6989586621679736256"><span class="hs-identifier hs-var hs-var">inner</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Expression -&gt; Maybe Expression) -&gt; Expression -&gt; Expression
+</span><a href="Deps.html#substituted"><span class="hs-identifier hs-var">substituted</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span id="local-6989586621679736260"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736260"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Named Expression -&gt; Maybe Expression
+forall a. Expression -&gt; Named a -&gt; Maybe a
+</span><a href="Deps.html#namedLookup"><span class="hs-identifier hs-var">namedLookup</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736260"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">Named Expression
+</span><a href="#local-6989586621679736247"><span class="hs-identifier hs-var">known</span></a></span><span> </span><span class="annot"><span class="annottext">Maybe Expression -&gt; Maybe Expression -&gt; Maybe Expression
+forall a. Maybe a -&gt; Maybe a -&gt; Maybe a
+forall (f :: * -&gt; *) a. Alternative f =&gt; f a -&gt; f a -&gt; f a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3C%7C%3E"><span class="hs-operator hs-var">&lt;|&gt;</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+</span><a href="#local-6989586621679736261"><span class="hs-identifier hs-var">essence</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736260"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-138"></span><span>    </span><span class="annot"><a href="#local-6989586621679736261"><span class="hs-identifier hs-type">essence</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Maybe"><span class="hs-identifier hs-type">Maybe</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-139"></span><span>    </span><span id="local-6989586621679736261"><span class="annot"><span class="annottext">essence :: Expression -&gt; Maybe Expression
+</span><a href="#local-6989586621679736261"><span class="hs-identifier hs-var hs-var">essence</span></a></span></span><span> </span><span id="local-6989586621679736262"><span class="annot"><span class="annottext">term :: Expression
+</span><a href="#local-6989586621679736262"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-glyph">@</span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExFormation"><span class="hs-identifier hs-type">ExFormation</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="AST.html#BiLambda"><span class="hs-identifier hs-type">BiLambda</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#FnSymbol"><span class="hs-identifier hs-type">FnSymbol</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span class="hs-special">]</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+forall a. a -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-var">Just</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736262"><span class="hs-identifier hs-var">term</span></a></span><span>
+</span><span id="line-140"></span><span>    </span><span class="annot"><a href="#local-6989586621679736261"><span class="hs-identifier hs-var">essence</span></a></span><span> </span><span id="local-6989586621679736266"><span class="annot"><span class="annottext">term :: Expression
+</span><a href="#local-6989586621679736266"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-glyph">@</span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExFormation"><span class="hs-identifier hs-type">ExFormation</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="AST.html#BiDelta"><span class="hs-identifier hs-type">BiDelta</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><span class="hs-identifier">_</span></span><span class="hs-special">]</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+forall a. a -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-var">Just</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736266"><span class="hs-identifier hs-var">term</span></a></span><span>
+</span><span id="line-141"></span><span>    </span><span class="annot"><a href="#local-6989586621679736261"><span class="hs-identifier hs-var">essence</span></a></span><span> </span><span id="local-6989586621679736268"><span class="annot"><span class="annottext">term :: Expression
+</span><a href="#local-6989586621679736268"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-glyph">@</span><span class="hs-special">(</span><span class="annot"><a href="AST.html#DataObject"><span class="hs-identifier hs-type">DataObject</span></a></span><span> </span><span class="annot"><span class="annottext">Text
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+forall a. a -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-var">Just</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736268"><span class="hs-identifier hs-var">term</span></a></span><span>
+</span><span id="line-142"></span><span>    </span><span class="annot"><a href="#local-6989586621679736261"><span class="hs-identifier hs-var">essence</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExFormation"><span class="hs-identifier hs-type">ExFormation</span></a></span><span> </span><span id="local-6989586621679736269"><span class="annot"><span class="annottext">[Binding]
+</span><a href="#local-6989586621679736269"><span class="hs-identifier hs-var">bds</span></a></span></span><span class="hs-special">)</span><span>
+</span><span id="line-143"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">(Binding -&gt; Bool) -&gt; [Binding] -&gt; Bool
+forall (t :: * -&gt; *) a. Foldable t =&gt; (a -&gt; Bool) -&gt; t a -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#all"><span class="hs-identifier hs-var">all</span></a></span><span> </span><span class="annot"><span class="annottext">Binding -&gt; Bool
+</span><a href="#local-6989586621679736271"><span class="hs-identifier hs-var">attached</span></a></span><span> </span><span class="annot"><span class="annottext">[Binding]
+</span><a href="#local-6989586621679736269"><span class="hs-identifier hs-var">bds</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[Expression] -&gt; Maybe Expression
+forall a. [a] -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Maybe.html#listToMaybe"><span class="hs-identifier hs-var">listToMaybe</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736272"><span class="hs-identifier hs-var">body</span></a></span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><a href="AST.html#BiTau"><span class="hs-identifier hs-type">BiTau</span></a></span><span> </span><span class="annot"><span class="annottext">Attribute
+</span><a href="AST.html#AtPhi"><span class="hs-identifier hs-var">AtPhi</span></a></span><span> </span><span id="local-6989586621679736272"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736272"><span class="hs-identifier hs-var">body</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">[Binding]
+</span><a href="#local-6989586621679736269"><span class="hs-identifier hs-var">bds</span></a></span><span class="hs-special">]</span><span> </span><span class="annot"><span class="annottext">Maybe Expression
+-&gt; (Expression -&gt; Maybe Expression) -&gt; Maybe Expression
+forall a b. Maybe a -&gt; (a -&gt; Maybe b) -&gt; Maybe b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3E%3E%3D"><span class="hs-operator hs-var">&gt;&gt;=</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+</span><a href="#local-6989586621679736275"><span class="hs-identifier hs-var">valued</span></a></span><span>
+</span><span id="line-144"></span><span>    </span><span class="annot"><a href="#local-6989586621679736261"><span class="hs-identifier hs-var">essence</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExApplication"><span class="hs-identifier hs-type">ExApplication</span></a></span><span> </span><span id="local-6989586621679736276"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736276"><span class="hs-identifier hs-var">target</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ArTau"><span class="hs-identifier hs-type">ArTau</span></a></span><span> </span><span class="annot"><span class="annottext">Attribute
+</span><a href="AST.html#AtPhi"><span class="hs-identifier hs-var">AtPhi</span></a></span><span> </span><span id="local-6989586621679736277"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736277"><span class="hs-identifier hs-var">body</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+</span><a href="#local-6989586621679736261"><span class="hs-identifier hs-var">essence</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736277"><span class="hs-identifier hs-var">body</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-145"></span><span>      </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExFormation"><span class="hs-identifier hs-type">ExFormation</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="AST.html#BiDelta"><span class="hs-identifier hs-type">BiDelta</span></a></span><span> </span><span id="local-6989586621679736278"><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736278"><span class="hs-identifier hs-var">bytes</span></a></span></span><span class="hs-special">]</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736276"><span class="hs-identifier hs-var">target</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; Bool
+forall a. Eq a =&gt; a -&gt; a -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#%3D%3D"><span class="hs-operator hs-var">==</span></a></span><span> </span><span class="annot"><span class="annottext">Text -&gt; Expression
+</span><a href="AST.html#BaseObject"><span class="hs-identifier hs-var">BaseObject</span></a></span><span> </span><span class="annot"><span class="annottext">Text
+</span><span class="hs-string">&quot;bytes&quot;</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+forall a. a -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-var">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Binding] -&gt; Expression
+</span><a href="AST.html#ExFormation"><span class="hs-identifier hs-var">ExFormation</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Bytes -&gt; Binding
+</span><a href="AST.html#BiDelta"><span class="hs-identifier hs-var">BiDelta</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736278"><span class="hs-identifier hs-var">bytes</span></a></span><span class="hs-special">]</span><span class="hs-special">)</span><span>
+</span><span id="line-146"></span><span>      </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span id="local-6989586621679736280"><span class="annot"><span class="annottext">term :: Expression
+</span><a href="#local-6989586621679736280"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-glyph">@</span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExFormation"><span class="hs-identifier hs-type">ExFormation</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="AST.html#BiLambda"><span class="hs-identifier hs-type">BiLambda</span></a></span><span> </span><span class="annot"><span class="annottext">Function
+</span><span class="hs-identifier">_</span></span><span class="hs-special">]</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+forall a. a -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-var">Just</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736280"><span class="hs-identifier hs-var">term</span></a></span><span>
+</span><span id="line-147"></span><span>      </span><span class="annot"><span class="annottext">Maybe Expression
+</span><span class="hs-identifier">_</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Maybe Expression
+forall a. Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-var">Nothing</span></a></span><span>
+</span><span id="line-148"></span><span>    </span><span class="annot"><a href="#local-6989586621679736261"><span class="hs-identifier hs-var">essence</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Maybe Expression
+forall a. Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-var">Nothing</span></a></span><span>
+</span><span id="line-149"></span><span>    </span><span class="annot"><a href="#local-6989586621679736275"><span class="hs-identifier hs-type">valued</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Maybe"><span class="hs-identifier hs-type">Maybe</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-150"></span><span>    </span><span id="local-6989586621679736275"><span class="annot"><span class="annottext">valued :: Expression -&gt; Maybe Expression
+</span><a href="#local-6989586621679736275"><span class="hs-identifier hs-var hs-var">valued</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExApplication"><span class="hs-identifier hs-type">ExApplication</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#BaseObject"><span class="hs-identifier hs-type">BaseObject</span></a></span><span> </span><span class="annot"><span class="annottext">Text
+</span><span class="hs-string">&quot;bytes&quot;</span></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ArTau"><span class="hs-identifier hs-type">ArTau</span></a></span><span> </span><span class="annot"><span class="annottext">Attribute
+</span><a href="AST.html#AtPhi"><span class="hs-identifier hs-var">AtPhi</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExFormation"><span class="hs-identifier hs-type">ExFormation</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="AST.html#BiDelta"><span class="hs-identifier hs-type">BiDelta</span></a></span><span> </span><span id="local-6989586621679736281"><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736281"><span class="hs-identifier hs-var">bytes</span></a></span></span><span class="hs-special">]</span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-151"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bytes -&gt; Int
+</span><a href="Bytes.html#btsSize"><span class="hs-identifier hs-var">btsSize</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736281"><span class="hs-identifier hs-var">bytes</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Bool
+forall a. Eq a =&gt; a -&gt; a -&gt; Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#%3D%3D"><span class="hs-operator hs-var">==</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-number">8</span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+forall a. a -&gt; Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-var">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Bytes -&gt; Expression
+</span><a href="AST.html#DataNumber"><span class="hs-identifier hs-var">DataNumber</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679736281"><span class="hs-identifier hs-var">bytes</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-152"></span><span>    </span><span class="annot"><a href="#local-6989586621679736275"><span class="hs-identifier hs-var">valued</span></a></span><span> </span><span id="local-6989586621679736282"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736282"><span class="hs-identifier hs-var">body</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Expression
+</span><a href="#local-6989586621679736261"><span class="hs-identifier hs-var">essence</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679736282"><span class="hs-identifier hs-var">body</span></a></span><span>
+</span><span id="line-153"></span><span>    </span><span class="annot"><a href="#local-6989586621679736271"><span class="hs-identifier hs-type">attached</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Binding"><span class="hs-identifier hs-type">Binding</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Bool"><span class="hs-identifier hs-type">Bool</span></a></span><span>
+</span><span id="line-154"></span><span>    </span><span id="local-6989586621679736271"><span class="annot"><span class="annottext">attached :: Binding -&gt; Bool
+</span><a href="#local-6989586621679736271"><span class="hs-identifier hs-var hs-var">attached</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#BiTau"><span class="hs-identifier hs-type">BiTau</span></a></span><span> </span><span class="annot"><span class="annottext">Attribute
+</span><span class="hs-identifier">_</span></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#True"><span class="hs-identifier hs-var">True</span></a></span><span>
+</span><span id="line-155"></span><span>    </span><span class="annot"><a href="#local-6989586621679736271"><span class="hs-identifier hs-var">attached</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#BiVoid"><span class="hs-identifier hs-type">BiVoid</span></a></span><span> </span><span class="annot"><span class="annottext">Attribute
+</span><a href="AST.html#AtRho"><span class="hs-identifier hs-var">AtRho</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#True"><span class="hs-identifier hs-var">True</span></a></span><span>
+</span><span id="line-156"></span><span>    </span><span class="annot"><a href="#local-6989586621679736271"><span class="hs-identifier hs-var">attached</span></a></span><span> </span><span class="annot"><span class="annottext">Binding
+</span><span class="hs-identifier">_</span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#False"><span class="hs-identifier hs-var">False</span></a></span><span>
+</span><span id="line-157"></span></pre></body></html>
