@@ -440,7 +440,7 @@ plain spelt firing@(Firing func operands normals bindings)
 
 placed :: Maybe Memo -> Expression -> Int -> IO ()
 placed (Just (Memo _ _ _ _ (Kin places _ _ _))) term idx
-  | xiFree term && not (bare term) = modifyIORef' places (\spots -> List.foldl' spot spots (List.nub [term, stayed term]))
+  | xiFree term && not (bare term) && not (unowned term) = modifyIORef' places (\spots -> List.foldl' spot spots (List.nub [term, stayed term]))
   where
     spot :: Places -> Expression -> Places
     spot held@(Places spots@(Spots known torn) cache parents) spelling = case spotted spots spelling of
@@ -455,6 +455,9 @@ placed (Just (Memo _ _ _ _ (Kin places _ _ _))) term idx
     bare :: Expression -> Bool
     bare (ExFormation [BiLambda (FnSymbol _)]) = True
     bare _ = False
+    unowned :: Expression -> Bool
+    unowned (ExFormation bds) = BiVoid AtRho `elem` bds
+    unowned _ = False
 placed _ _ _ = pure ()
 
 spotted :: Spots -> Expression -> Maybe Int

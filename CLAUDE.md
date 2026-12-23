@@ -1072,7 +1072,9 @@ but marks the term (`contested`), and a formation holding it is neither
 kept by `kindle` nor looked up by `kindred`: its kin would read the first
 symbol where the firing read the second (#2537). A term holding a ξ, such as
 the `ξ.c` a copy binds to its operand, is another value in every copy, so
-`placed` never keeps it (#2651). A match fires nothing:
+`placed` never keeps it (#2651). Neither does it keep a formation with a void ρ,
+such as `⟦ ρ ↦ ∅, φ ↦ ξ.ρ.c ⟧`, since every copy fills that ρ with itself
+(#2653). A match fires nothing:
 `adopted` takes the kept answer with every symbol renamed, a paired symbol
 to its partner and a
 symbol the kept firing minted (`minting`) to a fresh one, renaming in turn
