@@ -113,6 +113,9 @@ attribute named `p🌵…`, `n🌵…`, `+…` or `-…` with all it holds
 `Binding`, `Attribute`, `Bytes`). `CST.hs` holds the formatting
 tree (every token is a typed constructor). The `Render` typeclass converts
 CST to `Text`. This keeps layout concerns out of the semantic layer.
+`flattened` of `Lining.hs` puts a term on one line with the given padding inside
+its brackets: a space for `SINGLELINE`, nothing for `COMPACT`, which only the
+text of `--terse` is printed with (#2661).
 
 `abridged` of `Abridge.hs` asks whether a part fits the `--abridged` width
 with `lengthAtMost` of `Render.hs`, which stops once the text grows wider, so a
@@ -623,7 +626,7 @@ Given `--terse`, which needs `--minutes` and refuses `--profile`, `saveTerse` of
 `Terse.hs` writes the text instead (#2648): no header, no totals and one line
 per symbol a record introduces (`EvMinted`, `EvSymbolized`, `EvJoined`,
 `EvLooped` with an answer, `EvDeferred`, `EvFed` and `EvOpaqued`), as
-`𝜎4 ≔ L_times( 𝜎2, 𝜎3 )`. A fresh symbol only the pairs of an `EvRenamed` hold,
+`𝜎4 ≔ L_times(𝜎2, 𝜎3)`. A fresh symbol only the pairs of an `EvRenamed` hold,
 such as one standing for a symbol of `symbolize`, repeats the line of the
 symbol it was renamed from. Symbols are numbered from one in the order they
 appear, those of the program too, which no line defines. `distilled` spells back
@@ -641,7 +644,7 @@ it is. A cut is written as `\phinoLooped{…}` and a deferred call as
 unless the document did.
 Where the locator points at a call of an object of the world, read off the
 `EvHeader` record by `invoked`, the first line is that call, as
-`power( 𝜎1, 𝜎2 ):`, and its arguments take the first numbers (#2659): the φ the
+`power(𝜎1, 𝜎2):`, and its arguments take the first numbers (#2659): the φ the
 call stands in, the attributes taken off it and its ρ are dropped. LaTeX puts it
 above the others with `\MoveEqLeft`. A path, a literal or a call whose head is
 no path off `Φ` gets no such line.

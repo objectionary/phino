@@ -167,7 +167,7 @@ markup: |
     <morphed meta="𝑛·0·7">𝜎7</morphed>
   </morph>
 terse: |
-  and( Φ.f( on🌵 ↦ 𝜎1 ), Φ.f( on🌵 ↦ 𝜎2 ) ):
+  and(Φ.f(on🌵 ↦ 𝜎1), Φ.f(on🌵 ↦ 𝜎2)):
   𝜎5 ≔ 𝜎1 ? 𝜎3 : 𝜎4
   𝜎6 ≔ 𝜎2 ? 𝜎3 : 𝜎4
-  𝜎7 ≔ L_and( 𝜎5, 𝜎6 )
+  𝜎7 ≔ L_and(𝜎5, 𝜎6)

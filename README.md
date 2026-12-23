@@ -456,12 +456,12 @@ $ cat terse.phi
 $ phino dataize --symbolic=atoms.yaml --quiet \
     --minutes=terse.txt --terse terse.phi
 $ cat terse.txt
-𝜎1 ≔ L_number_plus( 5.0, 6.0 )
-𝜎2 ≔ L_number_plus( 𝜎1, 7.0 )
+𝜎1 ≔ L_number_plus(5.0, 6.0)
+𝜎2 ≔ L_number_plus(𝜎1, 7.0)
 ```
 
 If `--locator` points to a call, such as `Φ.power( x ↦ …, n ↦ … )`, the minutes
-start with it, as `power( 𝜎1, 𝜎2 ):`, and its arguments are numbered first.
+start with it, as `power(𝜎1, 𝜎2):`, and its arguments are numbered first.
 
 With `--output=latex`, the same lines make one `equation`, for the `mathtools`
 and `eolang` packages.

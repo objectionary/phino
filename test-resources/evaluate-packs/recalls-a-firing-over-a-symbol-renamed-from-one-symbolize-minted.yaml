@@ -175,8 +175,8 @@ protocol: |
     normalized 𝑛·0·8 ≔ 𝜎13:λ  # 𝑛·1·32.φ
     morphed 𝑛·0·9 ≔ 𝑛·0·8
 terse: |
-  three( Φ.num( φ ↦ 01-:Δ ).plus( x ↦ 𝜎1 ), Φ.if( on🌵 ↦ 𝜎2, left🌵 ↦ Φ.num( φ ↦ 01-:Δ ), right🌵 ↦ 𝜎3 ).plus( x ↦ 𝜎1 ), Φ.if( on🌵 ↦ 𝜎4, left🌵 ↦ Φ.num( φ ↦ 01-:Δ ), right🌵 ↦ 𝜎3 ).plus( x ↦ 𝜎1 ) ):
-  𝜎5 ≔ L_plus( 01-, 𝜎1 )
+  three(Φ.num(φ ↦ 01-:Δ).plus(x ↦ 𝜎1), Φ.if(on🌵 ↦ 𝜎2, left🌵 ↦ Φ.num(φ ↦ 01-:Δ), right🌵 ↦ 𝜎3).plus(x ↦ 𝜎1), Φ.if(on🌵 ↦ 𝜎4, left🌵 ↦ Φ.num(φ ↦ 01-:Δ), right🌵 ↦ 𝜎3).plus(x ↦ 𝜎1)):
+  𝜎5 ≔ L_plus(01-, 𝜎1)
   𝜎6 ≔ 01-
   𝜎7 ≔ 01-
-  𝜎8 ≔ L_three( 𝜎5, 𝜎5, 𝜎5 )
+  𝜎8 ≔ L_three(𝜎5, 𝜎5, 𝜎5)

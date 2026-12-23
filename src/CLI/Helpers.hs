@@ -38,7 +38,7 @@ import Functions (buildFunctions, execFunctions)
 import GHC.Clock (getMonotonicTime)
 import LaTeX (LatexContext (LatexContext), defaultMeetLength, defaultMeetPopularity, expressionToLaTeX, rewrittensToLatex, tersely)
 import Lambdas (Lambdas, emptyLambdas, readLambdas, sized, taken)
-import Lining (LineFormat (SINGLELINE))
+import Lining (LineFormat (COMPACT, SINGLELINE))
 import Locator (LocatorException, locatedExpression, withLocatedExpression)
 import Logger
 import Matcher (Order (..), crowded)
@@ -152,7 +152,7 @@ withEvalFunc' xml text profile terse ctx action =
     dialect :: Dialect
     dialect
       | ctx._outputFormat == LATEX = tersely (shaped compact) (printCtxToLatexCtx compact)
-      | otherwise = plainly (flattened compact)
+      | otherwise = plainly (flattened' COMPACT compact)
     compact :: PrintContext
     compact = case ctx of PrintCtx{_sugar = _, _hideRho = _, ..} -> PrintCtx{_sugar = SWEET, _hideRho = True, ..}
     opened :: FilePath -> IO Handle
@@ -178,8 +178,11 @@ heading record ctx judgment locator =
   record . EvRun judgment . T.pack =<< flattened ctx locator
 
 flattened :: PrintContext -> Expression -> IO String
-flattened ctx@PrintCtx{..} expr =
-  pure (P.printExpressionWith (shaped ctx) expr (_sugar, UNICODE, SINGLELINE, _margin))
+flattened = flattened' SINGLELINE
+
+flattened' :: LineFormat -> PrintContext -> Expression -> IO String
+flattened' line ctx@PrintCtx{..} expr =
+  pure (P.printExpressionWith (shaped ctx) expr (_sugar, UNICODE, line, _margin))
 
 shaped :: PrintContext -> SugarType -> EXPRESSION -> EXPRESSION
 shaped ctx@PrintCtx{..} sugar = maybe id (abridged _abridgedData) _abridged . hidden ctx sugar

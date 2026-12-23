@@ -78,6 +78,6 @@ protocol: |
     morphed 𝑛·0·2 ≔ 𝑛·0·1
 terse: |
   𝜎1 ≔ 01-
-  𝜎3 ≔ deferred Φ.step( tup ↦ 𝜎2 )
+  𝜎3 ≔ deferred Φ.step(tup ↦ 𝜎2)
   𝜎5 ≔ 𝜎4 ? 𝜎1 : 𝜎3
-  𝜎6 ≔ L_use( 𝜎5 )
+  𝜎6 ≔ L_use(𝜎5)
