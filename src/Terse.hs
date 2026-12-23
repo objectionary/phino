@@ -1,6 +1,7 @@
 {-# LANGUAGE DeriveTraversable #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TupleSections #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
@@ -18,7 +19,7 @@ module Terse
 import AST
 import Bytes (btsSize)
 import Control.Applicative ((<|>))
-import Control.Monad (unless)
+import Control.Monad (when)
 import Data.Bifunctor (second)
 import Data.Foldable (foldlM)
 import Data.IORef (IORef, readIORef, writeIORef)
@@ -27,7 +28,7 @@ import Data.List (intercalate, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Text as T
-import Deps (Evaluation (..), Named, SaveEvalFunc, namedInsert, namedLookup, standing, substituted, tier)
+import Deps (Evaluation (..), Named, SaveEvalFunc, dispatched, namedInsert, namedLookup, standing, substituted, tier)
 import System.IO (Handle, hPutStr)
 import Text.Printf (printf)
 
@@ -43,18 +44,20 @@ data Dialect = Dialect
   { _prologue :: String
   , _separator :: String
   , _epilogue :: String
+  , _headed :: T.Text -> [Expression] -> IO String
   , _lined :: Expression -> Origin Expression -> IO String
   }
 
 data Terse = Terse
-  { _numbers :: IntMap.IntMap Int
+  { _begun :: Bool
+  , _numbers :: IntMap.IntMap Int
   , _origins :: IntMap.IntMap (Origin Expression)
   , _sharing :: Named Expression
   , _firing :: [(Int, T.Text)]
   }
 
 emptyTerse :: Terse
-emptyTerse = Terse IntMap.empty IntMap.empty Map.empty []
+emptyTerse = Terse False IntMap.empty IntMap.empty Map.empty []
 
 saveTerse :: Handle -> IORef Terse -> Dialect -> SaveEvalFunc
 saveTerse handle cursor dialect report = readIORef cursor >>= written report . outer >>= writeIORef cursor
@@ -62,6 +65,7 @@ saveTerse handle cursor dialect report = readIORef cursor >>= written report . o
     outer :: Terse -> Terse
     outer terse = terse{_firing = dropWhile ((>= tier report) . fst) terse._firing}
     written :: Evaluation -> Terse -> IO Terse
+    written (EvHeader _ _ target) terse = maybe (pure terse) (declared terse) (invoked target)
     written (EvFiring depth key _ _) terse = pure terse{_firing = (depth, key) : terse._firing}
     written (EvShared _ name term) terse = pure terse{_sharing = namedInsert name term terse._sharing}
     written (EvMinted _ symbol operands) terse = introduced terse (symbol, Drawn (maybe "" snd (listToMaybe terse._firing)) (map (either standing datum) operands))
@@ -81,33 +85,47 @@ saveTerse handle cursor dialect report = readIORef cursor >>= written report . o
         renaming :: Named Expression
         renaming = foldr (\(old, new) -> namedInsert (standing old) (standing new)) Map.empty pairs
     written _ terse = pure terse
+    declared :: Terse -> (T.Text, [Expression]) -> IO Terse
+    declared terse (name, operands) = do
+      line <- dialect._headed name (map (substituted (`namedLookup` numerals numbers mentioned)) operands)
+      appended terse{_numbers = numbers} line
+      where
+        mentioned :: [Int]
+        mentioned = concatMap symbols operands
+        numbers :: IntMap.IntMap Int
+        numbers = numbered terse._numbers mentioned
+    appended :: Terse -> String -> IO Terse
+    appended terse line = do
+      hPutStr handle (if terse._begun then dialect._separator else dialect._prologue)
+      hPutStr handle line
+      pure terse{_begun = True}
+    numbered :: IntMap.IntMap Int -> [Int] -> IntMap.IntMap Int
+    numbered = foldl (\known idx -> IntMap.insertWith (\_ old -> old) idx (IntMap.size known + 1) known)
+    numeral :: IntMap.IntMap Int -> Int -> Expression
+    numeral numbers idx = ExMeta (T.pack (printf "s%d" (IntMap.findWithDefault idx idx numbers)))
+    numerals :: IntMap.IntMap Int -> [Int] -> Named Expression
+    numerals numbers = foldr (\idx -> namedInsert (standing idx) (numeral numbers idx)) Map.empty
     introduced :: Terse -> (Int, Origin Expression) -> IO Terse
     introduced terse (symbol, origin)
       | IntMap.member symbol terse._origins = pure terse
       | otherwise = do
-          line <- dialect._lined (numeral symbol) (substituted (`namedLookup` numerals) <$> settled)
-          hPutStr handle (if IntMap.null terse._origins then dialect._prologue else dialect._separator)
-          hPutStr handle line
-          pure terse{_numbers = numbers, _origins = IntMap.insert symbol origin terse._origins}
+          line <- dialect._lined (numeral numbers symbol) (substituted (`namedLookup` numerals numbers mentioned) <$> settled)
+          appended terse{_numbers = numbers, _origins = IntMap.insert symbol origin terse._origins} line
       where
         settled :: Origin Expression
         settled = distilled terse._sharing <$> origin
         mentioned :: [Int]
         mentioned = concatMap symbols settled
         numbers :: IntMap.IntMap Int
-        numbers = foldl (\known idx -> IntMap.insertWith (\_ old -> old) idx (IntMap.size known + 1) known) terse._numbers (mentioned ++ [symbol])
-        numeral :: Int -> Expression
-        numeral idx = ExMeta (T.pack (printf "s%d" (IntMap.findWithDefault idx idx numbers)))
-        numerals :: Named Expression
-        numerals = foldr (\idx -> namedInsert (standing idx) (numeral idx)) Map.empty mentioned
+        numbers = numbered terse._numbers (mentioned ++ [symbol])
 
 endTerse :: Handle -> IORef Terse -> Dialect -> IO ()
 endTerse handle cursor dialect = do
   terse <- readIORef cursor
-  unless (IntMap.null terse._origins) (hPutStr handle dialect._epilogue)
+  when terse._begun (hPutStr handle dialect._epilogue)
 
 plainly :: (Expression -> IO String) -> Dialect
-plainly printed = Dialect "" "\n" "\n" (\symbol origin -> printf "%s ≔ %s" <$> printed symbol <*> (told <$> traverse printed origin))
+plainly printed = Dialect "" "\n" "\n" (\name operands -> printf "%s( %s ):" (T.unpack name) . intercalate ", " <$> traverse printed operands) (\symbol origin -> printf "%s ≔ %s" <$> printed symbol <*> (told <$> traverse printed origin))
   where
     told :: Origin String -> String
     told (Drawn key []) = T.unpack key
@@ -116,6 +134,21 @@ plainly printed = Dialect "" "\n" "\n" (\symbol origin -> printf "%s ≔ %s" <$>
     told (Cut call) = "looped " ++ call
     told (Postponed call) = "deferred " ++ call
     told (Same term) = term
+
+invoked :: Expression -> Maybe (T.Text, [Expression])
+invoked (DataObject _ _) = Nothing
+invoked (ExFormation bds) | [BiTau AtPhi body] <- filter (/= BiVoid AtRho) bds = invoked body
+invoked term = applied (distilled Map.empty (snd (dispatched term))) []
+  where
+    applied :: Expression -> [Expression] -> Maybe (T.Text, [Expression])
+    applied (ExApplication target (ArTau AtRho _)) operands = applied target operands
+    applied (ExApplication target (ArTau _ operand)) operands = applied target (operand : operands)
+    applied _ [] = Nothing
+    applied target operands = (,operands) . T.intercalate "." <$> path target
+    path :: Expression -> Maybe [T.Text]
+    path (ExDispatch ExRoot attr) = Just [T.pack (show attr)]
+    path (ExDispatch target attr) = (++ [T.pack (show attr)]) <$> path target
+    path _ = Nothing
 
 datum :: Bytes -> Expression
 datum bytes

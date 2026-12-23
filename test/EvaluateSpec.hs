@@ -18,12 +18,13 @@ import Control.Monad
 import Data.Aeson (FromJSON (parseJSON), camelTo2, defaultOptions, fieldLabelModifier, genericParseJSON)
 import Data.Char (isDigit)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf, nub)
+import Data.List (isInfixOf, nub, partition)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text qualified as T
+import Data.Time (getZonedTime)
 import Data.Yaml qualified as Decode
-import Deps (Duration (..), Evaluation (EvJoined, EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression))
+import Deps (Duration (..), Evaluation (EvHeader, EvJoined, EvRun), Header (Header), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), World (World))
 import Encoding (Encoding (UNICODE))
 import Engine qualified
 import Files (allPathsIn)
@@ -33,6 +34,7 @@ import GHC.Generics (Generic)
 import Grown (reversed)
 import Lambdas (Lambdas, readLambdas)
 import Lining (LineFormat (SINGLELINE))
+import Locator (locatedExpression)
 import Margin (defaultMargin)
 import Matcher (substEmpty)
 import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBuildTerm, factual, memoized, morph, tallied)
@@ -117,8 +119,10 @@ tersely pth = do
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
+    now <- getZonedTime
     (_, written) <- recordedTerse $ \record -> do
       ctx <- contextOf pack loc known record
+      record . EvHeader (Header "0.0.183" Nothing now ["morph"] (World Nothing 1 1 1 1) Nothing) loc =<< locatedExpression loc expr
       started expr ctx
       try (void (morph expr emptyState ctx)) :: IO (Either SomeException ())
     pure (pack, expr, written)
@@ -131,7 +135,8 @@ testTerse pth = do
 testDefined :: FilePath -> Expectation
 testDefined pth = do
   (_, expr, written) <- tersely pth
-  dangling (length (symbols expr)) [] [] (T.lines (T.pack written)) `shouldBe` []
+  let (headings, defining) = partition (T.isSuffixOf "):") (T.lines (T.pack written))
+  dangling (length (symbols expr)) [] (nub (concatMap numerals headings)) defining `shouldBe` []
   where
     dangling :: Int -> [T.Text] -> [T.Text] -> [T.Text] -> [T.Text]
     dangling given _ strange [] = drop given strange
