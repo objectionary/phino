@@ -647,7 +647,7 @@ adopt ctx renaming@(Renaming table visiting _ _) firing key form answer target =
       table' <- readIORef table
       minted' ctx._memo firing' [fresh | idx <- own, Just fresh <- [Map.lookup idx table']]
       stamp <- counted ctx._memo
-      retained ctx._memo form' stamp (Answered answer')
+      forM_ target (\call -> retained ctx._memo call stamp (Answered answer'))
       ctx._saveEval (EvRenamed (ctx._nesting + 1) form' (ended answer') form [(idx, idx') | idx <- List.nub (symbols key ++ answered answer), Just idx' <- [Map.lookup idx table'], idx' /= idx])
       pure answer'
   where
