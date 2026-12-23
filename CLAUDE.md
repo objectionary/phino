@@ -639,6 +639,12 @@ is written as `number.times`, while the text keeps the name of the λ function a
 it is. A cut is written as `\phinoLooped{…}` and a deferred call as
 `\phinoDeferred{…}`, and a `\providecommand` before the `equation` defines each
 unless the document did.
+Where the locator points at a call of an object of the world, read off the
+`EvHeader` record by `invoked`, the first line is that call, as
+`power( 𝜎1, 𝜎2 ):`, and its arguments take the first numbers (#2659): the φ the
+call stands in, the attributes taken off it and its ρ are dropped. LaTeX puts it
+above the others with `\MoveEqLeft`. A path, a literal or a call whose head is
+no path off `Φ` gets no such line.
 
 The markup alone closes with `<statistics>` (`Statistics`, `tallied` and
 `endEvalXml` of `Deps.hs`, #2638), counted from the records as they arrive.

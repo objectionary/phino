@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The locator points at a call of 'power', whose second argument is read first.
+# The terse minutes open with that call, so its arguments take the first
+# numbers in the order they are passed (#2659).
+symbolic: |
+  - λ: L_times
+    dataize:
+      𝛿1: $.a
+      𝛿2: $.b
+    𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
+location: 'Q.app'
+input: >
+  ⟦ times ↦ ⟦ λ ⤍ L_times, a ↦ ∅, b ↦ ∅ ⟧,
+    power ↦ ⟦ x ↦ ∅, n ↦ ∅, φ ↦ Φ.times( a ↦ ξ.n, b ↦ ξ.x ) ⟧,
+    app ↦ Φ.power( x ↦ ⟦ λ ⤍ 𝜎869 ⟧, n ↦ ⟦ λ ⤍ 𝜎870 ⟧ ).φ.φ ⟧
+result: '𝜎871:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.power  # ⟦ x ↦ ∅, n ↦ ∅, φ ↦ Φ.times( a ↦ n, b ↦ x ) ⟧
+    𝑛·0·2 ≔ Φ.power( x ↦ 𝜎869:λ )
+    𝑛·0·3 ≔ ⟦ n ↦ ∅, φ ↦ Φ.times( a ↦ n, b ↦ x ), x ↦ 𝜎869:λ ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ 𝜎869:λ )
+    𝑛·0·4 ≔ 𝑛·0·2( n ↦ 𝜎870:λ )
+    𝑛·0·5 ≔ ⟦ φ ↦ Φ.times( a ↦ n, b ↦ x ), x ↦ 𝜎869:λ, n ↦ 𝜎870:λ ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( n ↦ 𝜎870:λ )
+    normalized 𝑛·0·6 ≔ Φ.times( a ↦ 𝜎870:λ, b ↦ 𝜎869:λ )  # 𝑛·0·5.φ
+    remembered 𝑛·0·7 ≡ Φ.times  # ⟦ λ ⤍ L_times, a ↦ ∅, b ↦ ∅ ⟧
+    𝑛·0·8 ≔ Φ.times( a ↦ 𝜎870:λ )
+    𝑛·0·9 ≔ ⟦ λ ⤍ L_times, b ↦ ∅, a ↦ 𝜎870:λ ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( a ↦ 𝜎870:λ )
+    𝑛·0·10 ≔ 𝑛·0·8( b ↦ 𝜎869:λ )
+    𝑛·0·11 ≔ ⟦ λ ⤍ L_times, a ↦ 𝜎870:λ, b ↦ 𝜎869:λ ⟧
+    remembered 𝑛·0·11 ≡ 𝑛·0·9( b ↦ 𝜎869:λ )
+    𝔼(L_times):
+      𝔻(ξ.a):
+        𝛿·1·1 ≔ 𝔻(𝜎870:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.a)
+      𝔻(ξ.b):
+        𝛿·1·2 ≔ 𝔻(𝜎869:λ)
+      𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.b)
+      𝑛·1·1 ≔ 𝜎871:λ:φ  # 𝑛 of L_times
+      𝕄(𝑛·1·1):
+        morphed 𝑛·1·2 ≔ 𝜎871:λ:φ
+      𝑛·1·3 ≔ 𝑛·1·2  # 𝕄(𝑛·1·1)
+      remembered 𝑛·1·3 ≡ 𝑛·0·11
+      evaluated 𝑛·1·4 ≔ 𝑛·1·3  # 𝑛·0·11
+    normalized 𝑛·0·12 ≔ 𝜎871:λ  # 𝑛·1·4.φ
+    morphed 𝑛·0·13 ≔ 𝑛·0·12
+terse: |
+  power( 𝜎1, 𝜎2 ):
+  𝜎3 ≔ L_times( 𝜎2, 𝜎1 )

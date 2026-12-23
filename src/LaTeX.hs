@@ -254,6 +254,7 @@ tersely shape ctx =
     (printf "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{%s}\n\\begin{split}\n  " environment)
     " \\\\\n  "
     (printf "\n\\end{split}\n\\end{%s}\n" environment)
+    (\name operands -> pure (printf "\\MoveEqLeft[1] %s(%s)\\colon" (typed name) (intercalate ", " (map operand operands))))
     (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told (operand <$> origin))))
   where
     environment :: String
@@ -268,7 +269,9 @@ tersely shape ctx =
     told (Postponed call) = printf "\\phinoDeferred{%s}" call
     told (Same term) = term
     lambda :: T.Text -> String
-    lambda key = printf "\\texttt{%s}" (toLaTeX (T.replace "_" "." (fromMaybe key (T.stripPrefix "L_" key))))
+    lambda key = typed (T.replace "_" "." (fromMaybe key (T.stripPrefix "L_" key)))
+    typed :: T.Text -> String
+    typed = printf "\\texttt{%s}" . toLaTeX
     operand :: Expression -> String
     operand (ExMeta name) | Just index <- T.stripPrefix "s" name = printf "\\sigma_{%s}" index
     operand ExTermination = "\\bot"

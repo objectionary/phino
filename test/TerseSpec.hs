@@ -9,7 +9,10 @@ import AST
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.IORef (newIORef)
-import Deps (Evaluation (..), Judgment (Morphing), standing)
+import Data.Text qualified as T
+import Data.Time (utc, utcToZonedTime)
+import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
+import Deps (Evaluation (..), Header (Header), Judgment (Morphing), World (World), standing)
 import Fixtures (recordedTerse, withTemp)
 import System.IO (IOMode (WriteMode), withFile)
 import System.Timeout (timeout)
@@ -23,6 +26,10 @@ spec =
         dispatch term = ExDispatch term (AtLabel "дно")
         called :: Expression -> Expression
         called = ExApplication (ExDispatch ExRoot (AtLabel "щука")) . ArTau (AtLabel "ёж")
+        header :: Expression -> Evaluation
+        header = EvHeader (Header "0.0.183" Nothing (utcToZonedTime utc (posixSecondsToUTCTime 0)) ["morph"] (World Nothing 1 1 1 1) Nothing) ExRoot
+        passed :: T.Text -> Expression -> Expression -> Expression
+        passed name value term = ExApplication term (ArTau (AtLabel name) value)
         five :: Bytes
         five = BtMany ["40", "14", "00", "00", "00", "00", "00", "00"]
     forM_
@@ -39,6 +46,14 @@ spec =
       , ("spells back a name inside a name", [EvShared 1 (ExMeta "n·1") (dispatch (standing 5)), EvShared 1 (ExMeta "n·2") (called (ExMeta "n·1")), EvFed 2 77 (dispatch (ExMeta "n·2"))], "𝜎2 ≔ Φ.щука( ёж ↦ 𝜎1.дно ).дно\n")
       , ("defines a symbol only a renaming made", [EvSymbolized 2 20 five, EvRenamed 2 ExRoot ExRoot ExRoot [(20, 31)]], "𝜎1 ≔ 5.0\n𝜎2 ≔ 5.0\n")
       , ("defines no symbol a renaming paired with one of the program", [EvSymbolized 2 20 five, EvRenamed 2 ExRoot ExRoot ExRoot [(20, 4)]], "𝜎1 ≔ 5.0\n")
+      , ("opens with the call under its attributes and numbers its arguments first", [header (dispatch (passed "n" (standing 5) (called (standing 8)))), EvOpaqued 2 12 (dispatch (standing 5))], "щука( 𝜎1, 𝜎2 ):\n𝜎3 ≔ 𝜎2.дно\n")
+      , ("opens with the call an object decorates", [header (ExFormation [BiTau AtPhi (dispatch (called (standing 8))), BiVoid AtRho])], "щука( 𝜎1 ):\n")
+      , ("opens with the path of a nested object and a datum", [header (passed "ёж" (DataNumber five) (dispatch (dispatch ExRoot)))], "дно.дно( 5.0 ):\n")
+      , ("opens with one number for a symbol passed twice", [header (passed "n" (standing 8) (called (standing 8)))], "щука( 𝜎1, 𝜎1 ):\n")
+      , ("drops the receiver from the call it opens with", [header (ExApplication (called (standing 8)) (ArTau AtRho (standing 3)))], "щука( 𝜎1 ):\n")
+      , ("opens with no call where the locator points at a path", [header (dispatch ExRoot), EvOpaqued 2 8 (dispatch (standing 3))], "𝜎2 ≔ 𝜎1.дно\n")
+      , ("opens with no call where the locator points at a number", [header (DataNumber five)], "")
+      , ("opens with no call where its head is no path", [header (passed "n" (standing 8) (dispatch (called (standing 3))))], "")
       , ("writes nothing for a cut that made no symbol", [EvLooped 2 Morphing ExRoot ExRoot Nothing], "")
       ]
       ( \(desc, records, expected) ->
@@ -50,7 +65,7 @@ spec =
       let deep :: Expression
           deep = iterate (\inner -> ExFormation [BiTau AtRho inner, BiTau (AtLabel "x") inner]) (dispatch (standing 5)) !! 60
           dialect :: Dialect
-          dialect = Dialect "" "" "" (\_ origin -> pure (show (sum (length . symbols <$> origin))))
+          dialect = Dialect "" "" "" (\_ _ -> pure "") (\_ origin -> pure (show (sum (length . symbols <$> origin))))
       done <- timeout 10000000 $
         withTemp "phino-terse-.txt" BS.empty $ \path ->
           withFile path WriteMode $ \handle -> do
