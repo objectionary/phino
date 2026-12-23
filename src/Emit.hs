@@ -10,9 +10,9 @@ module Emit (emitted) where
 import AST
 import Control.Monad (zipWithM)
 import Data.Char (isAlphaNum, isDigit, toLower, toUpper)
-import Data.List (intercalate, mapAccumL, nub)
+import Data.List (intercalate, mapAccumL, nub, partition)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Set as Set
 import qualified Data.Text as T
 import Deps (Judgment)
@@ -22,7 +22,7 @@ import Rule (redex)
 import Text.Printf (printf)
 import qualified Yaml as Y
 
-data Scope = Scope (Map.Map Meta String) Int
+data Scope = Scope (Map.Map Meta String) (Map.Map Expression String) Int
 
 newtype Emitting a = Emitting (Scope -> Either String (a, Scope))
 
@@ -236,7 +236,7 @@ rewriting (name, rule) = do
       | isJust rule.having = Left (printf "The rule '%s' cannot be compiled, since it has a 'having' condition" rule.name)
       | otherwise = Right ()
     walked :: Emitting a -> Either String a
-    walked (Emitting walk) = either (Left . printf "The rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty 1))
+    walked (Emitting walk) = either (Left . printf "The rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty Map.empty 1))
     extended :: Y.Extra -> Emitting [Qual]
     extended extra = case (extra.meta, extra.function, extra.args) of
       (Y.ArgExpression (ExMeta meta), "contextualize", [Y.ArgExpression expr, Y.ArgExpression context]) -> do
@@ -278,7 +278,7 @@ contextualizing name rule = do
     )
   where
     walked :: Emitting a -> Either String a
-    walked (Emitting walk) = either (Left . printf "The contextualization rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty 1))
+    walked (Emitting walk) = either (Left . printf "The contextualization rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty Map.empty 1))
     resulted :: Expression -> Expression -> Emitting (Maybe String)
     resulted (ExFormation [BiMeta matched]) (ExFormation [BiMeta result])
       | matched == result = pure (Just "B.validated term")
@@ -330,7 +330,7 @@ inferring kind (name, answer) rule ematch builder spine = do
     refusal :: String -> String
     refusal = printf "The %s rule '%s' cannot be compiled, since %s" kind rule.name
     walked :: Emitting a -> Either String a
-    walked (Emitting walk) = either (Left . refusal) (Right . fst) (walk (Scope Map.empty 1))
+    walked (Emitting walk) = either (Left . refusal) (Right . fst) (walk (Scope Map.empty Map.empty 1))
     premised :: [Y.Premise] -> In.Conclusion value -> Emitting String
     premised [] conclusion = ("In.Concludes " ++) . parens <$> concluded conclusion
     premised (premise : rest) conclusion = do
@@ -389,9 +389,15 @@ matching (ExAny slot) var = meta' (Anon slot) var
 matching ExXi var = pure [Gen (PCon "ExXi" []) (single var)]
 matching ExRoot var = pure [Gen (PCon "ExRoot" []) (single var)]
 matching ExTermination var = pure [Gen (PCon "ExTermination" []) (single var)]
-matching (ExFormation bds) var = do
+matching form@(ExFormation bds) var = do
   inner <- fresh
+  novel <- case partition loose bds of
+    ([BiMeta group], [BiTau _ (ExMeta value)]) -> all isNothing <$> mapM (known . Named) [group, value]
+    _ -> pure False
   rest <- bindings bds inner
+  case rest of
+    Gen (PPair (PVar chosen) _) _ : _ | novel -> retain form (printf "B.validated (relocated %s %s)" var chosen)
+    _ -> pure ()
   pure (Gen (PCon "ExFormation" [PVar inner]) (single var) : rest)
 matching (ExDispatch expr attr) var = do
   head' <- fresh
@@ -551,8 +557,12 @@ built _ ExRoot = pure (Just "ExRoot")
 built _ ExTermination = pure (Just "ExTermination")
 built checked (ExFormation bds) = do
   parts <- mapM part bds
-  pure (formation <$> sequence parts)
+  whole <- kept bds
+  pure (maybe formation const whole <$> sequence parts)
   where
+    kept :: [Binding] -> Emitting (Maybe String)
+    kept [BiMeta _, BiTau _ _] | checked = retained (ExFormation bds)
+    kept _ = pure Nothing
     part :: Binding -> Emitting (Maybe (Either String String))
     part (BiMeta meta) = fmap Left <$> known (Named meta)
     part bd = fmap Right <$> builtBinding checked bd
@@ -621,16 +631,22 @@ texted :: T.Text -> String
 texted text = "T.pack " ++ show (T.unpack text)
 
 known :: Meta -> Emitting (Maybe String)
-known key = Emitting (\scope@(Scope bound _) -> Right (Map.lookup key bound, scope))
+known key = Emitting (\scope@(Scope bound _ _) -> Right (Map.lookup key bound, scope))
 
 held :: Meta -> Emitting String
 held key = known key >>= maybe (refuse "it asks a normal form of a meta its pattern does not bind") pure
 
 bind :: Meta -> String -> Emitting ()
-bind key var = Emitting (\(Scope bound next) -> Right ((), Scope (Map.insert key var bound) next))
+bind key var = Emitting (\(Scope bound forms next) -> Right ((), Scope (Map.insert key var bound) forms next))
+
+retained :: Expression -> Emitting (Maybe String)
+retained form = Emitting (\scope@(Scope _ forms _) -> Right (Map.lookup form forms, scope))
+
+retain :: Expression -> String -> Emitting ()
+retain form text = Emitting (\(Scope bound forms next) -> Right ((), Scope bound (Map.insert form text forms) next))
 
 fresh :: Emitting String
-fresh = Emitting (\(Scope bound next) -> Right ("x" ++ show next, Scope bound (next + 1)))
+fresh = Emitting (\(Scope bound forms next) -> Right ("x" ++ show next, Scope bound forms (next + 1)))
 
 introduced :: T.Text -> Emitting String
 introduced result =

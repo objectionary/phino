@@ -33,6 +33,7 @@ module AST
   , placewise
   , boxed
   , intact
+  , relocated
   , suffixed
   , isName
   , symbols
@@ -96,6 +97,12 @@ intact :: (Eq part) => part -> whole -> (part -> whole) -> part -> whole
 intact old whole make new
   | new == old = whole
   | otherwise = make new
+
+relocated :: Expression -> Binding -> Expression
+relocated whole@(Formed facts bds) chosen = case break (== chosen) bds of
+  (before, found : after@(_ : _)) -> Formed facts (before ++ after ++ [found])
+  _ -> whole
+relocated whole _ = whole
 
 suffixed :: (Monad walk, Eq item) => (item -> walk item) -> [item] -> walk [item]
 suffixed change items = snd <$> go change items
