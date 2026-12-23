@@ -1,6 +1,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE DuplicateRecordFields #-}
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
@@ -24,6 +25,7 @@ import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Deps (Duration (..), Evaluation (EvJoined, EvRun), Judgment (Morphing), SaveEvalFunc, Term (TeExpression))
 import Encoding (Encoding (UNICODE))
+import Engine qualified
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf)
 import GHC.Clock (getMonotonicTime)
@@ -58,6 +60,7 @@ data SymbolPack = SymbolPack
   , result :: Maybe String
   , fails :: Maybe String
   , hideRho :: Maybe Bool
+  , cheat :: Maybe Bool
   }
   deriving (Generic, Show)
 
@@ -178,6 +181,7 @@ contextOf SymbolPack{..} loc known record = do
       , _symbolic = known
       , _saveEval = record
       , _opened = Just (1, Morphing, loc)
+      , _engine = if cheat == Just True then Engine.cheat base._engine else base._engine
       }
 
 testRecalls :: FilePath -> Expectation

@@ -706,9 +706,28 @@ dispatch or a call of one too, as `Φ.r( ρ ↦ 𝑒 )` or
 gave it. Without it, an attribute read directly and through a sibling makes
 two copies of one call that differ only in that dead ρ, and the memo of
 firings fires the call once per path (#2593). It works on what a step built,
-in `interpreted` and `direct` alike, so both engines cheat the same. An
-application of `Φ` or `ξ`, such as `Φ(ρ ↦ 𝑒)`, is a term like any other: the
-parser and the XMIR reader accept it and the builder keeps it (#2417, #2418).
+in `interpreted` and `direct` alike, so both engines cheat the same.
+
+The second one, taken by `morph` and `dataize` alone, postpones an argument
+the φ of the object called never reads, such as `left` of
+`pick(left, right) ↦ ⟦ φ ↦ right ⟧` (#2644). After every step `postponing` of
+`Morph.hs` looks for such arguments along the spine of the term and gives each
+one still a dispatch off a formation a name of `Sides.hs` (`postponed`), so
+the run writes `shared 𝑛·1 ≔ ⟦ … ⟧.a320` and never works it out unless asked.
+Such a name is `late`: it stands for a term that is no normal form yet.
+`forced` normalizes that term once, where 𝕄 opens the name or something is
+dispatched off it, and keeps what it came to (`ripe`). `primed` forces every
+late name a formation holding a λ holds, and `morphing` those of an operand,
+so the memo, the cut and the joins compare the terms they always did.
+`finished` normalizes what is printed. An argument the φ does read is
+normalized at once, as the rules say: postponing it too made the lowering of
+EO fire some 10% more, since the memo met terms spelled by other names. An
+argument already dotted is left alone, since the facts of its copy are kept
+for one normalization only. The world is never postponed (`eager`).
+
+An application of `Φ` or `ξ`, such as `Φ(ρ ↦ 𝑒)`, is a term like any other:
+the parser and the XMIR reader accept it and the builder keeps it
+(#2417, #2418).
 
 ### Dependency inversion for circular imports
 

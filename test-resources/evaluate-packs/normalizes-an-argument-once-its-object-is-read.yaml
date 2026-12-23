@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The φ of 'pick' never reads 'left', so the run names it, but '.m' taken off the
+# object made asks for it, and only then the calls of 'pair' are made (#2644).
+cheat: true
+acyclic: true
+symbolic: |
+  - λ: L_plus
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: Q.e
+input: |-
+  ⟦
+    pick(left, right) ↦ ⟦ φ ↦ right, m ↦ left ⟧,
+    top(z) ↦ ⟦
+      φ ↦ Φ.pick( left ↦ a2, right ↦ ⟦ k ↦ 02-:Δ ⟧ ),
+      pair(ρ, x, y) ↦ ⟦ φ ↦ x ⟧,
+      a0 ↦ z,
+      a1 ↦ pair( x ↦ a0, y ↦ z ),
+      a2 ↦ pair( x ↦ a1, y ↦ z )
+    ⟧,
+    e ↦ Φ.top( z ↦ ⟦ k ↦ 01-:Δ ⟧ ).m.k
+  ⟧
+result: '⟦ Δ ⤍ 01- ⟧'
+protocol: |
+  𝕄(Φ.e):
+    remembered 𝑛·0·1 ≡ Φ.top  # ⟦ z ↦ ∅, φ ↦ Φ.pick( left ↦ a2, right ↦ 02-:Δ:k ), pair(x, y) ↦ x:φ, a0 ↦ z, a1 ↦ pair( x ↦ a0, y ↦ z ), a2 ↦ pair( x ↦ a1, y ↦ z ) ⟧
+    𝑛·0·2 ≔ Φ.top( z ↦ 01-:Δ:k )
+    𝑛·0·3 ≔ ⟦ φ ↦ Φ.pick( left ↦ a2, right ↦ 02-:Δ:k ), pair(x, y) ↦ x:φ, a0 ↦ z, a1 ↦ pair( x ↦ a0, y ↦ z ), a2 ↦ pair( x ↦ a1, y ↦ z ), z ↦ 01-:Δ:k ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( z ↦ 01-:Δ:k )
+    shared 𝑛·1 ≔ ⟦ pair(x, y) ↦ x:φ, a0 ↦ z, a1 ↦ pair( x ↦ a0, y ↦ z ), a2 ↦ pair( x ↦ a1, y ↦ z ), z ↦ 01-:Δ:k ⟧.a2
+    normalized 𝑛·0·4 ≔ Φ.pick( left ↦ 𝑛·1, right ↦ 02-:Δ:k ).m  # 𝑛·0·3.φ.m
+    remembered 𝑛·0·5 ≡ Φ.pick  # ⟦ left ↦ ∅, right ↦ ∅, φ ↦ right, m ↦ left ⟧
+    𝑛·0·6 ≔ Φ.pick( left ↦ 𝑛·1 )
+    𝑛·0·7 ≔ ⟦ right ↦ ∅, φ ↦ right, m ↦ left, left ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( left ↦ 𝑛·1 )
+    𝑛·0·8 ≔ 𝑛·0·7( right ↦ 02-:Δ:k )
+    𝑛·0·9 ≔ ⟦ φ ↦ right, m ↦ left, left ↦ 𝑛·1, right ↦ 02-:Δ:k ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·8
+    shared 𝑛·2 ≔ ⟦ pair(x, y) ↦ x:φ, a0 ↦ z, a1 ↦ pair( x ↦ a0, y ↦ z ), z ↦ 01-:Δ:k ⟧.z
+    shared 𝑛·3 ≔ ⟦ pair(x, y) ↦ x:φ, a0 ↦ z, z ↦ 01-:Δ:k ⟧.z
+    𝑛·0·10 ≔ ⟦ x ↦ ∅, y ↦ ∅, φ ↦ x ⟧( x ↦ 01-:Δ:k )
+    𝑛·0·11 ≔ ⟦ y ↦ ∅, φ ↦ x, x ↦ 01-:Δ:k ⟧
+    𝑛·0·12 ≔ 𝑛·0·11( y ↦ 𝑛·3 )
+    𝑛·0·13 ≔ ⟦ φ ↦ x, x ↦ 01-:Δ:k, y ↦ 𝑛·3 ⟧
+    𝑛·0·14 ≔ ⟦ x ↦ ∅, y ↦ ∅, φ ↦ x ⟧( x ↦ 𝑛·0·13 )
+    𝑛·0·15 ≔ ⟦ y ↦ ∅, φ ↦ x, x ↦ 𝑛·0·13 ⟧
+    𝑛·0·16 ≔ 𝑛·0·15( y ↦ 𝑛·2 )
+    𝑛·0·17 ≔ ⟦ φ ↦ x, x ↦ 𝑛·0·13, y ↦ 𝑛·2 ⟧
+    normalized 𝑛·0·18 ≔ 𝑛·0·13.k  # 𝑛·0·17.φ.k
+    normalized 𝑛·0·19 ≔ 01-:Δ  # 𝑛·0·13.φ.k
+    morphed 𝑛·0·20 ≔ 01-:Δ

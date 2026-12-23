@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The φ of 'pick' never reads 'left', so under --cheat the run names the chain of
+# calls given to it and makes none of them: no line applies 'pair' (#2644).
+cheat: true
+acyclic: true
+symbolic: |
+  - λ: L_plus
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: Q.e
+input: |-
+  ⟦
+    pick(left, right) ↦ ⟦ φ ↦ right ⟧,
+    top(z) ↦ ⟦
+      φ ↦ Φ.pick( left ↦ a2, right ↦ z ),
+      pair(ρ, x, y) ↦ ⟦ φ ↦ x ⟧,
+      a0 ↦ z,
+      a1 ↦ pair( x ↦ a0, y ↦ z ),
+      a2 ↦ pair( x ↦ a1, y ↦ z )
+    ⟧,
+    e ↦ Φ.top( z ↦ ⟦ k ↦ 01-:Δ ⟧ ).k
+  ⟧
+result: '⟦ Δ ⤍ 01- ⟧'
+protocol: |
+  𝕄(Φ.e):
+    remembered 𝑛·0·1 ≡ Φ.top  # ⟦ z ↦ ∅, φ ↦ Φ.pick( left ↦ a2, right ↦ z ), pair(x, y) ↦ x:φ, a0 ↦ z, a1 ↦ pair( x ↦ a0, y ↦ z ), a2 ↦ pair( x ↦ a1, y ↦ z ) ⟧
+    𝑛·0·2 ≔ Φ.top( z ↦ 01-:Δ:k )
+    𝑛·0·3 ≔ ⟦ φ ↦ Φ.pick( left ↦ a2, right ↦ z ), pair(x, y) ↦ x:φ, a0 ↦ z, a1 ↦ pair( x ↦ a0, y ↦ z ), a2 ↦ pair( x ↦ a1, y ↦ z ), z ↦ 01-:Δ:k ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( z ↦ 01-:Δ:k )
+    shared 𝑛·1 ≔ ⟦ pair(x, y) ↦ x:φ, a0 ↦ z, a1 ↦ pair( x ↦ a0, y ↦ z ), a2 ↦ pair( x ↦ a1, y ↦ z ), z ↦ 01-:Δ:k ⟧.a2
+    normalized 𝑛·0·4 ≔ Φ.pick( left ↦ 𝑛·1, right ↦ 01-:Δ:k ).k  # 𝑛·0·3.φ.k
+    remembered 𝑛·0·5 ≡ Φ.pick  # ⟦ left ↦ ∅, right ↦ ∅, φ ↦ right ⟧
+    𝑛·0·6 ≔ Φ.pick( left ↦ 𝑛·1 )
+    𝑛·0·7 ≔ ⟦ right ↦ ∅, φ ↦ right, left ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( left ↦ 𝑛·1 )
+    𝑛·0·8 ≔ 𝑛·0·7( right ↦ 01-:Δ:k )
+    𝑛·0·9 ≔ ⟦ φ ↦ right, left ↦ 𝑛·1, right ↦ 01-:Δ:k ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·8
+    normalized 𝑛·0·10 ≔ 01-:Δ  # 𝑛·0·9.φ.k
+    morphed 𝑛·0·11 ≔ 01-:Δ
