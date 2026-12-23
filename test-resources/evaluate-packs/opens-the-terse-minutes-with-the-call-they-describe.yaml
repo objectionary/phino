@@ -50,5 +50,5 @@ protocol: |
     normalized 𝑛·0·12 ≔ 𝜎871:λ  # 𝑛·1·4.φ
     morphed 𝑛·0·13 ≔ 𝑛·0·12
 terse: |
-  power( 𝜎1, 𝜎2 ):
-  𝜎3 ≔ L_times( 𝜎2, 𝜎1 )
+  power(𝜎1, 𝜎2):
+  𝜎3 ≔ L_times(𝜎2, 𝜎1)

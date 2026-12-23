@@ -199,3 +199,14 @@ spec = do
       withLineFormat MULTILINE multilineFormation `shouldBe` multilineFormation
     it "SINGLELINE is toSingleLine" $
       withLineFormat SINGLELINE multilineFormation `shouldBe` toSingleLine multilineFormation
+    it "COMPACT pads no bracket but keeps the space after a comma" $
+      withLineFormat COMPACT (EX_APPLICATION multilineFormation NO_SPACE EOL (TAB 1) (AA_TAUS biPair) EOL (TAB 0) 1)
+        `shouldBe` EX_APPLICATION
+          (EX_FORMATION LSB NO_EOL NO_TAB (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leafExpr) (BDS_EMPTY (TAB 1)) TAB') NO_EOL NO_TAB RSB)
+          NO_SPACE
+          NO_EOL
+          NO_TAB
+          (AA_TAUS expectedBiPair)
+          NO_EOL
+          NO_TAB
+          1

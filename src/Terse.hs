@@ -125,11 +125,11 @@ endTerse handle cursor dialect = do
   when terse._begun (hPutStr handle dialect._epilogue)
 
 plainly :: (Expression -> IO String) -> Dialect
-plainly printed = Dialect "" "\n" "\n" (\name operands -> printf "%s( %s ):" (T.unpack name) . intercalate ", " <$> traverse printed operands) (\symbol origin -> printf "%s ≔ %s" <$> printed symbol <*> (told <$> traverse printed origin))
+plainly printed = Dialect "" "\n" "\n" (\name operands -> printf "%s(%s):" (T.unpack name) . intercalate ", " <$> traverse printed operands) (\symbol origin -> printf "%s ≔ %s" <$> printed symbol <*> (told <$> traverse printed origin))
   where
     told :: Origin String -> String
     told (Drawn key []) = T.unpack key
-    told (Drawn key operands) = printf "%s( %s )" (T.unpack key) (intercalate ", " operands)
+    told (Drawn key operands) = printf "%s(%s)" (T.unpack key) (intercalate ", " operands)
     told (Chosen on left right) = printf "%s ? %s : %s" on left right
     told (Cut call) = "looped " ++ call
     told (Postponed call) = "deferred " ++ call

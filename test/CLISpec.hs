@@ -2512,7 +2512,7 @@ spec = do
           testCLIFailed ["morph", "--terse", "--profile", "--minutes=минуты.txt", "--quiet"] ["The options --terse and --profile cannot be used together"]
 
       forM_
-        [ ("writes one line per symbol", [], "x.foo( Φ.o_z ):\n𝜎1 ≔ L_ni_ma( 2.0, 0A-0B )\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2( k🌵 ↦ Φ.o_z )\n")
+        [ ("writes one line per symbol", [], "x.foo(Φ.o_z):\n𝜎1 ≔ L_ni_ma(2.0, 0A-0B)\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2(k🌵 ↦ Φ.o_z)\n")
         ,
           ( "writes one LaTeX environment"
           , ["--output=latex", "--nonumber"]
