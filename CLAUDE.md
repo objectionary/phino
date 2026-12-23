@@ -705,8 +705,11 @@ dispatch or a call of one too, as `Φ.r( ρ ↦ 𝑒 )` or
 `Φ.num( φ ↦ 𝑒1 )( ρ ↦ 𝑒2 )`, since the dispatch already holds the ρ `dot`
 gave it. Without it, an attribute read directly and through a sibling makes
 two copies of one call that differ only in that dead ρ, and the memo of
-firings fires the call once per path (#2593). It works on what a step built,
-in `interpreted` and `direct` alike, so both engines cheat the same.
+firings fires the call once per path (#2593). It drops a ρ applied to a
+formation that binds ρ already, wherever the binding stands, as `stay` would
+one step later, and keeps one applied to a formation leaving ρ void, which
+`copy` fills (#2630). It works on what a step built, in `interpreted` and
+`direct` alike, so both engines cheat the same.
 
 The second one, taken by `morph` and `dataize` alone, postpones an argument
 the φ of the object called never reads, such as `left` of
