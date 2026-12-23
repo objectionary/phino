@@ -45,6 +45,28 @@ spec = do
     it "rebuilds the bindings a contextualization rule takes out of a formation" $
       fromRight "" (emitted [] [] [Y.ContextualizeRule "el" Nothing (ExFormation [BiVoid (AtLabel "vy"), BiMeta "B7"]) (ExMeta "k1") (ExFormation [BiMeta "B7"]) []] [] [] [])
         `shouldSatisfy` ("pure (Right (B.formed x3))" `isInfixOf`)
+    it "keeps the facts of the formation stay returns" $
+      fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
+        `shouldSatisfy` ("rewriteStay _ _ term =\n  [ B.validated (relocated x1 x5)\n" `isInfixOf`)
+    it "keeps the facts of the formation dot names" $
+      fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
+        `shouldSatisfy` ("let e2 = B.nameIn universe (B.validated (relocated x1 x4))\n" `isInfixOf`)
+    it "rebuilds the shorter formation dot contextualizes in" $
+      fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
+        `shouldSatisfy` ("(contextualize x7 (B.formed x5))\n" `isInfixOf`)
+    it "rebuilds the formation copy fills a void of" $
+      fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
+        `shouldSatisfy` ("rewriteCopy normal _ term =\n  [ B.formed (concat [x6, [BiTau x2 x3]])\n" `isInfixOf`)
+    forM_
+      [ ("whose binding a rule puts first", ExFormation [BiMeta "B4", BiTau AtPhi (ExMeta "e6")], ExFormation [BiTau AtPhi (ExMeta "e6"), BiMeta "B4"])
+      , ("whose binding gets another attribute", ExFormation [BiMeta "B4", BiTau AtPhi (ExMeta "e6")], ExFormation [BiMeta "B4", BiTau AtRho (ExMeta "e6")])
+      , ("whose value stood elsewhere before", ExApplication (ExMeta "e6") (ArTau AtPhi (ExFormation [BiMeta "B4", BiTau AtPhi (ExMeta "e6")])), ExFormation [BiMeta "B4", BiTau AtPhi (ExMeta "e6")])
+      ]
+      ( \(desc, pattern', result) ->
+          it ("rebuilds a formation " ++ desc) $
+            fromRight "" (emitted [] [Y.Rule "zu" Nothing Nothing pattern' result Nothing Nothing Nothing] [] [] [] [])
+              `shouldSatisfy` ("  [ B.formed (concat [" `isInfixOf`)
+      )
     it "writes a rule of '--rule' beside the built-in ones" $
       fromRight "" (emitted [] [Y.Rule "kwpr" Nothing Nothing (ExDispatch ExXi (AtLabel "hq")) ExRoot Nothing Nothing Nothing] [] [] [] [])
         `shouldSatisfy` ("R.direct \"kwpr\" False (rewriteKwpr nf)" `isInfixOf`)

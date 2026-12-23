@@ -202,6 +202,13 @@ specs reach for `Compiled`; the library gets the engine through `_engine` of
 `ReduceContext`, `_normal` and `_matching` of `RewriteContext`, `_normal` of
 `RuleContext`, and `building`, which routes `contextualize` to the engine.
 
+Where a compiled rule puts back the very binding it took out of a formation, as
+`stay` and `dot` do, the result is that formation with the binding moved to the
+end (`relocated` of `AST.hs`), keeping its `Facts`, since none of them depends on
+the order of the bindings (#2629). `matching` of `Emit.hs` retains such a
+formation of the pattern and `built` looks it up; a formation that gets another
+binding, as in `copy`, or loses one is built anew by `formed`.
+
 A rewriting step is a `Step` of `Rule.hs`, a name and a function. `interpreted`
 of `Rewriter.hs` wraps the matcher and the replacer; `direct` wraps a compiled
 function, finds the places it matches at with `sites` of `Matcher.hs` in the

@@ -568,6 +568,25 @@ spec = do
     it "does not take a formation carrying one attribute twice for distinct" $
       distinct (ExFormation [BiVoid (AtLabel "ka"), BiTau AtPhi ExXi, BiTau (AtLabel "ka") ExRoot]) `shouldBe` False
 
+  describe "relocated" $ do
+    it "puts the chosen binding after all the others" $
+      spelled (relocated (ExFormation [BiVoid (AtLabel "ka"), BiTau AtRho ExRoot, BiDelta (BtOne "0C")]) (BiTau AtRho ExRoot))
+        `shouldBe` [BiVoid (AtLabel "ka"), BiDelta (BtOne "0C"), BiTau AtRho ExRoot]
+    it "leaves a formation ending with the chosen binding in its order" $
+      spelled (relocated (ExFormation [BiVoid (AtLabel "uf"), BiTau AtPhi ExXi]) (BiTau AtPhi ExXi))
+        `shouldBe` [BiVoid (AtLabel "uf"), BiTau AtPhi ExXi]
+    it "adds no binding the formation does not hold" $
+      spelled (relocated (ExFormation [BiVoid (AtLabel "uf"), BiVoid AtRho]) (BiTau (AtLabel "uf") ExXi))
+        `shouldBe` [BiVoid (AtLabel "uf"), BiVoid AtRho]
+    prop "is equal to a formation built anew of the same bindings" $
+      \(Grown term) ->
+        let bds = spelled term
+         in [relocated term bd | bd <- bds] `shouldBe` [ExFormation (spelled (relocated term bd)) | bd <- bds]
+    prop "carries the facts a formation built anew of the same bindings would" $
+      \(Grown term) ->
+        let bds = spelled term
+         in [facts (relocated term bd) | bd <- bds] `shouldBe` [facts (ExFormation (spelled (relocated term bd))) | bd <- bds]
+
   describe "repeated" $ do
     it "finds the attribute the bindings carry for the second time" $
       repeated [BiVoid (AtLabel "wz"), BiDelta (BtOne "0C"), BiTau (AtLabel "zw") ExXi, BiDelta BtEmpty] `shouldBe` Just AtDelta
@@ -648,3 +667,10 @@ spec = do
     it "refuses a term facing a name standing for a bare symbol" $
       placewise (\name -> if name == "n·3" then Just (ExFormation [BiLambda (FnSymbol 29)]) else Nothing) (\_ _ -> True) (ExApplication (ExDispatch ExRoot (AtLabel "bits")) (ArTau AtPhi (ExFormation [BiLambda (FnSymbol 8)]))) (ExMeta "n·3")
         `shouldBe` Nothing
+
+spelled :: Expression -> [Binding]
+spelled (ExFormation bds) = bds
+spelled _ = []
+
+facts :: Expression -> ((Int, Int, Int), (Bool, Bool, Bool, Bool))
+facts term = ((hashExpression term, hashShape term, countNodes term), (inert term, distinct term, xiFree term, ground term))
