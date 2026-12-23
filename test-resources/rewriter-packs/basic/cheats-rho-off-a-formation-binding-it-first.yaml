@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# The bindings of a formation have no order, so a cheating run drops the ρ
+# that 'dot' applies wherever the formation binds its own (#2630).
+rules:
+  basic:
+    - dot
+cheat: true
+input: |
+  ⟦ k ↦ ⟦ ρ ↦ Φ.home, w ↦ 5E-:Δ, q ↦ ∅ ⟧ ⟧.k
+output: |-
+  ⟦ ρ ↦ Φ.home, w ↦ 5E-:Δ, q ↦ ∅ ⟧
