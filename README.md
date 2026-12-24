@@ -388,7 +388,8 @@ A protocol may hold these lines:
 * `memoized 𝑛·0·5 ⇛ 𝑛·1·9` is what `--acyclic` keeps: the
   formation on the left fired to the term on the right.
 * `renamed 𝑛·1·10 ⇛ 𝜎5:λ` is a memo entry used for a formation alike it up
-  to symbols, with the symbols the comment lists renamed.
+  to symbols, with the symbols the comment lists renamed; one renamed inside
+  it, as `renamed 𝜎5:λ`, names no formation.
 * `recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ ⟦⟧ )` is a fact or a memo entry used again,
   spelled as its `remembered` or `memoized` line spelled it.
 * `looped …` is where `--acyclic` cut a loop, and `looped 𝜎1 ≔ …` names
@@ -456,9 +457,12 @@ $ cat terse.phi
 $ phino dataize --symbolic=atoms.yaml --quiet \
     --minutes=terse.txt --terse terse.phi
 $ cat terse.txt
-𝜎1 ≔ L_number_plus( 5.0, 6.0 )
-𝜎2 ≔ L_number_plus( 𝜎1, 7.0 )
+𝜎1 ≔ L_number_plus(5.0, 6.0)
+𝜎2 ≔ L_number_plus(𝜎1, 7.0)
 ```
+
+If `--locator` points to a call, such as `Φ.power( x ↦ …, n ↦ … )`, the minutes
+start with it, as `power(𝜎1, 𝜎2):`, and its arguments are numbered first.
 
 With `--output=latex`, the same lines make one `equation`, for the `mathtools`
 and `eolang` packages.
