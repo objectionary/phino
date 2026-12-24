@@ -558,6 +558,7 @@ protocol: |
                         𝑛·22·30 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·22·26 ⟧
                         𝔼(L_plus):
                           recalled 𝑛·21·1 ⇒ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧
+                          memoized 𝑛·22·30 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧
                           𝑛·24·1 ≔ Φ.num( φ ↦ 𝜎14:λ )  # 𝑛 of L_plus
                           𝑛·24·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧  # 𝕄(𝑛·24·1)
                           evaluated 𝑛·24·3 ≔ 𝑛·24·2  # 𝑛·22·30
@@ -583,7 +584,7 @@ protocol: |
                             𝑛·25·9 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·25·5 ⟧
                             morphed 𝑛·25·10 ≔ 𝑛·25·9
                           𝔼(L_plus):
-                            recalled 𝑛·21·1 ⇒ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧
+                            recalled 𝑛·22·30 ⇒ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧
                             𝑛·26·1 ≔ 𝑛·25·1  # 𝑛 of L_plus
                             𝑛·26·2 ≔ 𝑛·24·2  # 𝕄(𝑛·26·1)
                             evaluated 𝑛·26·3 ≔ 𝑛·26·2  # 𝑛·25·9

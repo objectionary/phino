@@ -1111,7 +1111,10 @@ turn writes its records inside a firing of its own λ, as `𝔼(L_s):` and
 `<evaluate λ="L_s">`, at the judgment and the site of the firing that took
 the kin, opened only once one of its records is written (`framed` of
 `renamedSymbol`), so the firing around a `<minted>` is the λ that minted it
-(#2600). A kin keeps the
+(#2600). The memo keeps the answer of a firing renamed in turn by the firing
+alone and never by its formation, since the renaming only guesses the
+formation: the call it stands for may spell an operand another way, and the
+guess may be a call that has another answer (#2663). A kin keeps the
 positions the memo knew when its answer was kept (`Spots` of `Kindred`). Once
 the keys match, `placewise` of `AST.hs` walks the form the kin fired beside
 the form of the later firing and pairs them place by place: where the kept

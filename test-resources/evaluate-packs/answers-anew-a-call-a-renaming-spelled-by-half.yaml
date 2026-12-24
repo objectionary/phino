@@ -1,0 +1,223 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The memo of '--acyclic' takes the 'sin' of 'd' for a renaming of the 'sin' of
+# 'f' and renames in turn the 'add' it read, kept with the call of 'a'. The 'f'
+# spells its 'x' through 'same', so the renaming replaces '𝜎3' in the call of
+# 'a' and leaves its 'x' alone, which makes the call of 'e', not the one of 'd'.
+# The answer renamed for 'd' stays out of the memo of that call, and 'e' gets
+# an answer of its own (#2663).
+symbolic: |
+  - λ: L_(abs|sin)
+    dataize:
+      𝛿1: $.x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_add
+    dataize:
+      𝛿1: $.x
+      𝛿2: $.y
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_all
+    dataize:
+      𝛿1: $.a
+      𝛿2: $.b
+      𝛿3: $.f
+      𝛿4: $.c
+      𝛿5: $.d
+      𝛿6: $.e
+    𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
+location: 'Q.app'
+acyclic: true
+input: >
+  ⟦ abs(x) ↦ ⟦ λ ⤍ L_abs ⟧,
+    add(x, y) ↦ ⟦ λ ⤍ L_add ⟧,
+    sin(x) ↦ ⟦ λ ⤍ L_sin ⟧,
+    same(x) ↦ ⟦ φ ↦ ξ.x ⟧,
+    all(a, b, f, c, d, e) ↦ ⟦ λ ⤍ L_all ⟧,
+    app ↦ Φ.all(
+      a ↦ Φ.add( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), y ↦ ⟦ λ ⤍ 𝜎3 ⟧ ),
+      b ↦ Φ.same( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ),
+      f ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.same( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ), y ↦ ⟦ λ ⤍ 𝜎3 ⟧ ) ),
+      c ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ),
+      d ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), y ↦ ⟦ λ ⤍ 𝜎4 ⟧ ) ),
+      e ↦ Φ.add( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), y ↦ ⟦ λ ⤍ 𝜎4 ⟧ ) ).φ ⟧
+result: '𝜎12:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.all  # ⟦ a ↦ ∅, b ↦ ∅, f ↦ ∅, c ↦ ∅, d ↦ ∅, e ↦ ∅, λ ⤍ L_all ⟧
+    𝑛·0·2 ≔ Φ.all( a ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎3:λ ) )
+    𝑛·0·3 ≔ ⟦ b ↦ ∅, f ↦ ∅, c ↦ ∅, d ↦ ∅, e ↦ ∅, λ ⤍ L_all, a ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎3:λ ) ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( a ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎3:λ ) )
+    𝑛·0·4 ≔ 𝑛·0·2( b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) )
+    𝑛·0·5 ≔ ⟦ f ↦ ∅, c ↦ ∅, d ↦ ∅, e ↦ ∅, λ ⤍ L_all, a ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎3:λ ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) )
+    𝑛·0·6 ≔ 𝑛·0·4( f ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), y ↦ 𝜎3:λ ) ) )
+    𝑛·0·7 ≔ ⟦ c ↦ ∅, d ↦ ∅, e ↦ ∅, λ ⤍ L_all, a ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎3:λ ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), f ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), y ↦ 𝜎3:λ ) ) ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( f ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), y ↦ 𝜎3:λ ) ) )
+    𝑛·0·8 ≔ 𝑛·0·6( c ↦ Φ.abs( x ↦ 𝜎2:λ ) )
+    𝑛·0·9 ≔ ⟦ d ↦ ∅, e ↦ ∅, λ ⤍ L_all, a ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎3:λ ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), f ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), y ↦ 𝜎3:λ ) ), c ↦ Φ.abs( x ↦ 𝜎2:λ ) ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( c ↦ Φ.abs( x ↦ 𝜎2:λ ) )
+    𝑛·0·10 ≔ 𝑛·0·8( d ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎2:λ ), y ↦ 𝜎4:λ ) ) )
+    𝑛·0·11 ≔ ⟦ e ↦ ∅, λ ⤍ L_all, a ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎3:λ ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), f ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), y ↦ 𝜎3:λ ) ), c ↦ Φ.abs( x ↦ 𝜎2:λ ), d ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎2:λ ), y ↦ 𝜎4:λ ) ) ⟧
+    remembered 𝑛·0·11 ≡ 𝑛·0·9( d ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎2:λ ), y ↦ 𝜎4:λ ) ) )
+    𝑛·0·12 ≔ 𝑛·0·10( e ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎4:λ ) )
+    𝑛·0·13 ≔ ⟦ λ ⤍ L_all, a ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎3:λ ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), f ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), y ↦ 𝜎3:λ ) ), c ↦ Φ.abs( x ↦ 𝜎2:λ ), d ↦ Φ.sin( x ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎2:λ ), y ↦ 𝜎4:λ ) ), e ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎4:λ ) ⟧
+    remembered 𝑛·0·13 ≡ 𝑛·0·11( e ↦ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎4:λ ) )
+    𝔼(L_all):
+      𝔻(ξ.a):
+        𝕄(ξ.a):
+          remembered 𝑛·1·1 ≡ Φ.add  # ⟦ x ↦ ∅, y ↦ ∅, λ ⤍ L_add ⟧
+          𝑛·1·2 ≔ Φ.add( x ↦ Φ.abs( x ↦ 𝜎1:λ ) )
+          𝑛·1·3 ≔ ⟦ y ↦ ∅, λ ⤍ L_add, x ↦ Φ.abs( x ↦ 𝜎1:λ ) ⟧
+          remembered 𝑛·1·3 ≡ 𝑛·1·1( x ↦ Φ.abs( x ↦ 𝜎1:λ ) )
+          𝑛·1·4 ≔ 𝑛·1·2( y ↦ 𝜎3:λ )
+          𝑛·1·5 ≔ ⟦ λ ⤍ L_add, x ↦ Φ.abs( x ↦ 𝜎1:λ ), y ↦ 𝜎3:λ ⟧
+          remembered 𝑛·1·5 ≡ 𝑛·1·3( y ↦ 𝜎3:λ )
+          morphed 𝑛·1·6 ≔ 𝑛·1·5
+        𝔼(L_add):
+          𝔻(ξ.x):
+            𝕄(ξ.x):
+              remembered 𝑛·2·1 ≡ Φ.abs  # ⟦ x ↦ ∅, λ ⤍ L_abs ⟧
+              𝑛·2·2 ≔ Φ.abs( x ↦ 𝜎1:λ )
+              𝑛·2·3 ≔ ⟦ λ ⤍ L_abs, x ↦ 𝜎1:λ ⟧
+              remembered 𝑛·2·3 ≡ 𝑛·2·1( x ↦ 𝜎1:λ )
+              morphed 𝑛·2·4 ≔ 𝑛·2·3
+            𝔼(L_abs):
+              𝔻(ξ.x):
+                𝛿·3·1 ≔ 𝔻(𝜎1:λ)
+              𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.x)
+              𝑛·3·1 ≔ 𝜎5:λ  # 𝑛 of L_abs
+              𝕄(𝑛·3·1):
+                morphed 𝑛·3·2 ≔ 𝜎5:λ
+              𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
+              memoized 𝑛·2·3 ⇛ 𝜎5:λ
+              evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·2·3
+            𝛿·2·1 ≔ 𝔻(𝜎5:λ)
+          𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.x)
+          𝔻(ξ.y):
+            𝛿·2·2 ≔ 𝔻(𝜎3:λ)
+          𝛿2·2 ≔ 𝛿·2·2  # 𝔻(ξ.y)
+          𝑛·2·5 ≔ 𝜎6:λ  # 𝑛 of L_add
+          𝕄(𝑛·2·5):
+            morphed 𝑛·2·6 ≔ 𝜎6:λ
+          𝑛·2·7 ≔ 𝑛·2·6  # 𝕄(𝑛·2·5)
+          memoized 𝑛·1·5 ⇛ 𝜎6:λ
+          evaluated 𝑛·2·8 ≔ 𝑛·2·7  # 𝑛·1·5
+        𝛿·1·1 ≔ 𝔻(𝜎6:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.a)
+      𝔻(ξ.b):
+        𝕄(ξ.b):
+          remembered 𝑛·1·7 ≡ Φ.same  # ⟦ x ↦ ∅, φ ↦ x ⟧
+          𝑛·1·8 ≔ Φ.same( x ↦ 𝑛·2·2 )
+          𝑛·1·9 ≔ ⟦ φ ↦ x, x ↦ 𝑛·2·2 ⟧
+          remembered 𝑛·1·9 ≡ 𝑛·1·7( x ↦ 𝑛·2·2 )
+          morphed 𝑛·1·10 ≔ 𝑛·1·9
+        boxed 𝑛·1·11 ≔ 𝑛·1·10.φ
+        normalized 𝑛·1·12 ≔ 𝑛·2·2  # 𝑛·1·11
+        𝕄(𝑛·1·11):
+          𝑛·1·13 ≔ Φ.abs( x ↦ 𝜎1:λ )
+          𝑛·1·14 ≔ ⟦ λ ⤍ L_abs, x ↦ 𝜎1:λ ⟧
+          morphed 𝑛·1·15 ≔ 𝑛·1·14
+        𝔼(L_abs):  # 𝔻(𝑛·1·11)
+          recalled 𝑛·2·3 ⇒ 𝜎5:λ
+          𝑛·4·1 ≔ 𝑛·3·3  # 𝑛 of L_abs
+          𝑛·4·2 ≔ 𝑛·3·3  # 𝕄(𝑛·4·1)
+          evaluated 𝑛·4·3 ≔ 𝑛·4·2  # 𝑛·1·14
+        𝛿·1·2 ≔ 𝔻(𝜎5:λ)
+      𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.b)
+      𝔻(ξ.f):
+        𝕄(ξ.f):
+          remembered 𝑛·1·16 ≡ Φ.sin  # ⟦ x ↦ ∅, λ ⤍ L_sin ⟧
+          𝑛·1·17 ≔ Φ.sin( x ↦ Φ.add( x ↦ 𝑛·1·8, y ↦ 𝜎3:λ ) )
+          𝑛·1·18 ≔ ⟦ λ ⤍ L_sin, x ↦ Φ.add( x ↦ 𝑛·1·8, y ↦ 𝜎3:λ ) ⟧
+          remembered 𝑛·1·18 ≡ 𝑛·1·16( x ↦ Φ.add( x ↦ 𝑛·1·8, y ↦ 𝜎3:λ ) )
+          morphed 𝑛·1·19 ≔ 𝑛·1·18
+        𝔼(L_sin):
+          𝔻(ξ.x):
+            𝕄(ξ.x):
+              𝑛·5·1 ≔ Φ.add( x ↦ 𝑛·1·8 )
+              𝑛·5·2 ≔ ⟦ y ↦ ∅, λ ⤍ L_add, x ↦ 𝑛·1·8 ⟧
+              remembered 𝑛·5·2 ≡ 𝑛·1·1( x ↦ 𝑛·1·8 )
+              𝑛·5·3 ≔ 𝑛·5·1( y ↦ 𝜎3:λ )
+              𝑛·5·4 ≔ ⟦ λ ⤍ L_add, x ↦ 𝑛·1·8, y ↦ 𝜎3:λ ⟧
+              remembered 𝑛·5·4 ≡ 𝑛·5·2( y ↦ 𝜎3:λ )
+              morphed 𝑛·5·5 ≔ 𝑛·5·4
+            𝔼(L_add):
+              recalled 𝑛·1·5 ⇒ 𝜎6:λ
+              memoized 𝑛·5·4 ⇛ 𝜎6:λ
+              𝑛·6·1 ≔ 𝑛·2·7  # 𝑛 of L_add
+              𝑛·6·2 ≔ 𝑛·2·7  # 𝕄(𝑛·6·1)
+              evaluated 𝑛·6·3 ≔ 𝑛·6·2  # 𝑛·5·4
+            𝛿·5·1 ≔ 𝔻(𝜎6:λ)
+          𝛿1·5 ≔ 𝛿·5·1  # 𝔻(ξ.x)
+          𝑛·5·6 ≔ 𝜎7:λ  # 𝑛 of L_sin
+          𝕄(𝑛·5·6):
+            morphed 𝑛·5·7 ≔ 𝜎7:λ
+          𝑛·5·8 ≔ 𝑛·5·7  # 𝕄(𝑛·5·6)
+          memoized 𝑛·1·18 ⇛ 𝜎7:λ
+          evaluated 𝑛·5·9 ≔ 𝑛·5·8  # 𝑛·1·18
+        𝛿·1·3 ≔ 𝔻(𝜎7:λ)
+      𝛿3·1 ≔ 𝛿·1·3  # 𝔻(ξ.f)
+      𝔻(ξ.c):
+        𝕄(ξ.c):
+          𝑛·1·20 ≔ Φ.abs( x ↦ 𝜎2:λ )
+          𝑛·1·21 ≔ ⟦ λ ⤍ L_abs, x ↦ 𝜎2:λ ⟧
+          remembered 𝑛·1·21 ≡ 𝑛·2·1( x ↦ 𝜎2:λ )
+          morphed 𝑛·1·22 ≔ 𝑛·1·21
+        𝔼(L_abs):
+          renamed 𝑛·1·21 ⇛ 𝜎8:λ  # from 𝑛·1·14, 𝜎1 as 𝜎2, 𝜎5 as 𝜎8
+          𝑛·7·1 ≔ 𝜎8:λ  # 𝑛 of L_abs
+          𝑛·7·2 ≔ 𝜎8:λ  # 𝕄(𝑛·7·1)
+          evaluated 𝑛·7·3 ≔ 𝑛·7·2  # 𝑛·1·21
+        𝛿·1·4 ≔ 𝔻(𝜎8:λ)
+      𝛿4·1 ≔ 𝛿·1·4  # 𝔻(ξ.c)
+      𝔻(ξ.d):
+        𝕄(ξ.d):
+          𝑛·1·23 ≔ Φ.sin( x ↦ Φ.add( x ↦ 𝑛·1·20, y ↦ 𝜎4:λ ) )
+          𝑛·1·24 ≔ ⟦ λ ⤍ L_sin, x ↦ Φ.add( x ↦ 𝑛·1·20, y ↦ 𝜎4:λ ) ⟧
+          remembered 𝑛·1·24 ≡ 𝑛·1·16( x ↦ Φ.add( x ↦ 𝑛·1·20, y ↦ 𝜎4:λ ) )
+          morphed 𝑛·1·25 ≔ 𝑛·1·24
+        𝔼(L_sin):
+          𝔼(L_add):  # 𝔻(ξ.d)
+            renamed 𝑛·9·1 ⇛ 𝜎9:λ  # ⟦ λ ⤍ L_add, x ↦ 𝑛·1·13, y ↦ 𝜎4:λ ⟧, from 𝑛·1·5, 𝜎3 as 𝜎4, 𝜎6 as 𝜎9
+          renamed 𝑛·1·24 ⇛ 𝜎10:λ  # from 𝑛·1·18, 𝜎5 as 𝜎8, 𝜎3 as 𝜎4, 𝜎7 as 𝜎10
+          𝑛·8·1 ≔ 𝜎10:λ  # 𝑛 of L_sin
+          𝑛·8·2 ≔ 𝜎10:λ  # 𝕄(𝑛·8·1)
+          evaluated 𝑛·8·3 ≔ 𝑛·8·2  # 𝑛·1·24
+        𝛿·1·5 ≔ 𝔻(𝜎10:λ)
+      𝛿5·1 ≔ 𝛿·1·5  # 𝔻(ξ.d)
+      𝔻(ξ.e):
+        𝕄(ξ.e):
+          𝑛·1·26 ≔ Φ.add( x ↦ 𝑛·1·13 )
+          𝑛·1·27 ≔ ⟦ y ↦ ∅, λ ⤍ L_add, x ↦ 𝑛·1·13 ⟧
+          𝑛·1·28 ≔ 𝑛·1·26( y ↦ 𝜎4:λ )
+          𝑛·1·29 ≔ ⟦ λ ⤍ L_add, x ↦ 𝑛·1·13, y ↦ 𝜎4:λ ⟧
+          remembered 𝑛·1·29 ≡ 𝑛·1·27( y ↦ 𝜎4:λ )
+          morphed 𝑛·1·30 ≔ 𝑛·1·29
+        𝔼(L_add):
+          renamed 𝑛·1·29 ⇛ 𝜎11:λ  # from 𝑛·1·5, 𝜎3 as 𝜎4, 𝜎6 as 𝜎11
+          𝑛·10·1 ≔ 𝜎11:λ  # 𝑛 of L_add
+          𝑛·10·2 ≔ 𝜎11:λ  # 𝕄(𝑛·10·1)
+          evaluated 𝑛·10·3 ≔ 𝑛·10·2  # 𝑛·1·29
+        𝛿·1·6 ≔ 𝔻(𝜎11:λ)
+      𝛿6·1 ≔ 𝛿·1·6  # 𝔻(ξ.e)
+      𝑛·1·31 ≔ 𝜎12:λ:φ  # 𝑛 of L_all
+      𝕄(𝑛·1·31):
+        morphed 𝑛·1·32 ≔ 𝜎12:λ:φ
+      𝑛·1·33 ≔ 𝑛·1·32  # 𝕄(𝑛·1·31)
+      remembered 𝑛·1·33 ≡ 𝑛·0·13
+      memoized 𝑛·0·13 ⇛ 𝑛·1·33
+      evaluated 𝑛·1·34 ≔ 𝑛·1·33  # 𝑛·0·13
+    normalized 𝑛·0·14 ≔ 𝜎12:λ  # 𝑛·1·34.φ
+    morphed 𝑛·0·15 ≔ 𝑛·0·14
+terse: |
+  all(Φ.add(x ↦ Φ.abs(x ↦ 𝜎1), y ↦ 𝜎2), Φ.same(x ↦ Φ.abs(x ↦ 𝜎1)), Φ.sin(x ↦ Φ.add(x ↦ Φ.same(x ↦ Φ.abs(x ↦ 𝜎1)), y ↦ 𝜎2)), Φ.abs(x ↦ 𝜎3), Φ.sin(x ↦ Φ.add(x ↦ Φ.abs(x ↦ 𝜎3), y ↦ 𝜎4)), Φ.add(x ↦ Φ.abs(x ↦ 𝜎1), y ↦ 𝜎4)):
+  𝜎5 ≔ L_abs(𝜎1)
+  𝜎6 ≔ L_add(𝜎5, 𝜎2)
+  𝜎7 ≔ L_sin(𝜎6)
+  𝜎8 ≔ L_abs(𝜎3)
+  𝜎9 ≔ L_add(𝜎8, 𝜎4)
+  𝜎10 ≔ L_sin(𝜎9)
+  𝜎11 ≔ L_add(𝜎5, 𝜎4)
+  𝜎12 ≔ L_all(𝜎6, 𝜎5, 𝜎7, 𝜎8, 𝜎10, 𝜎11)
