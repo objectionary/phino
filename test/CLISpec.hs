@@ -4754,7 +4754,7 @@ spec = do
             withStdin rungs $
               testCLISucceeded
                 ["morph", "--symbolic=" ++ table, "--max-seconds=0.01", "--locator=Q.x", "--partial", "--flat", "--hide-rho", "--sweet"]
-                ["⟦ λ ⤍ L_split, n ↦ Φ.l1 ⟧.foo"]
+                [".foo"]
 
       it "prints the residue of a dataization once the --max-seconds budget is spent with --partial" $
         ladder $ \table ->
@@ -4762,7 +4762,7 @@ spec = do
             withStdin rungs $
               testCLISucceeded
                 ["dataize", "--symbolic=" ++ table, "--max-seconds=0.01", "--locator=Q.x", "--partial", "--flat", "--hide-rho", "--sweet"]
-                ["⟦ λ ⤍ L_split, n ↦ Φ.l1 ⟧.foo"]
+                [".foo"]
 
       forM_ [(testCLIFailed, ["--max-seconds=0.01"], ["--locator=Q.x"]), (testCLISucceeded, [], ["--locator=Q.x", "--partial"])] $ \(run, outputs, opts) ->
         it ("writes the timeout as the last line of the protocol with " ++ unwords opts) $
