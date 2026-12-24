@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -81,7 +81,7 @@ data Deadline = Deadline
 
 data Memo = Memo (IORef (Store (Int, Kept))) (IORef Ledger) (IORef Int) (IORef Int) Kin
 
-data Ledger = Ledger (Map.Map Firing [(Firing, (Expression, Answer))]) (Map.Map Int Bytes)
+data Ledger = Ledger (Map.Map Firing [(Firing, (Maybe Expression, Answer))]) (Map.Map Int Bytes)
 
 data Kin = Kin (IORef Places) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin))
 
@@ -351,7 +351,7 @@ retained Nothing _ _ _ = pure ()
 retained (Just (Memo store _ _ _ _)) form stamp kept =
   modifyIORef' store (Map.insertWith (++) (hashExpression form) [(form, (stamp, kept))])
 
-remembered :: ReduceContext -> Firing -> IO (Maybe (Expression, Answer))
+remembered :: ReduceContext -> Firing -> IO (Maybe (Maybe Expression, Answer))
 remembered ReduceContext{_memo = Nothing} _ = pure Nothing
 remembered ctx@ReduceContext{_memo = Just (Memo _ firings _ _ _)} firing = do
   Ledger known spelt <- readIORef firings
@@ -393,11 +393,13 @@ remembered ctx@ReduceContext{_memo = Just (Memo _ firings _ _ _)} firing = do
         sought _ [] = pure False
         sought check (item : rest) = check item >>= \found -> if found then pure True else sought check rest
 
-remember :: Maybe Memo -> Firing -> Expression -> Answer -> IO ()
+remember :: Maybe Memo -> Firing -> Maybe Expression -> Answer -> IO ()
 remember Nothing _ _ _ = pure ()
-remember (Just (Memo _ firings answers _ _)) firing form answer = do
-  modifyIORef' firings (\(Ledger known spelt) -> Ledger (Map.insertWith (++) (plain spelt firing) [(firing, (form, answer))] known) spelt)
-  modifyIORef' answers (+ 1)
+remember memo@(Just (Memo _ _ answers _ _)) firing form answer = claim memo firing form answer >> modifyIORef' answers (+ 1)
+
+claim :: Maybe Memo -> Firing -> Maybe Expression -> Answer -> IO ()
+claim (Just (Memo _ firings _ _ _)) firing form answer = modifyIORef' firings (\(Ledger known spelt) -> Ledger (Map.insertWith (++) (plain spelt firing) [(firing, (form, answer))] known) spelt)
+claim Nothing _ _ _ = pure ()
 
 spell :: Maybe Memo -> [(Int, Bytes)] -> IO ()
 spell (Just (Memo _ firings _ _ _)) minted' = modifyIORef' firings (\(Ledger known spelt) -> Ledger known (Map.union (Map.fromList minted') spelt))
@@ -565,7 +567,7 @@ adopted ctx@ReduceContext{_memo = Just memo} (Kindred key form firing answer _, 
   visiting <- newIORef Set.empty
   renamed <- newIORef swaps
   stable <- unchanged ctx memo table swaps
-  adopt ctx (Renaming table visiting renamed stable) firing key form answer (Just target)
+  adopt ctx (Renaming table visiting renamed stable) firing (symbols key) (Just form) answer (Just target)
 adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic")
 
 unchanged :: ReduceContext -> Memo -> IORef (Map.Map Int Int) -> Store Expression -> IO (Int -> IO Bool)
@@ -615,8 +617,8 @@ unchanged ctx (Memo _ ledger _ _ (Kin _ _ producers coins)) table swaps = do
     symbolic (BiLambda (FnSymbol _)) = True
     symbolic _ = False
 
-adopt :: ReduceContext -> Renaming -> Firing -> Expression -> Expression -> Answer -> Maybe Expression -> IO Answer
-adopt ctx renaming@(Renaming table visiting _ _) firing key form answer target = do
+adopt :: ReduceContext -> Renaming -> Firing -> [Int] -> Maybe Expression -> Answer -> Maybe Expression -> IO Answer
+adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer target = do
   clocked ctx
   modifyIORef' visiting (Set.insert firing)
   firing'@(Firing _ operands _ _) <- refired ctx renaming firing
@@ -626,7 +628,7 @@ adopt ctx renaming@(Renaming table visiting _ _) firing key form answer target =
     Just (first', answer', pairing) -> do
       modifyIORef' table (`Map.union` pairing)
       forM_ target $ \form' -> do
-        ctx._saveEval (EvRecalled (ctx._nesting + 1) first' (ended answer'))
+        maybe (claim ctx._memo firing' target answer') (\call -> ctx._saveEval (EvRecalled (ctx._nesting + 1) call (ended answer'))) first'
         stamp <- counted ctx._memo
         retained ctx._memo form' stamp (Answered answer')
         ctx._saveEval (EvMemoized (ctx._nesting + 1) form' (ended answer'))
@@ -642,13 +644,12 @@ adopt ctx renaming@(Renaming table visiting _ _) firing key form answer target =
         respell ctx._memo idx fresh
         forM_ (Map.lookup idx stamps) (recoined operands fresh)
       answer' <- reanswered answer
-      form' <- maybe (renamedTerm ctx renaming form) pure target
-      remember ctx._memo firing' form' answer'
+      remember ctx._memo firing' target answer'
       table' <- readIORef table
       minted' ctx._memo firing' [fresh | idx <- own, Just fresh <- [Map.lookup idx table']]
       stamp <- counted ctx._memo
       forM_ target (\call -> retained ctx._memo call stamp (Answered answer'))
-      ctx._saveEval (EvRenamed (ctx._nesting + 1) form' (ended answer') form [(idx, idx') | idx <- List.nub (symbols key ++ answered answer), Just idx' <- [Map.lookup idx table'], idx' /= idx])
+      ctx._saveEval (EvRenamed (ctx._nesting + 1) target (ended answer') form [(idx, idx') | idx <- List.nub (inputs ++ answered answer), Just idx' <- [Map.lookup idx table'], idx' /= idx])
       pure answer'
   where
     reanswered :: Answer -> IO Answer
@@ -753,10 +754,10 @@ renamedSymbol ctx renaming@(Renaming table visiting _ stable) idx = do
           maybe fresh pure . Map.lookup idx =<< readIORef table
         Just _ -> fresh
         Nothing -> idx <$ modifyIORef' table (Map.insert idx idx)
-    inner :: Firing -> (Expression, Answer) -> IO Answer
-    inner firing@(Firing func _ _ _) (form, answer) = do
+    inner :: Firing -> (Maybe Expression, Answer) -> IO Answer
+    inner firing@(Firing func operands normals bindings) (form, answer) = do
       shut <- newIORef True
-      adopt ctx{_nesting = ctx._nesting + 1, _saveEval = framed shut func} renaming firing form form answer Nothing
+      adopt ctx{_nesting = ctx._nesting + 1, _saveEval = framed shut func} renaming firing (maybe (lefts operands ++ concatMap symbols normals ++ foldMap symbols bindings) symbols form) form answer Nothing
     framed :: IORef Bool -> T.Text -> SaveEvalFunc
     framed shut func record = do
       closed <- atomicModifyIORef' shut (False,)

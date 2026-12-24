@@ -180,7 +180,7 @@ protocol: |
           morphed 𝑛·1·25 ≔ 𝑛·1·24
         𝔼(L_sin):
           𝔼(L_add):  # 𝔻(ξ.d)
-            renamed 𝑛·9·1 ⇛ 𝜎9:λ  # ⟦ λ ⤍ L_add, x ↦ 𝑛·1·13, y ↦ 𝜎4:λ ⟧, from 𝑛·1·5, 𝜎3 as 𝜎4, 𝜎6 as 𝜎9
+            renamed 𝜎9:λ  # from 𝑛·1·5, 𝜎3 as 𝜎4, 𝜎6 as 𝜎9
           renamed 𝑛·1·24 ⇛ 𝜎10:λ  # from 𝑛·1·18, 𝜎5 as 𝜎8, 𝜎3 as 𝜎4, 𝜎7 as 𝜎10
           𝑛·8·1 ≔ 𝜎10:λ  # 𝑛 of L_sin
           𝑛·8·2 ≔ 𝜎10:λ  # 𝕄(𝑛·8·1)

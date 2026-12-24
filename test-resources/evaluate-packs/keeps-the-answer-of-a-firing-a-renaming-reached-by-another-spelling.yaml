@@ -165,7 +165,7 @@ protocol: |
           morphed 𝑛·1·23 ≔ 𝑛·1·22
         𝔼(L_sin):
           𝔼(L_neg):  # 𝔻(ξ.d)
-            renamed 𝑛·1·3 ⇛ 𝜎7:λ  # from 𝑛·1·3, 𝜎4 as 𝜎7
+            renamed 𝜎7:λ  # from 𝑛·1·3, 𝜎4 as 𝜎7
           renamed 𝑛·1·22 ⇛ 𝜎8:λ  # from 𝑛·1·16, 𝜎3 as 𝜎6, 𝜎5 as 𝜎8
           𝑛·8·1 ≔ 𝜎8:λ  # 𝑛 of L_sin
           𝑛·8·2 ≔ 𝜎8:λ  # 𝕄(𝑛·8·1)
