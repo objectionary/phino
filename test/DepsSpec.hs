@@ -330,8 +330,11 @@ spec = do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvEvaluated 2 (ExDispatch ExRoot (AtLabel "налим")) (ExFormation [BiLambda (FnSymbol 8)])])
       last (lines written) `shouldBe` "    evaluated 𝑛·1·1 ≔ 𝜎8:λ  # Φ.налим"
     it "writes an answer the memo renamed as a renamed line naming the formation it came from and every symbol it renamed" $ do
-      (_, written) <- recorded (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvRenamed 2 (ExDispatch ExRoot (AtLabel "налим")) (ExFormation [BiLambda (FnSymbol 9)]) (ExDispatch ExRoot (AtLabel "карп")) [(3, 7), (4, 9)]])
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvRenamed 2 (Just (ExDispatch ExRoot (AtLabel "налим"))) (ExFormation [BiLambda (FnSymbol 9)]) (Just (ExDispatch ExRoot (AtLabel "карп"))) [(3, 7), (4, 9)]])
       last (lines written) `shouldBe` "    renamed 𝑛·1·1 ⇛ 𝜎9:λ  # Φ.налим, from Φ.карп, 𝜎3 as 𝜎7, 𝜎4 as 𝜎9"
+    it "writes an answer renamed for a call nobody knows as a renamed line naming no formation" $ do
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvRenamed 2 Nothing (ExFormation [BiLambda (FnSymbol 9)]) Nothing [(4, 9)]])
+      last (lines written) `shouldBe` "    renamed 𝜎9:λ  # 𝜎4 as 𝜎9"
     it "recalls an answer the memo kept as its remembered line spelled it" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvMemoized 2 (ExFormation [BiTau (AtLabel "лещ") (ExFormation [])]) (ExFormation [BiLambda (FnSymbol 8)]), EvMorphed 2 (ExFormation [BiTau (AtLabel "лещ") (ExFormation [])]), EvRecalled 2 (ExFormation [BiTau (AtLabel "лещ") (ExFormation [])]) (ExFormation [BiLambda (FnSymbol 8)])])
       last (lines written) `shouldBe` "    recalled 𝑛·1·1 ⇒ 𝜎8:λ"
@@ -769,8 +772,11 @@ spec = do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvEvaluated 2 (ExDispatch ExRoot (AtLabel "налим")) (ExFormation [BiLambda (FnSymbol 8)])])
       lines written `shouldContain` ["    <evaluated meta=\"𝑛·1·1\" of=\"Φ.налим\">𝜎8</evaluated>"]
     it "writes an answer the memo renamed as a renamed element naming the formation it came from and every symbol it renamed" $ do
-      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvRenamed 2 (ExDispatch ExRoot (AtLabel "налим")) (ExFormation [BiLambda (FnSymbol 9)]) (ExDispatch ExRoot (AtLabel "карп")) [(3, 7), (4, 9)]])
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvRenamed 2 (Just (ExDispatch ExRoot (AtLabel "налим"))) (ExFormation [BiLambda (FnSymbol 9)]) (Just (ExDispatch ExRoot (AtLabel "карп"))) [(3, 7), (4, 9)]])
       lines written `shouldContain` ["    <renamed meta=\"𝑛·1·1\" as=\"𝜎9\" from=\"Φ.карп\"><as symbol=\"𝜎3\" by=\"𝜎7\"/><as symbol=\"𝜎4\" by=\"𝜎9\"/></renamed>"]
+    it "writes an answer renamed for a call nobody knows as a renamed element naming no formation" $ do
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvRenamed 2 Nothing (ExFormation [BiLambda (FnSymbol 9)]) Nothing [(4, 9)]])
+      lines written `shouldContain` ["    <renamed as=\"𝜎9\"><as symbol=\"𝜎4\" by=\"𝜎9\"/></renamed>"]
     it "writes what the memo mapped a term to as an element naming both" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_сом" Dataization ExRoot, EvRecalled 2 (ExDispatch ExRoot (AtLabel "окунь")) (ExDispatch ExRoot (AtLabel "щука"))])
       lines written `shouldContain` ["    <recalled of=\"Φ.окунь\" as=\"Φ.щука\"/>"]

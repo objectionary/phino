@@ -173,7 +173,7 @@ data Evaluation
   | EvMemoized Int Expression Expression
   | EvEvaluated Int Expression Expression
   | EvRecalled Int Expression Expression
-  | EvRenamed Int Expression Expression Expression [(Int, Int)]
+  | EvRenamed Int (Maybe Expression) Expression (Maybe Expression) [(Int, Int)]
   | EvDispatched
   | EvParented
   | EvWorld Expression
@@ -687,8 +687,13 @@ saveEval handle cursor printed printed' profile report = do
       (known, given) <- maybe ((,) <$> render term <*> render reply) pure (statement term reply protocol._stated)
       pure (protocol, Just (indented at (printf "recalled %s ⇒ %s" known given)))
     written at (EvRenamed _ form reply source pairs) protocol = do
-      origin <- render source
-      stating' at "renamed" "⇛" form reply (("from " ++ origin) : [printf "%s as %s" (printFunction (FnSymbol old)) (printFunction (FnSymbol new)) | (old, new) <- pairs]) protocol
+      origins <- mapM (fmap ("from " ++) . render) (maybeToList source)
+      maybe (nameless reply) (\call -> stating' at "renamed" "⇛" call reply) form (origins ++ [printf "%s as %s" (printFunction (FnSymbol old)) (printFunction (FnSymbol new)) | (old, new) <- pairs]) protocol
+      where
+        nameless :: Expression -> [String] -> Protocol -> IO (Protocol, Maybe String)
+        nameless term remarks protocol' = do
+          value <- render term
+          pure (protocol', Just (indented at (remarked (printf "renamed %s" value) remarks)))
     written _ EvDispatched protocol = pure (protocol, Nothing)
     written _ EvParented protocol = pure (protocol, Nothing)
     written _ (EvWorld world) protocol = pure (protocol{_made = namedInsert world ExRoot protocol._made}, Nothing)
@@ -1085,9 +1090,9 @@ saveEvalXml handle cursor printed report = do
         pure (printf "<recalled of=\"%s\" as=\"%s\"/>" (escapeXML asked) (escapeXML given))
     elements at (EvRenamed depth form reply source pairs) nesting =
       placed at nesting $ do
-        origin <- leaf depth source
-        told <- testified depth nesting form reply
-        pure (printf "<renamed %s from=\"%s\">%s</renamed>" told (escapeXML origin) (concat [printf "<as symbol=\"%s\" by=\"%s\"/>" (sigma old) (sigma new) :: String | (old, new) <- pairs]))
+        origin <- traverse (leaf depth) source
+        told <- maybe (printf "as=\"%s\"" . escapeXML <$> leaf depth reply) (\call -> testified depth nesting call reply) form
+        pure (printf "<renamed %s%s>%s</renamed>" told (maybe "" (printf " from=\"%s\"" . escapeXML) origin :: String) (concat [printf "<as symbol=\"%s\" by=\"%s\"/>" (sigma old) (sigma new) :: String | (old, new) <- pairs]))
     elements _ EvDispatched nesting = pure (nesting, [])
     elements _ EvParented nesting = pure (nesting, [])
     elements _ (EvWorld world) nesting = pure (known world nesting, [])

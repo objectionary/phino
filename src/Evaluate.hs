@@ -28,7 +28,7 @@ import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rewritten, sited, stayed, symbolized, thrown)
 import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, coined, counted, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, settled, spell, starved, struck, tracking, unparked, unstated, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, claim, coined, counted, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, settled, spell, starved, struck, tracking, unparked, unstated, voided)
 import Printer (printExpression, printFunction)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
@@ -102,7 +102,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         branches <- sides entry._ending
         let firing = Firing func (reverse conditions) (reverse normals' ++ branches) (unread entry)
         known <- remembered caller firing
-        (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ recited ctx._nesting first answer) known
+        (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first) known
         (answer, state') <$ kindle caller._sides caller._memo early form firing answer
       case outcome of
         Right (answer, state') -> do
@@ -120,7 +120,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     worked ctx entry firing@(Firing _ operands _ _) bound state' = do
       (lined, state'') <- foldM (passing ctx entry) (bound, state') entry._lines
       (answer, state''') <- concluded ctx entry operands lined state''
-      remember caller._memo firing form answer
+      remember caller._memo firing (Just form) answer
       minting caller firing answer
       known <- remembering caller._facts form
       when (known && spoken (ended answer)) (noted ctx (ended answer) form)

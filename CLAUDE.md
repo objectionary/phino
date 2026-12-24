@@ -1116,9 +1116,14 @@ the kin, opened only once one of its records is written (`framed` of
 (#2600). The memo keeps the answer of a firing renamed in turn by the firing
 alone and never by its formation, since the renaming only guesses the
 formation: the call it stands for may spell an operand another way, and the
-guess may be a call that has another answer (#2663). A kin keeps the
-positions the memo knew when its answer was kept (`Spots` of `Kindred`). Once
-the keys match, `placewise` of `AST.hs` walks the form the kin fired beside
+guess may be a call that has another answer (#2663). So its record names no
+formation either, as `renamed 𝜎7:λ  # from 𝑛·1·3, 𝜎4 as 𝜎7`, and
+`<renamed as="𝜎7" from="𝑛·1·3">` in the markup, with no `from` where the
+firing it renames has no known formation itself. The first call that meets such
+a firing gives the memo its formation (`claim`), and writes `memoized` with no
+`recalled` before it, since no line above holds that fact (#2666). A kin keeps
+the positions the memo knew when its answer was kept (`Spots` of `Kindred`).
+Once the keys match, `placewise` of `AST.hs` walks the form the kin fired beside
 the form of the later firing and pairs them place by place: where the kept
 positions name a term of the first form by a symbol, the current ones a term
 of the later form, or either holds a bare symbol, the two terms standing there

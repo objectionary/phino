@@ -420,7 +420,7 @@ protocol: |
                       morphed 𝑛·15·19 ≔ 𝑛·15·18
                     𝔼(L_fork):  # 𝔻(𝑛·15·9)
                       𝔼(L_at):  # 𝔻(𝑛·15·9)
-                        renamed 𝑛·17·1 ⇛ 𝜎12:λ  # ⟦ λ ⤍ L_at, i ↦ Φ.num( φ ↦ 𝜎2:λ ) ⟧, from 𝑛·2·3, 𝜎1 as 𝜎2, 𝜎5 as 𝜎12
+                        renamed 𝜎12:λ  # from 𝑛·2·3, 𝜎1 as 𝜎2, 𝜎5 as 𝜎12
                       shared 𝑛·34 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·32 ⟧
                       shared 𝑛·35 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎2:λ ⟧
                       renamed 𝑛·15·18 ⇛ ⟦ left🌵 ↦ 𝑛·34, right🌵 ↦ 𝑛·35, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎12:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎12:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎12:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧  # from 𝑛·1·14, 𝜎1 as 𝜎2, 𝜎5 as 𝜎12
@@ -460,10 +460,10 @@ protocol: |
                       recalled 𝑛·1·6 ⇒ Φ.if
                       𝔼(L_fork):  # 𝔼(𝑛1 of L_fork)
                         𝔼(L_at):  # 𝔼(𝑛1 of L_fork)
-                          renamed 𝑛·20·1 ⇛ 𝜎13:λ  # ⟦ λ ⤍ L_at, i ↦ 𝑛·32 ⟧, from 𝑛·5·2, 𝜎6 as 𝜎13
+                          renamed 𝜎13:λ  # from 𝑛·5·2, 𝜎6 as 𝜎13
                         shared 𝑛·39 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·37 ⟧
                         𝔼(L_plus):  # 𝔼(𝑛1 of L_fork)
-                          renamed 𝑛·21·1 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧  # ⟦ λ ⤍ L_plus, x ↦ Φ.num( φ ↦ 𝜎2:λ ) ⟧, from 𝑛·12·9, 𝜎1 as 𝜎2, 𝜎7 as 𝜎14
+                          renamed ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧  # from 𝑛·12·9, 𝜎1 as 𝜎2, 𝜎7 as 𝜎14
                         shared 𝑛·40 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧
                         renamed 𝑛·18·8 ⇛ ⟦ left🌵 ↦ 𝑛·39, right🌵 ↦ 𝑛·40, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎13:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎13:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎13:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧  # from 𝑛·4·9, 𝜎6 as 𝜎13
                         𝑛·19·1 ≔ ⟦ left🌵 ↦ 𝑛·39, right🌵 ↦ 𝑛·40, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎13:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎13:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎13:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
@@ -557,7 +557,6 @@ protocol: |
                         𝑛·22·29 ≔ 𝑛·22·26.plus( x ↦ 𝑛·22·26 )
                         𝑛·22·30 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝑛·22·26 ⟧
                         𝔼(L_plus):
-                          recalled 𝑛·21·1 ⇒ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧
                           memoized 𝑛·22·30 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧
                           𝑛·24·1 ≔ Φ.num( φ ↦ 𝜎14:λ )  # 𝑛 of L_plus
                           𝑛·24·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎14:λ ⟧  # 𝕄(𝑛·24·1)
@@ -784,7 +783,7 @@ protocol: |
                 morphed 𝑛·35·19 ≔ 𝑛·35·18
               𝔼(L_fork):  # 𝔻(𝑛·35·9)
                 𝔼(L_at):  # 𝔻(𝑛·35·9)
-                  renamed 𝑛·37·1 ⇛ 𝜎25:λ  # ⟦ λ ⤍ L_at, i ↦ Φ.num( φ ↦ 𝜎3:λ ) ⟧, from 𝑛·2·3, 𝜎1 as 𝜎3, 𝜎5 as 𝜎25
+                  renamed 𝜎25:λ  # from 𝑛·2·3, 𝜎1 as 𝜎3, 𝜎5 as 𝜎25
                 shared 𝑛·51 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·49 ⟧
                 shared 𝑛·52 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎3:λ ⟧
                 renamed 𝑛·35·18 ⇛ ⟦ left🌵 ↦ 𝑛·51, right🌵 ↦ 𝑛·52, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎25:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎25:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎25:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧  # from 𝑛·1·14, 𝜎1 as 𝜎3, 𝜎5 as 𝜎25
@@ -798,10 +797,10 @@ protocol: |
                 shared 𝑛·55 ≔ Φ.skip( i ↦ 𝑛·54 )
                 shared 𝑛·56 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·54 ⟧
                 𝔼(L_plus):  # 𝔻(𝑛·35·20)
-                  renamed 𝑛·39·1 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎26:λ ⟧  # ⟦ λ ⤍ L_plus, x ↦ Φ.num( φ ↦ 𝜎3:λ ) ⟧, from 𝑛·25·9, 𝜎2 as 𝜎3, 𝜎14 as 𝜎26
+                  renamed ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎26:λ ⟧  # from 𝑛·25·9, 𝜎2 as 𝜎3, 𝜎14 as 𝜎26
                 shared 𝑛·57 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎26:λ ⟧
                 𝔼(L_at):  # 𝔻(𝑛·35·20)
-                  renamed 𝑛·40·1 ⇛ 𝜎27:λ  # ⟦ λ ⤍ L_at, i ↦ 𝑛·49 ⟧, from 𝑛·20·1, 𝜎13 as 𝜎27
+                  renamed 𝜎27:λ  # 𝜎13 as 𝜎27
                 renamed 𝑛·38·1 ⇛ ⟦ left🌵 ↦ 𝑛·56, right🌵 ↦ 𝑛·57, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎27:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎27:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎27:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧  # ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎25:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, from 𝑛·18·12, 𝜎12 as 𝜎25, 𝜎13 as 𝜎27
                 𝑛·38·2 ≔ ⟦ left🌵 ↦ 𝑛·56, right🌵 ↦ 𝑛·57, φ ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎27:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, i ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎27:λ, left🌵 ↦ ρ.left🌵.i, right🌵 ↦ ρ.right🌵.i ⟧, plus(x) ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎27:λ, left🌵 ↦ ρ.left🌵.plus( x ↦ x ), right🌵 ↦ ρ.right🌵.plus( x ↦ x ) ⟧ ⟧
                 evaluated 𝑛·38·3 ≔ 𝑛·38·2  # 𝑛·38·1
@@ -835,17 +834,15 @@ protocol: |
           𝔼(L_fork):  # 𝔻(ξ.v)
             𝔼(L_at):  # 𝔻(ξ.v)
               shared 𝑛·61 ≔ Φ.num( φ ↦ 𝜎4:λ ).plus( x ↦ Φ.num( φ ↦ 𝜎4:λ ) )
-              renamed 𝑛·44·1 ⇛ 𝜎30:λ  # ⟦ λ ⤍ L_at, i ↦ 𝑛·61 ⟧, from 𝑛·40·1, 𝜎27 as 𝜎30
+              renamed 𝜎30:λ  # 𝜎27 as 𝜎30
             shared 𝑛·62 ≔ 𝑛·61.plus( x ↦ 𝑛·61 )
             shared 𝑛·63 ≔ Φ.at( i ↦ 𝑛·62 )
             shared 𝑛·64 ≔ 𝑛·62.plus( x ↦ 𝑛·62 )
             shared 𝑛·65 ≔ Φ.skip( i ↦ 𝑛·64 )
             𝔼(L_plus):  # 𝔻(ξ.v)
-              renamed 𝑛·45·1 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎31:λ ⟧  # ⟦ λ ⤍ L_plus, x ↦ Φ.num( φ ↦ 𝜎4:λ ) ⟧, from 𝑛·39·1, 𝜎3 as 𝜎4, 𝜎26 as 𝜎31
+              renamed ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎31:λ ⟧  # 𝜎3 as 𝜎4, 𝜎26 as 𝜎31
             joined 𝜎32 ≔ 𝜎30 ? 𝜎18 : 𝜎31
-            shared 𝑛·66 ≔ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ), i ↦ 𝑛·62 ⟧
-            shared 𝑛·67 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎31:λ ⟧
-            renamed 𝑛·43·1 ⇛ 𝜎32:λ  # ⟦ λ ⤍ L_fork, site🌵 ↦ 01-:Δ, on🌵 ↦ 𝜎30:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, from 𝑛·41·1, 𝜎27 as 𝜎30, 𝜎28 as 𝜎32
+            renamed 𝜎32:λ  # from 𝑛·41·1, 𝜎27 as 𝜎30, 𝜎28 as 𝜎32
           renamed 𝑛·1·23 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎33:λ ⟧  # from 𝑛·1·20, 𝜎24 as 𝜎29, 𝜎3 as 𝜎4, 𝜎29 as 𝜎33
           𝑛·42·1 ≔ Φ.num( φ ↦ 𝜎33:λ )  # 𝑛 of L_plus
           𝑛·42·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎33:λ ⟧  # 𝕄(𝑛·42·1)
