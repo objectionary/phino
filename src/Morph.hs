@@ -41,7 +41,7 @@ import Engine (Engine (..))
 import GHC.Clock (getMonotonicTime)
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats, getRTSStatsEnabled)
 import qualified Inference as In
-import Lambdas (Lambdas, sited, stayed, templates, thrown, unread)
+import Lambdas (Lambdas, sited, stayed, templates, terminators, thrown, unread)
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty, subterms)
 import Must (Must (..))
@@ -1056,12 +1056,14 @@ argued univ ctx state site bds call = foldl ExDispatch <$> go inner <*> pure att
       where
         worked :: Expression -> Expression -> State -> IO (Expression, State)
         worked place' placed' state' = do
-          (normal, morphed) <- settled placed' univ state' =<< opening Morphing ctx{_site = place'}
+          (normal, morphed) <- settled placed' univ state' =<< opening Morphing keeping{_site = place'}
           case normal of
             ExFormation _
-              | thrown ctx._raising normal -> pure (normal, morphed)
-              | otherwise -> fired univ ctx place' morphed normal
+              | thrown keeping._raising normal -> pure (normal, morphed)
+              | otherwise -> fired univ keeping place' morphed normal
             _ -> pure (normal, morphed)
+        keeping :: ReduceContext
+        keeping = ctx{_raising = terminators ctx._symbolic}
         hanging :: Expression -> Bool
         hanging (ExFormation bds) = not (any isLambda bds) && or [not (xiFree body) | BiTau AtPhi body <- bds]
         hanging _ = False

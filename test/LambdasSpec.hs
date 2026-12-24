@@ -14,7 +14,7 @@ import Data.Text qualified as T
 import Fixtures (withLambdasOf)
 import Forks (Fabric (..), fabric)
 import Functions (buildTerm)
-import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, rewritten, stayed, symbolized, taken, thrown)
+import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, rewritten, stayed, symbolized, taken, terminators, thrown)
 import Parser (parseExpressionThrows)
 import Rule (RuleContext (..), normal)
 import System.Mem.StableName (makeStableName)
@@ -536,6 +536,11 @@ spec = do
           it ("cannot read " ++ desc) $
             lambdasOf text `shouldThrow` (\err -> reason `isInfixOf` show (err :: SomeException))
       )
+
+  describe "terminators" $
+    it "collects the terminators of every entry, each of them once" $ do
+      known <- withLambdasOf "- λ: L_grün\n  terminators: [L_wurf, L_halt]\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_blau\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_rot\n  terminators: [L_halt, L_bruch]\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" readLambdas
+      terminators known `shouldBe` ["L_wurf", "L_halt", "L_bruch"]
 
   describe "thrown" $ do
     it "tells a formation holding a terminator raises" $ do
