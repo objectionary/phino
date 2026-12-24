@@ -1059,6 +1059,7 @@ argued univ ctx state site bds call = foldl ExDispatch <$> go inner <*> pure att
         worked place' placed' state' = do
           (normal, morphed) <- settled placed' univ state' =<< opening Morphing keeping{_site = place'}
           case normal of
+            ExFormation [BiLambda (FnSymbol _)] -> pure (normal, morphed)
             ExFormation _
               | thrown keeping._raising normal -> pure (normal, morphed)
               | otherwise -> fired univ keeping place' morphed normal

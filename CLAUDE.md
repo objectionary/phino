@@ -959,6 +959,8 @@ An argument that comes to a copy of a terminator of any entry of the file, as
 `Φ.throw( m ↦ 𝜎1:λ )`, is written as that copy and never fired (#2316), even
 where the cut stands outside of every firing (`terminators` of `Lambdas.hs`,
 issue #2664).
+An argument that comes to a bare symbol is written as that symbol and never
+fired either, since it holds nothing left to work out (#2670).
 A call ending with attributes over its last application, such as
 `Φ.fork( … )( … ).φ`, keeps them on top: `argued` and the markup step over
 them (`dispatched` of `Deps.hs`), so the object stays a path of the world,
