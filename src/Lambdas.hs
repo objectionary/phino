@@ -26,6 +26,7 @@ module Lambdas
   , symbolized
   , taken
   , templates
+  , terminators
   , thrown
   , unread
   )
@@ -513,6 +514,9 @@ minted answer spent = (zip fresh [FnSymbol idx | idx <- [spent + 1 ..]], spent +
   where
     fresh :: [Slot]
     fresh = [slot | slot@(Slot kind _) <- slots answer, kind == "S"]
+
+terminators :: Lambdas -> [Text]
+terminators (Lambdas registered) = nub (concatMap ((._terminators) . snd) registered)
 
 thrown :: [Text] -> Expression -> Bool
 thrown names (ExApplication expr _) = thrown names expr

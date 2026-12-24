@@ -2191,6 +2191,18 @@ spec = do
           records <- readProtocol path
           filter (isInfixOf "looped 𝜎3") (lines records) `shouldBe` ["                          looped 𝜎3 ≔ Φ.times( b ↦ 𝜎2:λ, c ↦ 𝑛·6·12 )  # repeats 𝑛·6·5"]
 
+    describe "--acyclic at a copy whose argument raises outside of any λ function" $
+      it "ends with a symbol for the call it cuts, never firing the terminator" $
+        withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_neg\n  terminators: [L_stop]\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+            withStdin "⟦ neg(x) ↦ ⟦ λ ⤍ L_neg ⟧, stop(message) ↦ ⟦ λ ⤍ L_stop ⟧, next(a, b) ↦ ⟦ φ ↦ Φ.next( a ↦ Φ.neg( x ↦ ξ.a ), b ↦ Φ.stop( message ↦ ξ.a ) ) ⟧, app ↦ Φ.next( a ↦ ⟦ λ ⤍ 𝜎1 ⟧, b ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ⟧" $
+              testCLISucceeded
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--max-seconds=30", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
+                []
+          records <- readProtocol path
+          filter (\line -> any (`isInfixOf` line) ["looped", "unanswered", "𝔻(𝜎4:λ)"]) (lines records) `shouldBe` ["  looped 𝜎4 ≔ Φ.next( a ↦ 𝜎3:λ, b ↦ 𝑛·0·27 )  # 𝔻(𝑛·0·14), repeats 𝑛·0·13", "  𝛿·0·1 ≔ 𝔻(𝜎4:λ)"]
+
     describe "--acyclic at a fork the memo fabricated" $ do
       forM_
         [ ("joins both literal branches through the fabricated φ with no loops allowed", "joins-literals-through-a-fabricated-phi")
