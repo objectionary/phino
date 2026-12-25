@@ -609,9 +609,12 @@ spec = do
     it "names a formation that copies an object of the world in another order by the object and the attributes it binds" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "уж") (ExFormation [BiVoid (AtLabel "kp"), BiTau (AtLabel "zv") ExRoot])]), EvAnswer 1 (ExFormation [BiTau (AtLabel "zv") ExRoot, BiTau (AtLabel "kp") (ExFormation [BiLambda (FnSymbol 9)])])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.уж\"><symbol attr=\"kp\">𝜎9</symbol></formed>"]
-    it "names a formation that replaced an attribute of an object of the world by the object and that attribute" $ do
+    it "spells out a formation that binds an attribute of an object of the world to another term" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "ёж") (ExFormation [BiVoid (AtLabel "q"), BiTau AtPhi (ExDispatch ExXi (AtLabel "q")), BiTau (AtLabel "w") ExRoot])]), EvAnswer 1 (ExFormation [BiTau (AtLabel "q") (ExFormation [BiLambda (FnSymbol 3)]), BiTau AtPhi (ExFormation [BiLambda (FnSymbol 5)]), BiTau (AtLabel "w") ExRoot])])
-      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.ёж\"><symbol attr=\"q\">𝜎3</symbol><symbol attr=\"φ\">𝜎5</symbol></formed>"]
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><symbol attr=\"q\">𝜎3</symbol><symbol attr=\"φ\">𝜎5</symbol><ref attr=\"w\">Φ</ref></formed>"]
+    it "names a method of a copy by itself and not by a sibling that filled its void with another term" $ do
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvAnswer 1 (ExFormation [BiTau AtRho (ExFormation [BiTau (AtLabel "чиж") (ExFormation [BiTau (AtLabel "z") (ExFormation [BiLambda (FnSymbol 9)]), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))]), BiTau (AtLabel "щегол") (ExFormation [BiVoid (AtLabel "z"), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))])]), BiTau (AtLabel "z") (ExFormation [BiLambda (FnSymbol 4)]), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))])])
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·4\" of=\"𝑒·0·3.щегол\"><symbol attr=\"z\">𝜎4</symbol></formed>"]
     it "writes a formation that keeps no binding of an object of the world as a formation of its own" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "ёж") (ExFormation [BiVoid AtPhi])]), EvAnswer 1 (ExFormation [BiTau AtPhi (ExFormation [BiLambda (FnSymbol 8)])])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><symbol attr=\"φ\">𝜎8</symbol></formed>"]

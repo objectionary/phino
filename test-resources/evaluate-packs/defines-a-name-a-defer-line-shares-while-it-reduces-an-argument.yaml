@@ -112,20 +112,22 @@ markup: |
       <bound meta="𝑛2·1">𝑛·1·2</bound>
       <symbolized symbol="𝜎1">01-</symbolized>
       <applied meta="𝑒·1·2" of="y.plus"><symbol attr="b">𝜎1</symbol></applied>
-      <formed meta="𝑒·1·3" of="Φ.e.left🌵"><meta attr="φ">𝑒·1·2</meta></formed>
-      <bound meta="𝑛11·1">𝑒·1·3</bound>
+      <applied meta="𝑒·1·3" of="y.plus"><datum attr="b">01-</datum></applied>
       <applied meta="𝑒·1·4" of="Φ.bytes"><datum attr="φ">02-</datum></applied>
-      <formed meta="𝑒·1·5"><meta attr="x">𝑒·1·4</meta></formed>
-      <applied meta="𝑒·1·6" of="Φ.bytes"><datum attr="φ">02-</datum><meta attr="ρ">𝑒·1·5</meta></applied>
-      <applied meta="𝑒·1·7" of="𝑒·1·6.plus"><datum attr="b">01-</datum></applied>
-      <shared meta="𝑛·1">𝑒·1·7</shared>
-      <shared meta="𝑛·2">𝑒·1·3</shared>
+      <applied meta="𝑒·1·5" of="Φ.f"><meta attr="x">𝑒·1·4</meta></applied>
+      <formed meta="𝑒·1·6"><meta attr="φ">𝑒·1·2</meta><meta attr="k">𝑒·1·3</meta><meta attr="y">𝑒·1·5</meta></formed>
+      <bound meta="𝑛11·1">𝑒·1·6</bound>
+      <formed meta="𝑒·1·7"><meta attr="x">𝑒·1·4</meta></formed>
+      <applied meta="𝑒·1·8" of="𝑒·1·4"><meta attr="ρ">𝑒·1·7</meta></applied>
+      <applied meta="𝑒·1·9" of="𝑒·1·8.plus"><datum attr="b">01-</datum></applied>
+      <shared meta="𝑛·1">𝑒·1·9</shared>
+      <shared meta="𝑛·2">𝑒·1·6</shared>
       <shared meta="𝑛·3">𝑛·1·2</shared>
-      <formed meta="𝑒·1·8" of="Φ.e"><ref attr="left🌵">ρ.left🌵.φ</ref><ref attr="right🌵">ρ.right🌵.φ</ref></formed>
-      <formed meta="𝑒·1·9" of="Φ.e"><ref attr="left🌵">ρ.left🌵.k</ref><ref attr="right🌵">ρ.right🌵.k</ref></formed>
-      <formed meta="𝑒·1·10" of="Φ.e"><ref attr="left🌵">ρ.left🌵.y</ref><ref attr="right🌵">ρ.right🌵.y</ref></formed>
-      <formed meta="𝑒·1·11"><meta attr="left🌵">𝑒·1·3</meta><meta attr="right🌵">𝑛·1·2</meta><meta attr="φ">𝑒·1·8</meta><meta attr="k">𝑒·1·9</meta><meta attr="y">𝑒·1·10</meta></formed>
-      <fabricated meta="𝑛·1·3" left="𝑒·1·3" right="𝑛·1·2">𝑒·1·11</fabricated>
+      <formed meta="𝑒·1·10" λ="L_fork"><void attr="ρ"/><datum attr="on🌵">01-</datum><ref attr="left🌵">ρ.left🌵.φ</ref><ref attr="right🌵">ρ.right🌵.φ</ref></formed>
+      <formed meta="𝑒·1·11" λ="L_fork"><void attr="ρ"/><datum attr="on🌵">01-</datum><ref attr="left🌵">ρ.left🌵.k</ref><ref attr="right🌵">ρ.right🌵.k</ref></formed>
+      <formed meta="𝑒·1·12" λ="L_fork"><void attr="ρ"/><datum attr="on🌵">01-</datum><ref attr="left🌵">ρ.left🌵.y</ref><ref attr="right🌵">ρ.right🌵.y</ref></formed>
+      <formed meta="𝑒·1·13"><meta attr="left🌵">𝑒·1·6</meta><meta attr="right🌵">𝑛·1·2</meta><meta attr="φ">𝑒·1·10</meta><meta attr="k">𝑒·1·11</meta><meta attr="y">𝑒·1·12</meta></formed>
+      <fabricated meta="𝑛·1·3" left="𝑒·1·6" right="𝑛·1·2">𝑒·1·13</fabricated>
       <remembered meta="𝑛·1·4" as="𝑛·0·1"/>
       <evaluated meta="𝑛·1·5" of="𝑛·0·1">𝑛·1·4</evaluated>
     </evaluate>
@@ -136,12 +138,12 @@ markup: |
         <dataized meta="𝛿·2·1">01-</dataized>
       </dataize>
       <bound meta="𝛿1·2">𝛿·2·1</bound>
-      <remembered of="𝑒·1·3" as="𝑛·1·5.left🌵"/>
+      <remembered of="𝑒·1·6" as="𝑛·1·5.left🌵"/>
       <morph at="ξ.left🌵">
         <normalized meta="𝑛·2·1" of="Φ.f">Φ.f</normalized>
         <applied meta="𝑛·2·2" by="morph" at="ξ.left🌵" of="Φ.f"><meta attr="x">𝑒·1·4</meta></applied>
         <formed meta="𝑛·2·3" of="Φ.f"><meta attr="x">𝑒·1·4</meta></formed>
-        <applied meta="𝑒·2·1" of="Φ.bytes"><meta attr="φ">𝑒·1·7</meta><meta attr="ρ">𝑛·2·2</meta></applied>
+        <applied meta="𝑒·2·1" of="Φ.bytes"><meta attr="φ">𝑒·1·9</meta><meta attr="ρ">𝑛·2·2</meta></applied>
         <normalized meta="𝑛·2·4" of="𝑛·2·3.φ.plus">𝑒·2·1.plus</normalized>
         <normalized meta="𝑛·2·5" of="Φ.bytes">Φ.bytes</normalized>
         <applied meta="𝑛·2·6" by="morph" at="ξ.left🌵" of="Φ.bytes"><meta attr="φ">𝑛·1</meta></applied>
