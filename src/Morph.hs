@@ -1280,6 +1280,11 @@ onward :: NonEmpty Rewritten -> State -> In.Way -> Expression -> Expression -> R
 onward seq state (In.Taken step) _ expr ctx = do
   seq' <- leadsTo seq step expr ctx
   pure ((expr, seq'), state)
+onward seq state (In.Normalized step) _ (ExApplication raise@(ExFormation bds) (ArTau attr _)) ctx
+  | thrown ctx._raising raise
+  , attr /= AtRho
+  , BiVoid attr `notElem` bds =
+      (,state) . (raise,) <$> leadsTo seq step raise ctx
 onward seq state (In.Normalized step) univ expr' ctx = do
   expr <- shared ctx expr'
   look <- resolver ctx._sides

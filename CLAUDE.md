@@ -422,13 +422,19 @@ reading a meta bound to a formation holding one of them, or to an application
 of one (`thrown` of `Lambdas.hs`), binds its own meta to that term as it is,
 never firing or walking it, and `merged` of `Evaluate.hs` hands such a side
 to `joined` as ⊥ when the other side does not raise, so the `joined` record
-names it under `raised`. A firing hands its terminators to every 𝕄 it runs
-in (`_raising` of `ReduceContext`), which answers a dispatch off a formation
-holding one of them with that formation, never firing it, so a side such as
-`Φ.throw( m ↦ 𝜎2:λ ).q` raises the way `Φ.throw( m ↦ 𝜎2:λ )` does (#2308).
+names it under `raised`. A name listed by one entry only raises in every
+firing of the run, whichever entry fires (#2678): a firing hands the
+terminators of the whole file to every judgment it runs (`_raising` of
+`ReduceContext`), so a firing inside a side of a fork knows them too, and one
+firing answers the same wherever the memo recalls it. There 𝕄 answers a
+dispatch off a formation holding one of them with that formation, never
+firing it, so a side such as `Φ.throw( m ↦ 𝜎2:λ ).q` raises the way
+`Φ.throw( m ↦ 𝜎2:λ )` does (#2308), and `onward` of `Morph.hs` answers the
+same way an application of such a formation to an argument it has no void for,
+as `Φ.throw( m ↦ 𝜎2:λ ).eq( b ↦ 𝜎3:λ )`, which `miss` would make ⊥.
 An operand of `dataize`, a path from `$` or a meta alone, that holds one of
-them makes the firing answer ⊥ (`raising` of `Evaluate.hs`, `Raised` of
-`Answer`),
+them, or that 𝔻 brings down to one, makes the firing answer ⊥ (`raising` and
+`symbol` of `Evaluate.hs`, `Raised` of `Answer`),
 never firing the terminator, since data that comes from a raise is the same
 raise, so a join takes such a side for one that raises (#2330).
 
