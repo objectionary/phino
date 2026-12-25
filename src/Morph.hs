@@ -425,9 +425,11 @@ plain spelt firing@(Firing func operands normals bindings)
     goExpr (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goExpr expr
     goExpr term = pure term
     kept :: Expression -> Respelling Expression
-    kept term =
-      Strict.gets (lookup term . Map.findWithDefault [] (hashExpression term))
-        >>= maybe (walked term >>= \made -> made <$ Strict.modify' (Map.insertWith (++) (hashExpression term) [(term, made)])) pure
+    kept term
+      | mute term = pure term
+      | otherwise =
+          Strict.gets (lookup term . Map.findWithDefault [] (hashExpression term))
+            >>= maybe (walked term >>= \made -> made <$ Strict.modify' (Map.insertWith (++) (hashExpression term) [(term, made)])) pure
     walked :: Expression -> Respelling Expression
     walked term@(ExFormation bds) = intact bds term ExFormation <$> suffixed goBinding bds
     walked term@(ExApplication expr arg) = intact (expr, arg) term (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)

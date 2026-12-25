@@ -1182,6 +1182,13 @@ it, so an abridged line costs what it prints and no digest of a rebuilt part
 is ever asked, and each part is spelled in its own order; only the names of
 lines that left their term as it was go through `abbreviated` first, since a
 name the writer gave may hold one (#2564).
+So does `matching` of `AST.hs`, behind `alike`, `bijection` and `placewise`:
+it keeps every pair of parts it matched, so two terms holding a part twice
+per level cost their parts. A node keeps in its `Facts` whether it is `mute`,
+holding neither a symbol nor a name, and `alike` and `bijection` pass over
+two equal mute parts at once, while `symbols` and `plain` never enter one.
+A lookup of a kin compares a call with every kept firing of its shape, and
+most of a term is code with no symbol in it (#2634).
 `joined` of `Forks.hs` passes over two equal parts at once, keeps for one
 call every pair of parts it joined, and keeps every part of a side facing ⊥
 it walked, so the sides of a fork holding a part twice cost their parts and

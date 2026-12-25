@@ -21,6 +21,7 @@ module AST
   , inert
   , xiFree
   , ground
+  , mute
   , distinct
   , repeated
   , attributeFromBinding
@@ -46,12 +47,14 @@ module AST
   )
 where
 
+import Control.Monad (guard)
 import Data.Bits (shiftR, xor)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust, isNothing, listToMaybe)
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Word (Word64)
@@ -74,7 +77,7 @@ data Expression
   | ExPhiAgain (Maybe String) Int Expression
   | ExBytes Bytes
 
-data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool
+data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool !Bool
 
 {-# COMPLETE ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
 
@@ -124,7 +127,7 @@ known (Dispatched facts _ _) = facts
 known term = established term
 
 established :: Expression -> Facts
-established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term)
+established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term) (silent term)
 
 instance Eq Expression where
   left == right
@@ -144,7 +147,7 @@ instance Eq Expression where
         _ -> False
     where
       sealed :: Facts -> Facts -> Bool
-      sealed (Facts digest seal _ _ _ _ _ _) (Facts digest' seal' _ _ _ _ _ _) = digest == digest' && seal == seal'
+      sealed (Facts digest seal _ _ _ _ _ _ _) (Facts digest' seal' _ _ _ _ _ _ _) = digest == digest' && seal == seal'
 
 instance Ord Expression where
   compare left right
@@ -241,15 +244,15 @@ instance Show Attribute where
 
 hashExpression :: Expression -> Int
 hashExpression term = case known term of
-  Facts digest _ _ _ _ _ _ _ -> digest
+  Facts digest _ _ _ _ _ _ _ _ -> digest
 
 hashSeal :: Expression -> Int
 hashSeal term = case known term of
-  Facts _ seal _ _ _ _ _ _ -> seal
+  Facts _ seal _ _ _ _ _ _ _ -> seal
 
 hashShape :: Expression -> Int
 hashShape term = case known term of
-  Facts _ _ shape _ _ _ _ _ -> shape
+  Facts _ _ shape _ _ _ _ _ _ -> shape
 
 isName :: Text -> Bool
 isName = T.isPrefixOf "n·"
@@ -383,25 +386,35 @@ likened :: (Text -> Maybe Expression) -> Expression -> Expression -> Bool
 likened look one two = isJust (fst (matching look strict () one two))
 
 strict :: Expression -> Expression -> () -> (Maybe Bool, ())
-strict _ _ kept = (Nothing, kept)
+strict left right kept = (True <$ guard (mute left && left == right), kept)
 
-type Pairing = (Map.Map Int Int, Map.Map Int Int, Map.Map (Text, Text) ())
+type Pairing = (Map.Map Int Int, Map.Map Int Int, Met)
+
+data Met = Met !(Set.Set (Text, Text)) !(IntMap.IntMap [(Expression, Expression)])
 
 matching :: forall state. (Text -> Maybe Expression) -> (Expression -> Expression -> state -> (Maybe Bool, state)) -> state -> Expression -> Expression -> (Maybe (Map.Map Int Int, Map.Map Int Int), state)
-matching look loose initial one two = case goExpr (Map.empty, Map.empty, Map.empty) one two initial of
+matching look loose initial one two = case goExpr (Map.empty, Map.empty, Met Set.empty IntMap.empty) one two initial of
   (found, final) -> ((\(forward, backward, _) -> (forward, backward)) <$> found, final)
   where
     goExpr :: Pairing -> Expression -> Expression -> state -> (Maybe Pairing, state)
     goExpr pairing left right kept = case loose left right kept of
       (Just True, kept') -> (Just pairing, kept')
       (Just False, kept') -> (Nothing, kept')
-      (Nothing, kept') -> goStrict pairing left right kept'
+      (Nothing, kept')
+        | faced pairing left right -> (Just pairing, kept')
+        | otherwise -> goStrict (facing pairing left right) left right kept'
+    faced :: Pairing -> Expression -> Expression -> Bool
+    faced (_, _, Met _ parts) left right = compound left && (left, right) `elem` IntMap.findWithDefault [] (hashExpression left) parts
+    facing :: Pairing -> Expression -> Expression -> Pairing
+    facing pairing@(forward, backward, Met names parts) left right
+      | compound left = (forward, backward, Met names (IntMap.insertWith (++) (hashExpression left) [(left, right)] parts))
+      | otherwise = pairing
     goStrict :: Pairing -> Expression -> Expression -> state -> (Maybe Pairing, state)
-    goStrict pairing@(forward, backward, met) (ExMeta left) (ExMeta right) kept
-      | Map.member (left, right) met = (Just pairing, kept)
+    goStrict pairing@(forward, backward, Met names parts) (ExMeta left) (ExMeta right) kept
+      | Set.member (left, right) names = (Just pairing, kept)
       | Just left' <- look left
       , Just right' <- look right =
-          goExpr (forward, backward, Map.insert (left, right) () met) left' right' kept
+          goExpr (forward, backward, Met (Set.insert (left, right) names) parts) left' right' kept
     goStrict pairing (ExMeta left) right kept
       | Just left' <- look left = goExpr pairing left' right kept
     goStrict pairing left (ExMeta right) kept
@@ -441,23 +454,25 @@ matching look loose initial one two = case goExpr (Map.empty, Map.empty, Map.emp
       (Just right', Just _) | right' == right -> Just (forward, backward, met)
       _ -> Nothing
 
+compound :: Expression -> Bool
+compound (ExFormation _) = True
+compound (ExApplication _ _) = True
+compound (ExDispatch _ _) = True
+compound _ = False
+
 symbols :: Expression -> [Int]
 symbols whole = case goExpr (IntMap.empty, IntSet.empty, []) whole of
   (_, _, found) -> reverse found
   where
     goExpr :: (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) -> Expression -> (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
     goExpr walked@(seen, met, found) term
+      | mute term = walked
       | compound term && term `elem` IntMap.findWithDefault [] digest seen = walked
       | compound term = nested (IntMap.insertWith (++) digest [term] seen, met, found) term
       | otherwise = nested walked term
       where
         digest :: Int
         digest = hashExpression term
-    compound :: Expression -> Bool
-    compound (ExFormation _) = True
-    compound (ExApplication _ _) = True
-    compound (ExDispatch _ _) = True
-    compound _ = False
     nested :: (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) -> Expression -> (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
     nested walked (ExFormation bds) = List.foldl' goBinding walked bds
     nested walked (ExApplication expr arg) = goArgument (goExpr walked expr) arg
@@ -508,7 +523,7 @@ denoted = goExpr
 
 countNodes :: Expression -> Int
 countNodes term = case known term of
-  Facts _ _ _ size _ _ _ _ -> size
+  Facts _ _ _ size _ _ _ _ _ -> size
 
 tally :: Expression -> Int
 tally (ExFormation bds) = 1 + sum (map nodesInBinding bds) + length bds
@@ -526,19 +541,23 @@ tally _ = 1
 
 inert :: Expression -> Bool
 inert term = case known term of
-  Facts _ _ _ _ still _ _ _ -> still
+  Facts _ _ _ _ still _ _ _ _ -> still
 
 distinct :: Expression -> Bool
 distinct term = case known term of
-  Facts _ _ _ _ _ unique _ _ -> unique
+  Facts _ _ _ _ _ unique _ _ _ -> unique
 
 xiFree :: Expression -> Bool
 xiFree term = case known term of
-  Facts _ _ _ _ _ _ free _ -> free
+  Facts _ _ _ _ _ _ free _ _ -> free
 
 ground :: Expression -> Bool
 ground term = case known term of
-  Facts _ _ _ _ _ _ _ solid -> solid
+  Facts _ _ _ _ _ _ _ solid _ -> solid
+
+mute :: Expression -> Bool
+mute term = case known term of
+  Facts _ _ _ _ _ _ _ _ quiet -> quiet
 
 unrepeated :: Expression -> Bool
 unrepeated (ExFormation bds) = isNothing (repeated bds)
@@ -634,6 +653,21 @@ concrete = \case
   ExApplication expr (ArTau _ arg) -> ground expr && ground arg
   ExDispatch expr _ -> ground expr
   _ -> False
+
+silent :: Expression -> Bool
+silent = \case
+  ExFormation bds -> all still bds
+  ExApplication expr (ArTau _ arg) -> mute expr && mute arg
+  ExDispatch expr _ -> mute expr
+  ExPhiMeet _ _ expr -> mute expr
+  ExPhiAgain _ _ expr -> mute expr
+  ExMeta meta -> not (isName meta)
+  _ -> True
+  where
+    still :: Binding -> Bool
+    still (BiTau _ expr) = mute expr
+    still (BiLambda (FnSymbol _)) = False
+    still _ = True
 
 matchBaseObject :: Expression -> Maybe T.Text
 matchBaseObject (ExDispatch ExRoot (AtLabel label)) = Just label
