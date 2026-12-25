@@ -707,9 +707,12 @@ expression meta, `𝑒1`, which nothing defines. The first two are named
 `𝑒·1·1` (`recorded`), counted per firing apart from the `𝑛` of the steps, so
 the markup and the text of one run give every step the same `𝑛` (#2152). A
 `<formed>` record names in `of` the object of the world the formation copies
-and holds only the attributes it binds anew (`copied`); the world is the
-normalized universe, which `universed` of `Morph.hs` hands to the writers as
-`EvWorld` and the text writer ignores.
+and holds only the voids it fills (`copied`). An application only fills voids,
+so a formation binding an attribute to another term than the object does is no
+copy of it and is spelled out in full with no `of`, even one a line such as
+`symbolize` made of a real copy (#2679). The world is the normalized universe,
+which `universed` of `Morph.hs` hands to the writers as `EvWorld` and the text
+writer ignores.
 
 ### Cheating
 
