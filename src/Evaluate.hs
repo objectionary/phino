@@ -26,7 +26,7 @@ import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
-import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rewritten, sited, stayed, symbolized, thrown)
+import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rewritten, sited, stayed, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
 import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, claim, coined, counted, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, settled, spell, starved, struck, tracking, unparked, unstated, voided)
 import Printer (printExpression, printFunction)
@@ -71,6 +71,7 @@ data Raise = Raise
 symbol :: T.Text -> Expression -> Expression -> Expression -> Expression -> State -> ReduceContext -> IO (Expression, State)
 symbol func form whole self univ state caller = case matched caller._symbolic func of
   Nothing -> do
+    when (func `elem` caller._raising) (throwIO Raise)
     unless (func `elem` caller._parked) (caller._saveEval (EvStuck caller._nesting func caller._judgment whole))
     throwIO (Stuck func)
   Just entry -> do
@@ -94,7 +95,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       stamp <- counted caller._memo
       exhausted <- starved caller._memo
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
-      let ctx = caller{_nesting = caller._nesting + 1, _raising = entry._terminators}
+      let ctx = caller{_nesting = caller._nesting + 1, _raising = terminators caller._symbolic}
       outcome <- try $ raised ctx $ do
         (bound, dataized, conditions) <- foldM (down ctx) (substEmpty, state, []) entry._dataized
         (bound', morphed, normals) <- foldM (through ctx (joining entry._ending) "morph" (still pure)) (bound, dataized, []) entry._morphed
@@ -149,7 +150,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     passing ctx entry held@(bound, state') item = case sourced item of
       Just (meta, source) -> do
         term <- buildExpressionThrows (ExMeta source._name) bound
-        if thrown entry._terminators term
+        if thrown ctx._raising term
           then do
             ctx._saveEval (EvBound ctx._nesting (ExMeta meta._name) term)
             (,state') <$> bind meta (MvExpression term) bound
@@ -422,7 +423,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     concluded :: ReduceContext -> Lambda -> [Either Int Bytes] -> Subst -> State -> IO (Answer, State)
     concluded ctx entry operands bound state' = case entry._ending of
       Answering template -> answered ctx template operands bound state'
-      Joining on left right fallback -> merged ctx entry._terminators bound (zip (map (_name . fst) entry._dataized) operands) on left right fallback state'
+      Joining on left right fallback -> merged ctx bound (zip (map (_name . fst) entry._dataized) operands) on left right fallback state'
     answered :: ReduceContext -> Expression -> [Either Int Bytes] -> Subst -> State -> IO (Answer, State)
     answered ctx template operands bound state' = do
       (fresh, spent) <- minted template <$> readIORef ctx._minted
@@ -436,13 +437,13 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       (normal, state'') <- settled built univ state' =<< opening Morphing ctx{_saveEval = ctx._saveEval . resited ctx._site built}
       ctx._saveEval (EvAnswer ctx._nesting normal)
       pure (Answer built normal, state'')
-    merged :: ReduceContext -> [T.Text] -> Subst -> [(T.Text, Either Int Bytes)] -> Either Meta Expression -> Expression -> Expression -> Maybe Fabric -> State -> IO (Answer, State)
-    merged ctx terminators bound operands on left right fallback state' = do
+    merged :: ReduceContext -> Subst -> [(T.Text, Either Int Bytes)] -> Either Meta Expression -> Expression -> Expression -> Maybe Fabric -> State -> IO (Answer, State)
+    merged ctx bound operands on left right fallback state' = do
       condition <- weighed operands on
       (one, state'') <- reached ctx bound left state'
       (two, state''') <- reached ctx bound right state''
       spent <- readIORef ctx._minted
-      let raised = case filter (thrown terminators) [one, two] of
+      let raised = case filter (thrown ctx._raising) [one, two] of
             [side] -> Just side
             _ -> Nothing
           stopped :: Expression -> Expression

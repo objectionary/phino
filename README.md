@@ -180,6 +180,7 @@ file:
 * `terminators` lists λ names that only raise, as in `[L_throw]`.
   A term holding one of them, or an application of one, passes every line
   as it is, and `join` takes it for a side that raises, as it takes `⊥`.
+  A name listed by one entry raises inside every other entry too.
   No entry of the file may answer such a name.
 * `site` is a path of one attribute from `$`, as in `$.site🌵`, naming the
   place of the `if` a fork comes from.
