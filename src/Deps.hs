@@ -1373,7 +1373,8 @@ saveEvalXml handle cursor printed report = do
         bound (BiVoid attr) (BiTau attr' value)
           | attr == attr' = Just [(attr, value)]
         bound (BiTau attr origin) (BiTau attr' value)
-          | attr == attr' = Just [(attr, value) | origin /= value]
+          | attr == attr' && (attr /= AtPhi || origin == value || not (null parents)) =
+              Just [(attr, value) | origin /= value]
         bound origin binding
           | origin == binding = Just []
           | otherwise = Nothing

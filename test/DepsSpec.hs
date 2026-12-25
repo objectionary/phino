@@ -17,13 +17,13 @@ import Data.Time (LocalTime (LocalTime), TimeOfDay (TimeOfDay), ZonedTime (Zoned
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Deps (Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDispatched, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvParented, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
 import Encoding (Encoding (UNICODE))
-import Fixtures (readUtf8, recorded, recordedWhole, recordedXml)
+import Fixtures (readUtf8, recorded, recordedWhole, recordedXml, recordedXmlWith)
 import Forks (Refusal (..), Side (..))
 import GHC.Clock (getMonotonicTime)
 import Lining (LineFormat (SINGLELINE))
 import Logger (LogLevel (DEBUG, ERROR, INFO), setLogConfig)
 import Printer (printExpressionWith)
-import Sugar (SugarType (SWEET))
+import Sugar (SugarType (SALTY, SWEET))
 import System.Directory
   ( createDirectoryIfMissing
   , doesDirectoryExist
@@ -609,9 +609,23 @@ spec = do
     it "names a formation that copies an object of the world in another order by the object and the attributes it binds" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "уж") (ExFormation [BiVoid (AtLabel "kp"), BiTau (AtLabel "zv") ExRoot])]), EvAnswer 1 (ExFormation [BiTau (AtLabel "zv") ExRoot, BiTau (AtLabel "kp") (ExFormation [BiLambda (FnSymbol 9)])])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.уж\"><symbol attr=\"kp\">𝜎9</symbol></formed>"]
-    it "names a formation that replaced an attribute of an object of the world by the object and that attribute" $ do
+    it "writes a formation that changes a bound phi without a parent as a formation of its own" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "ёж") (ExFormation [BiVoid (AtLabel "q"), BiTau AtPhi (ExDispatch ExXi (AtLabel "q")), BiTau (AtLabel "w") ExRoot])]), EvAnswer 1 (ExFormation [BiTau (AtLabel "q") (ExFormation [BiLambda (FnSymbol 3)]), BiTau AtPhi (ExFormation [BiLambda (FnSymbol 5)]), BiTau (AtLabel "w") ExRoot])])
-      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.ёж\"><symbol attr=\"q\">𝜎3</symbol><symbol attr=\"φ\">𝜎5</symbol></formed>"]
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><symbol attr=\"q\">𝜎3</symbol><symbol attr=\"φ\">𝜎5</symbol><ref attr=\"w\">Φ</ref></formed>"]
+    it "does not attribute an unrelated formation with identical voids to the world object" $ do
+      let twin = ExFormation [BiVoid (AtLabel "x"), BiVoid (AtLabel "y"), BiTau AtPhi (ExDispatch ExXi (AtLabel "x"))]
+      let other = ExFormation [BiVoid (AtLabel "x"), BiVoid (AtLabel "y"), BiTau AtPhi (ExDispatch ExXi (AtLabel "y"))]
+      let events = [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "twin") twin]), EvAnswer 1 other]
+      (_, written) <- recordedXmlWith SALTY (\record -> mapM_ record events)
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><void attr=\"x\"/><void attr=\"y\"/><ref attr=\"φ\">ξ.y</ref></formed>"]
+      (_, sweet) <- recordedXml (\record -> mapM_ record events)
+      lines sweet `shouldContain` ["  <formed meta=\"𝑒·0·1\"><void attr=\"x\"/><void attr=\"y\"/><ref attr=\"φ\">y</ref></formed>"]
+    it "still names a genuine copy whose bound phi is unchanged" $ do
+      let phi = ExDispatch ExXi (AtLabel "q")
+      let origin = ExFormation [BiVoid (AtLabel "q"), BiTau AtPhi phi]
+      let copy = ExFormation [BiTau (AtLabel "q") (ExFormation [BiLambda (FnSymbol 3)]), BiTau AtPhi phi]
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "source") origin]), EvAnswer 1 copy])
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.source\"><symbol attr=\"q\">𝜎3</symbol></formed>"]
     it "writes a formation that keeps no binding of an object of the world as a formation of its own" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "ёж") (ExFormation [BiVoid AtPhi])]), EvAnswer 1 (ExFormation [BiTau AtPhi (ExFormation [BiLambda (FnSymbol 8)])])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><symbol attr=\"φ\">𝜎8</symbol></formed>"]

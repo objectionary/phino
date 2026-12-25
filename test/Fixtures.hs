@@ -19,6 +19,7 @@ module Fixtures
   , recordedWhole
   , recordedTerse
   , recordedXml
+  , recordedXmlWith
   , recording
   , withLambdas
   , withLambdasOf
@@ -28,7 +29,7 @@ where
 
 import AST (Expression (ExRoot))
 import CLI.Helpers (withEvalFunc)
-import CLI.Types (IOFormat (PHI), PrintContext (PrintCtx))
+import CLI.Types (IOFormat (PHI), PrintContext (PrintCtx, _sugar))
 import Compiled (compiled)
 import Control.Exception (bracket, evaluate)
 import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
@@ -128,9 +129,12 @@ recordedTerse action =
     pure (answer, written)
 
 recordedXml :: (SaveEvalFunc -> IO a) -> IO (a, String)
-recordedXml action =
+recordedXml = recordedXmlWith SWEET
+
+recordedXmlWith :: SugarType -> (SaveEvalFunc -> IO a) -> IO (a, String)
+recordedXmlWith sugar action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) Nothing False False (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False False ((printing False){_sugar = sugar}) action
     written <- readProtocol path
     pure (answer, written)
 
