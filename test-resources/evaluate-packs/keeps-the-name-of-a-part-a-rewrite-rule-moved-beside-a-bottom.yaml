@@ -1,0 +1,137 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The second 'rewrite' line moves '𝑛1', which holds the ⊥ of the empty void
+# 'cant', from 'a' to 'b'. Its pattern spells ⊥, so nothing is named after
+# the place a part stood at, and '𝑛1' keeps its name in every later line,
+# as in the answer of the entry (#2695).
+symbolic: |
+  - λ: L_pass
+    morph:
+      𝑛1: $.l
+      𝑛2: $.r
+    rewrite:
+      𝑛3:
+        of: 𝑛1
+        rules:
+          - name: wrap
+            pattern: ⟦ c ↦ 𝑒1, i ↦ 𝑒2, 𝐵1 ⟧
+            result: ⟦ v ↦ ⊥, a ↦ ⟦ c ↦ 𝑒1, i ↦ 𝑒2, 𝐵1 ⟧, b ↦ ⟦ ⟧, d ↦ ⟦ ⟧ ⟧
+      𝑛4:
+        of: 𝑛3
+        rules:
+          - name: move
+            pattern: ⟦ v ↦ ⊥, a ↦ 𝑒1, b ↦ 𝑒2, 𝐵1 ⟧
+            result: ⟦ v ↦ ⊥, b ↦ 𝑒1, a ↦ 𝑒2, 𝐵1 ⟧
+    𝑛: ⟦ q ↦ 𝑛1, p ↦ ⟦ ⟧ ⟧
+location: Q.app
+input: >
+  ⟦
+    keep(v, w, d) ↦ ⟦ λ ⤍ L_keep ⟧,
+    box(c, i) ↦ ⟦ λ ⤍ L_box ⟧,
+    pass(z, u) ↦ ⟦ λ ⤍ L_pass, l ↦ Φ.box( c ↦ ξ.z, i ↦ ⟦ Δ ⤍ 01- ⟧ ), r ↦ Φ.box( c ↦ ξ.u, i ↦ ⟦ Δ ⤍ 02- ⟧ ) ⟧,
+    door(cant, wont) ↦ ⟦ go ↦ Φ.pass( z ↦ ξ.cant, u ↦ ξ.wont ) ⟧,
+    app ↦ Φ.door.go.d
+  ⟧
+result: '⊥'
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, wont ↦ ∅, go ↦ Φ.pass( z ↦ cant, u ↦ wont ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    emptied 𝑛·0·3 ≔ 𝑛·0·1.wont  # ⊥
+    normalized 𝑛·0·4 ≔ Φ.pass( z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 )  # 𝑛·0·1.go
+    remembered 𝑛·0·5 ≡ Φ.pass  # ⟦ z ↦ ∅, u ↦ ∅, λ ⤍ L_pass, l ↦ Φ.box( c ↦ z, i ↦ 01-:Δ ), r ↦ Φ.box( c ↦ u, i ↦ 02-:Δ ) ⟧
+    𝑛·0·6 ≔ Φ.pass( z ↦ 𝑛·0·2 )
+    𝑛·0·7 ≔ ⟦ u ↦ ∅, λ ⤍ L_pass, l ↦ Φ.box( c ↦ z, i ↦ 01-:Δ ), r ↦ Φ.box( c ↦ u, i ↦ 02-:Δ ), z ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( z ↦ 𝑛·0·2 )
+    𝑛·0·8 ≔ 𝑛·0·6( u ↦ 𝑛·0·3 )
+    𝑛·0·9 ≔ ⟦ λ ⤍ L_pass, l ↦ Φ.box( c ↦ z, i ↦ 01-:Δ ), r ↦ Φ.box( c ↦ u, i ↦ 02-:Δ ), z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( u ↦ 𝑛·0·3 )
+    𝔼(L_pass):
+      𝕄(ξ.l):
+        remembered 𝑛·1·1 ≡ Φ.box  # ⟦ c ↦ ∅, i ↦ ∅, λ ⤍ L_box ⟧
+        𝑛·1·2 ≔ Φ.box( c ↦ 𝑛·0·2 )
+        𝑛·1·3 ≔ ⟦ i ↦ ∅, λ ⤍ L_box, c ↦ 𝑛·0·2 ⟧
+        remembered 𝑛·1·3 ≡ 𝑛·1·1( c ↦ 𝑛·0·2 )
+        𝑛·1·4 ≔ 𝑛·1·2( i ↦ 01-:Δ )
+        𝑛·1·5 ≔ ⟦ λ ⤍ L_box, c ↦ 𝑛·0·2, i ↦ 01-:Δ ⟧
+        remembered 𝑛·1·5 ≡ 𝑛·1·3( i ↦ 01-:Δ )
+        morphed 𝑛·1·6 ≔ 𝑛·1·5
+      𝑛1·1 ≔ 𝑛·1·5  # 𝕄(ξ.l)
+      𝕄(ξ.r):
+        𝑛·1·7 ≔ Φ.box( c ↦ 𝑛·0·3 )
+        𝑛·1·8 ≔ ⟦ i ↦ ∅, λ ⤍ L_box, c ↦ 𝑛·0·3 ⟧
+        𝑛·1·9 ≔ 𝑛·1·7( i ↦ 02-:Δ )
+        𝑛·1·10 ≔ ⟦ λ ⤍ L_box, c ↦ 𝑛·0·3, i ↦ 02-:Δ ⟧
+        remembered 𝑛·1·10 ≡ 𝑛·1·8( i ↦ 02-:Δ )
+        morphed 𝑛·1·11 ≔ 𝑛·1·10
+      𝑛2·1 ≔ 𝑛·1·10  # 𝕄(ξ.r)
+      𝑛3·1 ≔ ⟦ v ↦ ⊥, a ↦ 𝑛·1·5, b ↦ ⟦⟧, d ↦ ⟦⟧ ⟧  # rewrite(𝑛1 of L_pass)
+      𝑛4·1 ≔ ⟦ v ↦ ⊥, b ↦ 𝑛·1·5, a ↦ ⟦⟧, d ↦ ⟦⟧ ⟧  # rewrite(𝑛3 of L_pass)
+      𝑛·1·12 ≔ ⟦ q ↦ 𝑛·1·5, p ↦ ⟦⟧ ⟧  # 𝑛 of L_pass
+      𝕄(𝑛·1·12):
+        morphed 𝑛·1·13 ≔ ⟦ q ↦ 𝑛·1·5, p ↦ ⟦⟧ ⟧
+      𝑛·1·14 ≔ 𝑛·1·13  # 𝕄(𝑛·1·12)
+      remembered 𝑛·1·14 ≡ 𝑛·0·9
+      evaluated 𝑛·1·15 ≔ 𝑛·1·14  # 𝑛·0·9
+    normalized 𝑛·0·10 ≔ ⊥  # 𝑛·1·15.d
+    morphed 𝑛·0·11 ≔ ⊥
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <normalized meta="𝑛·0·1" of="Φ.door">Φ.door</normalized>
+    <emptied meta="𝑛·0·2" of="𝑛·0·1" attr="cant"/>
+    <emptied meta="𝑛·0·3" of="𝑛·0·1" attr="wont"/>
+    <applied meta="𝑒·0·1" of="Φ.pass"><meta attr="z">𝑛·0·2</meta><meta attr="u">𝑛·0·3</meta><ref attr="ρ">Φ.door</ref></applied>
+    <normalized meta="𝑛·0·4" of="𝑛·0·1.go">𝑒·0·1</normalized>
+    <remembered meta="𝑛·0·5" as="Φ.pass"/>
+    <applied meta="𝑛·0·6" by="morph" at="Φ.app" of="Φ.pass"><meta attr="z">𝑛·0·2</meta></applied>
+    <formed meta="𝑛·0·7" of="Φ.pass"><meta attr="z">𝑛·0·2</meta></formed>
+    <applied meta="𝑒·0·2" of="𝑛·0·5"><meta attr="z">𝑛·0·2</meta></applied>
+    <remembered of="𝑛·0·7" as="𝑒·0·2"/>
+    <applied meta="𝑛·0·8" by="morph" at="Φ.app" of="𝑛·0·6"><meta attr="u">𝑛·0·3</meta></applied>
+    <formed meta="𝑛·0·9" of="Φ.pass"><meta attr="u">𝑛·0·3</meta><meta attr="z">𝑛·0·2</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·7"><meta attr="u">𝑛·0·3</meta></applied>
+    <remembered of="𝑛·0·9" as="𝑒·0·3"/>
+    <evaluate λ="L_pass" by="morph" at="Φ.app">
+      <morph at="ξ.l">
+        <remembered meta="𝑛·1·1" as="Φ.box"/>
+        <applied meta="𝑛·1·2" by="morph" at="ξ.l" of="Φ.box"><meta attr="c">𝑛·0·2</meta></applied>
+        <formed meta="𝑛·1·3" of="Φ.box"><meta attr="c">𝑛·0·2</meta></formed>
+        <applied meta="𝑒·1·1" of="𝑛·1·1"><meta attr="c">𝑛·0·2</meta></applied>
+        <remembered of="𝑛·1·3" as="𝑒·1·1"/>
+        <applied meta="𝑛·1·4" by="morph" at="ξ.l" of="𝑛·1·2"><datum attr="i">01-</datum></applied>
+        <formed meta="𝑛·1·5" of="Φ.box"><meta attr="c">𝑛·0·2</meta><datum attr="i">01-</datum></formed>
+        <applied meta="𝑒·1·2" of="𝑛·1·3"><datum attr="i">01-</datum></applied>
+        <remembered of="𝑛·1·5" as="𝑒·1·2"/>
+        <morphed meta="𝑛·1·6">𝑛·1·5</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑛·1·5</bound>
+      <morph at="ξ.r">
+        <applied meta="𝑛·1·7" by="morph" at="ξ.r" of="Φ.box"><meta attr="c">𝑛·0·3</meta></applied>
+        <formed meta="𝑛·1·8" of="Φ.box"><meta attr="c">𝑛·0·3</meta></formed>
+        <applied meta="𝑛·1·9" by="morph" at="ξ.r" of="𝑛·1·7"><datum attr="i">02-</datum></applied>
+        <formed meta="𝑛·1·10" of="Φ.box"><meta attr="c">𝑛·0·3</meta><datum attr="i">02-</datum></formed>
+        <applied meta="𝑒·1·3" of="𝑛·1·8"><datum attr="i">02-</datum></applied>
+        <remembered of="𝑛·1·10" as="𝑒·1·3"/>
+        <morphed meta="𝑛·1·11">𝑛·1·10</morphed>
+      </morph>
+      <bound meta="𝑛2·1">𝑛·1·10</bound>
+      <formed meta="𝑒·1·4"/>
+      <formed meta="𝑒·1·5"><bottom attr="v"/><meta attr="a">𝑛·1·5</meta><meta attr="b">𝑒·1·4</meta><meta attr="d">𝑒·1·4</meta></formed>
+      <bound meta="𝑛3·1">𝑒·1·5</bound>
+      <formed meta="𝑒·1·6"><bottom attr="v"/><meta attr="b">𝑛·1·5</meta><meta attr="a">𝑒·1·4</meta><meta attr="d">𝑒·1·4</meta></formed>
+      <bound meta="𝑛4·1">𝑒·1·6</bound>
+      <formed meta="𝑒·1·7"><meta attr="q">𝑛·1·5</meta><meta attr="p">𝑒·1·4</meta></formed>
+      <built meta="𝑛·1·12">𝑒·1·7</built>
+      <morph at="𝑛·1·12">
+        <morphed meta="𝑛·1·13">𝑒·1·7</morphed>
+      </morph>
+      <answered meta="𝑛·1·14">𝑛·1·13</answered>
+      <remembered of="𝑛·1·14" as="𝑛·0·9"/>
+      <evaluated meta="𝑛·1·15" of="𝑛·0·9">𝑛·1·14</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·10" of="𝑛·1·15.d">⊥</normalized>
+    <morphed meta="𝑛·0·11">⊥</morphed>
+  </morph>

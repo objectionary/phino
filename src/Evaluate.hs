@@ -18,21 +18,22 @@ import Control.Monad (foldM, unless, when)
 import Data.Bool (bool)
 import Data.Either (fromRight)
 import Data.IORef (readIORef, writeIORef)
-import Data.List (partition)
+import Data.List (nub, partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rewritten, sited, stayed, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, claim, coined, counted, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, settled, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, claim, coined, counted, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, rewriting, settled, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
 import Text.Printf (printf)
+import qualified Yaml as Y
 
 evaluation :: ReduceContext -> State -> Expression -> Expression -> IO (Expression, State)
 evaluation asked state form univ = case form of
@@ -171,7 +172,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     line ctx ending held (Evaluated meta source) = evaluated ctx ending held meta source
     line ctx ending (bound, state') (Deferred meta source) = (,state') <$> deferred ctx (joining ending) state' meta source bound
     line ctx ending held (Stayed meta source) = reshaped ctx (joining ending) "stay" (still (awaited ctx . evaluate . built . stayed)) meta source held
-    line ctx ending held (Rewritten meta source rules) = reshaped ctx (joining ending) "rewrite" (still (awaited ctx . rewritten (RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False) rules)) meta source held
+    line ctx ending held (Rewritten meta source rules) = reshaped ctx (joining ending) "rewrite" (still (ruled ctx rules)) meta source held
     line ctx ending held (Symbolized meta source) = reshaped ctx (joining ending) "symbolize" (still (masked ctx)) meta source held
     line ctx ending held (Undressed meta source) = reshaped ctx (joining ending) "undress" (peeled ctx) meta source held
     line ctx _ held (Cast one first two second) = casting ctx held (one, first) (two, second)
@@ -317,7 +318,29 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       writeIORef ctx._minted spent
       mapM_ (\(fresh, bytes) -> ctx._saveEval (EvSymbolized ctx._nesting fresh bytes)) known
       spell ctx._memo known
-      pure stood
+      stood <$ merging ctx [term] stood
+    ruled :: ReduceContext -> [Y.Rule] -> Expression -> IO Expression
+    ruled ctx rules term = do
+      made <- change term
+      made <$ when (all blind rules) (rewriting ctx change term made)
+      where
+        change :: Expression -> IO Expression
+        change = awaited ctx . rewritten (RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False) rules
+        blind :: Y.Rule -> Bool
+        blind rule = isNothing rule.when && isNothing rule.having && isNothing rule.where_ && maybe False (\names -> nub names == names) (spots rule.pattern)
+        spots :: Expression -> Maybe [T.Text]
+        spots ExTermination = Nothing
+        spots (ExMeta name) = Just [name]
+        spots (ExFormation bds) = concat <$> mapM spotted bds
+        spots (ExApplication expr (ArTau _ arg)) = (++) <$> spots expr <*> spots arg
+        spots (ExDispatch expr _) = spots expr
+        spots (ExPhiMeet _ _ expr) = spots expr
+        spots (ExPhiAgain _ _ expr) = spots expr
+        spots _ = Just []
+        spotted :: Binding -> Maybe [T.Text]
+        spotted (BiTau _ expr) = spots expr
+        spotted (BiMeta name) = Just [name]
+        spotted _ = Just []
     evaluated :: ReduceContext -> Ending -> (Subst, State) -> Meta -> Meta -> IO (Subst, State)
     evaluated ctx ending (bound, state') meta source = do
       term <- buildExpressionThrows (ExMeta source._name) bound
@@ -454,6 +477,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       case joint of
         Right (term, made, bottom, spent') -> do
           writeIORef ctx._minted spent'
+          merging ctx [stopped one, stopped two] term
           mapM_ (\(fresh, pair) -> ctx._saveEval (EvJoined ctx._nesting (either (Left . _spelling) Right on) condition fresh pair bottom raised)) made
           struck ctx._memo [(fresh, Joint (fromRight (ExFormation [either (BiLambda . FnSymbol) BiDelta condition]) on) condition pair bottom raised) | (fresh, pair) <- made]
           mapM_ (\side -> ctx._saveEval (if side == Lefthand then EvAssumed ctx._nesting (left, one) (right, two) else EvAssumed ctx._nesting (right, two) (left, one))) (bared (stopped one) (stopped two))
