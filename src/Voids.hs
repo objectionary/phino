@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, version, holders, kept, novel, overlaid, revived, bottomed, vacated, voids) where
+module Voids (Voids, version, holders, kept, novel, overlaid, revived, blamed, bottomed, vacated, voids) where
 
 import AST
 import Control.Applicative ((<|>))
@@ -190,6 +190,34 @@ revived (Voids store) naming whole = do
     hidden :: Binding -> Binding
     hidden (BiTau attr ExTermination) = BiTau attr anonymous
     hidden bd = bd
+
+blamed :: Expression -> Expression -> Maybe Expression
+blamed left right = case nub (evalState (go left right) IntMap.empty) of
+  [name] | unfilled name && name /= anonymous -> Just name
+  _ -> Nothing
+  where
+    go :: Expression -> Expression -> State Table [Expression]
+    go one two
+      | one == two || (vacant one && vacant two) = pure []
+      | vacant one = pure [one]
+      | vacant two = pure [two]
+      | otherwise = do
+          seen <- gets (elem (one, two) . IntMap.findWithDefault [] (keyed one two))
+          if seen then pure [] else modify' (IntMap.insertWith (++) (keyed one two) [(one, two)]) >> nested one two
+    nested :: Expression -> Expression -> State Table [Expression]
+    nested (ExFormation ones) (ExFormation twos) = concat <$> sequence [go body body' | BiTau attr body <- ones, Just body' <- [Map.lookup attr bodies]]
+      where
+        bodies :: Map.Map Attribute Expression
+        bodies = Map.fromList [(attr, body) | BiTau attr body <- twos]
+    nested (ExApplication one (ArTau attr body)) (ExApplication two (ArTau attr' body'))
+      | attr == attr' = (++) <$> go one two <*> go body body'
+    nested (ExDispatch one attr) (ExDispatch two attr')
+      | attr == attr' = go one two
+    nested _ _ = pure []
+    vacant :: Expression -> Bool
+    vacant term = term == ExTermination || unfilled term
+    keyed :: Expression -> Expression -> Int
+    keyed one two = hashExpression one * 1099511628211 + hashExpression two
 
 novel :: Voids -> [Expression] -> Expression -> IO Bool
 novel (Voids store) sources whole = do

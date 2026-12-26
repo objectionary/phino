@@ -28,7 +28,7 @@ import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rewritten, sited, stayed, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, claim, coined, counted, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, rewriting, settled, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, rewriting, settled, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
@@ -446,7 +446,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     concluded :: ReduceContext -> Lambda -> [Either Int Bytes] -> Subst -> State -> IO (Answer, State)
     concluded ctx entry operands bound state' = case entry._ending of
       Answering template -> answered ctx template operands bound state'
-      Joining on left right fallback -> merged ctx bound (zip (map (_name . fst) entry._dataized) operands) on left right fallback state'
+      Joining on left right fallback -> merged ctx bound (zip (map (_name . fst) entry._dataized) operands) (entry._morphed ++ entry._undressed) on left right fallback state'
     answered :: ReduceContext -> Expression -> [Either Int Bytes] -> Subst -> State -> IO (Answer, State)
     answered ctx template operands bound state' = do
       (fresh, spent) <- minted template <$> readIORef ctx._minted
@@ -460,8 +460,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       (normal, state'') <- settled built univ state' =<< opening Morphing ctx{_saveEval = ctx._saveEval . resited ctx._site built}
       ctx._saveEval (EvAnswer ctx._nesting normal)
       pure (Answer built normal, state'')
-    merged :: ReduceContext -> Subst -> [(T.Text, Either Int Bytes)] -> Either Meta Expression -> Expression -> Expression -> Maybe Fabric -> State -> IO (Answer, State)
-    merged ctx bound operands on left right fallback state' = do
+    merged :: ReduceContext -> Subst -> [(T.Text, Either Int Bytes)] -> [(Meta, Expression)] -> Either Meta Expression -> Expression -> Expression -> Maybe Fabric -> State -> IO (Answer, State)
+    merged ctx bound operands sources on left right fallback state' = do
       condition <- weighed operands on
       (one, state'') <- reached ctx bound left state'
       (two, state''') <- reached ctx bound right state''
@@ -478,10 +478,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         Right (term, made, bottom, spent') -> do
           writeIORef ctx._minted spent'
           merging ctx [stopped one, stopped two] term
-          mapM_ (\(fresh, pair) -> ctx._saveEval (EvJoined ctx._nesting (either (Left . _spelling) Right on) condition fresh pair bottom raised)) made
-          struck ctx._memo [(fresh, Joint (fromRight (ExFormation [either (BiLambda . FnSymbol) BiDelta condition]) on) condition pair bottom raised) | (fresh, pair) <- made]
+          let guarding = [side | null made, term /= ExTermination, (side, ExTermination) <- [(Lefthand, stopped one), (Righthand, stopped two)]]
+          blame <- maybe (if not (null guarding) || or [Just idx == bottom | (_, (lhs, rhs)) <- made, idx <- [lhs, rhs]] then culprit ctx form (origin sources left, stopped one) (origin sources right, stopped two) else pure Nothing) (pure . Just) raised
+          mapM_ (\(fresh, pair) -> ctx._saveEval (EvJoined ctx._nesting (either (Left . _spelling) Right on) condition fresh pair bottom blame)) made
+          struck ctx._memo [(fresh, Joint (fromRight (ExFormation [either (BiLambda . FnSymbol) BiDelta condition]) on) condition pair bottom blame) | (fresh, pair) <- made]
           mapM_ (\side -> ctx._saveEval (if side == Lefthand then EvAssumed ctx._nesting (left, one) (right, two) else EvAssumed ctx._nesting (right, two) (left, one))) (bared (stopped one) (stopped two))
-          mapM_ (\side -> ctx._saveEval (EvGuarded ctx._nesting (either (Left . _spelling) Right on) (left, one) (right, two) side raised)) [side | null made, term /= ExTermination, (side, ExTermination) <- [(Lefthand, stopped one), (Righthand, stopped two)]]
+          mapM_ (\side -> ctx._saveEval (EvGuarded ctx._nesting (either (Left . _spelling) Right on) (left, one) (right, two) side blame)) guarding
           ctx._saveEval (EvTaken ctx._nesting term)
           pure (Joined term, state''')
         Left path -> do
@@ -500,6 +502,9 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             Left refusal -> do
               ctx._saveEval (EvDiverged ctx._nesting (left, one) (right, two) path refusal)
               throwIO (Diverged func)
+    origin :: [(Meta, Expression)] -> Expression -> Maybe Expression
+    origin sources (ExMeta name) = lookup name [(meta._name, path) | (meta, path) <- sources]
+    origin _ path = Just path
     sealed :: Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int) -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
     sealed result@(Right (term, made, _, _)) = built term `seq` length made `seq` result
     sealed result@(Left path) = length path `seq` result
