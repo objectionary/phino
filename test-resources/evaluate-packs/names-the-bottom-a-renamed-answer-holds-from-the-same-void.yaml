@@ -1,0 +1,99 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 'pass' is called twice, with 𝜎1 and with 𝜎2, and both calls hold in 'z'
+# the ⊥ the empty void 'cant' of 'door' came to. The second call takes the
+# answer of the first one with the symbols renamed, so the ⊥ its answer
+# holds in 'v' is that same ⊥ and takes its name (#2699).
+symbolic: |
+  - λ: L_pass
+    morph:
+      𝑛1: $.body
+    𝑛: 𝑛1
+  - λ: L_both
+    morph:
+      𝑛1: $.a
+      𝑛2: $.b
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: Q.app
+acyclic: true
+partial: true
+input: >
+  ⟦
+    keep(v, d) ↦ ⟦ λ ⤍ L_keep ⟧,
+    pass(z, s) ↦ ⟦ λ ⤍ L_pass, body ↦ Φ.keep( v ↦ ξ.z, d ↦ ξ.s ) ⟧,
+    both(a, b) ↦ ⟦ λ ⤍ L_both ⟧,
+    door(cant) ↦ ⟦ φ ↦ Φ.both(
+      a ↦ Φ.pass( z ↦ ξ.cant, s ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).d,
+      b ↦ Φ.pass( z ↦ ξ.cant, s ↦ ⟦ λ ⤍ 𝜎2 ⟧ ).d
+    ) ⟧,
+    app ↦ Φ.door.φ.φ
+  ⟧
+result: '𝜎4:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.door  # ⟦ cant ↦ ∅, φ ↦ Φ.both( a ↦ Φ.pass( z ↦ cant, s ↦ 𝜎1:λ ).d, b ↦ Φ.pass( z ↦ cant, s ↦ 𝜎2:λ ).d ) ⟧
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    normalized 𝑛·0·3 ≔ Φ.both( a ↦ Φ.pass( z ↦ 𝑛·0·2, s ↦ 𝜎1:λ ).d, b ↦ Φ.pass( z ↦ 𝑛·0·2, s ↦ 𝜎2:λ ).d )  # 𝑛·0·1.φ
+    remembered 𝑛·0·4 ≡ Φ.both  # ⟦ a ↦ ∅, b ↦ ∅, λ ⤍ L_both ⟧
+    shared 𝑛·1 ≔ Φ.pass( z ↦ 𝑛·0·2, s ↦ 𝜎1:λ ).d
+    𝑛·0·5 ≔ Φ.both( a ↦ 𝑛·1 )
+    𝑛·0·6 ≔ ⟦ b ↦ ∅, λ ⤍ L_both, a ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·4( a ↦ 𝑛·1 )
+    shared 𝑛·2 ≔ Φ.pass( z ↦ 𝑛·0·2, s ↦ 𝜎2:λ ).d
+    𝑛·0·7 ≔ 𝑛·0·6( b ↦ 𝑛·2 )
+    𝑛·0·8 ≔ ⟦ λ ⤍ L_both, a ↦ 𝑛·1, b ↦ 𝑛·2 ⟧
+    remembered 𝑛·0·8 ≡ 𝑛·0·7
+    𝔼(L_both):
+      𝕄(ξ.a):
+        remembered 𝑛·1·1 ≡ Φ.pass  # ⟦ z ↦ ∅, s ↦ ∅, λ ⤍ L_pass, body ↦ Φ.keep( v ↦ z, d ↦ s ) ⟧
+        𝑛·1·2 ≔ Φ.pass( z ↦ 𝑛·0·2 )
+        𝑛·1·3 ≔ ⟦ s ↦ ∅, λ ⤍ L_pass, body ↦ Φ.keep( v ↦ z, d ↦ s ), z ↦ 𝑛·0·2 ⟧
+        remembered 𝑛·1·3 ≡ 𝑛·1·1( z ↦ 𝑛·0·2 )
+        𝑛·1·4 ≔ 𝑛·1·2( s ↦ 𝜎1:λ )
+        𝑛·1·5 ≔ ⟦ λ ⤍ L_pass, body ↦ Φ.keep( v ↦ z, d ↦ s ), z ↦ 𝑛·0·2, s ↦ 𝜎1:λ ⟧
+        remembered 𝑛·1·5 ≡ 𝑛·1·3( s ↦ 𝜎1:λ )
+        𝔼(L_pass):
+          𝕄(ξ.body):
+            remembered 𝑛·2·1 ≡ Φ.keep  # ⟦ v ↦ ∅, d ↦ ∅, λ ⤍ L_keep ⟧
+            𝑛·2·2 ≔ Φ.keep( v ↦ 𝑛·0·2 )
+            𝑛·2·3 ≔ ⟦ d ↦ ∅, λ ⤍ L_keep, v ↦ 𝑛·0·2 ⟧
+            remembered 𝑛·2·3 ≡ 𝑛·2·1( v ↦ 𝑛·0·2 )
+            𝑛·2·4 ≔ 𝑛·2·2( d ↦ 𝜎1:λ )
+            𝑛·2·5 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎1:λ ⟧
+            remembered 𝑛·2·5 ≡ 𝑛·2·3( d ↦ 𝜎1:λ )
+            morphed 𝑛·2·6 ≔ 𝑛·2·5
+          𝑛1·2 ≔ 𝑛·2·5  # 𝕄(ξ.body)
+          𝑛·2·7 ≔ 𝑛·2·5  # 𝑛 of L_pass
+          𝕄(𝑛·2·7):
+            morphed 𝑛·2·8 ≔ 𝑛·2·5
+          𝑛·2·9 ≔ 𝑛·2·5  # 𝕄(𝑛·2·7)
+          remembered 𝑛·2·5 ≡ 𝑛·1·5
+          memoized 𝑛·1·5 ⇛ 𝑛·2·5
+          evaluated 𝑛·2·10 ≔ 𝑛·2·5  # 𝑛·1·5
+        normalized 𝑛·1·6 ≔ 𝜎1:λ  # 𝑛·2·5.d
+        morphed 𝑛·1·7 ≔ 𝑛·1·6
+      𝑛1·1 ≔ 𝑛·1·6  # 𝕄(ξ.a)
+      𝕄(ξ.b):
+        𝑛·1·8 ≔ Φ.pass( z ↦ 𝑛·0·2 )
+        𝑛·1·9 ≔ ⟦ s ↦ ∅, λ ⤍ L_pass, body ↦ Φ.keep( v ↦ z, d ↦ s ), z ↦ 𝑛·0·2 ⟧
+        𝑛·1·10 ≔ 𝑛·1·8( s ↦ 𝜎2:λ )
+        𝑛·1·11 ≔ ⟦ λ ⤍ L_pass, body ↦ Φ.keep( v ↦ z, d ↦ s ), z ↦ 𝑛·0·2, s ↦ 𝜎2:λ ⟧
+        remembered 𝑛·1·11 ≡ 𝑛·1·9( s ↦ 𝜎2:λ )
+        𝔼(L_pass):
+          renamed 𝑛·1·11 ⇛ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧  # from 𝑛·1·5, 𝜎1 as 𝜎2
+          𝑛·3·1 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧  # 𝑛 of L_pass
+          𝑛·3·2 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧  # 𝕄(𝑛·3·1)
+          evaluated 𝑛·3·3 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧  # 𝑛·1·11
+        normalized 𝑛·1·12 ≔ 𝜎2:λ  # ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧.d
+        morphed 𝑛·1·13 ≔ 𝑛·1·12
+      𝑛2·1 ≔ 𝑛·1·12  # 𝕄(ξ.b)
+      𝑛·1·14 ≔ 𝜎3:λ  # 𝑛 of L_both
+      𝕄(𝑛·1·14):
+        morphed 𝑛·1·15 ≔ 𝜎3:λ
+      𝑛·1·16 ≔ 𝑛·1·15  # 𝕄(𝑛·1·14)
+      memoized 𝑛·0·8 ⇛ 𝜎3:λ
+      evaluated 𝑛·1·17 ≔ 𝑛·1·16  # 𝑛·0·8
+    opaque 𝜎4:λ ≔ 𝜎3:λ.φ
+    morphed 𝑛·0·9 ≔ 𝜎4:λ
