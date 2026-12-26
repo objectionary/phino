@@ -755,6 +755,21 @@ an older ⊥, and neither does a ⊥ that a formation holds with no name
 (`revived`). So is the ⊥ of two equal calls of one term that got theirs from
 two voids, and a ⊥ standing alone, such as in `𝔻(⊥)`.
 
+A join tells which empty void raised the ⊥ it takes for a symbol, or the ⊥
+a whole side is under `guarded` (#2696). `culprit` of `Morph.hs` takes the
+shadow of each side, and for a side that is ⊥ as a whole, the name the
+formation fired holds at the path the side reads, directly or through the meta
+a `morph` or `undress` operand binds. `blamed` of `Voids.hs` walks both
+shadows side by side. Where every ⊥ facing something other than ⊥ holds one
+name, the record writes it as for a terminator, as
+`# where 𝜎3 is ⊥ raised by 𝑛·0·4` and `raised="𝑛·0·4"`. Two names, or a ⊥
+with none, give none. So does a side, or for a side that is ⊥ as a whole the
+formation fired, holding a part `kept` of `Voids.hs` was ever handed two
+shapes of (`doubted`): the store keeps one shape per bare term, so it may
+answer the names of another part equal to it once bare (#2706). A firing the
+memo renames drops such a name, since the ⊥ of its kin may come from another
+void, and a writer prints only a name its protocol defined.
+
 ### Cheating
 
 By default normalization does what the rules say, step by step, so a run

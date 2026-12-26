@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -20,7 +20,7 @@ import Chains (Chains, chained, copying, dotted, follow, planted, renamed, round
 import Control.Applicative ((<|>))
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread, myThreadId, threadDelay, throwTo)
 import Control.Exception (Exception, bracket, catch, evaluate, handleJust, throwIO, try, uninterruptibleMask_)
-import Control.Monad (forM_, guard, unless, when, (>=>))
+import Control.Monad (forM_, guard, mfilter, unless, when, (>=>))
 import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (first, second)
 import Data.Either (lefts)
@@ -52,7 +52,7 @@ import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
-import Voids (Voids, bottomed, holders, kept, novel, overlaid, revived, vacated, version, voids)
+import Voids (Voids, blamed, bottomed, doubted, holders, kept, novel, overlaid, revived, vacated, version, voids)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
 
@@ -678,7 +678,7 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
       weight' <- (\known -> first (\idx -> Map.findWithDefault idx idx known) weight) <$> readIORef table
       pair <- (,) <$> renamedSymbol ctx renaming left <*> renamedSymbol ctx renaming right
       bottom' <- traverse (renamedSymbol ctx renaming) bottom
-      raised' <- traverse (renamedTerm ctx renaming) raised
+      raised' <- traverse (renamedTerm ctx renaming) (mfilter (not . unfilled) raised)
       ctx._saveEval (EvJoined (ctx._nesting + 1) (Right condition') weight' fresh pair bottom' raised')
       struck ctx._memo [(fresh, Joint condition' weight' pair bottom' raised')]
     reconditioned :: Expression -> IO Expression
@@ -1449,6 +1449,31 @@ rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties)
   when fresh $ do
     shadow <- change =<< overlaid empties (nameIn ctx._universe) [source] source
     when (bottomed shadow == made) (spreading ctx empties [] shadow)
+
+culprit :: ReduceContext -> Expression -> (Maybe Expression, Expression) -> (Maybe Expression, Expression) -> IO (Maybe Expression)
+culprit ctx form left right = case ctx._facts of
+  Just (Facts _ _ _ _ _ empties) -> awaited ctx $ do
+    doubt <- doubted empties (nameIn ctx._universe) [if side == ExTermination then form else side | (_, side) <- [left, right]]
+    if doubt then pure Nothing else blaming empties
+  Nothing -> pure Nothing
+  where
+    blaming :: Voids -> IO (Maybe Expression)
+    blaming empties = do
+      shadow <- overlaid empties (nameIn ctx._universe) [form] form
+      one <- veiled empties shadow left
+      two <- veiled empties shadow right
+      evaluate (blamed one two)
+    veiled :: Voids -> Expression -> (Maybe Expression, Expression) -> IO Expression
+    veiled _ shadow (path, ExTermination) = pure (fromMaybe ExTermination (path >>= reached shadow))
+    veiled empties _ (_, side) = overlaid empties (nameIn ctx._universe) [side] side
+    reached :: Expression -> Expression -> Maybe Expression
+    reached shadow path = mfilter unfilled (walked shadow path)
+    walked :: Expression -> Expression -> Maybe Expression
+    walked shadow ExXi = Just shadow
+    walked shadow (ExDispatch inner attr) = case walked shadow inner of
+      Just (ExFormation bds) -> listToMaybe [body | BiTau attr' body <- bds, attr' == attr]
+      _ -> Nothing
+    walked _ _ = Nothing
 
 vouched :: ReduceContext -> Expression -> Expression -> IO ()
 vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do

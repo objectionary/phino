@@ -10,7 +10,7 @@ module Deps where
 
 import AST
 import Bytes (btsSize, btsToNum)
-import Control.Monad (foldM, guard, unless, when, zipWithM, (>=>))
+import Control.Monad (foldM, guard, mfilter, unless, when, zipWithM, (>=>))
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (StateT, evalState, get, gets, modify, modify', put, runStateT)
 import qualified Control.Monad.Trans.State.Strict as Strict
@@ -671,14 +671,14 @@ saveEval handle cursor printed printed' profile report = do
     written at (EvJoined _ condition _ symbol (left, right) bottom raised) protocol = do
       on <- weighed protocol condition
       termination <- render ExTermination
-      raiser <- traverse (salted Map.empty) raised
+      raiser <- traverse (salted Map.empty) (mfilter (founded protocol._made) raised)
       pure (protocol, Just (indented at (remarked (printf "joined %s ≔ %s ? %s : %s" (printFunction (FnSymbol symbol)) on (printFunction (FnSymbol left)) (printFunction (FnSymbol right))) [printf "where %s is %s%s" (printFunction (FnSymbol idx)) termination (maybe "" (printf " raised by %s") raiser :: String) | Just idx <- [bottom], idx `elem` [left, right]])))
     written at (EvGuarded _ condition left right side raised) protocol = do
       on <- weighed protocol condition
       one <- sided protocol left
       two <- sided protocol right
       termination <- render ExTermination
-      raiser <- traverse (salted Map.empty) raised
+      raiser <- traverse (salted Map.empty) (mfilter (founded protocol._made) raised)
       pure (protocol, Just (indented at (remarked (printf "guarded %s ? %s : %s" on one two) [printf "where %s is %s%s" (if side == Lefthand then one else two) termination (maybe "" (printf " raised by %s") raiser :: String)])))
     written at (EvAssumed _ symbol kept) protocol = do
       bare <- sided protocol symbol
@@ -1087,14 +1087,14 @@ saveEvalXml handle cursor printed report = do
     elements at (EvJoined depth condition _ symbol (left, right) bottom raised) nesting =
       placed at nesting $ do
         on <- either (pure . labelled nesting) (lift . traced) condition
-        raiser <- traverse (leaf depth) [term | Just idx <- [bottom], idx `elem` [left, right], Just term <- [raised]]
+        raiser <- traverse (leaf depth) [term | Just idx <- [bottom], idx `elem` [left, right], Just term <- [raised], founded nesting._objects term]
         pure (printf "<joined symbol=\"%s\" on=\"%s\" left=\"%s\" right=\"%s\"%s%s/>" (sigma symbol) (escapeXML on) (sigma left) (sigma right) (concat [printf " terminator=\"%s\"" (sigma idx) :: String | Just idx <- [bottom], idx `elem` [left, right]]) (concat [printf " raised=\"%s\"" (escapeXML name) :: String | name <- raiser]))
     elements at (EvGuarded depth condition left right side raised) nesting =
       placed at nesting $ do
         on <- either (pure . labelled nesting) (lift . traced) condition
         one <- sided depth nesting left
         two <- sided depth nesting right
-        raiser <- traverse (leaf depth) (maybeToList raised)
+        raiser <- traverse (leaf depth) (maybeToList (mfilter (founded nesting._objects) raised))
         pure (printf "<guarded on=\"%s\" left=\"%s\" right=\"%s\" terminator=\"%s\"%s/>" (escapeXML on) (escapeXML one) (escapeXML two) (if side == Lefthand then "left" else "right" :: String) (concat [printf " raised=\"%s\"" (escapeXML name) :: String | name <- raiser]))
     elements at (EvAssumed depth symbol kept) nesting =
       placed at nesting $ do
