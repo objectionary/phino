@@ -22,7 +22,7 @@
 </span><span id="line-22"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="Yaml.html"><span class="hs-identifier">Yaml</span></a></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">Y</span></span><span>
 </span><span id="line-23"></span><span>
 </span><span id="line-24"></span><span class="hs-keyword">data</span><span> </span><span id="ContextualizeException"><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-var">ContextualizeException</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="Uncontextualizable"><span class="annot"><a href="Contextualize.html#Uncontextualizable"><span class="hs-identifier hs-var">Uncontextualizable</span></a></span></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
-</span><span id="line-25"></span><span>  </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679749671"><span id="local-6989586621679749674"><span id="local-6989586621679749677"><span class="annot"><span class="annottext">Show ContextualizeException
+</span><span id="line-25"></span><span>  </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679750637"><span id="local-6989586621679750640"><span id="local-6989586621679750643"><span class="annot"><span class="annottext">Show ContextualizeException
 Typeable ContextualizeException
 (Typeable ContextualizeException, Show ContextualizeException) =&gt;
 (ContextualizeException -&gt; SomeException)
@@ -44,17 +44,17 @@ $cdisplayException :: ContextualizeException -&gt; [Char]
 displayException :: ContextualizeException -&gt; [Char]
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Exception.Type.html#Exception"><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Exception</span></a></span></span></span></span><span class="hs-special">)</span><span>
 </span><span id="line-26"></span><span>
-</span><span id="line-27"></span><span class="hs-keyword">instance</span><span> </span><span id="local-6989586621679749681"><span id="local-6989586621679749685"><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Show.html#Show"><span class="hs-identifier hs-type">Show</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-type">ContextualizeException</span></a></span></span></span><span> </span><span class="hs-keyword">where</span><span>
-</span><span id="line-28"></span><span>  </span><span id="local-6989586621679749689"><span class="annot"><span class="annottext">show :: ContextualizeException -&gt; [Char]
-</span><a href="#local-6989586621679749689"><span class="hs-identifier hs-var hs-var hs-var hs-var">show</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Contextualize.html#Uncontextualizable"><span class="hs-identifier hs-type">Uncontextualizable</span></a></span><span> </span><span id="local-6989586621679749691"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749691"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749692"><span class="annot"><span class="annottext">[Char]
-</span><a href="#local-6989586621679749692"><span class="hs-identifier hs-var">reason</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char] -&gt; [Char]
+</span><span id="line-27"></span><span class="hs-keyword">instance</span><span> </span><span id="local-6989586621679750647"><span id="local-6989586621679750651"><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Show.html#Show"><span class="hs-identifier hs-type">Show</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-type">ContextualizeException</span></a></span></span></span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-28"></span><span>  </span><span id="local-6989586621679750655"><span class="annot"><span class="annottext">show :: ContextualizeException -&gt; [Char]
+</span><a href="#local-6989586621679750655"><span class="hs-identifier hs-var hs-var hs-var hs-var">show</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Contextualize.html#Uncontextualizable"><span class="hs-identifier hs-type">Uncontextualizable</span></a></span><span> </span><span id="local-6989586621679750657"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750657"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750658"><span class="annot"><span class="annottext">[Char]
+</span><a href="#local-6989586621679750658"><span class="hs-identifier hs-var">reason</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char] -&gt; [Char]
 forall r. PrintfType r =&gt; [Char] -&gt; r
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">[Char]
 </span><span class="hs-string">&quot;Contextualization has no single conclusion, since %s: %s&quot;</span></span><span> </span><span class="annot"><span class="annottext">[Char]
-</span><a href="#local-6989586621679749692"><span class="hs-identifier hs-var">reason</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; [Char]
+</span><a href="#local-6989586621679750658"><span class="hs-identifier hs-var">reason</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; [Char]
 </span><a href="Printer.html#printExpression"><span class="hs-identifier hs-var">printExpression</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749691"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750657"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-29"></span><span>
 </span><span id="line-30"></span><span class="hs-keyword">type</span><span> </span><span id="Known"><span class="annot"><a href="Contextualize.html#Known"><span class="hs-identifier hs-var">Known</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/transformers-0.6.1.0/src/Control.Monad.Trans.State.Strict.html#State"><span class="hs-identifier hs-type">State</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#IntMap"><span class="hs-identifier hs-type">IntMap.IntMap</span></a></span><span> </span><span class="hs-special">[</span><span class="hs-special">(</span><span class="hs-special">(</span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Either"><span class="hs-identifier hs-type">Either</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-type">ContextualizeException</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span class="hs-special">)</span><span class="hs-special">]</span><span class="hs-special">)</span><span>
 </span><span id="line-31"></span><span>
@@ -68,32 +68,32 @@ forall r. PrintfType r =&gt; [Char] -&gt; r
 -&gt; Either ContextualizeException Expression
 </span><a href="Contextualize.html#concluded"><span class="hs-identifier hs-var hs-var">concluded</span></a></span></span><span> </span><span class="annot"><span class="annottext">Expression
 </span><span class="hs-identifier">_</span></span><span> </span><span class="hs-special">[</span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Char]
-</span><span class="hs-identifier">_</span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679749693"><span class="annot"><span class="annottext">Either ContextualizeException Expression
-</span><a href="#local-6989586621679749693"><span class="hs-identifier hs-var">answer</span></a></span></span><span class="hs-special">)</span><span class="hs-special">]</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
-</span><a href="#local-6989586621679749693"><span class="hs-identifier hs-var">answer</span></a></span><span>
-</span><span id="line-38"></span><span class="annot"><a href="Contextualize.html#concluded"><span class="hs-identifier hs-var">concluded</span></a></span><span> </span><span id="local-6989586621679749694"><span class="annot"><span class="annottext">term :: Expression
-</span><a href="#local-6989586621679749694"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-glyph">@</span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExMeta"><span class="hs-identifier hs-type">ExMeta</span></a></span><span> </span><span id="local-6989586621679749696"><span class="annot"><span class="annottext">Text
-</span><a href="#local-6989586621679749696"><span class="hs-identifier hs-var">meta</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span class="hs-identifier">_</span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679750659"><span class="annot"><span class="annottext">Either ContextualizeException Expression
+</span><a href="#local-6989586621679750659"><span class="hs-identifier hs-var">answer</span></a></span></span><span class="hs-special">)</span><span class="hs-special">]</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
+</span><a href="#local-6989586621679750659"><span class="hs-identifier hs-var">answer</span></a></span><span>
+</span><span id="line-38"></span><span class="annot"><a href="Contextualize.html#concluded"><span class="hs-identifier hs-var">concluded</span></a></span><span> </span><span id="local-6989586621679750660"><span class="annot"><span class="annottext">term :: Expression
+</span><a href="#local-6989586621679750660"><span class="hs-identifier hs-var">term</span></a></span></span><span class="hs-glyph">@</span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExMeta"><span class="hs-identifier hs-type">ExMeta</span></a></span><span> </span><span id="local-6989586621679750662"><span class="annot"><span class="annottext">Text
+</span><a href="#local-6989586621679750662"><span class="hs-identifier hs-var">meta</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
 </span><span id="line-39"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Text -&gt; Bool
 </span><a href="AST.html#isName"><span class="hs-identifier hs-var">isName</span></a></span><span> </span><span class="annot"><span class="annottext">Text
-</span><a href="#local-6989586621679749696"><span class="hs-identifier hs-var">meta</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Either ContextualizeException Expression
+</span><a href="#local-6989586621679750662"><span class="hs-identifier hs-var">meta</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Either ContextualizeException Expression
 forall a b. b -&gt; Either a b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Right"><span class="hs-identifier hs-var">Right</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749694"><span class="hs-identifier hs-var">term</span></a></span><span>
-</span><span id="line-40"></span><span class="annot"><a href="Contextualize.html#concluded"><span class="hs-identifier hs-var">concluded</span></a></span><span> </span><span id="local-6989586621679749698"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749698"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ContextualizeException -&gt; Either ContextualizeException Expression
+</span><a href="#local-6989586621679750660"><span class="hs-identifier hs-var">term</span></a></span><span>
+</span><span id="line-40"></span><span class="annot"><a href="Contextualize.html#concluded"><span class="hs-identifier hs-var">concluded</span></a></span><span> </span><span id="local-6989586621679750664"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750664"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ContextualizeException -&gt; Either ContextualizeException Expression
 forall a b. a -&gt; Either a b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-var">Left</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; [Char] -&gt; ContextualizeException
 </span><a href="Contextualize.html#Uncontextualizable"><span class="hs-identifier hs-var">Uncontextualizable</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749698"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">[Char]
+</span><a href="#local-6989586621679750664"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">[Char]
 </span><span class="hs-string">&quot;no contextualization rule matches the term&quot;</span></span><span class="hs-special">)</span><span>
-</span><span id="line-41"></span><span class="annot"><a href="Contextualize.html#concluded"><span class="hs-identifier hs-var">concluded</span></a></span><span> </span><span id="local-6989586621679749699"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749699"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749700"><span class="annot"><span class="annottext">[([Char], Either ContextualizeException Expression)]
-</span><a href="#local-6989586621679749700"><span class="hs-identifier hs-var">several</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ContextualizeException -&gt; Either ContextualizeException Expression
+</span><span id="line-41"></span><span class="annot"><a href="Contextualize.html#concluded"><span class="hs-identifier hs-var">concluded</span></a></span><span> </span><span id="local-6989586621679750665"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750665"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750666"><span class="annot"><span class="annottext">[([Char], Either ContextualizeException Expression)]
+</span><a href="#local-6989586621679750666"><span class="hs-identifier hs-var">several</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ContextualizeException -&gt; Either ContextualizeException Expression
 forall a b. a -&gt; Either a b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-var">Left</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; [Char] -&gt; ContextualizeException
 </span><a href="Contextualize.html#Uncontextualizable"><span class="hs-identifier hs-var">Uncontextualizable</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749699"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char]
+</span><a href="#local-6989586621679750665"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char]
 forall r. PrintfType r =&gt; [Char] -&gt; r
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">[Char]
 </span><span class="hs-string">&quot;the contextualization rules %s all match the term&quot;</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Char] -&gt; [[Char]] -&gt; [Char]
@@ -105,17 +105,17 @@ forall a b. (a -&gt; b) -&gt; [a] -&gt; [b]
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#map"><span class="hs-identifier hs-var">map</span></a></span><span> </span><span class="annot"><span class="annottext">([Char], Either ContextualizeException Expression) -&gt; [Char]
 forall a b. (a, b) -&gt; a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Tuple.html#fst"><span class="hs-identifier hs-var">fst</span></a></span><span> </span><span class="annot"><span class="annottext">[([Char], Either ContextualizeException Expression)]
-</span><a href="#local-6989586621679749700"><span class="hs-identifier hs-var">several</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750666"><span class="hs-identifier hs-var">several</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
 </span><span id="line-42"></span><span>
 </span><span id="line-43"></span><span class="annot"><a href="Contextualize.html#tabled"><span class="hs-identifier hs-type">tabled</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Rules"><span class="hs-identifier hs-type">Rules</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Either"><span class="hs-identifier hs-type">Either</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-type">ContextualizeException</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
 </span><span id="line-44"></span><span id="tabled"><span class="annot"><span class="annottext">tabled :: Rules
 -&gt; Expression
 -&gt; Expression
 -&gt; Either ContextualizeException Expression
-</span><a href="Contextualize.html#tabled"><span class="hs-identifier hs-var hs-var">tabled</span></a></span></span><span> </span><span id="local-6989586621679749702"><span class="annot"><span class="annottext">Rules
-</span><a href="#local-6989586621679749702"><span class="hs-identifier hs-var">rules</span></a></span></span><span> </span><span id="local-6989586621679749703"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749703"><span class="hs-identifier hs-var">expr</span></a></span></span><span> </span><span id="local-6989586621679749704"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749704"><span class="hs-identifier hs-var">context</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="Contextualize.html#tabled"><span class="hs-identifier hs-var hs-var">tabled</span></a></span></span><span> </span><span id="local-6989586621679750668"><span class="annot"><span class="annottext">Rules
+</span><a href="#local-6989586621679750668"><span class="hs-identifier hs-var">rules</span></a></span></span><span> </span><span id="local-6989586621679750669"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750669"><span class="hs-identifier hs-var">expr</span></a></span></span><span> </span><span id="local-6989586621679750670"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750670"><span class="hs-identifier hs-var">context</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">State
   (IntMap
      [((Expression, Expression),
        Either ContextualizeException Expression)])
@@ -126,19 +126,19 @@ forall a b. (a, b) -&gt; a
 -&gt; Either ContextualizeException Expression
 forall s a. State s a -&gt; s -&gt; a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/transformers-0.6.1.0/src/Control.Monad.Trans.State.Strict.html#evalState"><span class="hs-identifier hs-var">evalState</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Recursion
-</span><a href="#local-6989586621679749705"><span class="hs-identifier hs-var">contextualized</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749703"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749704"><span class="hs-identifier hs-var">context</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">IntMap
+</span><a href="#local-6989586621679750671"><span class="hs-identifier hs-var">contextualized</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750669"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750670"><span class="hs-identifier hs-var">context</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">IntMap
   [((Expression, Expression),
     Either ContextualizeException Expression)]
 forall a. IntMap a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Internal.html#empty"><span class="hs-identifier hs-var">IntMap.empty</span></a></span><span>
 </span><span id="line-45"></span><span>  </span><span class="hs-keyword">where</span><span>
-</span><span id="line-46"></span><span>    </span><span class="annot"><a href="#local-6989586621679749705"><span class="hs-identifier hs-type">contextualized</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Recursion"><span class="hs-identifier hs-type">Recursion</span></a></span><span>
-</span><span id="line-47"></span><span>    </span><span id="local-6989586621679749705"><span class="annot"><span class="annottext">contextualized :: Recursion
-</span><a href="#local-6989586621679749705"><span class="hs-identifier hs-var hs-var">contextualized</span></a></span></span><span> </span><span id="local-6989586621679749707"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749707"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749708"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749708"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-46"></span><span>    </span><span class="annot"><a href="#local-6989586621679750671"><span class="hs-identifier hs-type">contextualized</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Recursion"><span class="hs-identifier hs-type">Recursion</span></a></span><span>
+</span><span id="line-47"></span><span>    </span><span id="local-6989586621679750671"><span class="annot"><span class="annottext">contextualized :: Recursion
+</span><a href="#local-6989586621679750671"><span class="hs-identifier hs-var hs-var">contextualized</span></a></span></span><span> </span><span id="local-6989586621679750673"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750673"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750674"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750674"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-48"></span><span>      </span><span class="annot"><span class="annottext">(IntMap
    [((Expression, Expression),
      Either ContextualizeException Expression)]
@@ -156,8 +156,8 @@ forall (m :: * -&gt; *) s a. Monad m =&gt; (s -&gt; a) -&gt; StateT s m a
 -&gt; Maybe (Either ContextualizeException Expression)
 forall a b. Eq a =&gt; a -&gt; [(a, b)] -&gt; Maybe b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.List.html#lookup"><span class="hs-identifier hs-var">lookup</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749707"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749708"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">([((Expression, Expression),
+</span><a href="#local-6989586621679750673"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750674"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">([((Expression, Expression),
    Either ContextualizeException Expression)]
  -&gt; Maybe (Either ContextualizeException Expression))
 -&gt; (IntMap
@@ -181,7 +181,7 @@ forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
 forall a. a -&gt; Int -&gt; IntMap a -&gt; a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.IntMap.Strict.Internal.html#findWithDefault"><span class="hs-identifier hs-var">IntMap.findWithDefault</span></a></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Int
 </span><a href="AST.html#hashExpression"><span class="hs-identifier hs-var">hashExpression</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749707"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750673"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
 </span><span id="line-49"></span><span>        </span><span class="annot"><span class="annottext">StateT
   (IntMap
      [((Expression, Expression),
@@ -239,9 +239,9 @@ forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
      (Either ContextualizeException Expression)
 forall b a. b -&gt; (a -&gt; b) -&gt; Maybe a -&gt; b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Maybe.html#maybe"><span class="hs-identifier hs-var">maybe</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Recursion
-</span><a href="#local-6989586621679749714"><span class="hs-identifier hs-var">concluding</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749707"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749708"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
+</span><a href="#local-6989586621679750680"><span class="hs-identifier hs-var">concluding</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750673"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750674"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
 -&gt; State
      (IntMap
         [((Expression, Expression),
@@ -257,17 +257,17 @@ a
      a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span>
-</span><span id="line-50"></span><span>    </span><span class="annot"><a href="#local-6989586621679749714"><span class="hs-identifier hs-type">concluding</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Recursion"><span class="hs-identifier hs-type">Recursion</span></a></span><span>
-</span><span id="line-51"></span><span>    </span><span id="local-6989586621679749714"><span class="annot"><span class="annottext">concluding :: Recursion
-</span><a href="#local-6989586621679749714"><span class="hs-identifier hs-var hs-var">concluding</span></a></span></span><span> </span><span id="local-6989586621679749715"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749715"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749716"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749716"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-52"></span><span>      </span><span id="local-6989586621679749717"><span class="annot"><span class="annottext">Either ContextualizeException Expression
-</span><a href="#local-6989586621679749717"><span class="hs-identifier hs-var">answer</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span id="line-50"></span><span>    </span><span class="annot"><a href="#local-6989586621679750680"><span class="hs-identifier hs-type">concluding</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Recursion"><span class="hs-identifier hs-type">Recursion</span></a></span><span>
+</span><span id="line-51"></span><span>    </span><span id="local-6989586621679750680"><span class="annot"><span class="annottext">concluding :: Recursion
+</span><a href="#local-6989586621679750680"><span class="hs-identifier hs-var hs-var">concluding</span></a></span></span><span> </span><span id="local-6989586621679750681"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750681"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750682"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750682"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-52"></span><span>      </span><span id="local-6989586621679750683"><span class="annot"><span class="annottext">Either ContextualizeException Expression
+</span><a href="#local-6989586621679750683"><span class="hs-identifier hs-var">answer</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
 -&gt; [([Char], Either ContextualizeException Expression)]
 -&gt; Either ContextualizeException Expression
 </span><a href="Contextualize.html#concluded"><span class="hs-identifier hs-var">concluded</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749715"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">([([Char], Either ContextualizeException Expression)]
+</span><a href="#local-6989586621679750681"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">([([Char], Either ContextualizeException Expression)]
  -&gt; Either ContextualizeException Expression)
 -&gt; StateT
      (IntMap
@@ -311,14 +311,14 @@ forall (t :: * -&gt; *) (f :: * -&gt; *) a b.
 forall (f :: * -&gt; *) a b.
 Applicative f =&gt;
 (a -&gt; f b) -&gt; [a] -&gt; f [b]
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Traversable.html#traverse"><span class="hs-identifier hs-var">traverse</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span class="hs-special">(</span><span id="local-6989586621679749720"><span class="annot"><span class="annottext">[Char]
-</span><a href="#local-6989586621679749720"><span class="hs-identifier hs-var">name</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679749721"><span class="annot"><span class="annottext">State
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Traversable.html#traverse"><span class="hs-identifier hs-var">traverse</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span class="hs-special">(</span><span id="local-6989586621679750686"><span class="annot"><span class="annottext">[Char]
+</span><a href="#local-6989586621679750686"><span class="hs-identifier hs-var">name</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679750687"><span class="annot"><span class="annottext">State
   (IntMap
      [((Expression, Expression),
        Either ContextualizeException Expression)])
   (Either ContextualizeException Expression)
-</span><a href="#local-6989586621679749721"><span class="hs-identifier hs-var">conclusion</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="hs-special">,</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[Char]
-</span><a href="#local-6989586621679749720"><span class="hs-identifier hs-var">name</span></a></span><span> </span><span class="annot"><span class="annottext">(Either ContextualizeException Expression
+</span><a href="#local-6989586621679750687"><span class="hs-identifier hs-var">conclusion</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="hs-special">,</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[Char]
+</span><a href="#local-6989586621679750686"><span class="hs-identifier hs-var">name</span></a></span><span> </span><span class="annot"><span class="annottext">(Either ContextualizeException Expression
  -&gt; ([Char], Either ContextualizeException Expression))
 -&gt; State
      (IntMap
@@ -337,11 +337,11 @@ forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
      [((Expression, Expression),
        Either ContextualizeException Expression)])
   (Either ContextualizeException Expression)
-</span><a href="#local-6989586621679749721"><span class="hs-identifier hs-var">conclusion</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Rules
-</span><a href="#local-6989586621679749702"><span class="hs-identifier hs-var">rules</span></a></span><span> </span><span class="annot"><span class="annottext">Recursion
-</span><a href="#local-6989586621679749705"><span class="hs-identifier hs-var">contextualized</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749715"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749716"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750687"><span class="hs-identifier hs-var">conclusion</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Rules
+</span><a href="#local-6989586621679750668"><span class="hs-identifier hs-var">rules</span></a></span><span> </span><span class="annot"><span class="annottext">Recursion
+</span><a href="#local-6989586621679750671"><span class="hs-identifier hs-var">contextualized</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750681"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750682"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-53"></span><span>      </span><span class="annot"><span class="annottext">(IntMap
    [((Expression, Expression),
      Either ContextualizeException Expression)]
@@ -380,10 +380,10 @@ forall a. (a -&gt; a -&gt; a) -&gt; Int -&gt; a -&gt; IntMap a -&gt; IntMap a
 forall a. [a] -&gt; [a] -&gt; [a]
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%2B%2B"><span class="hs-operator hs-var">(++)</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Int
 </span><a href="AST.html#hashExpression"><span class="hs-identifier hs-var">hashExpression</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749715"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">[</span><span class="hs-special">(</span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749715"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749716"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
-</span><a href="#local-6989586621679749717"><span class="hs-identifier hs-var">answer</span></a></span><span class="hs-special">)</span><span class="hs-special">]</span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750681"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">[</span><span class="hs-special">(</span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750681"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750682"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
+</span><a href="#local-6989586621679750683"><span class="hs-identifier hs-var">answer</span></a></span><span class="hs-special">)</span><span class="hs-special">]</span><span class="hs-special">)</span><span>
 </span><span id="line-54"></span><span>      </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
 -&gt; State
      (IntMap
@@ -400,7 +400,7 @@ a
      a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
-</span><a href="#local-6989586621679749717"><span class="hs-identifier hs-var">answer</span></a></span><span>
+</span><a href="#local-6989586621679750683"><span class="hs-identifier hs-var">answer</span></a></span><span>
 </span><span id="line-55"></span><span>
 </span><span id="line-56"></span><span class="annot"><a href="Contextualize.html#premise"><span class="hs-identifier hs-type">premise</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Recursion"><span class="hs-identifier hs-type">Recursion</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/transformers-0.6.1.0/src/Control.Monad.Trans.Except.html#ExceptT"><span class="hs-identifier hs-type">ExceptT</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-type">ContextualizeException</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#Known"><span class="hs-identifier hs-type">Known</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
 </span><span id="line-57"></span><span id="premise"><span class="annot"><span class="annottext">premise :: Recursion
@@ -414,10 +414,10 @@ forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
              Either ContextualizeException Expression)])
         Identity)
      Expression
-</span><a href="Contextualize.html#premise"><span class="hs-identifier hs-var hs-var">premise</span></a></span></span><span> </span><span id="local-6989586621679749723"><span class="annot"><span class="annottext">Recursion
-</span><a href="#local-6989586621679749723"><span class="hs-identifier hs-var">recursion</span></a></span></span><span> </span><span id="local-6989586621679749724"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749724"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749725"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749725"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="Contextualize.html#premise"><span class="hs-identifier hs-var hs-var">premise</span></a></span></span><span> </span><span id="local-6989586621679750689"><span class="annot"><span class="annottext">Recursion
+</span><a href="#local-6989586621679750689"><span class="hs-identifier hs-var">recursion</span></a></span></span><span> </span><span id="local-6989586621679750690"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750690"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750691"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750691"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">State
   (IntMap
      [((Expression, Expression),
        Either ContextualizeException Expression)])
@@ -432,15 +432,15 @@ forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
      Expression
 forall e (m :: * -&gt; *) a. m (Either e a) -&gt; ExceptT e m a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/transformers-0.6.1.0/src/Control.Monad.Trans.Except.html#ExceptT"><span class="hs-identifier hs-var">ExceptT</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Recursion
-</span><a href="#local-6989586621679749723"><span class="hs-identifier hs-var">recursion</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749724"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749725"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750689"><span class="hs-identifier hs-var">recursion</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750690"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750691"><span class="hs-identifier hs-var">around</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-58"></span><span>
 </span><span id="line-59"></span><span class="annot"><a href="Contextualize.html#contextualize"><span class="hs-identifier hs-type">contextualize</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
 </span><span id="line-60"></span><span id="contextualize"><span class="annot"><span class="annottext">contextualize :: Expression -&gt; Expression -&gt; IO Expression
-</span><a href="Contextualize.html#contextualize"><span class="hs-identifier hs-var hs-var">contextualize</span></a></span></span><span> </span><span id="local-6989586621679749727"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749727"><span class="hs-identifier hs-var">expr</span></a></span></span><span> </span><span id="local-6989586621679749728"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749728"><span class="hs-identifier hs-var">context</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(ContextualizeException -&gt; IO Expression)
+</span><a href="Contextualize.html#contextualize"><span class="hs-identifier hs-var hs-var">contextualize</span></a></span></span><span> </span><span id="local-6989586621679750693"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750693"><span class="hs-identifier hs-var">expr</span></a></span></span><span> </span><span id="local-6989586621679750694"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750694"><span class="hs-identifier hs-var">context</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(ContextualizeException -&gt; IO Expression)
 -&gt; (Expression -&gt; IO Expression)
 -&gt; Either ContextualizeException Expression
 -&gt; IO Expression
@@ -455,18 +455,18 @@ forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
 -&gt; Expression
 -&gt; Either ContextualizeException Expression
 </span><a href="Contextualize.html#tabled"><span class="hs-identifier hs-var">tabled</span></a></span><span> </span><span class="annot"><span class="annottext">Rules
-</span><a href="#local-6989586621679749730"><span class="hs-identifier hs-var">interpreted</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749727"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749728"><span class="hs-identifier hs-var">context</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750696"><span class="hs-identifier hs-var">interpreted</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750693"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750694"><span class="hs-identifier hs-var">context</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-61"></span><span>  </span><span class="hs-keyword">where</span><span>
-</span><span id="line-62"></span><span>    </span><span class="annot"><a href="#local-6989586621679749730"><span class="hs-identifier hs-type">interpreted</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Rules"><span class="hs-identifier hs-type">Rules</span></a></span><span>
-</span><span id="line-63"></span><span>    </span><span id="local-6989586621679749730"><span class="annot"><span class="annottext">interpreted :: Rules
-</span><a href="#local-6989586621679749730"><span class="hs-identifier hs-var hs-var">interpreted</span></a></span></span><span> </span><span id="local-6989586621679749731"><span class="annot"><span class="annottext">Recursion
-</span><a href="#local-6989586621679749731"><span class="hs-identifier hs-var">recursion</span></a></span></span><span> </span><span id="local-6989586621679749732"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749732"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749733"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749733"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-62"></span><span>    </span><span class="annot"><a href="#local-6989586621679750696"><span class="hs-identifier hs-type">interpreted</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Rules"><span class="hs-identifier hs-type">Rules</span></a></span><span>
+</span><span id="line-63"></span><span>    </span><span id="local-6989586621679750696"><span class="annot"><span class="annottext">interpreted :: Rules
+</span><a href="#local-6989586621679750696"><span class="hs-identifier hs-var hs-var">interpreted</span></a></span></span><span> </span><span id="local-6989586621679750697"><span class="annot"><span class="annottext">Recursion
+</span><a href="#local-6989586621679750697"><span class="hs-identifier hs-var">recursion</span></a></span></span><span> </span><span id="local-6989586621679750698"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750698"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750699"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750699"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-64"></span><span>      </span><span class="hs-special">[</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749734"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">name</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">ExceptT
+</span><a href="#local-6989586621679750700"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">name</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">ExceptT
   ContextualizeException
   (StateT
      (IntMap
@@ -516,12 +516,12 @@ forall (t :: * -&gt; *) (m :: * -&gt; *) b a.
              Either ContextualizeException Expression)])
         Identity)
      Subst
-</span><a href="#local-6989586621679749735"><span class="hs-identifier hs-var">premised</span></a></span><span> </span><span class="annot"><span class="annottext">Recursion
-</span><a href="#local-6989586621679749731"><span class="hs-identifier hs-var">recursion</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749732"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749734"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749736"><span class="hs-identifier hs-var">subst</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749734"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">premises</span><span> </span><span class="annot"><span class="annottext">ExceptT
+</span><a href="#local-6989586621679750701"><span class="hs-identifier hs-var">premised</span></a></span><span> </span><span class="annot"><span class="annottext">Recursion
+</span><a href="#local-6989586621679750697"><span class="hs-identifier hs-var">recursion</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750698"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750700"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750702"><span class="hs-identifier hs-var">subst</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750700"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">premises</span><span> </span><span class="annot"><span class="annottext">ExceptT
   ContextualizeException
   (StateT
      (IntMap
@@ -608,46 +608,46 @@ forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
 -&gt; Expression
 -&gt; Subst
 -&gt; Either ContextualizeException Expression
-</span><a href="#local-6989586621679749737"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749732"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749734"><span class="hs-identifier hs-var">rule</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749734"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">cresult</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-65"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679749734"><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749734"><span class="hs-identifier hs-var">rule</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679749736"><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749736"><span class="hs-identifier hs-var">subst</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; [(ContextualizeRule, Subst)]
-</span><a href="#local-6989586621679749738"><span class="hs-identifier hs-var">matching</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749732"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749733"><span class="hs-identifier hs-var">around</span></a></span><span>
+</span><a href="#local-6989586621679750703"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750698"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750700"><span class="hs-identifier hs-var">rule</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750700"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">cresult</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-65"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679750700"><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750700"><span class="hs-identifier hs-var">rule</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679750702"><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750702"><span class="hs-identifier hs-var">subst</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; [(ContextualizeRule, Subst)]
+</span><a href="#local-6989586621679750704"><span class="hs-identifier hs-var">matching</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750698"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750699"><span class="hs-identifier hs-var">around</span></a></span><span>
 </span><span id="line-66"></span><span>      </span><span class="hs-special">]</span><span>
-</span><span id="line-67"></span><span>    </span><span class="annot"><a href="#local-6989586621679749738"><span class="hs-identifier hs-type">matching</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">[</span><span class="hs-special">(</span><span class="annot"><a href="Yaml.html#ContextualizeRule"><span class="hs-identifier hs-type">Y.ContextualizeRule</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Matcher.html#Subst"><span class="hs-identifier hs-type">Subst</span></a></span><span class="hs-special">)</span><span class="hs-special">]</span><span>
-</span><span id="line-68"></span><span>    </span><span id="local-6989586621679749738"><span class="annot"><span class="annottext">matching :: Expression -&gt; Expression -&gt; [(ContextualizeRule, Subst)]
-</span><a href="#local-6989586621679749738"><span class="hs-identifier hs-var hs-var">matching</span></a></span></span><span> </span><span id="local-6989586621679749739"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749739"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749740"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749740"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-67"></span><span>    </span><span class="annot"><a href="#local-6989586621679750704"><span class="hs-identifier hs-type">matching</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">[</span><span class="hs-special">(</span><span class="annot"><a href="Yaml.html#ContextualizeRule"><span class="hs-identifier hs-type">Y.ContextualizeRule</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Matcher.html#Subst"><span class="hs-identifier hs-type">Subst</span></a></span><span class="hs-special">)</span><span class="hs-special">]</span><span>
+</span><span id="line-68"></span><span>    </span><span id="local-6989586621679750704"><span class="annot"><span class="annottext">matching :: Expression -&gt; Expression -&gt; [(ContextualizeRule, Subst)]
+</span><a href="#local-6989586621679750704"><span class="hs-identifier hs-var hs-var">matching</span></a></span></span><span> </span><span id="local-6989586621679750705"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750705"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750706"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750706"><span class="hs-identifier hs-var">around</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-69"></span><span>      </span><span class="hs-special">[</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749741"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749742"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-70"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span id="local-6989586621679749741"><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749741"><span class="hs-identifier hs-var">rule</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">[ContextualizeRule]
+</span><a href="#local-6989586621679750707"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750708"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-70"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span id="local-6989586621679750707"><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750707"><span class="hs-identifier hs-var">rule</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">[ContextualizeRule]
 </span><a href="Yaml.html#contextualizationRules"><span class="hs-identifier hs-var">Y.contextualizationRules</span></a></span><span>
-</span><span id="line-71"></span><span>      </span><span class="hs-special">,</span><span> </span><span id="local-6989586621679749744"><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749744"><span class="hs-identifier hs-var">matched</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">MatchExpressionFunc
+</span><span id="line-71"></span><span>      </span><span class="hs-special">,</span><span> </span><span id="local-6989586621679750710"><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750710"><span class="hs-identifier hs-var">matched</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">MatchExpressionFunc
 </span><a href="Matcher.html#matchExpression%27"><span class="hs-identifier hs-var">matchExpression'</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749741"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">match</span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749739"><span class="hs-identifier hs-var">term</span></a></span><span>
-</span><span id="line-72"></span><span>      </span><span class="hs-special">,</span><span> </span><span id="local-6989586621679749745"><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749745"><span class="hs-identifier hs-var">surrounding</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">MatchExpressionFunc
+</span><a href="#local-6989586621679750707"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">match</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750705"><span class="hs-identifier hs-var">term</span></a></span><span>
+</span><span id="line-72"></span><span>      </span><span class="hs-special">,</span><span> </span><span id="local-6989586621679750711"><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750711"><span class="hs-identifier hs-var">surrounding</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">MatchExpressionFunc
 </span><a href="Matcher.html#matchExpression%27"><span class="hs-identifier hs-var">matchExpression'</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749741"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">cmatch</span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749740"><span class="hs-identifier hs-var">around</span></a></span><span>
-</span><span id="line-73"></span><span>      </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span id="local-6989586621679749742"><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749742"><span class="hs-identifier hs-var">subst</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Subst -&gt; Subst -&gt; Maybe Subst
+</span><a href="#local-6989586621679750707"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">cmatch</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750706"><span class="hs-identifier hs-var">around</span></a></span><span>
+</span><span id="line-73"></span><span>      </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span id="local-6989586621679750708"><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750708"><span class="hs-identifier hs-var">subst</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Subst -&gt; Subst -&gt; Maybe Subst
 </span><a href="Matcher.html#combine"><span class="hs-identifier hs-var">combine</span></a></span><span> </span><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749744"><span class="hs-identifier hs-var">matched</span></a></span><span> </span><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749745"><span class="hs-identifier hs-var">surrounding</span></a></span><span class="hs-special">]</span><span>
+</span><a href="#local-6989586621679750710"><span class="hs-identifier hs-var">matched</span></a></span><span> </span><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750711"><span class="hs-identifier hs-var">surrounding</span></a></span><span class="hs-special">]</span><span>
 </span><span id="line-74"></span><span>      </span><span class="hs-special">]</span><span>
-</span><span id="line-75"></span><span>    </span><span class="annot"><a href="#local-6989586621679749735"><span class="hs-identifier hs-type">premised</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Recursion"><span class="hs-identifier hs-type">Recursion</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Yaml.html#ContextualizeRule"><span class="hs-identifier hs-type">Y.ContextualizeRule</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Matcher.html#Subst"><span class="hs-identifier hs-type">Subst</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Yaml.html#Premise"><span class="hs-identifier hs-type">Y.Premise</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/transformers-0.6.1.0/src/Control.Monad.Trans.Except.html#ExceptT"><span class="hs-identifier hs-type">ExceptT</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-type">ContextualizeException</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#Known"><span class="hs-identifier hs-type">Known</span></a></span><span> </span><span class="annot"><a href="Matcher.html#Subst"><span class="hs-identifier hs-type">Subst</span></a></span><span>
-</span><span id="line-76"></span><span>    </span><span id="local-6989586621679749735"><span class="annot"><span class="annottext">premised :: Recursion
+</span><span id="line-75"></span><span>    </span><span class="annot"><a href="#local-6989586621679750701"><span class="hs-identifier hs-type">premised</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Contextualize.html#Recursion"><span class="hs-identifier hs-type">Recursion</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Yaml.html#ContextualizeRule"><span class="hs-identifier hs-type">Y.ContextualizeRule</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Matcher.html#Subst"><span class="hs-identifier hs-type">Subst</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Yaml.html#Premise"><span class="hs-identifier hs-type">Y.Premise</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/transformers-0.6.1.0/src/Control.Monad.Trans.Except.html#ExceptT"><span class="hs-identifier hs-type">ExceptT</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-type">ContextualizeException</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#Known"><span class="hs-identifier hs-type">Known</span></a></span><span> </span><span class="annot"><a href="Matcher.html#Subst"><span class="hs-identifier hs-type">Subst</span></a></span><span>
+</span><span id="line-76"></span><span>    </span><span id="local-6989586621679750701"><span class="annot"><span class="annottext">premised :: Recursion
 -&gt; Expression
 -&gt; ContextualizeRule
 -&gt; Subst
@@ -660,16 +660,16 @@ forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
              Either ContextualizeException Expression)])
         Identity)
      Subst
-</span><a href="#local-6989586621679749735"><span class="hs-identifier hs-var hs-var">premised</span></a></span></span><span> </span><span id="local-6989586621679749746"><span class="annot"><span class="annottext">Recursion
-</span><a href="#local-6989586621679749746"><span class="hs-identifier hs-var">recursion</span></a></span></span><span> </span><span id="local-6989586621679749747"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749747"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749748"><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749748"><span class="hs-identifier hs-var">rule</span></a></span></span><span> </span><span id="local-6989586621679749749"><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749749"><span class="hs-identifier hs-var">subst</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Yaml.html#Premise"><span class="hs-identifier hs-type">Y.Premise</span></a></span><span> </span><span id="local-6989586621679749751"><span class="annot"><span class="annottext">Text
-</span><a href="#local-6989586621679749751"><span class="hs-identifier hs-var">result</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Yaml.html#OpContextualize"><span class="hs-identifier hs-type">Y.OpContextualize</span></a></span><span> </span><span id="local-6989586621679749753"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749753"><span class="hs-identifier hs-var">inner</span></a></span></span><span> </span><span id="local-6989586621679749754"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749754"><span class="hs-identifier hs-var">outer</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-77"></span><span>      </span><span id="local-6989586621679749755"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749755"><span class="hs-identifier hs-var">part</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
+</span><a href="#local-6989586621679750701"><span class="hs-identifier hs-var hs-var">premised</span></a></span></span><span> </span><span id="local-6989586621679750712"><span class="annot"><span class="annottext">Recursion
+</span><a href="#local-6989586621679750712"><span class="hs-identifier hs-var">recursion</span></a></span></span><span> </span><span id="local-6989586621679750713"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750713"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750714"><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750714"><span class="hs-identifier hs-var">rule</span></a></span></span><span> </span><span id="local-6989586621679750715"><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750715"><span class="hs-identifier hs-var">subst</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Yaml.html#Premise"><span class="hs-identifier hs-type">Y.Premise</span></a></span><span> </span><span id="local-6989586621679750717"><span class="annot"><span class="annottext">Text
+</span><a href="#local-6989586621679750717"><span class="hs-identifier hs-var">result</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Yaml.html#OpContextualize"><span class="hs-identifier hs-type">Y.OpContextualize</span></a></span><span> </span><span id="local-6989586621679750719"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750719"><span class="hs-identifier hs-var">inner</span></a></span></span><span> </span><span id="local-6989586621679750720"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750720"><span class="hs-identifier hs-var">outer</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-77"></span><span>      </span><span id="local-6989586621679750721"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750721"><span class="hs-identifier hs-var">part</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
 -&gt; ExceptT
      ContextualizeException
      (StateT
@@ -684,13 +684,13 @@ forall (m :: * -&gt; *) e a. Monad m =&gt; Either e a -&gt; ExceptT e m a
 -&gt; Expression
 -&gt; Subst
 -&gt; Either ContextualizeException Expression
-</span><a href="#local-6989586621679749737"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749747"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749748"><span class="hs-identifier hs-var">rule</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749753"><span class="hs-identifier hs-var">inner</span></a></span><span> </span><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749749"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-78"></span><span>      </span><span id="local-6989586621679749756"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749756"><span class="hs-identifier hs-var">surrounding</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
+</span><a href="#local-6989586621679750703"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750713"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750714"><span class="hs-identifier hs-var">rule</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750719"><span class="hs-identifier hs-var">inner</span></a></span><span> </span><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750715"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-78"></span><span>      </span><span id="local-6989586621679750722"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750722"><span class="hs-identifier hs-var">surrounding</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Either ContextualizeException Expression
 -&gt; ExceptT
      ContextualizeException
      (StateT
@@ -705,13 +705,13 @@ forall (m :: * -&gt; *) e a. Monad m =&gt; Either e a -&gt; ExceptT e m a
 -&gt; Expression
 -&gt; Subst
 -&gt; Either ContextualizeException Expression
-</span><a href="#local-6989586621679749737"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749747"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749748"><span class="hs-identifier hs-var">rule</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749754"><span class="hs-identifier hs-var">outer</span></a></span><span> </span><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749749"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-79"></span><span>      </span><span id="local-6989586621679749757"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749757"><span class="hs-identifier hs-var">answer</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Recursion
+</span><a href="#local-6989586621679750703"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750713"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750714"><span class="hs-identifier hs-var">rule</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750720"><span class="hs-identifier hs-var">outer</span></a></span><span> </span><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750715"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-79"></span><span>      </span><span id="local-6989586621679750723"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750723"><span class="hs-identifier hs-var">answer</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Recursion
 -&gt; Expression
 -&gt; Expression
 -&gt; ExceptT
@@ -723,9 +723,9 @@ forall (m :: * -&gt; *) e a. Monad m =&gt; Either e a -&gt; ExceptT e m a
         Identity)
      Expression
 </span><a href="Contextualize.html#premise"><span class="hs-identifier hs-var">premise</span></a></span><span> </span><span class="annot"><span class="annottext">Recursion
-</span><a href="#local-6989586621679749746"><span class="hs-identifier hs-var">recursion</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749755"><span class="hs-identifier hs-var">part</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749756"><span class="hs-identifier hs-var">surrounding</span></a></span><span>
+</span><a href="#local-6989586621679750712"><span class="hs-identifier hs-var">recursion</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750721"><span class="hs-identifier hs-var">part</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750722"><span class="hs-identifier hs-var">surrounding</span></a></span><span>
 </span><span id="line-80"></span><span>      </span><span class="annot"><span class="annottext">Either ContextualizeException Subst
 -&gt; ExceptT
      ContextualizeException
@@ -766,29 +766,29 @@ forall b a. b -&gt; (a -&gt; b) -&gt; Maybe a -&gt; b
 forall a b. a -&gt; Either a b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-var">Left</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; [Char] -&gt; ContextualizeException
 </span><a href="Contextualize.html#Uncontextualizable"><span class="hs-identifier hs-var">Uncontextualizable</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749747"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char] -&gt; [Char]
+</span><a href="#local-6989586621679750713"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char] -&gt; [Char]
 forall r. PrintfType r =&gt; [Char] -&gt; r
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">[Char]
 </span><span class="hs-string">&quot;the premise '%s' of the contextualization rule '%s' clashes with a binding&quot;</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Text -&gt; [Char]
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.Show.html#unpack"><span class="hs-identifier hs-var">T.unpack</span></a></span><span> </span><span class="annot"><span class="annottext">Text
-</span><a href="#local-6989586621679749751"><span class="hs-identifier hs-var">result</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749748"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">name</span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750717"><span class="hs-identifier hs-var">result</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750714"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">name</span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
 </span><span id="line-83"></span><span>          </span><span class="annot"><span class="annottext">Subst -&gt; Either ContextualizeException Subst
 forall a b. b -&gt; Either a b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Right"><span class="hs-identifier hs-var">Right</span></a></span><span>
 </span><span id="line-84"></span><span>          </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Subst -&gt; Subst -&gt; Maybe Subst
 </span><a href="Matcher.html#combine"><span class="hs-identifier hs-var">combine</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Text -&gt; MetaValue -&gt; Subst
 </span><a href="Matcher.html#substSingle"><span class="hs-identifier hs-var">substSingle</span></a></span><span> </span><span class="annot"><span class="annottext">Text
-</span><a href="#local-6989586621679749751"><span class="hs-identifier hs-var">result</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; MetaValue
+</span><a href="#local-6989586621679750717"><span class="hs-identifier hs-var">result</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; MetaValue
 </span><a href="Matcher.html#MvExpression"><span class="hs-identifier hs-var">MvExpression</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749757"><span class="hs-identifier hs-var">answer</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749749"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-85"></span><span>    </span><span class="annot"><a href="#local-6989586621679749735"><span class="hs-identifier hs-var">premised</span></a></span><span> </span><span class="annot"><span class="annottext">Recursion
-</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679749760"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749760"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749761"><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749761"><span class="hs-identifier hs-var">rule</span></a></span></span><span> </span><span class="annot"><span class="annottext">Subst
-</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679749762"><span class="annot"><span class="annottext">Premise
-</span><a href="#local-6989586621679749762"><span class="hs-identifier hs-var">other</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="#local-6989586621679750723"><span class="hs-identifier hs-var">answer</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750715"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-85"></span><span>    </span><span class="annot"><a href="#local-6989586621679750701"><span class="hs-identifier hs-var">premised</span></a></span><span> </span><span class="annot"><span class="annottext">Recursion
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679750726"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750726"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750727"><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750727"><span class="hs-identifier hs-var">rule</span></a></span></span><span> </span><span class="annot"><span class="annottext">Subst
+</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679750728"><span class="annot"><span class="annottext">Premise
+</span><a href="#local-6989586621679750728"><span class="hs-identifier hs-var">other</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-86"></span><span>      </span><span class="annot"><span class="annottext">Either ContextualizeException Subst
 -&gt; ExceptT
      ContextualizeException
@@ -823,24 +823,24 @@ forall a b. (a -&gt; b) -&gt; a -&gt; b
 forall a b. a -&gt; Either a b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-var">Left</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; [Char] -&gt; ContextualizeException
 </span><a href="Contextualize.html#Uncontextualizable"><span class="hs-identifier hs-var">Uncontextualizable</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749760"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char] -&gt; [Char]
+</span><a href="#local-6989586621679750726"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char] -&gt; [Char]
 forall r. PrintfType r =&gt; [Char] -&gt; r
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">[Char]
 </span><span class="hs-string">&quot;the premise '%s' of the contextualization rule '%s' is not a contextualization&quot;</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Text -&gt; [Char]
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.Show.html#unpack"><span class="hs-identifier hs-var">T.unpack</span></a></span><span> </span><span class="annot"><span class="annottext">Premise
-</span><a href="#local-6989586621679749762"><span class="hs-identifier hs-var">other</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">result</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749761"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">name</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-88"></span><span>    </span><span class="annot"><a href="#local-6989586621679749737"><span class="hs-identifier hs-type">built</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Yaml.html#ContextualizeRule"><span class="hs-identifier hs-type">Y.ContextualizeRule</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Matcher.html#Subst"><span class="hs-identifier hs-type">Subst</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Either"><span class="hs-identifier hs-type">Either</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-type">ContextualizeException</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
-</span><span id="line-89"></span><span>    </span><span id="local-6989586621679749737"><span class="annot"><span class="annottext">built :: Expression
+</span><a href="#local-6989586621679750728"><span class="hs-identifier hs-var">other</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">result</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750727"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">name</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-88"></span><span>    </span><span class="annot"><a href="#local-6989586621679750703"><span class="hs-identifier hs-type">built</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Yaml.html#ContextualizeRule"><span class="hs-identifier hs-type">Y.ContextualizeRule</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Matcher.html#Subst"><span class="hs-identifier hs-type">Subst</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Either"><span class="hs-identifier hs-type">Either</span></a></span><span> </span><span class="annot"><a href="Contextualize.html#ContextualizeException"><span class="hs-identifier hs-type">ContextualizeException</span></a></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
+</span><span id="line-89"></span><span>    </span><span id="local-6989586621679750703"><span class="annot"><span class="annottext">built :: Expression
 -&gt; ContextualizeRule
 -&gt; Expression
 -&gt; Subst
 -&gt; Either ContextualizeException Expression
-</span><a href="#local-6989586621679749737"><span class="hs-identifier hs-var hs-var">built</span></a></span></span><span> </span><span id="local-6989586621679749763"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749763"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679749764"><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749764"><span class="hs-identifier hs-var">rule</span></a></span></span><span> </span><span id="local-6989586621679749765"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749765"><span class="hs-identifier hs-var">template</span></a></span></span><span> </span><span id="local-6989586621679749766"><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749766"><span class="hs-identifier hs-var">subst</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="#local-6989586621679750703"><span class="hs-identifier hs-var hs-var">built</span></a></span></span><span> </span><span id="local-6989586621679750729"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750729"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679750730"><span class="annot"><span class="annottext">ContextualizeRule
+</span><a href="#local-6989586621679750730"><span class="hs-identifier hs-var">rule</span></a></span></span><span> </span><span id="local-6989586621679750731"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679750731"><span class="hs-identifier hs-var">template</span></a></span></span><span> </span><span id="local-6989586621679750732"><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750732"><span class="hs-identifier hs-var">subst</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-90"></span><span>      </span><span class="annot"><span class="annottext">([Char] -&gt; ContextualizeException)
 -&gt; Either [Char] Expression
 -&gt; Either ContextualizeException Expression
@@ -851,16 +851,16 @@ Bifunctor p =&gt;
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Bifunctor.html#first"><span class="hs-identifier hs-var">first</span></a></span><span>
 </span><span id="line-91"></span><span>        </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; [Char] -&gt; ContextualizeException
 </span><a href="Contextualize.html#Uncontextualizable"><span class="hs-identifier hs-var">Uncontextualizable</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749763"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">([Char] -&gt; ContextualizeException)
+</span><a href="#local-6989586621679750729"><span class="hs-identifier hs-var">term</span></a></span><span> </span><span class="annot"><span class="annottext">([Char] -&gt; ContextualizeException)
 -&gt; ([Char] -&gt; [Char]) -&gt; [Char] -&gt; ContextualizeException
 forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#."><span class="hs-operator hs-var">.</span></a></span><span> </span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char] -&gt; [Char]
 forall r. PrintfType r =&gt; [Char] -&gt; r
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">[Char]
 </span><span class="hs-string">&quot;the contextualization rule '%s' cannot be built, %s&quot;</span></span><span> </span><span class="annot"><span class="annottext">ContextualizeRule
-</span><a href="#local-6989586621679749764"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">name</span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750730"><span class="hs-identifier hs-var">rule</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">name</span><span class="hs-special">)</span><span>
 </span><span id="line-92"></span><span>        </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Subst -&gt; Either [Char] Expression
 </span><a href="Builder.html#buildExpression"><span class="hs-identifier hs-var">buildExpression</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679749765"><span class="hs-identifier hs-var">template</span></a></span><span> </span><span class="annot"><span class="annottext">Subst
-</span><a href="#local-6989586621679749766"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679750731"><span class="hs-identifier hs-var">template</span></a></span><span> </span><span class="annot"><span class="annottext">Subst
+</span><a href="#local-6989586621679750732"><span class="hs-identifier hs-var">subst</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-93"></span></pre></body></html>
