@@ -106,7 +106,7 @@ jobs:
           set -e
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libxml2-utils
-          curl -sL -o /tmp/XMIR.xsd https://raw.githubusercontent.com/objectionary/eo/refs/heads/gh-pages/XMIR.xsd
+          curl -sSL --fail --retry 3 -o /tmp/XMIR.xsd https://raw.githubusercontent.com/objectionary/eo/refs/heads/gh-pages/XMIR.xsd
           cat > /tmp/stuck.phi <<'PHI'
           ⟦
             app ↦ ⟦
