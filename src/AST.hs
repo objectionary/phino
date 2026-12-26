@@ -37,6 +37,7 @@ module AST
   , relocated
   , suffixed
   , isName
+  , unfilled
   , symbols
   , lifted
   , denoted
@@ -256,6 +257,10 @@ hashShape term = case known term of
 
 isName :: Text -> Bool
 isName = T.isPrefixOf "n·"
+
+unfilled :: Expression -> Bool
+unfilled (ExMeta name) = "n·⊥" `T.isPrefixOf` name
+unfilled _ = False
 
 data Lane = Lane (Int -> Int -> Int) (Int -> Int -> Int) (Int -> Int)
 

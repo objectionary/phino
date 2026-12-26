@@ -15,7 +15,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Time (LocalTime (LocalTime), TimeOfDay (TimeOfDay), ZonedTime (ZonedTime), fromGregorian, hoursToTimeZone)
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import Deps (Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDispatched, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvParented, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
+import Deps (Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDispatched, EvDiverged, EvEmptied, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvHeld, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvParented, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
 import Encoding (Encoding (UNICODE))
 import Fixtures (readUtf8, recorded, recordedWhole, recordedXml)
 import Forks (Refusal (..), Side (..))
@@ -140,7 +140,7 @@ spec = do
           forced text = length text `seq` text
       term <- evaluate (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "юр")), BiTau (AtLabel "жи") (nested 300000)])
       _ <- evaluate (hashExpression term)
-      timeout 300000 (evaluate (forced (printExpressionWith (const (abridged True 40)) (lettered names term) (SWEET, UNICODE, SINGLELINE, 80))))
+      timeout 300000 (evaluate (forced (printExpressionWith (const (abridged True 40)) (lettered names Map.empty term) (SWEET, UNICODE, SINGLELINE, 80))))
         `shouldReturn` Just "⟦ φ ↦ 𝑛·4·1, +1 ⟧"
   describe "resited" $ do
     it "moves an application made at one site to another" $
@@ -170,6 +170,9 @@ spec = do
     it "writes a symbol nothing can fire as opaque, with the attribute taken off it" $ do
       (_, written) <- recorded (\record -> record (EvOpaque 1 7 Morphing (ExDispatch (ExFormation [BiLambda (FnSymbol 7)]) (AtLabel "ёж"))))
       lines written `shouldBe` ["  opaque 𝜎7  # 𝕄(𝜎7:λ.ёж)"]
+    it "leaves bare a terminator whose name no emptied record gave" $ do
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")), EvHeld (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") ExTermination)) (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") (ExMeta "n·⊥5"))), EvBoxed 1 (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") ExTermination))])
+      last (lines written) `shouldBe` "  boxed 𝑛·0·2 ≔ Φ.щ( q ↦ ⊥ )"
     it "writes the symbol a dispatch off a bare symbol gave" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvStarted 1 Morphing ExRoot, EvOpaqued 1 8 (ExDispatch (ExFormation [BiLambda (FnSymbol 7)]) (AtLabel "ёж"))])
       last (lines written) `shouldBe` "  opaque 𝜎8:λ ≔ 𝜎7:λ.ёж"
