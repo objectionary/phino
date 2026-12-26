@@ -182,5 +182,12 @@ revived (Voids store) naming whole = do
           | body == ExTermination = pure (fromMaybe (ArTau attr anonymous) (given naming term table))
           | otherwise = intact body arg (ArTau attr) <$> go table body
     nested table term@(ExDispatch inner attr) = intact inner term (`ExDispatch` attr) <$> go table inner
-    nested table term@(ExFormation _) = pure (fromMaybe term (seek term table))
+    nested table term@(ExFormation _) = pure (nameless (fromMaybe term (seek term table)))
     nested _ term = pure term
+    nameless :: Expression -> Expression
+    nameless (ExFormation bds)
+      | or [body == ExTermination | BiTau _ body <- bds] = ExFormation (map hidden bds)
+    nameless term = term
+    hidden :: Binding -> Binding
+    hidden (BiTau attr ExTermination) = BiTau attr anonymous
+    hidden bd = bd

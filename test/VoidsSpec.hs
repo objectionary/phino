@@ -50,6 +50,12 @@ spec = do
       (made, _) <- vacated store [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
       mapM_ (uncurry (kept store)) (snd (holders made))
       revived store id (taken ExTermination) >>= (`shouldBe` Just made)
+    it "tells that a formation holds a terminator nobody named" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥7"))
+      let bare :: Expression
+          bare = ExFormation [BiTau (AtLabel "ящ") ExTermination, BiVoid (AtLabel "ль")]
+      revived store id bare >>= (`shouldBe` Just [(bare, bare)]) . fmap (snd . holders)
     it "changes nothing before any void was read" $ do
       store <- voids
       revived store id (taken ExTermination) >>= (`shouldBe` Nothing)
