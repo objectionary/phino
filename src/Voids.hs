@@ -76,7 +76,7 @@ vacated (Voids store) redexes whole = atomicModifyIORef' store $ \known ->
   where
     go :: Expression -> State Vacating Expression
     go term
-      | inert term = pure term
+      | mute term && (null redexes || inert term) = pure term
       | otherwise = gets (seek term . _done) >>= maybe (changed term) pure
     changed :: Expression -> State Vacating Expression
     changed term = do
@@ -86,15 +86,16 @@ vacated (Voids store) redexes whole = atomicModifyIORef' store $ \known ->
     named (Chain redex args rest _) = do
       source <- foldl ExApplication redex <$> mapM argument (reverse args)
       mapM_ argument rest
-      if emptying redex
+      if emptying redex || (unfilled redex && redex /= anonymous && not (null args))
         then gets (find ((== source) . snd) . _reads) >>= maybe (fresh source) (pure . fst)
-        else pure anonymous
+        else pure (if unfilled redex then redex else anonymous)
     fresh :: Expression -> State Vacating Expression
     fresh source = do
       name <- gets (ExMeta . T.pack . ("n·⊥" ++) . show . _next)
       name <$ modify' (\state -> state{_next = state._next + 1, _reads = (name, source) : state._reads})
     chain :: Expression -> Maybe Chain
     chain term
+      | unfilled term = Just (Chain term [] [] True)
       | akin term && bottomed term `elem` redexes = Just (Chain term [] [] True)
     chain (ExDispatch inner _) = (\(Chain redex args rest _) -> Chain redex args rest False) <$> chain inner
     chain (ExApplication inner arg@(ArTau attr _)) = (\(Chain redex args rest open) -> if open && attr /= AtRho then Chain redex (arg : args) rest open else Chain redex args (arg : rest) open) <$> chain inner
@@ -117,27 +118,22 @@ vacated (Voids store) redexes whole = atomicModifyIORef' store $ \known ->
     argument arg@(ArTau attr body) = intact body arg (ArTau attr) <$> go body
 
 bottomed :: Expression -> Expression
-bottomed = substituted chosen
+bottomed whole = case whole of
+  ExApplication inner (ArTau attr body) | headed inner -> ExApplication (if unfilled inner then inner else bottomed inner) (ArTau attr (bottomed body))
+  _ -> substituted chosen whole
   where
+    headed :: Expression -> Bool
+    headed (ExApplication inner _) = headed inner
+    headed term = unfilled term
     chosen :: Expression -> Maybe Expression
     chosen term
       | mute term = Just term
       | unfilled term = Just ExTermination
       | otherwise = Nothing
 
-holders :: Expression -> (Expression, [(Expression, Expression)])
-holders shadow = (collapsed, concat (IntMap.elems (snd (execState (go collapsed) (IntMap.empty, IntMap.empty)))))
+holders :: Expression -> [(Expression, Expression)]
+holders shadow = concat (IntMap.elems (snd (execState (go shadow) (IntMap.empty, IntMap.empty))))
   where
-    collapsed :: Expression
-    collapsed = substituted fallen shadow
-    fallen :: Expression -> Maybe Expression
-    fallen term
-      | mute term = Just term
-      | otherwise = headed term
-    headed :: Expression -> Maybe Expression
-    headed (ExApplication inner _) = headed inner
-    headed (ExDispatch inner _) = headed inner
-    headed term = if unfilled term then Just term else Nothing
     go :: Expression -> State (Table, Table) ()
     go term
       | mute term = pure ()

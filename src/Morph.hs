@@ -1431,7 +1431,7 @@ inheriting ctx before after = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> go
 
 unveiled :: ReduceContext -> Expression -> IO ()
 unveiled ctx form = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
-  revived empties id form >>= mapM_ (mapM_ (uncurry (holding ctx empties)) . snd . holders . bare)
+  revived empties id form >>= mapM_ (mapM_ (uncurry (holding ctx empties)) . holders . bare)
   where
     bare :: Expression -> Expression
     bare (ExFormation bds) = ExFormation (filter (not . isLambda) bds)
@@ -1445,14 +1445,18 @@ normalized expr seq ctx@ReduceContext{..} = do
   copies <- newIORef Map.empty
   shadow <- newIORef Nothing
   doors <- newIORef []
-  forM_ _facts $ \(Facts _ _ _ _ _ empties) -> revived empties (nameIn _universe) expr >>= mapM_ (shadowed shadow empties)
+  forM_ _facts $ \(Facts _ _ _ _ _ empties) -> revived empties (nameIn _universe) expr >>= mapM_ (shadowed shadow doors empties [])
   go taken peeled copies shadow doors expr seq
   where
-    shadowed :: IORef (Maybe Expression) -> Voids -> Expression -> IO ()
-    shadowed shadow empties term = do
-      let (collapsed, found) = holders term
-      writeIORef shadow (Just collapsed)
-      mapM_ (uncurry (holding ctx empties)) found
+    shadowed :: IORef (Maybe Expression) -> IORef [(Expression, Attribute)] -> Voids -> [Expression] -> Expression -> IO ()
+    shadowed shadow doors empties redexes term = do
+      (made', found) <- vacated empties redexes term
+      forM_ found $ \(name, source) -> do
+        origin <- (`unpeeled` source) <$> readIORef doors
+        mapM_ (uncurry (holding ctx empties)) (holders origin)
+        _saveEval (EvEmptied _nesting name (bottomed origin))
+      writeIORef shadow (Just made')
+      mapM_ (uncurry (holding ctx empties)) (holders made')
     shading :: IORef [(Expression, Attribute)] -> IORef (Maybe Expression) -> Step -> Step -> Step
     shading doors shadow plain step = Step step._name $ \rule term -> do
       reached <- step._applied rule term
@@ -1461,14 +1465,8 @@ normalized expr seq ctx@ReduceContext{..} = do
         before <- readIORef shadow
         let redexes = [redex | (redex, ExTermination) <- pairs, not (fallen redex)]
         if null redexes
-          then forM_ before (plain._applied rule >=> mapM_ (shadowed shadow empties . fst))
-          else do
-            (made', found) <- vacated empties redexes (fromMaybe term before)
-            forM_ found $ \(name, source) -> do
-              origin <- (`unpeeled` source) <$> readIORef doors
-              mapM_ (uncurry (holding ctx empties)) (snd (holders origin))
-              _saveEval (EvEmptied _nesting name (bottomed origin))
-            shadowed shadow empties made'
+          then forM_ before (plain._applied rule >=> mapM_ (shadowed shadow doors empties [] . fst))
+          else shadowed shadow doors empties redexes (fromMaybe term before)
       pure reached
     fallen :: Expression -> Bool
     fallen (ExDispatch ExTermination _) = True
@@ -1506,7 +1504,7 @@ normalized expr seq ctx@ReduceContext{..} = do
         then pure (term', chain')
         else do
           before <- readIORef shadow
-          forM_ ((,) <$> before <*> _facts) (\(known, Facts _ _ _ _ _ empties) -> shadowed shadow empties (spined look False known))
+          forM_ ((,) <$> before <*> _facts) (\(known, Facts _ _ _ _ _ empties) -> shadowed shadow doors empties [] (spined look False known))
           go taken peeled copies shadow doors unfolded chain'
     hidden :: Bool -> Expression -> Maybe Expression
     hidden _ (ExDispatch term _) = hidden True term
