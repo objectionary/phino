@@ -717,21 +717,24 @@ writer ignores.
 A ⊥ a void came to is named too (#2686). Where `null` fires, `shading` of
 `normalized` writes `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )  # ⊥`
 (`EvEmptied`), and the markup `<emptied meta="𝑛·0·4" of="𝑛·0·2" attr="cant">`,
-with the arguments `dc` is about to drop. The term stays as it is, since every
-⊥ is the same term. From there on `normalized` runs every step over a shadow
-of the term as well, where a name of `Voids.hs`, such as `n·⊥4`, stands in
-place of the ⊥, so it knows which ⊥ ended up where. `holders` reads off the
-shadow every call and formation holding such a name, and `EvHeld`, which
-writes nothing, hands them to the writers, which print the name wherever they
-print that call or formation (`versioned` of `Deps.hs`). `inheriting` of
-`Morph.hs` carries the name on when 𝕄 replaces the head of a call, and
-`unveiled` does so when a firing reads an operand, since 𝔼 reads it off the
-formation fired without its λ, which is another term (#2689). A ⊥ made
-by another rule, such as `stop`, is followed the same way under one name with
-no number and printed bare, so an equal call never keeps the name of an older
-⊥, and neither does a ⊥ that a formation holds with no name (`revived`). So is
-the ⊥ of two equal calls of one term that got theirs from two voids, and a ⊥
-standing alone, such as in `𝔻(⊥)`.
+with the arguments `dc` is about to drop. A named ⊥ applied to an argument
+later, as `fail` handed over and called as `ξ.fail( x ↦ … )`, comes to a ⊥ with
+a name of its own, so `vacated` of `Voids.hs` names that call too and the run
+writes `emptied 𝑛·0·7 ≔ 𝑛·0·4( x ↦ 03-:Δ )  # ⊥`, with no `attr` in the markup
+(#2690). The term stays as it is, since every ⊥ is the same term. From there on
+`normalized` runs every step over a shadow of the term as well, where a name of
+`Voids.hs`, such as `n·⊥4`, stands in place of the ⊥, so it knows which ⊥ ended
+up where. `holders` reads off the shadow every call and formation holding such
+a name, and `EvHeld`, which writes nothing, hands them to the writers, which
+print the name wherever they print that call or formation (`versioned` of
+`Deps.hs`). `inheriting` of `Morph.hs` carries the name on when 𝕄 replaces the
+head of a call, and `unveiled` does so when a firing reads an operand, since 𝔼
+reads it off the formation fired without its λ, which is another term (#2689).
+A ⊥ made by another rule, such as `stop`, is followed the same way under one
+name with no number and printed bare, so an equal call never keeps the name of
+an older ⊥, and neither does a ⊥ that a formation holds with no name
+(`revived`). So is the ⊥ of two equal calls of one term that got theirs from
+two voids, and a ⊥ standing alone, such as in `𝔻(⊥)`.
 
 ### Cheating
 

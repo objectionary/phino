@@ -6,7 +6,7 @@
 module VoidsSpec where
 
 import AST
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 import Voids (bottomed, holders, kept, revived, vacated, voids)
@@ -34,6 +34,18 @@ spec = do
       store <- voids
       (_, found) <- vacated store [ExDispatch hollow (AtLabel "уж")] (taken (ExApplication (ExDispatch (ExDispatch hollow (AtLabel "уж")) (AtLabel "ü")) (ArTau (AtLabel "x") ExRoot)))
       map snd found `shouldBe` [ExDispatch hollow (AtLabel "уж")]
+    it "names a named terminator applied to an argument anew" $ do
+      store <- voids
+      (made, found) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ф") ExRoot)))
+      (made, map snd found) `shouldBe` (maybe made (taken . fst) (listToMaybe found), [ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ф") ExRoot)])
+    it "leaves bare a terminator with no name applied to an argument" $ do
+      store <- voids
+      (_, found) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥") (ArTau (AtLabel "ф") ExRoot)))
+      found `shouldBe` []
+    it "keeps the name of a terminator applied to a rho alone" $ do
+      store <- voids
+      (made, _) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥6") (ArTau AtRho ExRoot)))
+      made `shouldBe` taken (ExMeta "n·⊥6")
   describe "bottomed" $
     it "puts the terminator back where a name stands" $ do
       store <- voids
@@ -43,19 +55,19 @@ spec = do
     it "leaves bare the terminator two equal calls got from two voids" $ do
       store <- voids
       (made, _) <- vacated store [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExFormation [BiTau (AtLabel "l") (taken (ExDispatch hollow (AtLabel "ёж"))), BiTau (AtLabel "r") (taken (ExDispatch hollow (AtLabel "уж")))])
-      snd (holders made) `shouldBe` [(taken ExTermination, taken ExTermination)]
+      holders made `shouldBe` [(taken ExTermination, taken ExTermination)]
   describe "revived" $ do
     it "puts the name of a call back into it" $ do
       store <- voids
       (made, _) <- vacated store [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
-      mapM_ (uncurry (kept store)) (snd (holders made))
+      mapM_ (uncurry (kept store)) (holders made)
       revived store id (taken ExTermination) >>= (`shouldBe` Just made)
     it "tells that a formation holds a terminator nobody named" $ do
       store <- voids
       _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥7"))
       let bare :: Expression
           bare = ExFormation [BiTau (AtLabel "ящ") ExTermination, BiVoid (AtLabel "ль")]
-      revived store id bare >>= (`shouldBe` Just [(bare, bare)]) . fmap (snd . holders)
+      revived store id bare >>= (`shouldBe` Just [(bare, bare)]) . fmap holders
     it "changes nothing before any void was read" $ do
       store <- voids
       revived store id (taken ExTermination) >>= (`shouldBe` Nothing)

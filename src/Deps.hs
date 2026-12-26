@@ -329,6 +329,10 @@ defined names version = and [isJust (namedLookup part names) | part <- parts ver
     parts (ExApplication _ (ArTau _ arg)) = [arg]
     parts _ = []
 
+founded :: Named Expression -> Expression -> Bool
+founded names (ExApplication inner _) = founded names inner
+founded names term = not (unfilled term) || isJust (namedLookup term names)
+
 shortened :: (Expression -> Maybe Expression) -> Expression -> Shortening Expression
 shortened chosen term = case chosen term of
   Just name -> pure name
@@ -717,6 +721,8 @@ saveEval handle cursor printed printed' profile report = do
         nameless term remarks protocol' = do
           value <- render term
           pure (protocol', Just (indented at (remarked (printf "renamed %s" value) remarks)))
+    written _ (EvEmptied _ _ source) protocol
+      | not (founded protocol._made source) = pure (protocol, Nothing)
     written at (EvEmptied _ name source) protocol = do
       let (index, counted) = numbered protocol
       form <- printed (letteredInside protocol._made protocol._emptied source)
@@ -1126,6 +1132,8 @@ saveEvalXml handle cursor printed report = do
         origin <- traverse (leaf depth) source
         told <- maybe (printf "as=\"%s\"" . escapeXML <$> leaf depth reply) (\call -> testified depth nesting call reply) form
         pure (printf "<renamed %s%s>%s</renamed>" told (maybe "" (printf " from=\"%s\"" . escapeXML) origin :: String) (concat [printf "<as symbol=\"%s\" by=\"%s\"/>" (sigma old) (sigma new) :: String | (old, new) <- pairs]))
+    elements _ (EvEmptied _ _ source) nesting
+      | not (founded nesting._objects source) = pure (nesting, [])
     elements at (EvEmptied depth name source) nesting =
       placed at nesting $ do
         (form, given) <- vacating depth source

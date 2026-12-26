@@ -35,7 +35,7 @@ import System.FilePath ((</>))
 import System.IO (IOMode (WriteMode), stderr, withFile)
 import System.IO.Silently (hCapture_, hSilence)
 import System.Timeout (timeout)
-import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldReturn, shouldSatisfy)
+import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldNotContain, shouldReturn, shouldSatisfy)
 
 withScratchDir :: (FilePath -> IO a) -> IO a
 withScratchDir =
@@ -170,6 +170,12 @@ spec = do
     it "writes a symbol nothing can fire as opaque, with the attribute taken off it" $ do
       (_, written) <- recorded (\record -> record (EvOpaque 1 7 Morphing (ExDispatch (ExFormation [BiLambda (FnSymbol 7)]) (AtLabel "ёж"))))
       lines written `shouldBe` ["  opaque 𝜎7  # 𝕄(𝜎7:λ.ёж)"]
+    it "writes no emptied record for a terminator nobody named above" $ do
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥9") (ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ю") ExRoot))])
+      written `shouldNotContain` "emptied"
+    it "writes no emptied element for a terminator nobody named above" $ do
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥6") (ExApplication (ExMeta "n·⊥5") (ArTau (AtLabel "я") ExRoot))])
+      written `shouldNotContain` "<emptied"
     it "leaves bare a terminator whose name no emptied record gave" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")), EvHeld (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") ExTermination)) (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") (ExMeta "n·⊥5"))), EvBoxed 1 (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") ExTermination))])
       last (lines written) `shouldBe` "  boxed 𝑛·0·2 ≔ Φ.щ( q ↦ ⊥ )"
