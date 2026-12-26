@@ -1438,14 +1438,6 @@ unveiled ctx form = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
     bare (ExFormation bds) = ExFormation (filter (not . isLambda) bds)
     bare term = term
 
--- The answer a renaming makes is a new term, so the store of names knows
--- nothing of a ⊥ it holds and the protocol prints that ⊥ bare, even where
--- the kept answer held it under a name. Tell the store about the new
--- answer, giving every ⊥ of it the name the kept answer holds at the same
--- place, but only where both calls hold the same named ⊥ at the same
--- places: the memo takes every ⊥ for the same term, so the later call may
--- have got its own from another void, and then no name is better than the
--- name of the first one (#2699).
 inherited :: ReduceContext -> Maybe Expression -> Maybe Expression -> Answer -> Answer -> IO ()
 inherited ctx (Just before) (Just after) answer answer'
   | holdsBottom (ended answer') = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
