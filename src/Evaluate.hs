@@ -479,7 +479,11 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           writeIORef ctx._minted spent'
           merging ctx [stopped one, stopped two] term
           let guarding = [side | null made, term /= ExTermination, (side, ExTermination) <- [(Lefthand, stopped one), (Righthand, stopped two)]]
-          blame <- maybe (if not (null guarding) || or [Just idx == bottom | (_, (lhs, rhs)) <- made, idx <- [lhs, rhs]] then culprit ctx form (origin sources left, stopped one) (origin sources right, stopped two) else pure Nothing) (pure . Just) raised
+          blame <- case raised of
+            Just side -> pure (Just side)
+            Nothing
+              | culpable guarding made bottom -> accused ctx sources (left, stopped one) (right, stopped two)
+              | otherwise -> pure Nothing
           mapM_ (\(fresh, pair) -> ctx._saveEval (EvJoined ctx._nesting (either (Left . _spelling) Right on) condition fresh pair bottom blame)) made
           struck ctx._memo [(fresh, Joint (fromRight (ExFormation [either (BiLambda . FnSymbol) BiDelta condition]) on) condition pair bottom blame) | (fresh, pair) <- made]
           mapM_ (\side -> ctx._saveEval (if side == Lefthand then EvAssumed ctx._nesting (left, one) (right, two) else EvAssumed ctx._nesting (right, two) (left, one))) (bared (stopped one) (stopped two))
@@ -502,6 +506,10 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             Left refusal -> do
               ctx._saveEval (EvDiverged ctx._nesting (left, one) (right, two) path refusal)
               throwIO (Diverged func)
+    culpable :: [Side] -> [(Int, (Int, Int))] -> Maybe Int -> Bool
+    culpable guarding made bottom = not (null guarding) || or [Just idx == bottom | (_, (lhs, rhs)) <- made, idx <- [lhs, rhs]]
+    accused :: ReduceContext -> [(Meta, Expression)] -> (Expression, Expression) -> (Expression, Expression) -> IO (Maybe Expression)
+    accused ctx sources (left, one) (right, two) = culprit ctx form (origin sources left, one) (origin sources right, two)
     origin :: [(Meta, Expression)] -> Expression -> Maybe Expression
     origin sources (ExMeta name) = lookup name [(meta._name, path) | (meta, path) <- sources]
     origin _ path = Just path

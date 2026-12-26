@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The left side holds two copies of 'keep', equal once their ⊥ are bare, the
+# first holding the ⊥ of the empty void 'cant' and the second the ⊥ of 'wont'.
+# The right side holds a symbol in both places. Two voids raised the ⊥ the join
+# takes for a symbol, so the 'joined' line names neither of them, and never one
+# of them alone (#2696, #2706).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    morph:
+      𝑛1: $.l
+      𝑛2: $.r
+    join:
+      'on': 𝛿1
+      left: 𝑛1
+      right: 𝑛2
+location: Q.app
+input: >
+  ⟦
+    keep(v) ↦ ⟦ λ ⤍ L_keep ⟧,
+    two(a, b) ↦ ⟦ λ ⤍ L_two ⟧,
+    pick(on, z, u) ↦ ⟦ λ ⤍ L_pick, l ↦ Φ.two( a ↦ Φ.keep( v ↦ ξ.z ), b ↦ Φ.keep( v ↦ ξ.u ) ), r ↦ Φ.two( a ↦ Φ.keep( v ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), b ↦ Φ.keep( v ↦ ⟦ λ ⤍ 𝜎3 ⟧ ) ) ⟧,
+    door(cant, wont) ↦ ⟦ go ↦ Φ.pick( on ↦ ⟦ λ ⤍ 𝜎1 ⟧, z ↦ ξ.cant, u ↦ ξ.wont ) ⟧,
+    app ↦ Φ.door.go.a
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, wont ↦ ∅, go ↦ Φ.pick( on ↦ 𝜎1:λ, z ↦ cant, u ↦ wont ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    emptied 𝑛·0·3 ≔ 𝑛·0·1.wont  # ⊥
+    normalized 𝑛·0·4 ≔ Φ.pick( on ↦ 𝜎1:λ, z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 )  # 𝑛·0·1.go
+    remembered 𝑛·0·5 ≡ Φ.pick  # ⟦ on ↦ ∅, z ↦ ∅, u ↦ ∅, λ ⤍ L_pick, l ↦ Φ.two( a ↦ Φ.keep( v ↦ z ), b ↦ Φ.keep( v ↦ u ) ), r ↦ Φ.two( a ↦ Φ.keep( v ↦ 𝜎2:λ ), b ↦ Φ.keep( v ↦ 𝜎3:λ ) ) ⟧
+    𝑛·0·6 ≔ Φ.pick( on ↦ 𝜎1:λ )
+    𝑛·0·7 ≔ ⟦ z ↦ ∅, u ↦ ∅, λ ⤍ L_pick, l ↦ Φ.two( a ↦ Φ.keep( v ↦ z ), b ↦ Φ.keep( v ↦ u ) ), r ↦ Φ.two( a ↦ Φ.keep( v ↦ 𝜎2:λ ), b ↦ Φ.keep( v ↦ 𝜎3:λ ) ), on ↦ 𝜎1:λ ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( on ↦ 𝜎1:λ )
+    𝑛·0·8 ≔ 𝑛·0·6( z ↦ 𝑛·0·2 )
+    𝑛·0·9 ≔ ⟦ u ↦ ∅, λ ⤍ L_pick, l ↦ Φ.two( a ↦ Φ.keep( v ↦ z ), b ↦ Φ.keep( v ↦ u ) ), r ↦ Φ.two( a ↦ Φ.keep( v ↦ 𝜎2:λ ), b ↦ Φ.keep( v ↦ 𝜎3:λ ) ), on ↦ 𝜎1:λ, z ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( z ↦ 𝑛·0·2 )
+    𝑛·0·10 ≔ 𝑛·0·8( u ↦ 𝑛·0·3 )
+    𝑛·0·11 ≔ ⟦ λ ⤍ L_pick, l ↦ Φ.two( a ↦ Φ.keep( v ↦ z ), b ↦ Φ.keep( v ↦ u ) ), r ↦ Φ.two( a ↦ Φ.keep( v ↦ 𝜎2:λ ), b ↦ Φ.keep( v ↦ 𝜎3:λ ) ), on ↦ 𝜎1:λ, z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 ⟧
+    remembered 𝑛·0·11 ≡ 𝑛·0·9( u ↦ 𝑛·0·3 )
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.l):
+        remembered 𝑛·1·1 ≡ Φ.two  # ⟦ a ↦ ∅, b ↦ ∅, λ ⤍ L_two ⟧
+        𝑛·1·2 ≔ Φ.two( a ↦ Φ.keep( v ↦ ⊥ ) )
+        𝑛·1·3 ≔ ⟦ b ↦ ∅, λ ⤍ L_two, a ↦ Φ.keep( v ↦ ⊥ ) ⟧
+        remembered 𝑛·1·3 ≡ 𝑛·1·1( a ↦ Φ.keep( v ↦ ⊥ ) )
+        𝑛·1·4 ≔ 𝑛·1·2( b ↦ Φ.keep( v ↦ ⊥ ) )
+        𝑛·1·5 ≔ ⟦ λ ⤍ L_two, a ↦ Φ.keep( v ↦ ⊥ ), b ↦ Φ.keep( v ↦ ⊥ ) ⟧
+        remembered 𝑛·1·5 ≡ 𝑛·1·3( b ↦ Φ.keep( v ↦ ⊥ ) )
+        morphed 𝑛·1·6 ≔ 𝑛·1·5
+      𝑛1·1 ≔ 𝑛·1·5  # 𝕄(ξ.l)
+      𝕄(ξ.r):
+        𝑛·1·7 ≔ Φ.two( a ↦ Φ.keep( v ↦ 𝜎2:λ ) )
+        𝑛·1·8 ≔ ⟦ b ↦ ∅, λ ⤍ L_two, a ↦ Φ.keep( v ↦ 𝜎2:λ ) ⟧
+        remembered 𝑛·1·8 ≡ 𝑛·1·1( a ↦ Φ.keep( v ↦ 𝜎2:λ ) )
+        𝑛·1·9 ≔ 𝑛·1·7( b ↦ Φ.keep( v ↦ 𝜎3:λ ) )
+        𝑛·1·10 ≔ ⟦ λ ⤍ L_two, a ↦ Φ.keep( v ↦ 𝜎2:λ ), b ↦ Φ.keep( v ↦ 𝜎3:λ ) ⟧
+        remembered 𝑛·1·10 ≡ 𝑛·1·8( b ↦ Φ.keep( v ↦ 𝜎3:λ ) )
+        morphed 𝑛·1·11 ≔ 𝑛·1·10
+      𝑛2·1 ≔ 𝑛·1·10  # 𝕄(ξ.r)
+      joined 𝜎5 ≔ 𝛿1·1 ? 𝜎4 : 𝜎2  # where 𝜎4 is ⊥
+      joined 𝜎6 ≔ 𝛿1·1 ? 𝜎4 : 𝜎3  # where 𝜎4 is ⊥
+      𝑛·1·12 ≔ ⟦ λ ⤍ L_two, a ↦ Φ.keep( v ↦ 𝜎5:λ ), b ↦ Φ.keep( v ↦ 𝜎6:λ ) ⟧
+      remembered 𝑛·1·13 ≡ 𝑛·0·11  # ⟦ λ ⤍ L_two, a ↦ Φ.keep( v ↦ 𝜎5:λ ), b ↦ Φ.keep( v ↦ 𝜎6:λ ) ⟧
+      evaluated 𝑛·1·14 ≔ 𝑛·1·13  # 𝑛·0·11
+    normalized 𝑛·0·12 ≔ Φ.keep( v ↦ 𝜎5:λ )  # 𝑛·1·13.a
+    remembered 𝑛·0·13 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
+    𝑛·0·14 ≔ Φ.keep( v ↦ 𝜎5:λ )
+    𝑛·0·15 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝜎5:λ ⟧
+    remembered 𝑛·0·15 ≡ 𝑛·0·13( v ↦ 𝜎5:λ )
+    morphed 𝑛·0·16 ≔ 𝑛·0·15

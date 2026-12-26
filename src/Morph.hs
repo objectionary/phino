@@ -52,7 +52,7 @@ import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
-import Voids (Voids, blamed, bottomed, holders, kept, novel, overlaid, revived, vacated, version, voids)
+import Voids (Voids, blamed, bottomed, doubted, holders, kept, novel, overlaid, revived, vacated, version, voids)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
 
@@ -1453,12 +1453,16 @@ rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties)
 culprit :: ReduceContext -> Expression -> (Maybe Expression, Expression) -> (Maybe Expression, Expression) -> IO (Maybe Expression)
 culprit ctx form left right = case ctx._facts of
   Just (Facts _ _ _ _ _ empties) -> awaited ctx $ do
-    shadow <- overlaid empties (nameIn ctx._universe) [form] form
-    one <- veiled empties shadow left
-    two <- veiled empties shadow right
-    evaluate (blamed one two)
+    doubt <- doubted empties (nameIn ctx._universe) [if side == ExTermination then form else side | (_, side) <- [left, right]]
+    if doubt then pure Nothing else blaming empties
   Nothing -> pure Nothing
   where
+    blaming :: Voids -> IO (Maybe Expression)
+    blaming empties = do
+      shadow <- overlaid empties (nameIn ctx._universe) [form] form
+      one <- veiled empties shadow left
+      two <- veiled empties shadow right
+      evaluate (blamed one two)
     veiled :: Voids -> Expression -> (Maybe Expression, Expression) -> IO Expression
     veiled _ shadow (path, ExTermination) = pure (fromMaybe ExTermination (path >>= reached shadow))
     veiled empties _ (_, side) = overlaid empties (nameIn ctx._universe) [side] side
