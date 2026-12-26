@@ -837,7 +837,7 @@ severed taken univ ctx state form bds before = do
     spelled (Just attr) found = pure (ExDispatch found attr)
     spelled Nothing found
       | ctx._reckoning = pure found
-      | otherwise = argued univ ctx{_reckoning = True} state form bds found
+      | otherwise = argued univ ctx{_reckoning = True} state form form bds found
 
 passing :: ReduceContext -> Expression -> Expression -> IO ()
 passing ctx form before = do
@@ -1034,8 +1034,10 @@ declared univ ctx form = traced ctx._facts form >>= maybe (pure Nothing) placed
     erased (ExDispatch target attr) = ExDispatch (erased target) attr
     erased other = other
 
-argued :: Expression -> ReduceContext -> State -> Expression -> [Binding] -> Expression -> IO Expression
-argued univ ctx state site bds call = foldl ExDispatch <$> go inner <*> pure attrs
+argued :: Expression -> ReduceContext -> State -> Expression -> Expression -> [Binding] -> Expression -> IO Expression
+argued univ ctx state site origin bds call = do
+  made <- foldl ExDispatch <$> go inner <*> pure attrs
+  made <$ vouched ctx origin made
   where
     attrs :: [Attribute]
     inner :: Expression
@@ -1447,6 +1449,19 @@ rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties)
   when fresh $ do
     shadow <- change =<< overlaid empties (nameIn ctx._universe) [source] source
     when (bottomed shadow == made) (spreading ctx empties [] shadow)
+
+vouched :: ReduceContext -> Expression -> Expression -> IO ()
+vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+  shadow <- overlaid empties (nameIn ctx._universe) [form] form
+  when (shadow /= form) (spreading ctx empties [] (shaded shadow made))
+  where
+    shaded :: Expression -> Expression -> Expression
+    shaded shadow (ExDispatch inner attr) = ExDispatch (shaded shadow inner) attr
+    shaded shadow (ExApplication inner (ArTau attr body)) = ExApplication (shaded shadow inner) (ArTau attr (if body == ExTermination then named shadow attr else body))
+    shaded _ term = term
+    named :: Expression -> Attribute -> Expression
+    named (ExFormation bds) attr = fromMaybe ExTermination (listToMaybe [body | BiTau attr' body <- bds, attr' == attr, unfilled body])
+    named _ _ = ExTermination
 
 spreading :: ReduceContext -> Voids -> [Expression] -> Expression -> IO ()
 spreading ctx empties sources made = overlaid empties (nameIn ctx._universe) sources made >>= mapM_ (uncurry (holding ctx empties)) . holders

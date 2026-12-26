@@ -744,6 +744,11 @@ or where the two terms differ, no ⊥ of the new term gets a name, and every
 part the store knows keeps its own. Both walks start only where `novel` finds
 a ⊥ in a part none of those terms holds at the same place, since most terms
 these lines make hold none.
+The call `argued` works out for a loop cut or a `defer` line is a new term too,
+since an argument such as `f` may differ from every call the run made:
+`vouched` of `Morph.hs` gives an argument that came to ⊥ the name the formation
+cut or deferred, as the run made it, holds under the same attribute, if any
+(#2694).
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name

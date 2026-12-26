@@ -438,7 +438,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         sharing _ = pure ()
         postponed :: [Binding] -> IO Expression
         postponed known = do
-          call <- called univ ctx (ExFormation bds) known >>= traverse (argued univ ctx state' site known)
+          call <- called univ ctx (ExFormation bds) known >>= traverse (argued univ ctx state' site (ExFormation bds) known)
           fresh <- coined caller
           ctx._saveEval (EvDeferred ctx._nesting fresh Morphing (ExFormation known) call (ExDispatch site AtPhi))
           pure (ExFormation [BiLambda (FnSymbol fresh)])
