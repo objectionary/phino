@@ -1069,7 +1069,10 @@ argued univ ctx state site bds call = foldl ExDispatch <$> go inner <*> pure att
         keeping :: ReduceContext
         keeping = ctx{_raising = terminators ctx._symbolic}
         hanging :: Expression -> Bool
-        hanging (ExFormation bds) = not (any isLambda bds) && or [not (xiFree body) | BiTau AtPhi body <- bds]
+        hanging (ExFormation bds) = not (any isLambda bds) && not (any unfilled bds) && or [not (xiFree body) | BiTau AtPhi body <- bds]
+          where
+            unfilled (BiVoid attr) = attr /= AtRho
+            unfilled _ = False
         hanging _ = False
 
 admitted :: Expression -> ReduceContext -> IO (Either Expression ReduceContext)
