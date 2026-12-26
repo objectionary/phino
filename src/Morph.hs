@@ -652,6 +652,7 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
       minted' ctx._memo firing' [fresh | idx <- own, Just fresh <- [Map.lookup idx table']]
       stamp <- counted ctx._memo
       forM_ target (\call -> retained ctx._memo call stamp (Answered answer'))
+      inherited ctx form target answer answer'
       ctx._saveEval (EvRenamed (ctx._nesting + 1) target (ended answer') form [(idx, idx') | idx <- List.nub (inputs ++ answered answer), Just idx' <- [Map.lookup idx table'], idx' /= idx])
       pure answer'
   where
@@ -1436,6 +1437,107 @@ unveiled ctx form = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
     bare :: Expression -> Expression
     bare (ExFormation bds) = ExFormation (filter (not . isLambda) bds)
     bare term = term
+
+inherited :: ReduceContext -> Maybe Expression -> Maybe Expression -> Answer -> Answer -> IO ()
+inherited ctx (Just before) (Just after) answer answer'
+  | holdsBottom (ended answer') = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+      agreedCache <- newIORef Map.empty
+      laidCache <- newIORef Map.empty
+      (same, named') <- agreed agreedCache empties before after
+      when (same && named') $ do
+        shadow <- laid laidCache empties (ended answer) (ended answer')
+        mapM_ (uncurry (holding ctx empties)) (holders shadow)
+  where
+    holdsBottom :: Expression -> Bool
+    holdsBottom term = go [term] Map.empty
+      where
+        go :: [Expression] -> Map.Map Int [Expression] -> Bool
+        go [] _ = False
+        go (ExTermination : _) _ = True
+        go (next : rest) seen
+          | next `elem` Map.findWithDefault [] (hashExpression next) seen = go rest seen
+          | otherwise = go (subterms next ++ rest) (Map.insertWith (++) (hashExpression next) [next] seen)
+    cached :: IORef (Map.Map Int [((Expression, Expression), result)]) -> Expression -> Expression -> IO result -> IO result
+    cached cache one two work = do
+      known <- readIORef cache
+      case lookup (one, two) (Map.findWithDefault [] digest known) of
+        Just made -> pure made
+        Nothing -> do
+          made <- work
+          made <$ modifyIORef' cache (Map.insertWith (++) digest [((one, two), made)])
+      where
+        digest :: Int
+        digest = hashExpression one * 31 + hashExpression two
+    shadowOf :: Voids -> Expression -> IO Expression
+    shadowOf empties term = fromMaybe term <$> revived empties (nameIn ctx._universe) term
+    namedBottom :: Expression -> Bool
+    namedBottom term@(ExMeta name) = unfilled term && name /= "n·⊥"
+    namedBottom _ = False
+    bodies :: Expression -> [(Attribute, Expression)]
+    bodies (ExFormation shape) = [(attr, body) | BiTau attr body <- shape]
+    bodies _ = []
+    argument :: Expression -> Maybe Expression
+    argument (ExApplication _ (ArTau _ body)) = Just body
+    argument _ = Nothing
+    combine :: [(Bool, Bool)] -> (Bool, Bool)
+    combine pairs = (all fst pairs, any snd pairs)
+    agreed :: IORef (Map.Map Int [((Expression, Expression), (Bool, Bool))]) -> Voids -> Expression -> Expression -> IO (Bool, Bool)
+    agreed cache empties one two = cached cache one two $ case (one, two) of
+      (ExFormation bds, ExFormation bds')
+        | length bds == length bds' -> do
+            first <- shadowOf empties one
+            second <- shadowOf empties two
+            combine <$> mapM (binding (bodies first) (bodies second)) (zip bds bds')
+      (ExApplication inner (ArTau attr body), ExApplication inner' (ArTau attr' body'))
+        | attr == attr' -> do
+            first <- shadowOf empties one
+            second <- shadowOf empties two
+            combine <$> sequence [agreed cache empties inner inner', placed (argument first) (argument second) body body']
+      (ExDispatch inner attr, ExDispatch inner' attr')
+        | attr == attr' -> agreed cache empties inner inner'
+      (ExPhiMeet _ _ inner, ExPhiMeet _ _ inner') -> agreed cache empties inner inner'
+      (ExPhiAgain _ _ inner, ExPhiAgain _ _ inner') -> agreed cache empties inner inner'
+      (ExMeta _, ExMeta _)
+        | unfilled one || unfilled two -> pure (one == two && namedBottom one, one == two && namedBottom one)
+        | otherwise -> pure (True, False)
+      _ -> pure (one == two && one /= ExTermination, False)
+      where
+        binding :: [(Attribute, Expression)] -> [(Attribute, Expression)] -> (Binding, Binding) -> IO (Bool, Bool)
+        binding first second (BiTau attr body, BiTau attr' body')
+          | attr == attr' = placed (lookup attr first) (lookup attr second) body body'
+        binding _ _ (BiLambda _, BiLambda _) = pure (True, False)
+        binding _ _ (left, right) = pure (left == right, False)
+        placed :: Maybe Expression -> Maybe Expression -> Expression -> Expression -> IO (Bool, Bool)
+        placed first second body body'
+          | body == ExTermination || body' == ExTermination =
+              let same = body == body' && first == second && maybe False namedBottom first
+               in pure (same, same)
+          | otherwise = agreed cache empties body body'
+    laid :: IORef (Map.Map Int [((Expression, Expression), Expression)]) -> Voids -> Expression -> Expression -> IO Expression
+    laid cache empties old new = cached cache old new $ case (old, new) of
+      (ExFormation bds, ExFormation bds')
+        | length bds == length bds' -> do
+            shadow <- shadowOf empties old
+            ExFormation <$> mapM (binding (bodies shadow)) (zip bds bds')
+      (ExApplication inner (ArTau attr body), ExApplication inner' (ArTau attr' body'))
+        | attr == attr' -> do
+            shadow <- shadowOf empties old
+            ExApplication <$> laid cache empties inner inner' <*> (ArTau attr <$> placed (argument shadow) body body')
+      (ExDispatch inner attr, ExDispatch inner' attr')
+        | attr == attr' -> (`ExDispatch` attr) <$> laid cache empties inner inner'
+      (ExPhiMeet _ _ inner, ExPhiMeet prefix idx inner') -> ExPhiMeet prefix idx <$> laid cache empties inner inner'
+      (ExPhiAgain _ _ inner, ExPhiAgain prefix idx inner') -> ExPhiAgain prefix idx <$> laid cache empties inner inner'
+      _ -> pure new
+      where
+        binding :: [(Attribute, Expression)] -> (Binding, Binding) -> IO Binding
+        binding shadow (BiTau attr body, BiTau attr' body')
+          | attr == attr' = BiTau attr <$> placed (lookup attr shadow) body body'
+        binding _ (_, right) = pure right
+        placed :: Maybe Expression -> Expression -> Expression -> IO Expression
+        placed shadow _ body'
+          | body' == ExTermination = pure (maybe ExTermination (\name -> if namedBottom name then name else ExTermination) shadow)
+        placed _ body body' = laid cache empties body body'
+inherited _ _ _ _ _ = pure ()
 
 normalized :: Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expression, NonEmpty Rewritten)
 normalized expr seq ctx@ReduceContext{..} = do

@@ -730,6 +730,11 @@ print the name wherever they print that call or formation (`versioned` of
 `Deps.hs`). `inheriting` of `Morph.hs` carries the name on when 𝕄 replaces the
 head of a call, and `unveiled` does so when a firing reads an operand, since 𝔼
 reads it off the formation fired without its λ, which is another term (#2689).
+`inherited` of `Morph.hs` does so for the answer `adopted` renames, giving
+every ⊥ of the new answer the name the kept one holds at the same place, but
+only where both calls hold the same named ⊥ at the same places, since the
+memo takes every ⊥ for the same term and the later call may have got its own
+from another void (#2699).
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name
