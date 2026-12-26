@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The rule of the 'rewrite' line spells the ⊥ of 'v' in its pattern and
-# replaces 'd'. The ⊥ in 'v' came from the empty void 'cant', so it keeps its
-# name at the place it stood at. The ⊥ in 'w' came from an attribute 'door'
-# does not have, so it stays bare (#2695).
+# The rule of the 'rewrite' line spells the ⊥ of 'v' in its pattern and in
+# its result, and replaces 'd'. The ⊥ in its result is one of its own, so it
+# stays bare, though the ⊥ in 'v' came from the empty void 'cant'. The ⊥ in
+# 'w' came from an attribute 'door' does not have, so it stays bare too
+# (#2695).
 symbolic: |
   - λ: L_pass
     morph:
@@ -53,12 +54,12 @@ protocol: |
         remembered 𝑛·1·7 ≡ 𝑛·1·5( d ↦ 01-:Δ )
         morphed 𝑛·1·8 ≔ 𝑛·1·7
       𝑛1·1 ≔ 𝑛·1·7  # 𝕄(ξ.body)
-      𝑛2·1 ≔ ⟦ v ↦ 𝑛·0·2, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧  # rewrite(𝑛1 of L_pass)
-      𝑛·1·9 ≔ ⟦ v ↦ 𝑛·0·2, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧  # 𝑛 of L_pass
+      𝑛2·1 ≔ ⟦ v ↦ ⊥, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧  # rewrite(𝑛1 of L_pass)
+      𝑛·1·9 ≔ ⟦ v ↦ ⊥, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧  # 𝑛 of L_pass
       𝕄(𝑛·1·9):
-        morphed 𝑛·1·10 ≔ ⟦ v ↦ 𝑛·0·2, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧
-      𝑛·1·11 ≔ ⟦ v ↦ 𝑛·0·2, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧  # 𝕄(𝑛·1·9)
-      remembered 𝑛·1·12 ≡ 𝑛·0·8  # ⟦ v ↦ 𝑛·0·2, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧
+        morphed 𝑛·1·10 ≔ ⟦ v ↦ ⊥, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧
+      𝑛·1·11 ≔ ⟦ v ↦ ⊥, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧  # 𝕄(𝑛·1·9)
+      remembered 𝑛·1·12 ≡ 𝑛·0·8  # ⟦ v ↦ ⊥, d ↦ Φ.keep, λ ⤍ L_keep, w ↦ ⊥ ⟧
       evaluated 𝑛·1·13 ≔ 𝑛·1·12  # 𝑛·0·8
     normalized 𝑛·0·9 ≔ Φ.keep  # 𝑛·1·12.d
     morphed 𝑛·0·10 ≔ 𝑛·1·1
@@ -96,7 +97,7 @@ markup: |
         <morphed meta="𝑛·1·8">𝑛·1·7</morphed>
       </morph>
       <bound meta="𝑛1·1">𝑛·1·7</bound>
-      <formed meta="𝑒·1·4" of="Φ.keep"><ref attr="d">Φ.keep</ref><meta attr="v">𝑛·0·2</meta><bottom attr="w"/></formed>
+      <formed meta="𝑒·1·4" of="Φ.keep"><ref attr="d">Φ.keep</ref><bottom attr="v"/><bottom attr="w"/></formed>
       <bound meta="𝑛2·1">𝑒·1·4</bound>
       <built meta="𝑛·1·9">𝑒·1·4</built>
       <morph at="𝑛·1·9">

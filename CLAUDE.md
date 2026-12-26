@@ -730,14 +730,20 @@ print the name wherever they print that call or formation (`versioned` of
 `Deps.hs`). `inheriting` of `Morph.hs` carries the name on when 𝕄 replaces the
 head of a call, and `unveiled` does so when a firing reads an operand, since 𝔼
 reads it off the formation fired without its λ, which is another term (#2689).
-A line of `symbolize` or `rewrite` and a join make a new term, which holds no
-name either, so `overlaid` of `Voids.hs` walks it beside the terms it was made
-of and gives every ⊥ the name they hold at the same place, and none where they
-disagree (#2695). A rule may move a ⊥, so `rewriting` of `Morph.hs` runs the
-rules of a `rewrite` line over the shadow too and reads the names off what they
-make, unless the rules treat a name in another way than the ⊥ it stands for.
-Both walks start only where `novel` finds a ⊥ in a part none of those terms
-holds at the same place, since most terms these lines make hold none.
+A line of `symbolize`, a line of `rewrite` and a join make a new term, which
+holds no name either. For `symbolize` and a join, `overlaid` of `Voids.hs`
+walks it beside the terms it was made of and gives every ⊥ the name they hold
+at the same place, and none where they disagree (#2695). A rule may move a ⊥,
+so a place says nothing after a `rewrite` line: `rewriting` of `Morph.hs`
+runs its rules again over the shadow and reads the names off what they make,
+and a ⊥ the rules wrote stays bare. It does so only where no rule can tell a
+name from a ⊥, so the second run takes the same steps and makes the same term:
+no rule spells ⊥ or a meta twice in its pattern, or has `when`, `having` or
+`where`, which may fail on a name or spend a number of `random-tau`. Otherwise,
+or where the two terms differ, no ⊥ of the new term gets a name, and every
+part the store knows keeps its own. Both walks start only where `novel` finds
+a ⊥ in a part none of those terms holds at the same place, since most terms
+these lines make hold none.
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name

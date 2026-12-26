@@ -1446,7 +1446,7 @@ rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties)
   fresh <- novel empties [source] made
   when fresh $ do
     shadow <- change =<< overlaid empties (nameIn ctx._universe) [source] source
-    if bottomed shadow == made then spreading ctx empties [] shadow else spreading ctx empties [source] made
+    when (bottomed shadow == made) (spreading ctx empties [] shadow)
 
 spreading :: ReduceContext -> Voids -> [Expression] -> Expression -> IO ()
 spreading ctx empties sources made = overlaid empties (nameIn ctx._universe) sources made >>= mapM_ (uncurry (holding ctx empties)) . holders

@@ -18,10 +18,10 @@ import Control.Monad (foldM, unless, when)
 import Data.Bool (bool)
 import Data.Either (fromRight)
 import Data.IORef (readIORef, writeIORef)
-import Data.List (partition)
+import Data.List (nub, partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
@@ -322,10 +322,25 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     ruled :: ReduceContext -> [Y.Rule] -> Expression -> IO Expression
     ruled ctx rules term = do
       made <- change term
-      made <$ rewriting ctx change term made
+      made <$ when (all blind rules) (rewriting ctx change term made)
       where
         change :: Expression -> IO Expression
         change = awaited ctx . rewritten (RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False) rules
+        blind :: Y.Rule -> Bool
+        blind rule = isNothing rule.when && isNothing rule.having && isNothing rule.where_ && maybe False (\names -> nub names == names) (spots rule.pattern)
+        spots :: Expression -> Maybe [T.Text]
+        spots ExTermination = Nothing
+        spots (ExMeta name) = Just [name]
+        spots (ExFormation bds) = concat <$> mapM spotted bds
+        spots (ExApplication expr (ArTau _ arg)) = (++) <$> spots expr <*> spots arg
+        spots (ExDispatch expr _) = spots expr
+        spots (ExPhiMeet _ _ expr) = spots expr
+        spots (ExPhiAgain _ _ expr) = spots expr
+        spots _ = Just []
+        spotted :: Binding -> Maybe [T.Text]
+        spotted (BiTau _ expr) = spots expr
+        spotted (BiMeta name) = Just [name]
+        spotted _ = Just []
     evaluated :: ReduceContext -> Ending -> (Subst, State) -> Meta -> Meta -> IO (Subst, State)
     evaluated ctx ending (bound, state') meta source = do
       term <- buildExpressionThrows (ExMeta source._name) bound

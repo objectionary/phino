@@ -153,12 +153,11 @@ testReversed :: FilePath -> Expectation
 testReversed pth = do
   pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
-  seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     let reduced :: Expression -> IO Expression
-        reduced term = fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> morphed) <$> morph term emptyState ctx))
+        reduced term = seedTaus term >> fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> morphed) <$> morph term emptyState ctx))
     case fails of
       Just message -> reduced (reversed expr) `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
       Nothing -> do
