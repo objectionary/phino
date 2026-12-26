@@ -724,11 +724,14 @@ place of the ⊥, so it knows which ⊥ ended up where. `holders` reads off the
 shadow every call and formation holding such a name, and `EvHeld`, which
 writes nothing, hands them to the writers, which print the name wherever they
 print that call or formation (`versioned` of `Deps.hs`). `inheriting` of
-`Morph.hs` carries the name on when 𝕄 replaces the head of a call. A ⊥ made
+`Morph.hs` carries the name on when 𝕄 replaces the head of a call, and
+`unveiled` does so when a firing reads an operand, since 𝔼 reads it off the
+formation fired without its λ, which is another term (#2689). A ⊥ made
 by another rule, such as `stop`, is followed the same way under one name with
 no number and printed bare, so an equal call never keeps the name of an older
-⊥. So is the ⊥ of two equal calls of one term that got theirs from two voids,
-and a ⊥ standing alone, such as in `𝔻(⊥)`.
+⊥, and neither does a ⊥ that a formation holds with no name (`revived`). So is
+the ⊥ of two equal calls of one term that got theirs from two voids, and a ⊥
+standing alone, such as in `𝔻(⊥)`.
 
 ### Cheating
 

@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -1428,6 +1428,14 @@ inheriting ctx before after = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> go
     go empties (ExDispatch inner attr) (ExDispatch inner' attr')
       | attr == attr' = go empties inner inner'
     go _ _ _ = pure ()
+
+unveiled :: ReduceContext -> Expression -> IO ()
+unveiled ctx form = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  revived empties id form >>= mapM_ (mapM_ (uncurry (holding ctx empties)) . snd . holders . bare)
+  where
+    bare :: Expression -> Expression
+    bare (ExFormation bds) = ExFormation (filter (not . isLambda) bds)
+    bare term = term
 
 normalized :: Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expression, NonEmpty Rewritten)
 normalized expr seq ctx@ReduceContext{..} = do

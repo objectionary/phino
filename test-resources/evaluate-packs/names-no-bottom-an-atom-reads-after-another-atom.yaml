@@ -1,0 +1,178 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The formations 'soft' and 'hard' make differ in their λ alone. The first one
+# holds the ⊥ of the empty void 'cant', the second one the ⊥ of an attribute
+# 'gate' does not have. The protocol names the ⊥ the first firing reads and
+# leaves the ⊥ the second one reads bare (#2689).
+symbolic: |
+  - λ: L_seq
+    morph:
+      𝑛1: $.one
+      𝑛2: $.two
+    𝑛: 𝑛2
+  - λ: L_soft
+    morph:
+      𝑛1: $.body
+    𝑛: 𝑛1
+  - λ: L_hard
+    morph:
+      𝑛1: $.body
+    𝑛: 𝑛1
+location: Q.app
+input: >
+  ⟦
+    seq(one, two) ↦ ⟦ λ ⤍ L_seq ⟧,
+    keep(v) ↦ ⟦⟧,
+    soft(z) ↦ ⟦ λ ⤍ L_soft, body ↦ Φ.keep( v ↦ ξ.z ) ⟧,
+    hard(z) ↦ ⟦ λ ⤍ L_hard, body ↦ Φ.keep( v ↦ ξ.z ) ⟧,
+    door(cant) ↦ ⟦ go ↦ Φ.soft( z ↦ ξ.cant ) ⟧,
+    gate ↦ ⟦ go ↦ Φ.hard( z ↦ ξ.none ) ⟧,
+    app ↦ Φ.seq( one ↦ Φ.door.go.v, two ↦ Φ.gate.go.v ).v
+  ⟧
+result: '⊥'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.seq  # ⟦ one ↦ ∅, two ↦ ∅, λ ⤍ L_seq ⟧
+    𝑛·0·2 ≔ Φ.seq( one ↦ Φ.door.go.v )
+    𝑛·0·3 ≔ ⟦ two ↦ ∅, λ ⤍ L_seq, one ↦ Φ.door.go.v ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( one ↦ Φ.door.go.v )
+    𝑛·0·4 ≔ 𝑛·0·2( two ↦ Φ.gate.go.v )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_seq, one ↦ Φ.door.go.v, two ↦ Φ.gate.go.v ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( two ↦ Φ.gate.go.v )
+    𝔼(L_seq):
+      𝕄(ξ.one):
+        normalized 𝑛·1·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.soft( z ↦ cant ) ⟧  # Φ.door
+        emptied 𝑛·1·2 ≔ 𝑛·1·1.cant  # ⊥
+        normalized 𝑛·1·3 ≔ Φ.soft( z ↦ 𝑛·1·2 )  # 𝑛·1·1.go
+        remembered 𝑛·1·4 ≡ Φ.soft  # ⟦ z ↦ ∅, λ ⤍ L_soft, body ↦ Φ.keep( v ↦ z ) ⟧
+        𝑛·1·5 ≔ Φ.soft( z ↦ 𝑛·1·2 )
+        𝑛·1·6 ≔ ⟦ λ ⤍ L_soft, body ↦ Φ.keep( v ↦ z ), z ↦ 𝑛·1·2 ⟧
+        remembered 𝑛·1·6 ≡ 𝑛·1·4( z ↦ 𝑛·1·2 )
+        𝔼(L_soft):
+          𝕄(ξ.body):
+            normalized 𝑛·2·1 ≔ ∅:v  # Φ.keep
+            𝑛·2·2 ≔ Φ.keep( v ↦ 𝑛·1·2 )
+            𝑛·2·3 ≔ 𝑛·1·2:v
+            morphed 𝑛·2·4 ≔ 𝑛·2·3
+          𝑛1·2 ≔ 𝑛·2·4  # 𝕄(ξ.body)
+          𝑛·2·5 ≔ 𝑛·2·4  # 𝑛 of L_soft
+          𝕄(𝑛·2·5):
+            morphed 𝑛·2·6 ≔ 𝑛·2·4
+          𝑛·2·7 ≔ 𝑛·2·6  # 𝕄(𝑛·2·5)
+          remembered 𝑛·2·7 ≡ 𝑛·1·6
+          evaluated 𝑛·2·8 ≔ 𝑛·2·7  # 𝑛·1·6
+        normalized 𝑛·1·7 ≔ ⊥  # 𝑛·2·8.v
+        morphed 𝑛·1·8 ≔ ⊥
+      𝑛1·1 ≔ ⊥  # 𝕄(ξ.one)
+      𝕄(ξ.two):
+        normalized 𝑛·1·9 ≔ Φ.hard( z ↦ none ):go  # Φ.gate
+        normalized 𝑛·1·10 ≔ Φ.hard( z ↦ ⊥ )  # 𝑛·1·9.go
+        remembered 𝑛·1·11 ≡ Φ.hard  # ⟦ z ↦ ∅, λ ⤍ L_hard, body ↦ Φ.keep( v ↦ z ) ⟧
+        𝑛·1·12 ≔ Φ.hard( z ↦ ⊥ )
+        𝑛·1·13 ≔ ⟦ λ ⤍ L_hard, body ↦ Φ.keep( v ↦ z ), z ↦ ⊥ ⟧
+        remembered 𝑛·1·13 ≡ 𝑛·1·11( z ↦ ⊥ )
+        𝔼(L_hard):
+          𝕄(ξ.body):
+            𝑛·3·1 ≔ Φ.keep( v ↦ ⊥ )
+            𝑛·3·2 ≔ ⊥:v
+            morphed 𝑛·3·3 ≔ 𝑛·3·2
+          𝑛1·3 ≔ 𝑛·3·3  # 𝕄(ξ.body)
+          𝑛·3·4 ≔ 𝑛·3·3  # 𝑛 of L_hard
+          𝕄(𝑛·3·4):
+            morphed 𝑛·3·5 ≔ 𝑛·3·3
+          𝑛·3·6 ≔ 𝑛·3·5  # 𝕄(𝑛·3·4)
+          remembered 𝑛·3·6 ≡ 𝑛·1·13
+          evaluated 𝑛·3·7 ≔ 𝑛·3·6  # 𝑛·1·13
+        normalized 𝑛·1·14 ≔ ⊥  # 𝑛·3·7.v
+        morphed 𝑛·1·15 ≔ ⊥
+      𝑛2·1 ≔ ⊥  # 𝕄(ξ.two)
+      𝑛·1·16 ≔ ⊥  # 𝑛 of L_seq
+      𝕄(𝑛·1·16):
+        morphed 𝑛·1·17 ≔ ⊥
+      𝑛·1·18 ≔ ⊥  # 𝕄(𝑛·1·16)
+      evaluated 𝑛·1·19 ≔ ⊥  # 𝑛·0·5
+    normalized 𝑛·0·6 ≔ ⊥  # ⊥.v
+    morphed 𝑛·0·7 ≔ ⊥
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.seq"/>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.seq"><ref attr="one">Φ.door.go.v</ref></applied>
+    <formed meta="𝑛·0·3" of="Φ.seq"><ref attr="one">Φ.door.go.v</ref></formed>
+    <applied meta="𝑒·0·1" of="𝑛·0·1"><ref attr="one">Φ.door.go.v</ref></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·1"/>
+    <applied meta="𝑛·0·4" by="morph" at="Φ.app" of="𝑛·0·2"><ref attr="two">Φ.gate.go.v</ref></applied>
+    <formed meta="𝑛·0·5" of="Φ.seq"><ref attr="one">Φ.door.go.v</ref><ref attr="two">Φ.gate.go.v</ref></formed>
+    <applied meta="𝑒·0·2" of="𝑛·0·3"><ref attr="two">Φ.gate.go.v</ref></applied>
+    <remembered of="𝑛·0·5" as="𝑒·0·2"/>
+    <evaluate λ="L_seq" by="morph" at="Φ.app">
+      <morph at="ξ.one">
+        <normalized meta="𝑛·1·1" of="Φ.door">Φ.door</normalized>
+        <emptied meta="𝑛·1·2" of="𝑛·1·1" attr="cant"/>
+        <applied meta="𝑒·1·1" of="Φ.soft"><meta attr="z">𝑛·1·2</meta><ref attr="ρ">Φ.door</ref></applied>
+        <normalized meta="𝑛·1·3" of="𝑛·1·1.go">𝑒·1·1</normalized>
+        <remembered meta="𝑛·1·4" as="Φ.soft"/>
+        <applied meta="𝑛·1·5" by="morph" at="ξ.one" of="Φ.soft"><meta attr="z">𝑛·1·2</meta></applied>
+        <formed meta="𝑛·1·6" of="Φ.soft"><meta attr="z">𝑛·1·2</meta></formed>
+        <applied meta="𝑒·1·2" of="𝑛·1·4"><meta attr="z">𝑛·1·2</meta></applied>
+        <remembered of="𝑛·1·6" as="𝑒·1·2"/>
+        <evaluate λ="L_soft" by="morph" at="ξ.one">
+          <morph at="ξ.body">
+            <normalized meta="𝑛·2·1" of="Φ.keep">Φ.keep</normalized>
+            <applied meta="𝑛·2·2" by="morph" at="ξ.body" of="Φ.keep"><meta attr="v">𝑛·1·2</meta></applied>
+            <formed meta="𝑛·2·3"><meta attr="v">𝑛·1·2</meta></formed>
+            <morphed meta="𝑛·2·4">𝑛·2·3</morphed>
+          </morph>
+          <bound meta="𝑛1·2">𝑛·2·4</bound>
+          <built meta="𝑛·2·5">𝑛·2·4</built>
+          <morph at="𝑛·2·5">
+            <morphed meta="𝑛·2·6">𝑛·2·4</morphed>
+          </morph>
+          <answered meta="𝑛·2·7">𝑛·2·6</answered>
+          <remembered of="𝑛·2·7" as="𝑛·1·6"/>
+          <evaluated meta="𝑛·2·8" of="𝑛·1·6">𝑛·2·7</evaluated>
+        </evaluate>
+        <normalized meta="𝑛·1·7" of="𝑛·2·8.v">⊥</normalized>
+        <morphed meta="𝑛·1·8">⊥</morphed>
+      </morph>
+      <bound meta="𝑛1·1">⊥</bound>
+      <morph at="ξ.two">
+        <normalized meta="𝑛·1·9" of="Φ.gate">Φ.gate</normalized>
+        <applied meta="𝑒·1·3" of="Φ.hard"><bottom attr="z"/><ref attr="ρ">Φ.gate</ref></applied>
+        <normalized meta="𝑛·1·10" of="𝑛·1·9.go">𝑒·1·3</normalized>
+        <remembered meta="𝑛·1·11" as="Φ.hard"/>
+        <applied meta="𝑛·1·12" by="morph" at="ξ.two" of="Φ.hard"><bottom attr="z"/></applied>
+        <formed meta="𝑛·1·13" of="Φ.hard"><bottom attr="z"/></formed>
+        <applied meta="𝑒·1·4" of="𝑛·1·11"><bottom attr="z"/></applied>
+        <remembered of="𝑛·1·13" as="𝑒·1·4"/>
+        <evaluate λ="L_hard" by="morph" at="ξ.two">
+          <morph at="ξ.body">
+            <applied meta="𝑛·3·1" by="morph" at="ξ.body" of="Φ.keep"><bottom attr="v"/></applied>
+            <formed meta="𝑛·3·2"><bottom attr="v"/></formed>
+            <morphed meta="𝑛·3·3">𝑛·3·2</morphed>
+          </morph>
+          <bound meta="𝑛1·3">𝑛·3·3</bound>
+          <built meta="𝑛·3·4">𝑛·3·3</built>
+          <morph at="𝑛·3·4">
+            <morphed meta="𝑛·3·5">𝑛·3·3</morphed>
+          </morph>
+          <answered meta="𝑛·3·6">𝑛·3·5</answered>
+          <remembered of="𝑛·3·6" as="𝑛·1·13"/>
+          <evaluated meta="𝑛·3·7" of="𝑛·1·13">𝑛·3·6</evaluated>
+        </evaluate>
+        <normalized meta="𝑛·1·14" of="𝑛·3·7.v">⊥</normalized>
+        <morphed meta="𝑛·1·15">⊥</morphed>
+      </morph>
+      <bound meta="𝑛2·1">⊥</bound>
+      <built meta="𝑛·1·16">⊥</built>
+      <morph at="𝑛·1·16">
+        <morphed meta="𝑛·1·17">⊥</morphed>
+      </morph>
+      <answered meta="𝑛·1·18">⊥</answered>
+      <evaluated meta="𝑛·1·19" of="𝑛·0·5">⊥</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·6" of="𝑒1">⊥</normalized>
+    <morphed meta="𝑛·0·7">⊥</morphed>
+  </morph>
