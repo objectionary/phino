@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The empty void 'cant' is read with an argument that reads the empty void
+# 'wont', and what it comes to goes through 'pass' to 'keep'. The protocol
+# writes the inner read first, names it in the outer one, and names the ⊥ of the
+# outer one in every call and every object that holds it (#2686).
+symbolic: |
+  - λ: L_keep
+    dataize:
+      𝛿1: $.v
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: Q.app
+input: >
+  ⟦
+    keep(v) ↦ ⟦ λ ⤍ L_keep ⟧,
+    door(cant, wont) ↦ ⟦
+      pass(z) ↦ ⟦ φ ↦ Φ.keep( v ↦ ξ.z ) ⟧,
+      φ ↦ ξ.pass( z ↦ ξ.cant( x ↦ ξ.wont.foo( y ↦ ⟦⟧ ) ).bar )
+    ⟧,
+    app ↦ Φ.door.φ.φ
+  ⟧
+result: '⟦ λ ⤍ L_keep, v ↦ ⊥ ⟧'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.door  # ⟦ cant ↦ ∅, wont ↦ ∅, pass(z) ↦ Φ.keep( v ↦ z ):φ, φ ↦ pass( z ↦ cant( x ↦ wont.foo( y ↦ ⟦⟧ ) ).bar ) ⟧
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.wont  # ⊥
+    emptied 𝑛·0·3 ≔ 𝑛·0·1.cant( x ↦ 𝑛·0·2 )  # ⊥
+    remembered 𝑛·0·4 ≡ 𝑛·0·1.pass  # ⟦ z ↦ ∅, φ ↦ Φ.keep( v ↦ z ) ⟧
+    𝑛·0·5 ≔ 𝑛·0·4( z ↦ 𝑛·0·3 )
+    𝑛·0·6 ≔ ⟦ φ ↦ Φ.keep( v ↦ z ), z ↦ 𝑛·0·3 ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·5
+    normalized 𝑛·0·7 ≔ Φ.keep( v ↦ 𝑛·0·3 )  # 𝑛·0·6.φ
+    remembered 𝑛·0·8 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
+    𝑛·0·9 ≔ Φ.keep( v ↦ 𝑛·0·3 )
+    𝑛·0·10 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·3 ⟧
+    remembered 𝑛·0·10 ≡ 𝑛·0·8( v ↦ 𝑛·0·3 )
+    morphed 𝑛·0·11 ≔ 𝑛·0·10
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.door"/>
+    <emptied meta="𝑛·0·2" of="𝑛·0·1" attr="wont"/>
+    <emptied meta="𝑛·0·3" of="𝑛·0·1" attr="cant"><meta attr="x">𝑛·0·2</meta></emptied>
+    <remembered meta="𝑛·0·4" as="𝑛·0·1.pass"/>
+    <applied meta="𝑛·0·5" by="morph" at="Φ.app" of="𝑛·0·4"><meta attr="z">𝑛·0·3</meta></applied>
+    <formed meta="𝑛·0·6" of="Φ.door.pass"><meta attr="z">𝑛·0·3</meta></formed>
+    <remembered of="𝑛·0·6" as="𝑛·0·5"/>
+    <applied meta="𝑒·0·1" of="Φ.keep"><meta attr="v">𝑛·0·3</meta><meta attr="ρ">𝑛·0·6</meta></applied>
+    <normalized meta="𝑛·0·7" of="𝑛·0·6.φ">𝑒·0·1</normalized>
+    <remembered meta="𝑛·0·8" as="Φ.keep"/>
+    <applied meta="𝑛·0·9" by="morph" at="Φ.app" of="Φ.keep"><meta attr="v">𝑛·0·3</meta></applied>
+    <formed meta="𝑛·0·10" of="Φ.keep"><meta attr="v">𝑛·0·3</meta></formed>
+    <applied meta="𝑒·0·2" of="𝑛·0·8"><meta attr="v">𝑛·0·3</meta></applied>
+    <remembered of="𝑛·0·10" as="𝑒·0·2"/>
+    <morphed meta="𝑛·0·11">𝑛·0·10</morphed>
+  </morph>

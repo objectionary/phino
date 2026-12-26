@@ -714,6 +714,22 @@ copy of it and is spelled out in full with no `of`, even one a line such as
 which `universed` of `Morph.hs` hands to the writers as `EvWorld` and the text
 writer ignores.
 
+A ⊥ a void came to is named too (#2686). Where `null` fires, `shading` of
+`normalized` writes `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )  # ⊥`
+(`EvEmptied`), and the markup `<emptied meta="𝑛·0·4" of="𝑛·0·2" attr="cant">`,
+with the arguments `dc` is about to drop. The term stays as it is, since every
+⊥ is the same term. From there on `normalized` runs every step over a shadow
+of the term as well, where a name of `Voids.hs`, such as `n·⊥4`, stands in
+place of the ⊥, so it knows which ⊥ ended up where. `holders` reads off the
+shadow every call and formation holding such a name, and `EvHeld`, which
+writes nothing, hands them to the writers, which print the name wherever they
+print that call or formation (`versioned` of `Deps.hs`). `inheriting` of
+`Morph.hs` carries the name on when 𝕄 replaces the head of a call. A ⊥ made
+by another rule, such as `stop`, is followed the same way under one name with
+no number and printed bare, so an equal call never keeps the name of an older
+⊥. So is the ⊥ of two equal calls of one term that got theirs from two voids,
+and a ⊥ standing alone, such as in `𝔻(⊥)`.
+
 ### Cheating
 
 By default normalization does what the rules say, step by step, so a run

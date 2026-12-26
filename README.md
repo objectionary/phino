@@ -372,6 +372,8 @@ A protocol may hold these lines:
   comment names the formation fired.
 * `normalized …` is the term a normalization came to, where no line named it
   before, and the comment names the term it came from.
+* `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )` names the `⊥` that reading an
+  empty void gave, with the arguments the void was given.
 * `joined …`, `fabricated …`, `diverged …` and `unripe …` are what a `join`
   made of its two sides, or why it could not join them.
 * `deferred …` and `symbolized …` are the symbols a `defer` or a `symbolize`

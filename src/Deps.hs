@@ -174,6 +174,8 @@ data Evaluation
   | EvEvaluated Int Expression Expression
   | EvRecalled Int Expression Expression
   | EvRenamed Int (Maybe Expression) Expression (Maybe Expression) [(Int, Int)]
+  | EvEmptied Int Expression Expression
+  | EvHeld Expression Expression
   | EvDispatched
   | EvParented
   | EvWorld Expression
@@ -260,6 +262,8 @@ tier (EvMemoized depth _ _) = depth
 tier (EvEvaluated depth _ _) = depth
 tier (EvRecalled depth _ _) = depth
 tier (EvRenamed depth _ _ _ _) = depth
+tier (EvEmptied depth _ _) = depth
+tier EvHeld{} = maxBound
 tier EvDispatched = maxBound
 tier EvParented = maxBound
 tier EvWorld{} = maxBound
@@ -276,6 +280,9 @@ namedInsert term naming = Map.alter renamed (hashExpression term)
     renamed :: Maybe [(Expression, a)] -> Maybe [(Expression, a)]
     renamed entries = Just ((term, naming) : filter ((/= term) . fst) (fromMaybe [] entries))
 
+namedDelete :: Expression -> Named a -> Named a
+namedDelete term = Map.adjust (filter ((/= term) . fst)) (hashExpression term)
+
 namedFormation :: Expression -> a -> Named a -> Named a
 namedFormation term@(ExFormation bds) naming names
   | all ((`notElem` [Just AtLambda, Just AtDelta]) . attributeFromBinding) bds = namedInsert term naming names
@@ -291,23 +298,36 @@ abbreviated names term
 substituted :: (Expression -> Maybe Expression) -> Expression -> Expression
 substituted chosen term = evalState (shortened chosen term) IntMap.empty
 
-lettered :: Named Expression -> Expression -> Expression
-lettered names term
+lettered :: Named Expression -> Named Expression -> Expression -> Expression
+lettered names voids term
   | Map.null names = term
-  | otherwise = fromMaybe (letteredInside names term) (namedLookup term names)
+  | otherwise = fromMaybe (letteredInside names voids term) (namedLookup term names)
 
-letteredInside :: Named Expression -> Expression -> Expression
-letteredInside names term
+letteredInside :: Named Expression -> Named Expression -> Expression -> Expression
+letteredInside names voids term
   | Map.null names = term
-  | otherwise = case term of
+  | otherwise = case versioned voids term of
       ExFormation bds -> ExFormation (map binding bds)
-      ExApplication expr (ArTau attr arg) -> ExApplication (lettered names expr) (ArTau attr (lettered names arg))
-      ExDispatch expr attr -> ExDispatch (lettered names expr) attr
-      _ -> term
+      ExApplication expr (ArTau attr arg) -> ExApplication (lettered names voids expr) (ArTau attr (lettered names voids arg))
+      ExDispatch expr attr -> ExDispatch (lettered names voids expr) attr
+      other -> other
   where
     binding :: Binding -> Binding
-    binding (BiTau attr expr) = BiTau attr (lettered names expr)
+    binding (BiTau attr expr) = BiTau attr (lettered names voids expr)
     binding bd = bd
+
+versioned :: Named Expression -> Expression -> Expression
+versioned voids term
+  | Map.null voids = term
+  | otherwise = fromMaybe term (namedLookup term voids)
+
+defined :: Named Expression -> Expression -> Bool
+defined names version = and [isJust (namedLookup part names) | part <- parts version, unfilled part]
+  where
+    parts :: Expression -> [Expression]
+    parts (ExFormation bds) = [body | BiTau _ body <- bds]
+    parts (ExApplication _ (ArTau _ arg)) = [arg]
+    parts _ = []
 
 shortened :: (Expression -> Maybe Expression) -> Expression -> Shortening Expression
 shortened chosen term = case chosen term of
@@ -350,10 +370,11 @@ data Protocol = Protocol
   , _stated :: Named [(Expression, (T.Text, T.Text))]
   , _spelt :: Map.Map Int (Map.Map Bytes String)
   , _lambdas :: Map.Map Int T.Text
+  , _emptied :: Named Expression
   }
 
 emptyProtocol :: Protocol
-emptyProtocol = Protocol 0 Map.empty [] False Map.empty Map.empty Map.empty Map.empty Nothing [] [] Map.empty Map.empty Map.empty Map.empty
+emptyProtocol = Protocol 0 Map.empty [] False Map.empty Map.empty Map.empty Map.empty Nothing [] [] Map.empty Map.empty Map.empty Map.empty Map.empty
 
 data Nesting = Nesting
   { _fires :: Int
@@ -373,6 +394,7 @@ data Nesting = Nesting
   , _unmarked :: Map.Map Int (Named Expression)
   , _attested :: Named [(Expression, (T.Text, T.Text))]
   , _statistics :: Statistics
+  , _vacant :: Named Expression
   }
 
 data Statistics = Statistics
@@ -397,7 +419,7 @@ tallied _ statistics = statistics
 type Naming = StateT (Nesting, [String]) IO
 
 emptyNesting :: Nesting
-emptyNesting = Nesting 0 [] [] Map.empty Map.empty Map.empty Map.empty Nothing [] [] [] Map.empty Map.empty 0 Map.empty Map.empty emptyStatistics
+emptyNesting = Nesting 0 [] [] Map.empty Map.empty Map.empty Map.empty Nothing [] [] [] Map.empty Map.empty 0 Map.empty Map.empty emptyStatistics Map.empty
 
 stated :: Expression -> Expression -> String -> String -> Named [(Expression, (T.Text, T.Text))] -> Named [(Expression, (T.Text, T.Text))]
 stated object source left right facts = packed `seq` namedInsert object ((source, packed) : fromMaybe [] (namedLookup object facts)) facts
@@ -424,6 +446,7 @@ saveEval handle cursor printed printed' profile report = do
     forgotten EvBound{} protocol = protocol
     forgotten EvDelta{} protocol = protocol
     forgotten EvManufactured{} protocol = protocol
+    forgotten EvHeld{} protocol = protocol
     forgotten EvDispatched protocol = protocol
     forgotten EvParented protocol = protocol
     forgotten EvWorld{} protocol = protocol
@@ -442,7 +465,7 @@ saveEval handle cursor printed printed' profile report = do
     render :: Expression -> IO String
     render term = do
       protocol <- readIORef cursor
-      printed (lettered protocol._made term)
+      printed (lettered protocol._made protocol._emptied term)
     located :: Protocol -> Expression -> IO String
     located protocol site = case [naming | (_, built, naming) <- protocol._answered, built == site] of
       naming : _ -> pure naming
@@ -462,7 +485,7 @@ saveEval handle cursor printed printed' profile report = do
     salted :: Named Expression -> Expression -> IO String
     salted unwritten term = do
       protocol <- readIORef cursor
-      printed' (lettered protocol._made (abbreviated unwritten term))
+      printed' (lettered protocol._made protocol._emptied (abbreviated unwritten term))
     saved :: String -> IO ()
     saved line = do
       hPutStrLn handle line
@@ -480,7 +503,7 @@ saveEval handle cursor printed printed' profile report = do
           let (index, counted) = numbered protocol
               naming :: String
               naming = printf "%s·%d" (labelled protocol answer) index
-          body <- printed (letteredInside protocol._made object)
+          body <- printed (letteredInside protocol._made protocol._emptied object)
           pure (counted{_made = namedInsert object (alias (opener protocol) index) counted._made, _stated = stated object source naming origin counted._stated}, Just (indented at (remarked (printf "%s %s %s %s" word naming arrow origin) (body : remarks))))
     written :: Int -> Evaluation -> Protocol -> IO (Protocol, Maybe String)
     written _ (EvRun judgment locator) protocol =
@@ -520,7 +543,7 @@ saveEval handle cursor printed printed' profile report = do
     written at (EvBoxed _ term) protocol = taking at "boxed" term protocol
     written at (EvShared _ name term) protocol = do
       label <- render name
-      value <- printed (letteredInside protocol._made term)
+      value <- printed (letteredInside protocol._made protocol._emptied term)
       pure (protocol, Just (indented at (printf "shared %s ≔ %s" label value)))
     written at (EvUndressed _ term) protocol = taking at "undressed" term protocol
     written at (EvLooped _ judgment self site answered) protocol = do
@@ -535,14 +558,14 @@ saveEval handle cursor printed printed' profile report = do
           pure (printf "looped %s ≔ %s" (printFunction (FnSymbol symbol)) made, [printf "repeats %s" form])
         stood :: Expression -> IO String
         stood call@(ExFormation _) = borrowed protocol call
-        stood call = printed (letteredInside protocol._made call)
+        stood call = printed (letteredInside protocol._made protocol._emptied call)
     written at (EvPassed _ judgment self site term call) protocol = do
       form <- render self
       remarks <- context protocol judgment site
       let (index, counted) = numbered protocol
           naming :: String
           naming = printf "%s·%d" (labelled protocol answer) index
-      value <- maybe (borrowed protocol term) (printed . letteredInside protocol._made) call
+      value <- maybe (borrowed protocol term) (printed . letteredInside protocol._made protocol._emptied) call
       pure (counted{_made = namedFormation term (alias (opener protocol) index) counted._made}, Just (indented at (remarked (printf "passed %s ≔ %s" naming value) (remarks ++ [printf "repeats %s" form]))))
     written at (EvStuck _ key judgment self) protocol = do
       form <- render self
@@ -599,7 +622,7 @@ saveEval handle cursor printed printed' profile report = do
       pure (protocol', Just (indented at (printf "cast %s ≔ %s  # %s up to %s" naming value one two)))
     written _ EvMinted{} protocol = pure (protocol, Nothing)
     written at (EvDeferred _ symbol judgment copy call site) protocol = do
-      form <- maybe (render copy) (printed . letteredInside protocol._made) call
+      form <- maybe (render copy) (printed . letteredInside protocol._made protocol._emptied) call
       remarks <- context protocol judgment site
       pure (protocol, Just (indented at (remarked (printf "deferred %s ≔ %s" (printFunction (FnSymbol symbol)) form) remarks)))
     written at (EvApplied _ judgment call object site) protocol = do
@@ -607,8 +630,8 @@ saveEval handle cursor printed printed' profile report = do
           (index', counted') = numbered counted
           stem :: String
           stem = labelled protocol answer
-      form <- printed (letteredInside protocol._made call)
-      body <- printed (letteredInside protocol._made object)
+      form <- printed (letteredInside protocol._made protocol._emptied call)
+      body <- printed (letteredInside protocol._made protocol._emptied object)
       remarks <- context protocol judgment site
       pure
         ( counted'{_made = namedInsert call (alias (opener protocol) index) (namedInsert object (alias (opener protocol) index') counted'._made)}
@@ -669,7 +692,7 @@ saveEval handle cursor printed printed' profile report = do
     written at (EvFabricated _ left right names term) protocol = do
       one <- sided protocol left
       two <- sided protocol right
-      body <- printed (letteredInside protocol._made (unnamed names term))
+      body <- printed (letteredInside protocol._made protocol._emptied (unnamed names term))
       let (index, counted) = numbered protocol
       pure (counted{_made = namedInsert term (alias (opener protocol) index) counted._made}, Just (indented at (printf "fabricated %s·%d ≔ %s and %s  # %s" (labelled protocol answer) index one two body)))
     written at (EvTaken _ term) protocol = do
@@ -694,6 +717,14 @@ saveEval handle cursor printed printed' profile report = do
         nameless term remarks protocol' = do
           value <- render term
           pure (protocol', Just (indented at (remarked (printf "renamed %s" value) remarks)))
+    written at (EvEmptied _ name source) protocol = do
+      let (index, counted) = numbered protocol
+      form <- printed (letteredInside protocol._made protocol._emptied source)
+      bottom <- printed ExTermination
+      pure (counted{_made = namedInsert name (alias (opener protocol) index) counted._made}, Just (indented at (printf "emptied %s·%d ≔ %s  # %s" (labelled protocol answer) index form bottom)))
+    written _ (EvHeld holder version) protocol
+      | defined protocol._made version = pure (protocol{_emptied = namedInsert holder version protocol._emptied, _made = namedDelete holder protocol._made, _named = namedDelete holder protocol._named}, Nothing)
+      | otherwise = pure (protocol, Nothing)
     written _ EvDispatched protocol = pure (protocol, Nothing)
     written _ EvParented protocol = pure (protocol, Nothing)
     written _ (EvWorld world) protocol = pure (protocol{_made = namedInsert world ExRoot protocol._made}, Nothing)
@@ -794,7 +825,7 @@ saveEval handle cursor printed printed' profile report = do
     taking :: Int -> String -> Expression -> Protocol -> IO (Protocol, Maybe String)
     taking at word term protocol = do
       let (index, counted) = numbered protocol
-      taken <- printed (letteredInside protocol._made term)
+      taken <- printed (letteredInside protocol._made protocol._emptied term)
       pure (counted{_made = namedInsert term (alias (opener protocol) index) counted._made}, Just (indented at (printf "%s %s·%d ≔ %s" word (labelled protocol answer) index taken)))
 
 data Profile = Profile
@@ -870,6 +901,7 @@ saveEvalXml handle cursor printed report = do
     skipped _ _ = False
     silent :: Evaluation -> Bool
     silent EvStarted{} = True
+    silent EvHeld{} = True
     silent EvDispatched = True
     silent EvParented = True
     silent EvWorld{} = True
@@ -879,6 +911,7 @@ saveEvalXml handle cursor printed report = do
     forgotten EvBound{} nesting = nesting
     forgotten EvDelta{} nesting = nesting
     forgotten EvManufactured{} nesting = nesting
+    forgotten EvHeld{} nesting = nesting
     forgotten EvDispatched nesting = nesting
     forgotten EvParented nesting = nesting
     forgotten EvWorld{} nesting = nesting
@@ -1093,6 +1126,15 @@ saveEvalXml handle cursor printed report = do
         origin <- traverse (leaf depth) source
         told <- maybe (printf "as=\"%s\"" . escapeXML <$> leaf depth reply) (\call -> testified depth nesting call reply) form
         pure (printf "<renamed %s%s>%s</renamed>" told (maybe "" (printf " from=\"%s\"" . escapeXML) origin :: String) (concat [printf "<as symbol=\"%s\" by=\"%s\"/>" (sigma old) (sigma new) :: String | (old, new) <- pairs]))
+    elements at (EvEmptied depth name source) nesting =
+      placed at nesting $ do
+        (form, given) <- vacating depth source
+        (naming, aliased) <- counted
+        modify (first (\nesting' -> nesting'{_objects = namedInsert name aliased nesting'._objects}))
+        pure (printf "<emptied meta=\"%s\" %s%s" (escapeXML naming) form (closing "emptied" given))
+    elements _ (EvHeld holder version) nesting
+      | defined nesting._objects version = pure (nesting{_vacant = namedInsert holder version nesting._vacant, _objects = namedDelete holder nesting._objects}, [])
+      | otherwise = pure (nesting, [])
     elements _ EvDispatched nesting = pure (nesting, [])
     elements _ EvParented nesting = pure (nesting, [])
     elements _ (EvWorld world) nesting = pure (known world nesting, [])
@@ -1202,13 +1244,13 @@ saveEvalXml handle cursor printed report = do
           path <- titled depth origin
           modify (first (\nesting' -> nesting'{_objects = namedInsert term path nesting'._objects}))
           pure path
-        copy -> maybe (anonymous depth bds) (cloned depth) copy >>= recorded term
+        _ -> made depth term >>= recorded term
     coined depth term@(ExDispatch inner attr) = do
       head' <- titled depth inner
       if pathed head' then pure (ExDispatch head' attr) else opaque term
     coined depth term@(ExApplication _ _) = do
       (nesting, _) <- get
-      let (head', arguments) = chained nesting._objects term
+      let (head', arguments) = chained nesting term
       origin <- leaf depth head'
       given <- mapM (argument depth) arguments
       recorded term (\naming -> printf "<applied meta=\"%s\" of=\"%s\">%s</applied>" naming (escapeXML origin) (concat given))
@@ -1218,7 +1260,10 @@ saveEvalXml handle cursor printed report = do
     made :: Int -> Expression -> Naming (String -> String)
     made depth (ExFormation bds) = do
       (nesting, _) <- get
-      maybe (anonymous depth bds) (cloned depth) (copied nesting bds)
+      let bds' = case versioned nesting._vacant (ExFormation bds) of
+            ExFormation inner -> inner
+            _ -> bds
+      maybe (anonymous depth bds') (cloned depth) (copied nesting bds')
     made depth term = cloned depth (term, [])
     cloned :: Int -> (Expression, [(Attribute, Expression)]) -> Naming (String -> String)
     cloned depth (origin, bound) = do
@@ -1261,23 +1306,33 @@ saveEvalXml handle cursor printed report = do
     kind (ExBytes _) = "datum"
     kind (ExMeta _) = "meta"
     kind _ = "ref"
-    chained :: Named Expression -> Expression -> (Expression, [Argument])
-    chained objects (ExApplication inner arg) = case inner of
-      ExApplication _ _ | Nothing <- namedLookup inner objects -> second (++ [arg]) (chained objects inner)
-      _ -> (inner, [arg])
-    chained _ term = (term, [])
+    chained :: Nesting -> Expression -> (Expression, [Argument])
+    chained nesting term = case versioned nesting._vacant term of
+      ExApplication inner@(ExApplication _ _) arg | Nothing <- namedLookup inner nesting._objects -> second (++ [arg]) (chained nesting inner)
+      ExApplication inner arg -> (inner, [arg])
+      _ -> (term, [])
     parted :: Int -> Expression -> Naming (String, String)
-    parted depth (ExApplication term arg) = (,) <$> leaf depth term <*> argument depth arg
-    parted depth term = (,"") <$> leaf depth term
+    parted depth term = do
+      (nesting, _) <- get
+      case versioned nesting._vacant term of
+        ExApplication inner arg -> (,) <$> leaf depth inner <*> argument depth arg
+        _ -> (,"") <$> leaf depth term
+    vacating :: Int -> Expression -> Naming (String, String)
+    vacating depth term = do
+      (nesting, _) <- get
+      case versioned nesting._vacant term of
+        ExApplication inner arg -> do
+          (form, given) <- vacating depth inner
+          (form,) . (given ++) <$> argument depth arg
+        ExDispatch inner attr -> (,"") . (\origin -> printf "of=\"%s\" attr=\"%s\"" (escapeXML origin) (escapeXML (printAttribute attr))) <$> leaf depth inner
+        other -> (,"") . printf "of=\"%s\"" . escapeXML <$> leaf depth other
     called :: Int -> Expression -> Naming (String, String)
     called depth term = do
+      (nesting, _) <- get
+      let (object, arguments) = invoked nesting._vacant term
       path <- leaf depth object
       given <- mapM (passed depth) arguments
       pure (path, printf "<with>%s</with>" (concat given))
-      where
-        object :: Expression
-        arguments :: [(Attribute, Expression)]
-        (object, arguments) = invoked term
     closing :: String -> String -> String
     closing _ "" = "/>"
     closing _ "<with></with>" = "/>"
@@ -1291,12 +1346,13 @@ saveEvalXml handle cursor printed report = do
     trailed call = case fst (dispatched call) of
       [] -> ""
       attrs -> printf " dispatch=\"%s\"" (escapeXML (intercalate "." (map printAttribute attrs)))
-    invoked :: Expression -> (Expression, [(Attribute, Expression)])
-    invoked = applied . snd . dispatched
+    invoked :: Named Expression -> Expression -> (Expression, [(Attribute, Expression)])
+    invoked vacant = applied . snd . dispatched
       where
         applied :: Expression -> (Expression, [(Attribute, Expression)])
-        applied (ExApplication term (ArTau attr value)) = second (++ [(attr, value)]) (applied term)
-        applied term = (term, [])
+        applied term = case versioned vacant term of
+          ExApplication inner (ArTau attr value) -> second (++ [(attr, value)]) (applied inner)
+          _ -> (term, [])
     passed :: Int -> (Attribute, Expression) -> Naming String
     passed depth (attr, value) = valued depth value >>= lift . attributed (printAttribute attr)
     valued :: Int -> Expression -> Naming Expression
