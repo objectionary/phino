@@ -31,7 +31,7 @@ import CST
 import Canonizer (canonize)
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, ord)
 import Data.List (intercalate, isInfixOf, nub, zipWith4)
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (isJust)
 import qualified Data.Text as T
 import Deps (Judgment (..))
 import Encoding
@@ -269,7 +269,7 @@ tersely shape ctx =
     told (Postponed call) = printf "\\phinoDeferred{%s}" call
     told (Same term) = term
     lambda :: T.Text -> String
-    lambda key = typed (T.replace "_" "." (fromMaybe key (T.stripPrefix "L_" key)))
+    lambda key = typed key
     typed :: T.Text -> String
     typed = printf "\\texttt{%s}" . toLaTeX
     operand :: Expression -> String
