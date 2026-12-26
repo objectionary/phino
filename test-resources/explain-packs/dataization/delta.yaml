@@ -7,5 +7,5 @@ latex: |-
     \phinoName{delta}
     \phinoLabel{\Delta}
     \phinoCondition{ L \notin B }
-    \phinoConclusion{ \phinoDataize{ [[ B, D> \delta ]] }{ e }{ s }{ \delta }{ s } }
+    \phinoConclusion{ \phinoDataize{ [[ B, D> \delta ]] }{ e }{ s }{ \gamma }{ \delta }{ s } }
   \end{phinoDataizationInference}

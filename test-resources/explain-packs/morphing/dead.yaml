@@ -5,5 +5,5 @@
 latex: |-
   \begin{phinoMorphingInference}
     \phinoName{dead}
-    \phinoConclusion{ \phinoMorph{ T }{ e }{ s }{ T }{ s } }
+    \phinoConclusion{ \phinoMorph{ T }{ e }{ s }{ \gamma }{ T }{ s } }
   \end{phinoMorphingInference}
