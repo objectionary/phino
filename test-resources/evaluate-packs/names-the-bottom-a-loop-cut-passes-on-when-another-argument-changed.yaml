@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 'each' calls itself with a new 'f' every time and passes 'g' on as it is, and
+# 'g' holds the ⊥ the empty void 'cant' of 'door' came to. The loop cut works
+# out the arguments of the call it cuts, so the call it writes is one the store
+# of names never saw, yet its 'g' still takes the name that ⊥ had in the
+# formation the loop was cut at (#2694).
+symbolic: |
+  - λ: L_keep
+    dataize:
+      𝛿1: $.v
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: Q.app
+acyclic: true
+partial: true
+input: >
+  ⟦
+    keep(v) ↦ ⟦ λ ⤍ L_keep ⟧,
+    wrap(w) ↦ ⟦ φ ↦ ξ.w ⟧,
+    each(f, g) ↦ ⟦ φ ↦ Φ.each( f ↦ Φ.wrap( w ↦ ξ.f ), g ↦ ξ.g ) ⟧,
+    door(cant) ↦ ⟦ φ ↦ Φ.each( f ↦ ⟦⟧, g ↦ ξ.cant( x ↦ ⟦ Δ ⤍ 0D- ⟧ ) ) ⟧,
+    app ↦ Φ.keep( v ↦ Φ.door ).φ
+  ⟧
+result: '𝜎3:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
+    𝑛·0·2 ≔ Φ.keep( v ↦ Φ.door )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_keep, v ↦ Φ.door ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( v ↦ Φ.door )
+    𝔼(L_keep):
+      𝔻(ξ.v):
+        𝕄(ξ.v):
+          remembered 𝑛·1·1 ≡ Φ.door  # ⟦ cant ↦ ∅, φ ↦ Φ.each( f ↦ ⟦⟧, g ↦ cant( x ↦ 0D-:Δ ) ) ⟧
+          morphed 𝑛·1·2 ≔ 𝑛·1·1
+        boxed 𝑛·1·3 ≔ 𝑛·1·2.φ
+        emptied 𝑛·1·4 ≔ 𝑛·1·2.cant( x ↦ 0D-:Δ )  # ⊥
+        normalized 𝑛·1·5 ≔ Φ.each( f ↦ ⟦⟧, g ↦ 𝑛·1·4 )  # 𝑛·1·3
+        𝕄(𝑛·1·3):
+          remembered 𝑛·1·6 ≡ Φ.each  # ⟦ f ↦ ∅, g ↦ ∅, φ ↦ Φ.each( f ↦ Φ.wrap( w ↦ f ), g ↦ g ) ⟧
+          𝑛·1·7 ≔ Φ.each( f ↦ ⟦⟧ )
+          𝑛·1·8 ≔ ⟦ g ↦ ∅, φ ↦ Φ.each( f ↦ Φ.wrap( w ↦ f ), g ↦ g ), f ↦ ⟦⟧ ⟧
+          remembered 𝑛·1·8 ≡ 𝑛·1·6( f ↦ ⟦⟧ )
+          𝑛·1·9 ≔ 𝑛·1·7( g ↦ 𝑛·1·4 )
+          𝑛·1·10 ≔ ⟦ φ ↦ Φ.each( f ↦ Φ.wrap( w ↦ f ), g ↦ g ), f ↦ ⟦⟧, g ↦ 𝑛·1·4 ⟧
+          remembered 𝑛·1·10 ≡ 𝑛·1·8( g ↦ 𝑛·1·4 )
+          morphed 𝑛·1·11 ≔ 𝑛·1·10
+        boxed 𝑛·1·12 ≔ 𝑛·1·11.φ
+        normalized 𝑛·1·13 ≔ Φ.each( f ↦ Φ.wrap( w ↦ ⟦⟧ ), g ↦ 𝑛·1·4 )  # 𝑛·1·12
+        𝕄(𝑛·1·12):
+          𝑛·1·14 ≔ Φ.each( f ↦ Φ.wrap( w ↦ ⟦⟧ ) )
+          𝑛·1·15 ≔ ⟦ g ↦ ∅, φ ↦ Φ.each( f ↦ Φ.wrap( w ↦ f ), g ↦ g ), f ↦ Φ.wrap( w ↦ ⟦⟧ ) ⟧
+          remembered 𝑛·1·15 ≡ 𝑛·1·6( f ↦ Φ.wrap( w ↦ ⟦⟧ ) )
+          𝑛·1·16 ≔ 𝑛·1·14( g ↦ 𝑛·1·4 )
+          𝑛·1·17 ≔ ⟦ φ ↦ Φ.each( f ↦ Φ.wrap( w ↦ f ), g ↦ g ), f ↦ Φ.wrap( w ↦ ⟦⟧ ), g ↦ 𝑛·1·4 ⟧
+          remembered 𝑛·1·17 ≡ 𝑛·1·15( g ↦ 𝑛·1·4 )
+          morphed 𝑛·1·18 ≔ 𝑛·1·17
+        boxed 𝑛·1·19 ≔ 𝑛·1·18.φ
+        normalized 𝑛·1·20 ≔ Φ.each( f ↦ Φ.wrap( w ↦ Φ.wrap( w ↦ ⟦⟧ ) ), g ↦ 𝑛·1·4 )  # 𝑛·1·19
+        𝕄(𝑛·1·19):
+          𝑛·1·21 ≔ Φ.each( f ↦ Φ.wrap( w ↦ Φ.wrap( w ↦ ⟦⟧ ) ) )
+          𝑛·1·22 ≔ ⟦ g ↦ ∅, φ ↦ Φ.each( f ↦ Φ.wrap( w ↦ f ), g ↦ g ), f ↦ Φ.wrap( w ↦ Φ.wrap( w ↦ ⟦⟧ ) ) ⟧
+          remembered 𝑛·1·22 ≡ 𝑛·1·6( f ↦ Φ.wrap( w ↦ Φ.wrap( w ↦ ⟦⟧ ) ) )
+          𝑛·1·23 ≔ 𝑛·1·21( g ↦ 𝑛·1·4 )
+          𝑛·1·24 ≔ ⟦ φ ↦ Φ.each( f ↦ Φ.wrap( w ↦ f ), g ↦ g ), f ↦ Φ.wrap( w ↦ Φ.wrap( w ↦ ⟦⟧ ) ), g ↦ 𝑛·1·4 ⟧
+          remembered 𝑛·1·24 ≡ 𝑛·1·22( g ↦ 𝑛·1·4 )
+          morphed 𝑛·1·25 ≔ 𝑛·1·24
+        recalled 𝑛·1·24 ⇒ 𝑛·1·22( g ↦ 𝑛·1·4 )
+        recalled 𝑛·1·22 ⇒ 𝑛·1·6( f ↦ Φ.wrap( w ↦ Φ.wrap( w ↦ ⟦⟧ ) ) )
+        recalled 𝑛·1·6 ⇒ Φ.each
+        𝕄(𝑛·1·25.f):
+          remembered 𝑛·1·26 ≡ Φ.wrap  # ⟦ w ↦ ∅, φ ↦ w ⟧
+          𝑛·1·27 ≔ Φ.wrap( w ↦ Φ.wrap( w ↦ ⟦⟧ ) )
+          𝑛·1·28 ≔ ⟦ φ ↦ w, w ↦ Φ.wrap( w ↦ ⟦⟧ ) ⟧
+          remembered 𝑛·1·28 ≡ 𝑛·1·26( w ↦ Φ.wrap( w ↦ ⟦⟧ ) )
+          morphed 𝑛·1·29 ≔ 𝑛·1·28
+        𝕄(𝑛·1·25.f.φ):
+          𝑛·1·30 ≔ Φ.wrap( w ↦ ⟦⟧ )
+          𝑛·1·31 ≔ ⟦ φ ↦ w, w ↦ ⟦⟧ ⟧
+          remembered 𝑛·1·31 ≡ 𝑛·1·26( w ↦ ⟦⟧ )
+          morphed 𝑛·1·32 ≔ 𝑛·1·31
+        𝕄(𝑛·1·25.g):
+          morphed 𝑛·1·33 ≔ ⊥
+        looped 𝜎1 ≔ Φ.each( f ↦ 𝑛·1·32, g ↦ 𝑛·1·4 )  # 𝔻(𝑛·1·19), repeats 𝑛·1·18
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.v)
+      𝑛·1·34 ≔ 𝜎2:λ  # 𝑛 of L_keep
+      𝕄(𝑛·1·34):
+        morphed 𝑛·1·35 ≔ 𝜎2:λ
+      𝑛·1·36 ≔ 𝑛·1·35  # 𝕄(𝑛·1·34)
+      memoized 𝑛·0·3 ⇛ 𝜎2:λ
+      evaluated 𝑛·1·37 ≔ 𝑛·1·36  # 𝑛·0·3
+    opaque 𝜎3:λ ≔ 𝜎2:λ.φ
+    morphed 𝑛·0·4 ≔ 𝜎3:λ

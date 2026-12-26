@@ -1035,11 +1035,34 @@ declared univ ctx form = traced ctx._facts form >>= maybe (pure Nothing) placed
     erased other = other
 
 argued :: Expression -> ReduceContext -> State -> Expression -> [Binding] -> Expression -> IO Expression
-argued univ ctx state site bds call = foldl ExDispatch <$> go inner <*> pure attrs
+argued univ ctx state site bds call = do
+  built <- foldl ExDispatch <$> go inner <*> pure attrs
+  told built
+  pure built
   where
     attrs :: [Attribute]
     inner :: Expression
     (attrs, inner) = dispatched call
+    earlier :: Expression -> Expression
+    earlier (ExApplication target (ArTau attr body)) =
+      ExApplication (earlier target) (ArTau attr (fromMaybe body (lookup attr [(attr', body') | BiTau attr' body' <- bds])))
+    earlier (ExDispatch target attr) = ExDispatch (earlier target) attr
+    earlier term = term
+    told :: Expression -> IO ()
+    told built = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+      versioned <- lettered empties built (earlier built)
+      when (versioned /= built) (holding ctx empties built versioned)
+    lettered :: Voids -> Expression -> Expression -> IO Expression
+    lettered empties (ExApplication target (ArTau attr body)) (ExApplication target' arg'@(ArTau _ before)) = do
+      target''' <- lettered empties target target'
+      body' <-
+        if body == ExTermination && before == ExTermination
+          then maybe body (\(ArTau _ meta) -> meta) <$> version empties (nameIn ctx._universe) (ExApplication target' arg')
+          else pure body
+      pure (ExApplication target''' (ArTau attr body'))
+    lettered empties (ExDispatch target attr) (ExDispatch target' _) =
+      (`ExDispatch` attr) <$> lettered empties target target'
+    lettered _ built _ = pure built
     go :: Expression -> IO Expression
     go (ExApplication target (ArTau attr body)) = do
       target' <- go target
