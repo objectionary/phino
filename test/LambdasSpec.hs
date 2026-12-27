@@ -761,10 +761,21 @@ spec = do
 
     it "keeps the shadow of a part beside the one a rule with a condition rewrote" $ do
       term <- parseExpressionThrows "⟦ ux ↦ Φ.ge( ap ↦ ⊥ ), ke ↦ ⟦ Δ ⤍ 01- ⟧ ⟧"
-      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to (Just (Y.Not (Y.IsFormation (ExMeta "𝑒1")))) Nothing Nothing) <$> parseExpressionThrows "⟦ Δ ⤍ 01- ⟧" <*> parseExpressionThrows "⟦ Δ ⤍ 02- ⟧"
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to (Just (Y.Absolute from)) Nothing Nothing) <$> parseExpressionThrows "⟦ Δ ⤍ 01- ⟧" <*> parseExpressionThrows "⟦ Δ ⤍ 02- ⟧"
       (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
       shadow <- mapM (\found -> retraced (RuleContext buildTerm Nothing normal False) bottomed found term (ExFormation [BiTau (AtLabel "ux") (ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ap") (ExMeta "n·⊥5"))), BiTau (AtLabel "ke") (ExFormation [BiDelta (BtOne "01")])])) trace
       shadow `shouldBe` Just (ExFormation [BiTau (AtLabel "ux") (ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ap") (ExMeta "n·⊥5"))), BiTau (AtLabel "ke") (ExFormation [BiDelta (BtOne "02")])])
+
+    forM_ [("with a condition", Just (Y.Not (Y.IsFormation (ExMeta "𝑒1")))), ("with no condition", Nothing)] $ \(kind, condition) ->
+      it ("retraces a term holding the level below it twice once per distinct part, by a rule " ++ kind) $ do
+        let doubled :: Expression -> Expression -> Expression
+            doubled leaf = (!! 60) . iterate (\half -> ExFormation [BiTau (AtLabel "lo") half, BiTau (AtLabel "hi") half]) . const leaf
+        term <- evaluate (doubled (ExFormation [BiTau (AtLabel "ux") ExTermination, BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "true"))]) ExXi)
+        shadow <- evaluate (doubled (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥4"), BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "true"))]) ExXi)
+        rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to condition Nothing Nothing) <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ Φ.true ⟧" <*> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ Φ.vw ⟧"
+        (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+        timeout 10000000 (mapM (retraced (RuleContext buildTerm Nothing normal False) bottomed `flip` term `flip` shadow) trace >>= evaluate . (== Just (doubled (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥4"), BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "vw"))]) ExXi)))
+          `shouldReturn` Just True
 
   describe "symbolized" $ do
     it "turns the datum of a formation into a fresh symbol" $ do
