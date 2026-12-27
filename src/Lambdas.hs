@@ -646,11 +646,31 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
     goFired :: Y.Rule -> Subst -> Expression -> Expression -> Expression -> IO Expression
     goFired rule subst made redex shade
       | blind rule = do
-          substs <- matchExpressionWithRule' [substEmpty] shade rule ctx
-          case find (agreeing subst) substs of
-            Just subst' -> buildExpressionThrows rule.result subst' >>= \built -> if plain built == made then pure built else goCarried rule subst made redex shade
-            Nothing -> goCarried rule subst made redex shade
+          substs <- matchExpressionWithRule' [substEmpty] (evalState (goOrdered redex shade) IntMap.empty) rule ctx
+          case substs of
+            subst' : _ | agreeing subst subst' -> buildExpressionThrows rule.result subst' >>= \built -> if plain built == made then pure built else goCarried rule subst made redex shade
+            _ -> goCarried rule subst made redex shade
       | otherwise = goCarried rule subst made redex shade
+    goOrdered :: Expression -> Expression -> State (IntMap.IntMap [((Expression, Expression), Expression)]) Expression
+    goOrdered term shade
+      | bottomless term = pure term
+      | otherwise =
+          gets (lookup (term, shade) . IntMap.findWithDefault [] (hashExpression shade))
+            >>= maybe (goAligned term shade >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression shade) [((term, shade), made)])) pure
+    goAligned :: Expression -> Expression -> State (IntMap.IntMap [((Expression, Expression), Expression)]) Expression
+    goAligned term shade = case (term, shade) of
+      (ExFormation bds, ExFormation shades)
+        | partners <- partnered bds shades, length partners == length bds, length bds == length shades -> ExFormation <$> mapM (uncurry goOrderedBinding) partners
+      (ExApplication expr (ArTau attr arg), ExApplication expr' (ArTau attr' arg'))
+        | attr == attr' -> (\inner body -> ExApplication inner (ArTau attr' body)) <$> goOrdered expr expr' <*> goOrdered arg arg'
+      (ExDispatch expr attr, ExDispatch expr' attr')
+        | attr == attr' -> (`ExDispatch` attr') <$> goOrdered expr expr'
+      (ExPhiMeet _ _ expr, ExPhiMeet prefix idx expr') -> ExPhiMeet prefix idx <$> goOrdered expr expr'
+      (ExPhiAgain _ _ expr, ExPhiAgain prefix idx expr') -> ExPhiAgain prefix idx <$> goOrdered expr expr'
+      _ -> pure shade
+    goOrderedBinding :: Binding -> Binding -> State (IntMap.IntMap [((Expression, Expression), Expression)]) Binding
+    goOrderedBinding (BiTau _ body) (BiTau attr body') = BiTau attr <$> goOrdered body body'
+    goOrderedBinding _ bd = pure bd
     goCarried :: Y.Rule -> Subst -> Expression -> Expression -> Expression -> IO Expression
     goCarried rule (Subst found) made redex shade = (\built -> if plain built == made then built else made) <$!> buildExpressionThrows rule.result (Subst (Map.mapWithKey carried found))
       where

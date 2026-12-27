@@ -777,6 +777,21 @@ spec = do
         timeout 10000000 (mapM (retraced (RuleContext buildTerm Nothing normal False) bottomed `flip` term `flip` shadow) trace >>= evaluate . (== Just (doubled (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥4"), BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "vw"))]) ExXi)))
           `shouldReturn` Just True
 
+    it "leaves bare a bottom of a copy a blind rule matched as an equal term spelled in another order" $ do
+      term <- parseExpressionThrows "⟦ ux ↦ Φ.fq( ap ↦ ⟦ ge ↦ ⊥, ke ↦ ⊥ ⟧ ), ke ↦ Φ.fq( ap ↦ ⟦ ke ↦ ⊥, ge ↦ ⊥ ⟧ ) ⟧"
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "Φ.fq( ap ↦ ⟦ 𝜏1 ↦ 𝑒1, 𝐵1 ⟧ )" <*> parseExpressionThrows "⟦ kz ↦ 𝑒1 ⟧"
+      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      shadow <- mapM (\found -> retraced (RuleContext buildTerm Nothing normal False) bottomed found term (ExFormation [BiTau (AtLabel "ux") (ExApplication (ExDispatch ExRoot (AtLabel "fq")) (ArTau (AtLabel "ap") (ExFormation [BiTau (AtLabel "ge") (ExMeta "n·⊥1"), BiTau (AtLabel "ke") (ExMeta "n·⊥2")]))), BiTau (AtLabel "ke") (ExApplication (ExDispatch ExRoot (AtLabel "fq")) (ArTau (AtLabel "ap") (ExFormation [BiTau (AtLabel "ke") (ExMeta "n·⊥3"), BiTau (AtLabel "ge") (ExMeta "n·⊥4")])))])) trace
+      shadow `shouldBe` Just (ExFormation [BiTau (AtLabel "ux") (ExFormation [BiTau (AtLabel "kz") (ExMeta "n·⊥1")]), BiTau (AtLabel "ke") (ExFormation [BiTau (AtLabel "kz") ExTermination])])
+
+    it "retraces at once a wide formation its shadow lists in another order" $ do
+      let term = ExFormation [BiTau (AtLabel (T.pack ("wq" ++ show index))) ExTermination | index <- [0 .. 199 :: Int]]
+          shadow = ExFormation (reverse [BiTau (AtLabel (T.pack ("wq" ++ show index))) (ExMeta (T.pack ("n·⊥" ++ show index))) | index <- [0 .. 199 :: Int]])
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ 𝜏1 ↦ 𝑒1, 𝜏2 ↦ 𝑒2, 𝜏3 ↦ 𝑒3, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ kz ↦ 𝑒1 ⟧"
+      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      timeout 10000000 (mapM (retraced (RuleContext buildTerm Nothing normal False) bottomed `flip` term `flip` shadow) trace >>= evaluate . (== Just (ExFormation [BiTau (AtLabel "kz") (ExMeta "n·⊥0")])))
+        `shouldReturn` Just True
+
   describe "symbolized" $ do
     it "turns the datum of a formation into a fresh symbol" $ do
       term <- parseExpressionThrows "⟦ Δ ⤍ 4A-2C ⟧"

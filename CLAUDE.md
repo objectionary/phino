@@ -753,10 +753,13 @@ part a rule fired at, keeping the shadow of every part nothing fired in. There
 a rule that cannot tell a name from a ⊥ runs again over the shadow: it spells
 no ⊥ and no meta twice in its pattern and has no `when`, `having` or `where`,
 which may fail on a name or spend a number of `random-tau`. The second run
-takes the match that picks the same attributes the first one did, since the
-shadow of a formation may list its bindings in another order and a meta such as
-`𝜏1` would pick another one there. Any other rule, or one whose second run
-finds no such match or makes another term, is built again with every meta its
+matches a copy of the shadow listing the bindings of every formation in the
+order of the term (`goOrdered`), since a meta such as `𝜏1` would pick another
+binding in another order, and takes only its first match, and only where that
+match picks the same attributes the first run did, since searching further
+costs some n^k matches over n bindings and k such metas. Any other rule, or
+one whose first match picks other attributes or makes another term, is built
+again with every meta its
 pattern binds bound to the shadow of its value, where the redex, the part the
 rule matched, holds that value only with one shadow, and to the bare value
 otherwise. The walk and the redex pair the bindings of a formation with those
