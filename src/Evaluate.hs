@@ -325,11 +325,11 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       stood <$ merging ctx [term] stood
     ruled :: ReduceContext -> [Y.Rule] -> Expression -> IO Expression
     ruled ctx rules term = do
-      (made, trace) <- awaited ctx (rewritten rules' rules term)
-      made <$ unless (bottomless made) (forM_ trace (\found -> retracing ctx (\plain -> awaited ctx . retraced rules' plain found term) term))
+      (made, trace) <- awaited ctx (rewritten context rules term)
+      made <$ unless (bottomless made) (forM_ trace (\found -> retracing ctx (\plain -> awaited ctx . retraced context plain found term) term))
       where
-        rules' :: RuleContext
-        rules' = RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False
+        context :: RuleContext
+        context = RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False
     evaluated :: ReduceContext -> Ending -> (Subst, State) -> Meta -> Meta -> IO (Subst, State)
     evaluated ctx ending (bound, state') meta source = do
       term <- buildExpressionThrows (ExMeta source._name) bound

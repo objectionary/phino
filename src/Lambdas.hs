@@ -60,6 +60,7 @@ import Forks (Fabric (Fabric), fabric)
 import Language (Language, language, shared)
 import Logger (logDebug)
 import Matcher (MetaValue (..), Subst (..), crowded, substEmpty)
+import qualified Matcher
 import Metas (Metas (metas))
 import Parser (parseBinding, parseBytes, parseExpression)
 import Rule (RuleContext, matchExpressionWithRule')
@@ -651,15 +652,18 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
             [] -> goCarried rule subst made redex shade
       | otherwise = goCarried rule subst made redex shade
     goCarried :: Y.Rule -> Subst -> Expression -> Expression -> Expression -> IO Expression
-    goCarried rule (Subst found) made redex shade = (\built -> if plain built == made then built else made) <$!> buildExpressionThrows rule.result (Subst (Map.map carried found))
+    goCarried rule (Subst found) made redex shade = (\built -> if plain built == made then built else made) <$!> buildExpressionThrows rule.result (Subst (Map.mapWithKey carried found))
       where
-        carried :: MetaValue -> MetaValue
-        carried (MvExpression value) = MvExpression (shaded value)
-        carried (MvBindings bds) = MvBindings (map carriedBinding bds)
-        carried value = value
-        carriedBinding :: Binding -> Binding
-        carriedBinding (BiTau attr body) = BiTau attr (shaded body)
-        carriedBinding bd = bd
+        carried :: Matcher.Meta -> MetaValue -> MetaValue
+        carried (Matcher.Named name) value | name `notElem` metas rule.pattern = value
+        carried _ value = shadowed value
+        shadowed :: MetaValue -> MetaValue
+        shadowed (MvExpression value) = MvExpression (shaded value)
+        shadowed (MvBindings bds) = MvBindings (map shadowedBinding bds)
+        shadowed value = value
+        shadowedBinding :: Binding -> Binding
+        shadowedBinding (BiTau attr body) = BiTau attr (shaded body)
+        shadowedBinding bd = bd
         shaded :: Expression -> Expression
         shaded value
           | bottomless value = value

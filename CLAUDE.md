@@ -753,12 +753,16 @@ part a rule fired at, keeping the shadow of every part nothing fired in. There
 a rule that cannot tell a name from a ⊥ runs again over the shadow: it spells
 no ⊥ and no meta twice in its pattern and has no `when`, `having` or `where`,
 which may fail on a name or spend a number of `random-tau`. Any other rule, or
-one whose second run makes another term, is built again with every meta bound
-to the shadow of its value, where the term read holds that value only with one
-shadow, and to the bare value otherwise, so a ⊥ the rule wrote stays bare and
-so do two ⊥ it swapped. The store then takes the names of the whole new shadow.
-A `stay` line, which only drops a ρ, runs `stayed` again over the shadow
-where `novel` finds a new part (`rewriting` of `Morph.hs`).
+one whose second run makes another term, is built again with every meta its
+pattern binds bound to the shadow of its value, where the redex, the part the
+rule matched, holds that value only with one shadow, and to the bare value
+otherwise. A meta a `where` function computes, such as one `contextualize`
+binds to ⊥, takes nothing out of the redex and goes in bare too. So a ⊥ the
+rule wrote stays bare and so do two ⊥ it swapped. The store then takes the
+names of the whole new shadow. A `stay` line, which only drops a ρ, runs
+`stayed` again over the shadow where `novel` finds a new part (`rewriting` of
+`Morph.hs`), and where that makes another term than the line made, the term
+joins the store as a term made with no shadow does.
 The call `argued` works out for a loop cut or a `defer` line is a new term too,
 since an argument such as `f` may differ from every call the run made:
 `vouched` of `Morph.hs` gives an argument that came to ⊥ the name the formation
@@ -769,14 +773,13 @@ voids, so it only ever weakens what it knows of a term (#2706): a second
 shape of the same term keeps the names both agree on and leaves bare every ⊥
 they name apart (`meet` of `Voids.hs`), and the writers then drop every line
 naming a term that holds it. A term made with no shadow, such as the answer
-of an entry, the term of a `stay` line, a kept answer a firing recalls or
-renames, or a ⊥ written in the program, joins the store holding bare every
-⊥ outside the terms it was made of (`faceless`, `doubtful` and `seeded`), so
-an equal term never takes names it does not hold. One void, the same
-attribute of an equal object, keeps one name for the whole run, and the first
-line that prints it writes its `emptied` record. So a rule that swaps two ⊥
-into a term equal to the one it read leaves bare the ⊥ of both terms,
-wherever they stand (#2709).
+of an entry, a kept answer a firing recalls or renames, or a ⊥ written in
+the program, joins the store holding bare every ⊥ outside the terms it was
+made of (`faceless`, `doubtful` and `seeded`), so an equal term never takes
+names it does not hold. One void, the same attribute of an equal object,
+keeps one name for the whole run, and the first line that prints it writes
+its `emptied` record. So a rule that swaps two ⊥ into a term equal to the one
+it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name
