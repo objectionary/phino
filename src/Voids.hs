@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, version, holders, kept, novel, overlaid, seeded, faceless, doubtful, revived, bottomed, vacated, voids) where
+module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, revived, bottomed, unprinted, vacated, voids) where
 
 import AST
 import Control.Monad (unless, when)
@@ -24,6 +24,8 @@ data Store = Store
   { _versions :: !Table
   , _count :: !Int
   , _sources :: !Table
+  , _literals :: !Table
+  , _prints :: !Table
   }
 
 newtype Voids = Voids (IORef Store)
@@ -43,7 +45,7 @@ anonymous :: Expression
 anonymous = ExMeta "n·⊥"
 
 voids :: IO Voids
-voids = Voids <$> newIORef (Store IntMap.empty 0 IntMap.empty)
+voids = Voids <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty)
 
 seek :: Expression -> Table -> Maybe Expression
 seek term = lookup term . IntMap.findWithDefault [] (hashExpression term)
@@ -95,7 +97,7 @@ meet holder left right
 
 vacated :: Voids -> [Expression] -> Expression -> IO (Expression, [(Expression, Expression)])
 vacated (Voids store) redexes whole = atomicModifyIORef' store $ \known ->
-  let (made, Vacating _ next found _) = runState (go whole) (Vacating IntMap.empty known._count [] known._sources)
+  let (made, Vacating _ next found _) = runState (go whole) (Vacating known._prints known._count [] known._sources)
    in (known{_count = next, _sources = foldr (\(name, source) -> put source name) known._sources found}, (made, reverse found))
   where
     go :: Expression -> State Vacating Expression
@@ -158,7 +160,13 @@ bottomed whole = case whole of
       | otherwise = Nothing
 
 holders :: Expression -> [(Expression, Expression)]
-holders shadow = concat (IntMap.elems (snd (execState (go shadow) (IntMap.empty, IntMap.empty))))
+holders = lodged IntMap.empty
+
+unprinted :: Voids -> Expression -> IO [(Expression, Expression)]
+unprinted (Voids store) shadow = (\known -> lodged known._prints shadow) <$> readIORef store
+
+lodged :: Table -> Expression -> [(Expression, Expression)]
+lodged prints shadow = concat (IntMap.elems (snd (execState (go shadow) (prints, IntMap.empty))))
   where
     go :: Expression -> State (Table, Table) ()
     go term
@@ -190,12 +198,14 @@ holders shadow = concat (IntMap.elems (snd (execState (go shadow) (IntMap.empty,
 
 revived :: Voids -> (Expression -> Expression) -> Expression -> IO (Maybe Expression)
 revived (Voids store) naming whole = do
-  Store table _ _ <- readIORef store
-  let made = evalState (go table whole) IntMap.empty
+  Store table _ _ literals _ <- readIORef store
+  let made = evalState (go table whole) literals
   pure (if IntMap.null table || made == whole then Nothing else Just made)
   where
     go :: Table -> Expression -> State Table Expression
-    go table term = gets (seek term) >>= maybe (nested table term >>= \made -> made <$ modify' (put term made)) pure
+    go table term
+      | bottomless term = pure term
+      | otherwise = gets (seek term) >>= maybe (nested table term >>= \made -> made <$ modify' (put term made)) pure
     nested :: Table -> Expression -> State Table Expression
     nested table term@(ExApplication inner arg@(ArTau attr body)) = intact (inner, arg) term (uncurry ExApplication) <$> ((,) <$> go table inner <*> passed)
       where
@@ -204,8 +214,14 @@ revived (Voids store) naming whole = do
           | body == ExTermination = pure (fromMaybe (ArTau attr anonymous) (given naming term table))
           | otherwise = intact body arg (ArTau attr) <$> go table body
     nested table term@(ExDispatch inner attr) = intact inner term (`ExDispatch` attr) <$> go table inner
-    nested table term@(ExFormation _) = pure (nameless (fromMaybe term (seek term table)))
+    nested table term@(ExFormation _) = inside table (nameless (fromMaybe term (seek term table)))
     nested _ term = pure term
+    inside :: Table -> Expression -> State Table Expression
+    inside table shape@(ExFormation bds) = intact bds shape ExFormation <$> mapM (binding table) bds
+    inside _ shape = pure shape
+    binding :: Table -> Binding -> State Table Binding
+    binding table bd@(BiTau attr body) = intact body bd (BiTau attr) <$> go table body
+    binding _ bd = pure bd
     nameless :: Expression -> Expression
     nameless (ExFormation bds)
       | or [body == ExTermination | BiTau _ body <- bds] = ExFormation (map hidden bds)
@@ -214,19 +230,38 @@ revived (Voids store) naming whole = do
     hidden (BiTau attr ExTermination) = BiTau attr anonymous
     hidden bd = bd
 
+imprinted :: Voids -> Expression -> IO ()
+imprinted (Voids store) whole = atomicModifyIORef' store $ \known ->
+  let literals = execState (go whole) IntMap.empty
+   in (known{_literals = literals, _prints = foldr (\(_, shadow) -> put shadow shadow) IntMap.empty (concat (IntMap.elems literals))}, ())
+  where
+    go :: Expression -> State Table Expression
+    go ExTermination = pure anonymous
+    go term
+      | bottomless term = pure term
+      | otherwise = gets (seek term) >>= maybe (inside term >>= \made -> made <$ modify' (put term made)) pure
+    inside :: Expression -> State Table Expression
+    inside (ExFormation bds) = ExFormation <$> mapM binding bds
+    inside (ExApplication inner (ArTau attr body)) = ExApplication <$> go inner <*> (ArTau attr <$> go body)
+    inside (ExDispatch inner attr) = (`ExDispatch` attr) <$> go inner
+    inside term = pure term
+    binding :: Binding -> State Table Binding
+    binding (BiTau attr body) = BiTau attr <$> go body
+    binding bd = pure bd
+
 novel :: Voids -> [Expression] -> Expression -> IO Bool
 novel (Voids store) sources whole = do
-  Store table _ _ <- readIORef store
+  table <- _versions <$> readIORef store
   pure (not (IntMap.null table) && laid True id IntMap.empty [] sources whole /= whole)
 
 overlaid :: Voids -> (Expression -> Expression) -> [Expression] -> Expression -> IO Expression
 overlaid (Voids store) naming sources whole = do
-  Store table _ _ <- readIORef store
+  table <- _versions <$> readIORef store
   pure (laid False naming table [] sources whole)
 
 seeded :: Voids -> (Expression -> Expression) -> [Expression] -> Expression -> IO (Maybe Expression)
 seeded (Voids store) naming seeds whole = do
-  Store table _ _ <- readIORef store
+  table <- _versions <$> readIORef store
   pure (if laid True id IntMap.empty seeds [] whole == whole then Nothing else Just (laid False naming table seeds [] whole))
 
 faceless :: [Expression] -> Expression -> [(Expression, Expression)]
@@ -253,7 +288,7 @@ faceless sources = holders . substituted chosen
 
 doubtful :: Voids -> [Expression] -> IO Bool
 doubtful (Voids store) terms = do
-  Store table _ _ <- readIORef store
+  table <- _versions <$> readIORef store
   pure (evalState (or <$> mapM (go table) terms) IntMap.empty)
   where
     go :: Table -> Expression -> State Table Bool

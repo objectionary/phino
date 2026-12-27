@@ -52,7 +52,7 @@ import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
-import Voids (Voids, bottomed, doubtful, faceless, holders, kept, novel, overlaid, revived, seeded, vacated, version, voids)
+import Voids (Voids, bottomed, doubtful, faceless, holders, imprinted, kept, novel, overlaid, revived, seeded, unprinted, vacated, version, voids)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
 
@@ -1466,7 +1466,7 @@ inheriting ctx before after = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> go
 
 unveiled :: ReduceContext -> Expression -> IO ()
 unveiled ctx form = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
-  revived empties id form >>= mapM_ (mapM_ (uncurry (holding ctx empties)) . holders . bare)
+  revived empties id form >>= mapM_ (unprinted empties . bare >=> mapM_ (uncurry (holding ctx empties)))
   where
     bare :: Expression -> Expression
     bare (ExFormation bds) = ExFormation (filter (not . isLambda) bds)
@@ -1636,7 +1636,7 @@ normalized expr seq ctx@ReduceContext{..} = do
         mapM_ (uncurry (holding ctx empties)) (holders origin)
         _saveEval (EvEmptied _nesting name (bottomed origin))
       writeIORef shadow (Just made')
-      mapM_ (uncurry (holding ctx empties)) (holders made')
+      unprinted empties made' >>= mapM_ (uncurry (holding ctx empties))
     shading :: IORef [(Expression, Attribute)] -> IORef (Maybe Expression) -> Step -> Step -> Step
     shading doors shadow plain step = Step step._name $ \rule term -> do
       reached <- step._applied rule term
@@ -1904,6 +1904,7 @@ universed _ ctx@ReduceContext{_universe = Just _} = pure ctx
 universed univ ctx = do
   (normal, _) <- normalized univ ((univ, Nothing) :| []) (eager ctx){_locator = ExRoot, _maxNodes = Nothing, _saveStep = dontSaveStep}
   effacing ctx [] normal
+  forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> imprinted empties normal)
   ctx._saveEval (EvWorld normal)
   pure ctx{_universe = Just normal, _world = world (templates ctx._symbolic) normal}
 

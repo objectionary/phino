@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Voids, bottomed, holders, kept, novel, overlaid, revived, vacated, voids)
+import Voids (Voids, bottomed, holders, imprinted, kept, novel, overlaid, revived, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -18,6 +18,8 @@ spec = do
       hollow = ExFormation [BiVoid (AtLabel "ёж"), BiVoid (AtLabel "уж")]
       taken :: Expression -> Expression
       taken body = ExApplication (ExDispatch ExRoot (AtLabel "щи")) (ArTau (AtLabel "z") body)
+      hollowed :: Expression -> Expression
+      hollowed body = ExFormation [BiVoid (AtLabel "нора"), BiTau (AtLabel "ï") body]
   describe "vacated" $ do
     it "tells what was read and with what argument" $ do
       store <- voids
@@ -80,6 +82,41 @@ spec = do
           deep :: Expression
           deep = iterate doubled (taken ExTermination) !! 60
       timeout 2000000 (isJust <$> revived store id deep) >>= (`shouldBe` Just True)
+    it "tells of a terminator nobody named in a call of a formation" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥5"))
+      let nesting :: Expression -> Expression
+          nesting body = ExFormation [BiTau (AtLabel "ящ") (ExFormation [BiTau (AtLabel "ї") (ExApplication (ExDispatch ExRoot (AtLabel "эх")) (ArTau (AtLabel "q") body))])]
+      revived store id (nesting ExTermination) >>= (`shouldBe` Just (nesting (ExMeta "n·⊥")))
+    it "puts the name of a call back into a formation nested in another one" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥5"))
+      let nesting :: Expression -> Expression
+          nesting body = ExFormation [BiVoid (AtLabel "ль"), BiTau (AtLabel "ящ") (ExFormation [BiTau (AtLabel "ї") (taken body)])]
+      revived store id (nesting ExTermination) >>= (`shouldBe` Just (nesting (ExMeta "n·⊥5")))
+    it "walks every distinct part once in a formation holding one value under two attributes" $ do
+      store <- voids
+      _ <- kept store (taken ExXi) (taken (ExMeta "n·⊥3"))
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "лев") inner, BiTau (AtLabel "ñ") (ExDispatch inner (AtLabel "ы"))]
+          deep :: Expression
+          deep = iterate doubled (taken ExTermination) !! 60
+      timeout 2000000 (isJust <$> revived store id deep) >>= (`shouldBe` Just True)
+  describe "imprinted" $ do
+    it "keeps the terminators of the world with no name" $ do
+      store <- voids
+      _ <- kept store (hollowed ExTermination) (hollowed (ExMeta "n·⊥1"))
+      imprinted store (hollowed (taken ExTermination))
+      revived store id (hollowed (taken ExTermination)) >>= (`shouldBe` Just (hollowed (taken (ExMeta "n·⊥"))))
+    it "leaves the parts of the world out of what a shadow holds" $ do
+      store <- voids
+      imprinted store (hollowed (taken ExTermination))
+      unprinted store (hollowed (taken (ExMeta "n·⊥"))) >>= (`shouldBe` [])
+    it "tells of a named terminator beside a part of the world" $ do
+      store <- voids
+      imprinted store (hollowed ExTermination)
+      unprinted store (ExApplication (hollowed (ExMeta "n·⊥")) (ArTau (AtLabel "ґ") (ExMeta "n·⊥2")))
+        >>= (`shouldBe` [(ExApplication (hollowed ExTermination) (ArTau (AtLabel "ґ") ExTermination), ExApplication (hollowed ExTermination) (ArTau (AtLabel "ґ") (ExMeta "n·⊥2")))])
   describe "overlaid" $ do
     let copied :: Attribute -> Expression -> Expression
         copied attr body = ExFormation [BiTau (AtLabel "щ") body, BiTau attr ExRoot]

@@ -793,6 +793,15 @@ names it does not hold. One void, the same attribute of an equal object,
 keeps one name for the whole run, and the first line that prints it writes
 its `emptied` record. So a rule that swaps two ⊥ into a term equal to the one
 it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
+`revived` finds the shadow of a term by walking it down through the bindings
+of every formation, so a ⊥ of the program gets the mark of no name wherever it
+stands, as in `l ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ )`. It must get the mark before
+`ξ.d` is known, since the call may then equal one that holds the ⊥ of a void
+(#2719). The ⊥ of the normalized world are marked once, by `imprinted`:
+`revived` takes the shadow of every part of the world from there, and
+`vacated` and `unprinted`, which lists the `holders` of a shadow outside the
+world, never enter such a part, since the store holds it bare from the start.
+Without that, every normalization would walk every ⊥ of the world.
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name
