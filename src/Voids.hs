@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, version, holders, kept, revived, bottomed, vacated, voids) where
+module Voids (Voids, version, holders, kept, novel, overlaid, revived, bottomed, vacated, voids) where
 
 import AST
 import Control.Applicative ((<|>))
@@ -13,7 +13,8 @@ import Control.Monad.Trans.State.Strict (State, evalState, execState, gets, modi
 import Data.Bifunctor (first, second)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.IntMap.Strict as IntMap
-import Data.List (find)
+import Data.List (find, nub)
+import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust)
 import qualified Data.Text as T
 import Deps (substituted)
@@ -32,6 +33,8 @@ data Vacating = Vacating
   , _next :: !Int
   , _reads :: ![(Expression, Expression)]
   }
+
+type Overlay = IntMap.IntMap [(([Expression], Expression), Expression)]
 
 data Chain = Chain Expression [Argument] [Argument] Bool
 
@@ -187,3 +190,40 @@ revived (Voids store) naming whole = do
     hidden :: Binding -> Binding
     hidden (BiTau attr ExTermination) = BiTau attr anonymous
     hidden bd = bd
+
+novel :: Voids -> [Expression] -> Expression -> IO Bool
+novel (Voids store) sources whole = do
+  Store table _ <- readIORef store
+  pure (not (IntMap.null table) && laid True id IntMap.empty sources whole /= whole)
+
+overlaid :: Voids -> (Expression -> Expression) -> [Expression] -> Expression -> IO Expression
+overlaid (Voids store) naming sources whole = do
+  Store table _ <- readIORef store
+  pure (laid False naming table sources whole)
+
+laid :: Bool -> (Expression -> Expression) -> Table -> [Expression] -> Expression -> Expression
+laid brief naming table sources whole = evalState (go sources whole) IntMap.empty
+  where
+    go :: [Expression] -> Expression -> State Overlay Expression
+    go olds term
+      | brief && term `elem` olds = pure term
+      | otherwise =
+          gets (lookup (olds, term) . IntMap.findWithDefault [] (hashExpression term))
+            >>= maybe (nested olds term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [((olds, term), made)])) pure
+    nested :: [Expression] -> Expression -> State Overlay Expression
+    nested olds term@(ExFormation bds) = intact bds term ExFormation <$> mapM binding bds
+      where
+        binding :: Binding -> State Overlay Binding
+        binding bd@(BiTau attr body) = intact body bd (BiTau attr) <$> placed (Map.findWithDefault [] attr bodies) body
+        binding bd = pure bd
+        bodies :: Map.Map Attribute [Expression]
+        bodies = Map.fromListWith (++) [(attr, [body]) | old@(ExFormation _) <- olds, ExFormation shape <- [fromMaybe old (seek old table)], BiTau attr body <- shape]
+    nested olds term@(ExApplication inner arg@(ArTau attr body)) = intact (inner, arg) term (uncurry ExApplication) <$> ((,) <$> go (map fst calls) inner <*> (intact body arg (ArTau attr) <$> placed (map snd calls) body))
+      where
+        calls :: [(Expression, Expression)]
+        calls = [(inner', body') | old@(ExApplication inner' arg') <- olds, let ArTau attr' body' = if body == ExTermination then fromMaybe arg' (given naming old table) else arg', attr' == attr]
+    nested olds term@(ExDispatch inner attr) = intact inner term (`ExDispatch` attr) <$> go [inner' | ExDispatch inner' attr' <- olds, attr' == attr] inner
+    nested _ term = pure term
+    placed :: [Expression] -> Expression -> State Overlay Expression
+    placed olds ExTermination = pure (case nub olds of [name] | unfilled name -> name; _ -> anonymous)
+    placed olds body = go olds body

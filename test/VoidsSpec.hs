@@ -6,10 +6,11 @@
 module VoidsSpec where
 
 import AST
+import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (bottomed, holders, kept, revived, vacated, voids)
+import Voids (Voids, bottomed, holders, kept, novel, overlaid, revived, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -79,3 +80,51 @@ spec = do
           deep :: Expression
           deep = iterate doubled (taken ExTermination) !! 60
       timeout 2000000 (isJust <$> revived store id deep) >>= (`shouldBe` Just True)
+  describe "overlaid" $ do
+    let copied :: Attribute -> Expression -> Expression
+        copied attr body = ExFormation [BiTau (AtLabel "щ") body, BiTau attr ExRoot]
+        named :: [Attribute] -> IO Voids
+        named attrs = do
+          store <- voids
+          mapM_ (\(attr, name) -> kept store (copied attr ExTermination) (copied attr (ExMeta name))) (zip attrs ["n·⊥4", "n·⊥9"])
+          pure store
+        fresh :: Expression -> Expression
+        fresh body = ExFormation [BiTau (AtLabel "ю") ExXi, BiTau (AtLabel "щ") body]
+    it "puts the name of a terminator into another term at the same place" $ do
+      store <- named [AtLabel "ф"]
+      overlaid store id [copied (AtLabel "ф") ExTermination] (fresh ExTermination) >>= (`shouldBe` fresh (ExMeta "n·⊥4"))
+    it "puts the name of a call argument into a call of another target" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥2"))
+      let other :: Expression -> Expression
+          other body = ExApplication (ExDispatch ExRoot (AtLabel "ять")) (ArTau (AtLabel "z") body)
+      overlaid store id [taken ExTermination] (other ExTermination) >>= (`shouldBe` other (ExMeta "n·⊥2"))
+    it "leaves bare a terminator two terms name differently" $ do
+      store <- named [AtLabel "ф", AtLabel "ъ"]
+      overlaid store id [copied (AtLabel "ф") ExTermination, copied (AtLabel "ъ") ExTermination] (fresh ExTermination) >>= (`shouldBe` [(fresh ExTermination, fresh ExTermination)]) . holders
+    it "leaves bare a terminator standing at another place" $ do
+      store <- named [AtLabel "ф"]
+      overlaid store id [ExFormation [BiTau (AtLabel "ы") (copied (AtLabel "ф") ExTermination)]] (fresh ExTermination) >>= (`shouldBe` [(fresh ExTermination, fresh ExTermination)]) . holders
+    it "walks every distinct part once in two terms handing one value to two arguments" $ do
+      store <- named [AtLabel "ф"]
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ы")) (ArTau (AtLabel "l") inner)) (ArTau (AtLabel "r") inner)
+          deep :: Expression -> Expression
+          deep bottom = iterate doubled bottom !! 60
+      timeout 2000000 (overlaid store id [deep (copied (AtLabel "ф") ExTermination)] (deep (fresh ExTermination)) >>= evaluate . length . holders) >>= (`shouldBe` Just 1)
+  describe "novel" $ do
+    let named :: IO Voids
+        named = do
+          store <- voids
+          store <$ kept store (taken ExTermination) (taken (ExMeta "n·⊥6"))
+        paired :: Expression -> Expression -> Expression
+        paired left right = ExFormation [BiTau (AtLabel "лес") left, BiTau (AtLabel "ñ") right]
+    it "tells of a terminator in a part no source holds" $ do
+      store <- named
+      novel store [paired (taken ExTermination) ExXi] (paired (taken ExTermination) (taken ExTermination)) >>= (`shouldBe` True)
+    it "tells of no terminator in a part a source holds at the same place" $ do
+      store <- named
+      novel store [paired (taken ExTermination) ExXi] (paired (taken ExTermination) ExRoot) >>= (`shouldBe` False)
+    it "tells of nothing before any void was named" $ do
+      store <- voids
+      novel store [ExXi] (taken ExTermination) >>= (`shouldBe` False)

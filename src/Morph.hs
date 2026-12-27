@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -52,7 +52,7 @@ import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
-import Voids (Voids, bottomed, holders, kept, revived, vacated, version, voids)
+import Voids (Voids, bottomed, holders, kept, novel, overlaid, revived, vacated, version, voids)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
 
@@ -838,7 +838,7 @@ severed taken univ ctx state form bds before = do
     spelled (Just attr) found = pure (ExDispatch found attr)
     spelled Nothing found
       | ctx._reckoning = pure found
-      | otherwise = argued univ ctx{_reckoning = True} state form bds found
+      | otherwise = argued univ ctx{_reckoning = True} state form form bds found
 
 passing :: ReduceContext -> Expression -> Expression -> IO ()
 passing ctx form before = do
@@ -1035,8 +1035,10 @@ declared univ ctx form = traced ctx._facts form >>= maybe (pure Nothing) placed
     erased (ExDispatch target attr) = ExDispatch (erased target) attr
     erased other = other
 
-argued :: Expression -> ReduceContext -> State -> Expression -> [Binding] -> Expression -> IO Expression
-argued univ ctx state site bds call = foldl ExDispatch <$> go inner <*> pure attrs
+argued :: Expression -> ReduceContext -> State -> Expression -> Expression -> [Binding] -> Expression -> IO Expression
+argued univ ctx state site origin bds call = do
+  made <- foldl ExDispatch <$> go inner <*> pure attrs
+  made <$ vouched ctx origin made
   where
     attrs :: [Attribute]
     inner :: Expression
@@ -1538,6 +1540,33 @@ inherited ctx (Just before) (Just after) answer answer'
           | body' == ExTermination = pure (maybe ExTermination (\name -> if namedBottom name then name else ExTermination) shadow)
         placed _ body body' = laid cache empties body body'
 inherited _ _ _ _ _ = pure ()
+
+merging :: ReduceContext -> [Expression] -> Expression -> IO ()
+merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  novel empties sources made >>= (`when` spreading ctx empties sources made)
+
+rewriting :: ReduceContext -> (Expression -> IO Expression) -> Expression -> Expression -> IO ()
+rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+  fresh <- novel empties [source] made
+  when fresh $ do
+    shadow <- change =<< overlaid empties (nameIn ctx._universe) [source] source
+    when (bottomed shadow == made) (spreading ctx empties [] shadow)
+
+vouched :: ReduceContext -> Expression -> Expression -> IO ()
+vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+  shadow <- overlaid empties (nameIn ctx._universe) [form] form
+  when (shadow /= form) (spreading ctx empties [] (shaded shadow made))
+  where
+    shaded :: Expression -> Expression -> Expression
+    shaded shadow (ExDispatch inner attr) = ExDispatch (shaded shadow inner) attr
+    shaded shadow (ExApplication inner (ArTau attr body)) = ExApplication (shaded shadow inner) (ArTau attr (if body == ExTermination then named shadow attr else body))
+    shaded _ term = term
+    named :: Expression -> Attribute -> Expression
+    named (ExFormation bds) attr = fromMaybe ExTermination (listToMaybe [body | BiTau attr' body <- bds, attr' == attr, unfilled body])
+    named _ _ = ExTermination
+
+spreading :: ReduceContext -> Voids -> [Expression] -> Expression -> IO ()
+spreading ctx empties sources made = overlaid empties (nameIn ctx._universe) sources made >>= mapM_ (uncurry (holding ctx empties)) . holders
 
 normalized :: Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expression, NonEmpty Rewritten)
 normalized expr seq ctx@ReduceContext{..} = do
