@@ -643,9 +643,11 @@ a `Dialect`: `plainly` writes text, and `tersely` of `LaTeX.hs`, which
 `--output=latex` picks, writes one `equation`, or `equation*` given
 `--nonumber`, holding a `split`, not `phiquation`, since the protocol is no
 𝜑-expression and its brackets, commas and colons must not be highlighted as
-such; only a 𝜑-term inside a line goes through `\phiq`. There `L_number_times`
-is written as `number.times`, while the text keeps the name of the λ function as
-it is. A cut is written as `\phinoLooped{…}` and a deferred call as
+such; only a 𝜑-term inside a line goes through `\phiq`. There the name of a λ
+function is kept as it is, as the text keeps it, with each `_` escaped as
+`\char95{}`: `L_number_times` is written as
+`\texttt{L\char95{}number\char95{}times}`. A cut is written as
+`\phinoLooped{…}` and a deferred call as
 `\phinoDeferred{…}`, and a `\providecommand` before the `equation` defines each
 unless the document did.
 Where the locator points at a call of an object of the world, read off the
