@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, answering, doubting, effacing, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, answering, doubting, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -1553,6 +1553,10 @@ rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties)
     if bottomed shadow == made
       then spreading ctx empties [] shadow
       else mapM_ (uncurry (holding ctx empties)) (faceless [source] made)
+
+retracing :: ReduceContext -> ((Expression -> Expression) -> Expression -> IO Expression) -> Expression -> IO ()
+retracing ctx retrace source = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  overlaid empties (nameIn ctx._universe) [source] source >>= retrace bottomed >>= spreading ctx empties []
 
 effacing :: ReduceContext -> [Expression] -> Expression -> IO ()
 effacing ctx sources made = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> mapM_ (uncurry (holding ctx empties)) (faceless sources made))

@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The rule has no condition and swaps 'v' and 'w' of the copy, which hold the
+# ⊥ of 'cant' and of 'wont'. The result equals the copy, so no part of it is
+# new, yet the rule fired and its steps run again over the names: 'q' holds
+# the two names the other way round, and since 'q' and 'p' are one term,
+# both hold their ⊥ bare in every later line (#2709).
+symbolic: |
+  - λ: L_pass
+    morph:
+      𝑛1: $.l
+    rewrite:
+      𝑛2:
+        of: 𝑛1
+        rules:
+          - name: swap
+            pattern: ⟦ v ↦ 𝑒1, w ↦ 𝑒2, 𝐵1 ⟧
+            result: ⟦ v ↦ 𝑒2, w ↦ 𝑒1, 𝐵1 ⟧
+    𝑛: ⟦ q ↦ 𝑛2, p ↦ 𝑛1 ⟧
+location: Q.app
+input: >
+  ⟦
+    keep(v, w) ↦ ⟦ t ↦ ξ.c ⟧,
+    pass(z, u) ↦ ⟦ λ ⤍ L_pass, l ↦ Φ.keep( v ↦ ξ.z, w ↦ ξ.u ) ⟧,
+    door(cant, wont) ↦ ⟦ go ↦ Φ.pass( z ↦ ξ.cant, u ↦ ξ.wont ) ⟧,
+    app ↦ Φ.door.go.q
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, wont ↦ ∅, go ↦ Φ.pass( z ↦ cant, u ↦ wont ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    emptied 𝑛·0·3 ≔ 𝑛·0·1.wont  # ⊥
+    normalized 𝑛·0·4 ≔ Φ.pass( z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 )  # 𝑛·0·1.go
+    remembered 𝑛·0·5 ≡ Φ.pass  # ⟦ z ↦ ∅, u ↦ ∅, λ ⤍ L_pass, l ↦ Φ.keep( v ↦ z, w ↦ u ) ⟧
+    𝑛·0·6 ≔ Φ.pass( z ↦ 𝑛·0·2 )
+    𝑛·0·7 ≔ ⟦ u ↦ ∅, λ ⤍ L_pass, l ↦ Φ.keep( v ↦ z, w ↦ u ), z ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( z ↦ 𝑛·0·2 )
+    𝑛·0·8 ≔ 𝑛·0·6( u ↦ 𝑛·0·3 )
+    𝑛·0·9 ≔ ⟦ λ ⤍ L_pass, l ↦ Φ.keep( v ↦ z, w ↦ u ), z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( u ↦ 𝑛·0·3 )
+    𝔼(L_pass):
+      𝕄(ξ.l):
+        normalized 𝑛·1·1 ≔ ⟦ v ↦ ∅, w ↦ ∅, t ↦ c ⟧  # Φ.keep
+        𝑛·1·2 ≔ Φ.keep( v ↦ 𝑛·0·2 )
+        𝑛·1·3 ≔ ⟦ w ↦ ∅, t ↦ c, v ↦ 𝑛·0·2 ⟧
+        𝑛·1·4 ≔ 𝑛·1·2( w ↦ 𝑛·0·3 )
+        𝑛·1·5 ≔ ⟦ t ↦ c, v ↦ 𝑛·0·2, w ↦ 𝑛·0·3 ⟧
+        morphed 𝑛·1·6 ≔ 𝑛·1·5
+      𝑛1·1 ≔ 𝑛·1·6  # 𝕄(ξ.l)
+      𝑛·1·7 ≔ ⟦ q ↦ ⟦ t ↦ c, v ↦ ⊥, w ↦ ⊥ ⟧, p ↦ ⟦ t ↦ c, v ↦ ⊥, w ↦ ⊥ ⟧ ⟧  # 𝑛 of L_pass
+      𝕄(𝑛·1·7):
+        morphed 𝑛·1·8 ≔ ⟦ q ↦ ⟦ t ↦ c, v ↦ ⊥, w ↦ ⊥ ⟧, p ↦ ⟦ t ↦ c, v ↦ ⊥, w ↦ ⊥ ⟧ ⟧
+      𝑛·1·9 ≔ 𝑛·1·8  # 𝕄(𝑛·1·7)
+      remembered 𝑛·1·9 ≡ 𝑛·0·9
+      evaluated 𝑛·1·10 ≔ 𝑛·1·9  # 𝑛·0·9
+    normalized 𝑛·0·10 ≔ ⟦ t ↦ c, v ↦ ⊥, w ↦ ⊥ ⟧  # 𝑛·1·10.q
+    morphed 𝑛·0·11 ≔ 𝑛·0·10

@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The rule has 'when' and swaps the ⊥ of 'cant' and of 'wont', which the calls
+# 'a' and 'b' hold one level down, and changes 'd' too. The calls it makes
+# equal the ones it read, which hold the other ⊥, so they hold their ⊥ bare in
+# every later line, the line of the rewrite among them (#2709).
+symbolic: |
+  - λ: L_pass
+    morph:
+      𝑛1: $.l
+    rewrite:
+      𝑛2:
+        of: 𝑛1
+        rules:
+          - name: swap
+            pattern: ⟦ a ↦ 𝑒4( v ↦ 𝑒1 ), b ↦ 𝑒5( v ↦ 𝑒2 ), d ↦ 𝑒3, 𝐵1 ⟧
+            result: ⟦ a ↦ 𝑒4( v ↦ 𝑒2 ), b ↦ 𝑒5( v ↦ 𝑒1 ), d ↦ ⟦ Δ ⤍ 02- ⟧, 𝐵1 ⟧
+            when:
+              not:
+                formation: 𝑒1
+    𝑛: ⟦ q ↦ 𝑛2, p ↦ 𝑛1 ⟧
+location: Q.app
+input: >
+  ⟦
+    one(v) ↦ ⟦ t ↦ ξ.c ⟧,
+    two(v) ↦ ⟦ t ↦ ξ.c ⟧,
+    hold(a, b, d) ↦ ⟦ t ↦ ξ.c ⟧,
+    pass(z, u) ↦ ⟦ λ ⤍ L_pass, l ↦ Φ.hold( a ↦ Φ.one( v ↦ ξ.z ), b ↦ Φ.two( v ↦ ξ.u ), d ↦ ⟦ Δ ⤍ 01- ⟧ ) ⟧,
+    door(cant, wont) ↦ ⟦ go ↦ Φ.pass( z ↦ ξ.cant, u ↦ ξ.wont ) ⟧,
+    app ↦ Φ.door.go.q
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, wont ↦ ∅, go ↦ Φ.pass( z ↦ cant, u ↦ wont ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    emptied 𝑛·0·3 ≔ 𝑛·0·1.wont  # ⊥
+    normalized 𝑛·0·4 ≔ Φ.pass( z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 )  # 𝑛·0·1.go
+    remembered 𝑛·0·5 ≡ Φ.pass  # ⟦ z ↦ ∅, u ↦ ∅, λ ⤍ L_pass, l ↦ Φ.hold( a ↦ Φ.one( v ↦ z ), b ↦ Φ.two( v ↦ u ), d ↦ 01-:Δ ) ⟧
+    𝑛·0·6 ≔ Φ.pass( z ↦ 𝑛·0·2 )
+    𝑛·0·7 ≔ ⟦ u ↦ ∅, λ ⤍ L_pass, l ↦ Φ.hold( a ↦ Φ.one( v ↦ z ), b ↦ Φ.two( v ↦ u ), d ↦ 01-:Δ ), z ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( z ↦ 𝑛·0·2 )
+    𝑛·0·8 ≔ 𝑛·0·6( u ↦ 𝑛·0·3 )
+    𝑛·0·9 ≔ ⟦ λ ⤍ L_pass, l ↦ Φ.hold( a ↦ Φ.one( v ↦ z ), b ↦ Φ.two( v ↦ u ), d ↦ 01-:Δ ), z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( u ↦ 𝑛·0·3 )
+    𝔼(L_pass):
+      𝕄(ξ.l):
+        normalized 𝑛·1·1 ≔ ⟦ a ↦ ∅, b ↦ ∅, d ↦ ∅, t ↦ c ⟧  # Φ.hold
+        𝑛·1·2 ≔ Φ.hold( a ↦ Φ.one( v ↦ 𝑛·0·2 ) )
+        𝑛·1·3 ≔ ⟦ b ↦ ∅, d ↦ ∅, t ↦ c, a ↦ Φ.one( v ↦ 𝑛·0·2 ) ⟧
+        𝑛·1·4 ≔ 𝑛·1·2( b ↦ Φ.two( v ↦ 𝑛·0·3 ) )
+        𝑛·1·5 ≔ ⟦ d ↦ ∅, t ↦ c, a ↦ Φ.one( v ↦ 𝑛·0·2 ), b ↦ Φ.two( v ↦ 𝑛·0·3 ) ⟧
+        𝑛·1·6 ≔ 𝑛·1·4( d ↦ 01-:Δ )
+        𝑛·1·7 ≔ ⟦ t ↦ c, a ↦ Φ.one( v ↦ 𝑛·0·2 ), b ↦ Φ.two( v ↦ 𝑛·0·3 ), d ↦ 01-:Δ ⟧
+        morphed 𝑛·1·8 ≔ 𝑛·1·7
+      𝑛1·1 ≔ 𝑛·1·8  # 𝕄(ξ.l)
+      𝑛2·1 ≔ ⟦ a ↦ Φ.one( v ↦ ⊥ ), b ↦ Φ.two( v ↦ ⊥ ), d ↦ 02-:Δ, t ↦ c ⟧  # rewrite(𝑛1 of L_pass)
+      𝑛·1·9 ≔ ⟦ q ↦ 𝑛2·1, p ↦ ⟦ t ↦ c, a ↦ Φ.one( v ↦ ⊥ ), b ↦ Φ.two( v ↦ ⊥ ), d ↦ 01-:Δ ⟧ ⟧  # 𝑛 of L_pass
+      𝕄(𝑛·1·9):
+        morphed 𝑛·1·10 ≔ ⟦ q ↦ 𝑛2·1, p ↦ ⟦ t ↦ c, a ↦ Φ.one( v ↦ ⊥ ), b ↦ Φ.two( v ↦ ⊥ ), d ↦ 01-:Δ ⟧ ⟧
+      𝑛·1·11 ≔ 𝑛·1·10  # 𝕄(𝑛·1·9)
+      remembered 𝑛·1·11 ≡ 𝑛·0·9
+      evaluated 𝑛·1·12 ≔ 𝑛·1·11  # 𝑛·0·9
+    morphed 𝑛·0·10 ≔ 𝑛2·1

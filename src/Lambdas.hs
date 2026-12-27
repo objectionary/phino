@@ -13,12 +13,14 @@ module Lambdas
   , Lambdas
   , Line (..)
   , Meta (..)
+  , Trace
   , cast
   , emptyLambdas
   , ignored
   , matched
   , minted
   , readLambdas
+  , retraced
   , sited
   , rewritten
   , sized
@@ -35,20 +37,21 @@ where
 import AST
 import Builder (buildExpressionThrows)
 import Control.Exception (Exception, throwIO)
-import Control.Monad ((<$!>), (>=>))
+import Control.Monad (unless, zipWithM, (<$!>), (>=>))
 import Control.Monad.Trans.Class (lift)
-import Control.Monad.Trans.State.Strict (State, StateT, evalState, evalStateT, gets, modify', runState, state)
+import Control.Monad.Trans.State.Strict (State, StateT, evalState, evalStateT, execState, gets, modify', runState, runStateT, state)
 import Data.Aeson (FromJSON (parseJSON), Key, Object, Value (Object, String), withObject, (.!=), (.:?))
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Aeson.Types (JSONPathElement (Key), (<?>))
+import qualified Data.Bifunctor as Bifunctor
 import Data.Char (isDigit)
 import Data.Either (partitionEithers)
 import qualified Data.IntMap.Strict as IntMap
 import Data.List (find, nub, sortOn)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Text.Encoding (encodeUtf8)
@@ -56,7 +59,7 @@ import qualified Data.Yaml as Yaml
 import Forks (Fabric (Fabric), fabric)
 import Language (Language, language, shared)
 import Logger (logDebug)
-import Matcher (crowded, substEmpty)
+import Matcher (MetaValue (..), Subst (..), crowded, substEmpty)
 import Metas (Metas (metas))
 import Parser (parseBinding, parseBytes, parseExpression)
 import Rule (RuleContext, matchExpressionWithRule')
@@ -578,39 +581,141 @@ cast bare@(ExFormation [BiLambda (FnSymbol _)]) shape
     decorating _ = False
 cast _ _ = Nothing
 
-type Rewriting = StateT (IntMap.IntMap [(Expression, Expression)]) IO
+data Spot = Untouched | Below | Fired Y.Rule Subst
 
-rewritten :: RuleContext -> [Y.Rule] -> Expression -> IO Expression
-rewritten ctx rules whole = evalStateT (goExpr whole) IntMap.empty
+newtype Trace = Trace (IntMap.IntMap [(Expression, (Expression, Spot))])
+
+type Rewriting = StateT (IntMap.IntMap [(Expression, (Expression, Spot))]) IO
+
+type Retracing = StateT (IntMap.IntMap [((Expression, Expression), Expression)]) IO
+
+rewritten :: RuleContext -> [Y.Rule] -> Expression -> IO (Expression, Maybe Trace)
+rewritten ctx rules whole = do
+  ((made, spot), table) <- runStateT (goExpr whole) IntMap.empty
+  pure (made, if touched spot then Just (Trace table) else Nothing)
   where
-    goExpr :: Expression -> Rewriting Expression
+    goExpr :: Expression -> Rewriting (Expression, Spot)
     goExpr term =
       gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
-        >>= maybe (lift (goRules term rules) >>= goMade term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, made)])) pure
-    goMade :: Expression -> Maybe Expression -> Rewriting Expression
+        >>= maybe (lift (goRules term rules) >>= goMade term >>= \found -> found <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, found)])) pure
+    goMade :: Expression -> Maybe (Y.Rule, Subst, Expression) -> Rewriting (Expression, Spot)
     goMade term Nothing = goInside term
-    goMade term (Just made)
-      | made == term = pure term
-      | otherwise = pure made
-    goRules :: Expression -> [Y.Rule] -> IO (Maybe Expression)
+    goMade term (Just (rule, subst, made))
+      | made == term = pure (term, Fired rule subst)
+      | otherwise = pure (made, Fired rule subst)
+    goRules :: Expression -> [Y.Rule] -> IO (Maybe (Y.Rule, Subst, Expression))
     goRules _ [] = pure Nothing
     goRules expr (rule : rest) = do
       substs <- matchExpressionWithRule' [substEmpty] expr rule ctx
       case substs of
-        subst : _ -> Just <$!> buildExpressionThrows rule.result subst
+        subst : _ -> Just . (,,) rule subst <$!> buildExpressionThrows rule.result subst
         [] -> goRules expr rest
-    goInside :: Expression -> Rewriting Expression
-    goInside term@(ExFormation bds) = intact bds term ExFormation <$> mapM goBinding bds
-    goInside term@(ExApplication expr arg) = intact (expr, arg) term (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
-    goInside term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) <$> goExpr expr
-    goInside term@(ExPhiMeet prefix idx expr) = intact expr term (ExPhiMeet prefix idx) <$> goExpr expr
-    goInside term@(ExPhiAgain prefix idx expr) = intact expr term (ExPhiAgain prefix idx) <$> goExpr expr
-    goInside expr = pure expr
-    goBinding :: Binding -> Rewriting Binding
-    goBinding bd@(BiTau attr expr) = intact expr bd (BiTau attr) <$> goExpr expr
-    goBinding bd = pure bd
-    goArgument :: Argument -> Rewriting Argument
-    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
+    goInside :: Expression -> Rewriting (Expression, Spot)
+    goInside term@(ExFormation bds) = (\found -> (intact bds term ExFormation (map fst found), below (map snd found))) <$> mapM goBinding bds
+    goInside term@(ExApplication expr arg) = (\(inner, spot) (arg', spot') -> (intact (expr, arg) term (uncurry ExApplication) (inner, arg'), below [spot, spot'])) <$> goExpr expr <*> goArgument arg
+    goInside term@(ExDispatch expr attr) = Bifunctor.first (intact expr term (`ExDispatch` attr)) <$> goExpr expr
+    goInside term@(ExPhiMeet prefix idx expr) = Bifunctor.first (intact expr term (ExPhiMeet prefix idx)) <$> goExpr expr
+    goInside term@(ExPhiAgain prefix idx expr) = Bifunctor.first (intact expr term (ExPhiAgain prefix idx)) <$> goExpr expr
+    goInside expr = pure (expr, Untouched)
+    goBinding :: Binding -> Rewriting (Binding, Spot)
+    goBinding bd@(BiTau attr expr) = Bifunctor.first (intact expr bd (BiTau attr)) <$> goExpr expr
+    goBinding bd = pure (bd, Untouched)
+    goArgument :: Argument -> Rewriting (Argument, Spot)
+    goArgument arg@(ArTau attr expr) = Bifunctor.first (intact expr arg (ArTau attr)) <$> goExpr expr
+    below :: [Spot] -> Spot
+    below spots
+      | any touched spots = Below
+      | otherwise = Untouched
+    touched :: Spot -> Bool
+    touched Untouched = False
+    touched _ = True
+
+retraced :: RuleContext -> (Expression -> Expression) -> Trace -> Expression -> Expression -> IO Expression
+retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow) IntMap.empty
+  where
+    goExpr :: Expression -> Expression -> Retracing Expression
+    goExpr term shade = case lookup term (IntMap.findWithDefault [] (hashExpression term) table) of
+      Just (made, Fired rule subst) -> once term shade (lift (goFired rule subst made term shade))
+      Just (made, Below) -> once term shade (goInside made term shade)
+      _ -> pure shade
+    once :: Expression -> Expression -> Retracing Expression -> Retracing Expression
+    once term shade walk =
+      gets (lookup (term, shade) . IntMap.findWithDefault [] (hashExpression shade))
+        >>= maybe (walk >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression shade) [((term, shade), made)])) pure
+    goFired :: Y.Rule -> Subst -> Expression -> Expression -> Expression -> IO Expression
+    goFired rule subst made redex shade
+      | blind rule = do
+          substs <- matchExpressionWithRule' [substEmpty] shade rule ctx
+          case substs of
+            subst' : _ -> buildExpressionThrows rule.result subst' >>= \built -> if plain built == made then pure built else goCarried rule subst made redex shade
+            [] -> goCarried rule subst made redex shade
+      | otherwise = goCarried rule subst made redex shade
+    goCarried :: Y.Rule -> Subst -> Expression -> Expression -> Expression -> IO Expression
+    goCarried rule (Subst found) made redex shade = (\built -> if plain built == made then built else made) <$!> buildExpressionThrows rule.result (Subst (Map.map carried found))
+      where
+        carried :: MetaValue -> MetaValue
+        carried (MvExpression value) = MvExpression (shaded value)
+        carried (MvBindings bds) = MvBindings (map carriedBinding bds)
+        carried value = value
+        carriedBinding :: Binding -> Binding
+        carriedBinding (BiTau attr body) = BiTau attr (shaded body)
+        carriedBinding bd = bd
+        shaded :: Expression -> Expression
+        shaded value
+          | bottomless value = value
+          | otherwise = case maybe [] nub (lookup value (IntMap.findWithDefault [] (hashExpression value) shades)) of
+              [one] -> one
+              _ -> value
+        shades :: IntMap.IntMap [(Expression, [Expression])]
+        shades = fst (execState (goShades redex shade) (IntMap.empty, IntMap.empty))
+        goShades :: Expression -> Expression -> State (IntMap.IntMap [(Expression, [Expression])], IntMap.IntMap [(Expression, Expression)]) ()
+        goShades term image
+          | bottomless term = pure ()
+          | otherwise = do
+              seen <- gets (elem (term, image) . IntMap.findWithDefault [] (hashExpression image) . snd)
+              unless seen $ do
+                modify' (\(known, visited) -> (IntMap.alter (Just . placed term image . fromMaybe []) (hashExpression term) known, IntMap.insertWith (++) (hashExpression image) [(term, image)] visited))
+                mapM_ (uncurry goShades) (pairs term image)
+        placed :: Expression -> Expression -> [(Expression, [Expression])] -> [(Expression, [Expression])]
+        placed term image known = case lookup term known of
+          Just shadows -> (term, image : shadows) : filter ((/= term) . fst) known
+          Nothing -> (term, [image]) : known
+        pairs :: Expression -> Expression -> [(Expression, Expression)]
+        pairs (ExFormation bds) (ExFormation bds') = [(body, body') | (BiTau attr body, BiTau attr' body') <- zip bds bds', attr == attr']
+        pairs (ExApplication expr (ArTau attr arg)) (ExApplication expr' (ArTau attr' arg')) = (expr, expr') : [(arg, arg') | attr == attr']
+        pairs (ExDispatch expr _) (ExDispatch expr' _) = [(expr, expr')]
+        pairs (ExPhiMeet _ _ expr) (ExPhiMeet _ _ expr') = [(expr, expr')]
+        pairs (ExPhiAgain _ _ expr) (ExPhiAgain _ _ expr') = [(expr, expr')]
+        pairs _ _ = []
+    goInside :: Expression -> Expression -> Expression -> Retracing Expression
+    goInside made term shade = case (term, shade) of
+      (ExFormation bds, ExFormation shades)
+        | map attributeFromBinding bds == map attributeFromBinding shades -> intact shades shade ExFormation <$> zipWithM goBinding bds shades
+      (ExApplication expr (ArTau attr arg), ExApplication expr' (ArTau attr' arg'))
+        | attr == attr' -> (\inner body -> intact (expr', arg') shade (\(inner', body') -> ExApplication inner' (ArTau attr' body')) (inner, body)) <$> goExpr expr expr' <*> goExpr arg arg'
+      (ExDispatch expr attr, ExDispatch expr' attr')
+        | attr == attr' -> intact expr' shade (`ExDispatch` attr') <$> goExpr expr expr'
+      (ExPhiMeet _ _ expr, ExPhiMeet prefix idx expr') -> intact expr' shade (ExPhiMeet prefix idx) <$> goExpr expr expr'
+      (ExPhiAgain _ _ expr, ExPhiAgain prefix idx expr') -> intact expr' shade (ExPhiAgain prefix idx) <$> goExpr expr expr'
+      _ -> pure made
+    goBinding :: Binding -> Binding -> Retracing Binding
+    goBinding (BiTau _ body) bd@(BiTau attr body') = intact body' bd (BiTau attr) <$> goExpr body body'
+    goBinding _ bd = pure bd
+    blind :: Y.Rule -> Bool
+    blind rule = isNothing rule.when && isNothing rule.having && isNothing rule.where_ && maybe False (\names -> nub names == names) (spots rule.pattern)
+    spots :: Expression -> Maybe [Text]
+    spots ExTermination = Nothing
+    spots (ExMeta name) = Just [name]
+    spots (ExFormation bds) = concat <$> mapM spotted bds
+    spots (ExApplication expr (ArTau _ arg)) = (++) <$> spots expr <*> spots arg
+    spots (ExDispatch expr _) = spots expr
+    spots (ExPhiMeet _ _ expr) = spots expr
+    spots (ExPhiAgain _ _ expr) = spots expr
+    spots _ = Just []
+    spotted :: Binding -> Maybe [Text]
+    spotted (BiTau _ expr) = spots expr
+    spotted (BiMeta name) = Just [name]
+    spotted _ = Just []
 
 type Minting = (Int, [(Int, Bytes)])
 
