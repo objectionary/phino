@@ -737,10 +737,11 @@ every ⊥ of the new answer the name the kept one holds at the same place, but
 only where both calls hold the same named ⊥ at the same places, since the
 memo takes every ⊥ for the same term and the later call may have got its own
 from another void (#2699).
-A line of `symbolize`, a line of `rewrite` and a join make a new term, which
-holds no name either. For `symbolize` and a join, `overlaid` of `Voids.hs`
-walks it beside the terms it was made of and gives every ⊥ the name they hold
-at the same place, and none where they disagree (#2695). A rule may move a ⊥,
+A line of `symbolize`, a line of `cast`, a line of `rewrite` and a join make
+a new term, which holds no name either. For `symbolize`, `cast` and a join,
+`overlaid` of `Voids.hs` walks it beside the terms it was made of (for a cast,
+the term whose shape it took) and gives every ⊥ the name they hold at the same
+place, and none where they disagree (#2695, #2698). A rule may move a ⊥,
 so a place says nothing after a `rewrite` line: `rewriting` of `Morph.hs`
 runs its rules again over the shadow and reads the names off what they make,
 and a ⊥ the rules wrote stays bare. It does so only where no rule can tell a

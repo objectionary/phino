@@ -284,16 +284,17 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       left <- buildExpressionThrows (ExMeta first._name) bound
       right <- buildExpressionThrows (ExMeta second._name) bound
       (,state') <$> case (cast left right, cast right left) of
-        (Just made, _) -> molded one first second made bound >>= kept two right
-        (_, Just made) -> kept one left bound >>= molded two second first made
+        (Just made, _) -> molded one first second right made bound >>= kept two right
+        (_, Just made) -> kept one left bound >>= molded two second first left made
         _ -> kept one left bound >>= kept two right
       where
         kept :: Meta -> Expression -> Subst -> IO Subst
         kept meta term held = do
           ctx._saveEval (EvBound ctx._nesting (ExMeta meta._name) term)
           bind meta (MvExpression term) held
-        molded :: Meta -> Meta -> Meta -> Expression -> Subst -> IO Subst
-        molded meta source shape made held = do
+        molded :: Meta -> Meta -> Meta -> Expression -> Expression -> Subst -> IO Subst
+        molded meta source shape shaped made held = do
+          merging ctx [shaped] made
           ctx._saveEval (EvCast ctx._nesting meta._spelling (ExMeta source._name) (ExMeta shape._name) made)
           bind meta (MvExpression made) held
     still :: (Expression -> IO Expression) -> State -> Expression -> IO (Expression, State)
