@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, answering, doubting, effacing, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -52,7 +52,7 @@ import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
-import Voids (Voids, bottomed, holders, kept, novel, overlaid, revived, vacated, version, voids)
+import Voids (Voids, bottomed, doubtful, faceless, holders, kept, novel, overlaid, revived, seeded, vacated, version, voids)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
 
@@ -1415,8 +1415,8 @@ leadsTo ((current, _) :| rest) rule expr ReduceContext{..} = do
 
 holding :: ReduceContext -> Voids -> Expression -> Expression -> IO ()
 holding ctx empties holder shape = do
-  fresh <- kept empties holder shape
-  when fresh (ctx._saveEval (EvHeld holder shape))
+  stored <- kept empties holder shape
+  ctx._saveEval (EvHeld holder stored)
 
 inheriting :: ReduceContext -> Expression -> Expression -> IO ()
 inheriting ctx before after = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> go empties before after)
@@ -1448,7 +1448,20 @@ rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties)
   fresh <- novel empties [source] made
   when fresh $ do
     shadow <- change =<< overlaid empties (nameIn ctx._universe) [source] source
-    when (bottomed shadow == made) (spreading ctx empties [] shadow)
+    if bottomed shadow == made
+      then spreading ctx empties [] shadow
+      else mapM_ (uncurry (holding ctx empties)) (faceless [source] made)
+
+effacing :: ReduceContext -> [Expression] -> Expression -> IO ()
+effacing ctx sources made = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> mapM_ (uncurry (holding ctx empties)) (faceless sources made))
+
+doubting :: ReduceContext -> [Expression] -> Expression -> IO ()
+doubting ctx forms answer = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  unless (bottomless answer) (doubtful empties forms >>= (`when` mapM_ (uncurry (holding ctx empties)) (faceless forms answer)))
+
+answering :: ReduceContext -> [Expression] -> Expression -> IO ()
+answering ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  seeded empties (nameIn ctx._universe) sources made >>= mapM_ (mapM_ (uncurry (holding ctx empties)) . holders)
 
 vouched :: ReduceContext -> Expression -> Expression -> IO ()
 vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
@@ -1750,6 +1763,7 @@ universed :: Expression -> ReduceContext -> IO ReduceContext
 universed _ ctx@ReduceContext{_universe = Just _} = pure ctx
 universed univ ctx = do
   (normal, _) <- normalized univ ((univ, Nothing) :| []) (eager ctx){_locator = ExRoot, _maxNodes = Nothing, _saveStep = dontSaveStep}
+  effacing ctx [] normal
   ctx._saveEval (EvWorld normal)
   pure ctx{_universe = Just normal, _world = world (templates ctx._symbolic) normal}
 
