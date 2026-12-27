@@ -37,7 +37,7 @@ where
 import AST
 import Builder (buildExpressionThrows)
 import Control.Exception (Exception, throwIO)
-import Control.Monad (unless, zipWithM, (<$!>), (>=>))
+import Control.Monad (unless, (<$!>), (>=>))
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (State, StateT, evalState, evalStateT, execState, gets, modify', runState, runStateT, state)
 import Data.Aeson (FromJSON (parseJSON), Key, Object, Value (Object, String), withObject, (.!=), (.:?))
@@ -647,9 +647,9 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
     goFired rule subst made redex shade
       | blind rule = do
           substs <- matchExpressionWithRule' [substEmpty] shade rule ctx
-          case substs of
-            subst' : _ -> buildExpressionThrows rule.result subst' >>= \built -> if plain built == made then pure built else goCarried rule subst made redex shade
-            [] -> goCarried rule subst made redex shade
+          case find (agreeing subst) substs of
+            Just subst' -> buildExpressionThrows rule.result subst' >>= \built -> if plain built == made then pure built else goCarried rule subst made redex shade
+            Nothing -> goCarried rule subst made redex shade
       | otherwise = goCarried rule subst made redex shade
     goCarried :: Y.Rule -> Subst -> Expression -> Expression -> Expression -> IO Expression
     goCarried rule (Subst found) made redex shade = (\built -> if plain built == made then built else made) <$!> buildExpressionThrows rule.result (Subst (Map.mapWithKey carried found))
@@ -685,7 +685,7 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
           Just shadows -> (term, image : shadows) : filter ((/= term) . fst) known
           Nothing -> (term, [image]) : known
         pairs :: Expression -> Expression -> [(Expression, Expression)]
-        pairs (ExFormation bds) (ExFormation bds') = [(body, body') | (BiTau attr body, BiTau attr' body') <- zip bds bds', attr == attr']
+        pairs (ExFormation bds) (ExFormation bds') = [(body, body') | (BiTau _ body, BiTau _ body') <- partnered bds bds']
         pairs (ExApplication expr (ArTau attr arg)) (ExApplication expr' (ArTau attr' arg')) = (expr, expr') : [(arg, arg') | attr == attr']
         pairs (ExDispatch expr _) (ExDispatch expr' _) = [(expr, expr')]
         pairs (ExPhiMeet _ _ expr) (ExPhiMeet _ _ expr') = [(expr, expr')]
@@ -694,7 +694,7 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
     goInside :: Expression -> Expression -> Expression -> Retracing Expression
     goInside made term shade = case (term, shade) of
       (ExFormation bds, ExFormation shades)
-        | map attributeFromBinding bds == map attributeFromBinding shades -> intact shades shade ExFormation <$> zipWithM goBinding bds shades
+        | partners <- partnered bds shades, length partners == length bds, length bds == length shades -> intact shades shade ExFormation <$> mapM (uncurry goBinding) partners
       (ExApplication expr (ArTau attr arg), ExApplication expr' (ArTau attr' arg'))
         | attr == attr' -> (\inner body -> intact (expr', arg') shade (\(inner', body') -> ExApplication inner' (ArTau attr' body')) (inner, body)) <$> goExpr expr expr' <*> goExpr arg arg'
       (ExDispatch expr attr, ExDispatch expr' attr')
@@ -705,6 +705,17 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
     goBinding :: Binding -> Binding -> Retracing Binding
     goBinding (BiTau _ body) bd@(BiTau attr body') = intact body' bd (BiTau attr) <$> goExpr body body'
     goBinding _ bd = pure bd
+    partnered :: [Binding] -> [Binding] -> [(Binding, Binding)]
+    partnered bds shades = mapMaybe (\bd -> attributeFromBinding bd >>= fmap ((,) bd) . (`Map.lookup` index)) bds
+      where
+        index :: Map Attribute Binding
+        index = Map.fromList (mapMaybe (\bd -> (\attr -> (attr, bd)) <$> attributeFromBinding bd) shades)
+    agreeing :: Subst -> Subst -> Bool
+    agreeing (Subst found) (Subst found') = and (Map.intersectionWith same found found')
+      where
+        same :: MetaValue -> MetaValue -> Bool
+        same (MvAttribute attr) (MvAttribute attr') = attr == attr'
+        same _ _ = True
     blind :: Y.Rule -> Bool
     blind rule = isNothing rule.when && isNothing rule.having && isNothing rule.where_ && maybe False (\names -> nub names == names) (spots rule.pattern)
     spots :: Expression -> Maybe [Text]
