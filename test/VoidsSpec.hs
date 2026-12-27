@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Voids, bottomed, holders, imprinted, kept, novel, overlaid, revived, unprinted, vacated, voids)
+import Voids (Voids, bottomed, dubbed, holders, imprinted, kept, novel, overlaid, revealed, revived, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -59,6 +59,37 @@ spec = do
       store <- voids
       (made, _) <- vacated store [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExFormation [BiTau (AtLabel "l") (taken (ExDispatch hollow (AtLabel "ёж"))), BiTau (AtLabel "r") (taken (ExDispatch hollow (AtLabel "уж")))])
       holders made `shouldBe` [(taken ExTermination, taken ExTermination)]
+  describe "dubbed" $ do
+    let called :: Expression -> Expression -> Expression
+        called one two = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "жо")) (ArTau (AtLabel "p") one)) (ArTau (AtLabel "q") two)
+    it "puts a name where the term got one and keeps the name of a terminator beside it" $
+      dubbed (called (ExDispatch hollow (AtLabel "л")) ExTermination) (called (ExMeta "n·4") ExTermination) (called (ExDispatch hollow (AtLabel "л")) (ExMeta "n·⊥2"))
+        `shouldBe` called (ExMeta "n·4") (ExMeta "n·⊥2")
+    it "puts a name where the shadow holds a named terminator inside" $
+      dubbed (called (taken ExTermination) ExRoot) (called (ExMeta "n·6") ExRoot) (called (taken (ExMeta "n·⊥1")) ExRoot)
+        `shouldBe` called (ExMeta "n·6") ExRoot
+    it "puts no name where the shadow holds another term" $
+      dubbed (called ExRoot ExRoot) (called (ExMeta "n·3") ExRoot) (called hollow ExRoot)
+        `shouldBe` called hollow ExRoot
+    it "puts no name where the shadow gives the argument to another attribute" $
+      dubbed (taken ExRoot) (taken (ExMeta "n·5")) (ExApplication (ExDispatch ExRoot (AtLabel "щи")) (ArTau (AtLabel "ю") ExRoot))
+        `shouldBe` ExApplication (ExDispatch ExRoot (AtLabel "щи")) (ArTau (AtLabel "ю") ExRoot)
+    it "walks every distinct part once in a call holding the level below it twice" $ do
+      let deep :: Expression -> Expression
+          deep leaf = iterate (\below -> called below below) leaf !! 60
+      found <- timeout 10000000 (evaluate (hashExpression (dubbed (deep (called ExRoot ExTermination)) (deep (called (ExMeta "n·8") ExTermination)) (deep (called ExRoot (ExMeta "n·⊥3"))))))
+      found `shouldBe` Just (hashExpression (deep (called (ExMeta "n·8") (ExMeta "n·⊥3"))))
+  describe "revealed" $ do
+    it "takes a terminator standing alone for one with no name" $ do
+      store <- voids
+      revealed store id ExTermination >>= (`shouldBe` ExMeta "n·⊥")
+    it "gives a call back the name of its terminator" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥5"))
+      revealed store id (taken ExTermination) >>= (`shouldBe` taken (ExMeta "n·⊥5"))
+    it "leaves as it is a call holding no terminator" $ do
+      store <- voids
+      revealed store id (taken hollow) >>= (`shouldBe` taken hollow)
   describe "revived" $ do
     it "puts the name of a call back into it" $ do
       store <- voids

@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, revived, bottomed, unprinted, vacated, voids) where
+module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, bottomed, unprinted, vacated, voids) where
 
 import AST
 import Control.Monad (unless, when)
@@ -196,6 +196,11 @@ lodged prints shadow = concat (IntMap.elems (snd (execState (go shadow) (prints,
     holding :: Expression -> Expression -> State (Table, Table) ()
     holding holder shape = modify' (second (\table -> put holder (maybe shape (\found -> meet holder found shape) (seek holder table)) table))
 
+revealed :: Voids -> (Expression -> Expression) -> Expression -> IO Expression
+revealed store naming term
+  | term == ExTermination = pure anonymous
+  | otherwise = fromMaybe term <$> revived store naming term
+
 revived :: Voids -> (Expression -> Expression) -> Expression -> IO (Maybe Expression)
 revived (Voids store) naming whole = do
   Store table _ _ literals _ <- readIORef store
@@ -248,6 +253,24 @@ imprinted (Voids store) whole = atomicModifyIORef' store $ \known ->
     binding :: Binding -> State Table Binding
     binding (BiTau attr body) = BiTau attr <$> go body
     binding bd = pure bd
+
+dubbed :: Expression -> Expression -> Expression -> Expression
+dubbed old new shadow = evalState (go old new shadow) IntMap.empty
+  where
+    go :: Expression -> Expression -> Expression -> State Overlay Expression
+    go before after term
+      | before == after = pure term
+      | otherwise =
+          gets (lookup ([before, after], term) . IntMap.findWithDefault [] (hashExpression term))
+            >>= maybe (nested before after term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(([before, after], term), made)])) pure
+    nested :: Expression -> Expression -> Expression -> State Overlay Expression
+    nested before (ExMeta name) term
+      | isName name && bottomed term == before = pure (ExMeta name)
+    nested (ExApplication inner (ArTau attr body)) (ExApplication inner' (ArTau attr' body')) (ExApplication inner'' (ArTau attr'' body''))
+      | attr == attr' && attr == attr'' = ExApplication <$> go inner inner' inner'' <*> (ArTau attr <$> go body body' body'')
+    nested (ExDispatch inner attr) (ExDispatch inner' attr') (ExDispatch inner'' attr'')
+      | attr == attr' && attr == attr'' = (`ExDispatch` attr) <$> go inner inner' inner''
+    nested _ _ term = pure term
 
 novel :: Voids -> [Expression] -> Expression -> IO Bool
 novel (Voids store) sources whole = do
