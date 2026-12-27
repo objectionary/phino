@@ -7,6 +7,6 @@ latex: |-
     \phinoName{box}
     \phinoCondition{ @ \in B \phiText{and} [ D \char44{} L ] \cap B = \emptyset }
     \phinoPremise{ \phinoNormalize{ [[ B ]] . @ }{ n } }
-    \phinoPremise{ \phinoDataize{ n }{ e }{ s_1 }{ \delta }{ s_2 } }
-    \phinoConclusion{ \phinoDataize{ [[ B ]] }{ e }{ s_1 }{ \delta }{ s_2 } }
+    \phinoPremise{ \phinoDataize{ n }{ e }{ s_1 }{ \gamma }{ \delta }{ s_2 } }
+    \phinoConclusion{ \phinoDataize{ [[ B ]] }{ e }{ s_1 }{ \gamma }{ \delta }{ s_2 } }
   \end{phinoDataizationInference}
