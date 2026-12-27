@@ -1,0 +1,130 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+-- SPDX-License-Identifier: MIT
+
+module VoidsSpec where
+
+import AST
+import Control.Exception (evaluate)
+import Data.Maybe (isJust, listToMaybe)
+import System.Timeout (timeout)
+import Test.Hspec (Spec, describe, it, shouldBe)
+import Voids (Voids, bottomed, holders, kept, novel, overlaid, revived, vacated, voids)
+
+spec :: Spec
+spec = do
+  let hollow :: Expression
+      hollow = ExFormation [BiVoid (AtLabel "ёж"), BiVoid (AtLabel "уж")]
+      taken :: Expression -> Expression
+      taken body = ExApplication (ExDispatch ExRoot (AtLabel "щи")) (ArTau (AtLabel "z") body)
+  describe "vacated" $ do
+    it "tells what was read and with what argument" $ do
+      store <- voids
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "ёж")] (taken (ExApplication (ExDispatch hollow (AtLabel "ёж")) (ArTau (AtLabel "x") ExRoot)))
+      map snd found `shouldBe` [ExApplication (ExDispatch hollow (AtLabel "ёж")) (ArTau (AtLabel "x") ExRoot)]
+    it "gives two voids of one formation two names" $ do
+      store <- voids
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExApplication (taken (ExDispatch hollow (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch hollow (AtLabel "уж"))))
+      length found `shouldBe` 2
+    it "tells of no read where the attribute is absent" $ do
+      store <- voids
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "хвост")] (taken (ExDispatch hollow (AtLabel "хвост")))
+      found `shouldBe` []
+    it "drops from the read an argument given after a dispatch" $ do
+      store <- voids
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "уж")] (taken (ExApplication (ExDispatch (ExDispatch hollow (AtLabel "уж")) (AtLabel "ü")) (ArTau (AtLabel "x") ExRoot)))
+      map snd found `shouldBe` [ExDispatch hollow (AtLabel "уж")]
+    it "names a named terminator applied to an argument anew" $ do
+      store <- voids
+      (made, found) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ф") ExRoot)))
+      (made, map snd found) `shouldBe` (maybe made (taken . fst) (listToMaybe found), [ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ф") ExRoot)])
+    it "leaves bare a terminator with no name applied to an argument" $ do
+      store <- voids
+      (_, found) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥") (ArTau (AtLabel "ф") ExRoot)))
+      found `shouldBe` []
+    it "keeps the name of a terminator applied to a rho alone" $ do
+      store <- voids
+      (made, _) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥6") (ArTau AtRho ExRoot)))
+      made `shouldBe` taken (ExMeta "n·⊥6")
+  describe "bottomed" $
+    it "puts the terminator back where a name stands" $ do
+      store <- voids
+      (made, _) <- vacated store [ExDispatch hollow (AtLabel "ёж")] (taken (ExDispatch hollow (AtLabel "ёж")))
+      bottomed made `shouldBe` taken ExTermination
+  describe "holders" $
+    it "leaves bare the terminator two equal calls got from two voids" $ do
+      store <- voids
+      (made, _) <- vacated store [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExFormation [BiTau (AtLabel "l") (taken (ExDispatch hollow (AtLabel "ёж"))), BiTau (AtLabel "r") (taken (ExDispatch hollow (AtLabel "уж")))])
+      holders made `shouldBe` [(taken ExTermination, taken ExTermination)]
+  describe "revived" $ do
+    it "puts the name of a call back into it" $ do
+      store <- voids
+      (made, _) <- vacated store [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
+      mapM_ (uncurry (kept store)) (holders made)
+      revived store id (taken ExTermination) >>= (`shouldBe` Just made)
+    it "tells that a formation holds a terminator nobody named" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥7"))
+      let bare :: Expression
+          bare = ExFormation [BiTau (AtLabel "ящ") ExTermination, BiVoid (AtLabel "ль")]
+      revived store id bare >>= (`shouldBe` Just [(bare, bare)]) . fmap holders
+    it "changes nothing before any void was read" $ do
+      store <- voids
+      revived store id (taken ExTermination) >>= (`shouldBe` Nothing)
+    it "walks every distinct part once in a term handing one value to two arguments" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥3"))
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ы")) (ArTau (AtLabel "l") inner)) (ArTau (AtLabel "r") inner)
+          deep :: Expression
+          deep = iterate doubled (taken ExTermination) !! 60
+      timeout 2000000 (isJust <$> revived store id deep) >>= (`shouldBe` Just True)
+  describe "overlaid" $ do
+    let copied :: Attribute -> Expression -> Expression
+        copied attr body = ExFormation [BiTau (AtLabel "щ") body, BiTau attr ExRoot]
+        named :: [Attribute] -> IO Voids
+        named attrs = do
+          store <- voids
+          mapM_ (\(attr, name) -> kept store (copied attr ExTermination) (copied attr (ExMeta name))) (zip attrs ["n·⊥4", "n·⊥9"])
+          pure store
+        fresh :: Expression -> Expression
+        fresh body = ExFormation [BiTau (AtLabel "ю") ExXi, BiTau (AtLabel "щ") body]
+    it "puts the name of a terminator into another term at the same place" $ do
+      store <- named [AtLabel "ф"]
+      overlaid store id [copied (AtLabel "ф") ExTermination] (fresh ExTermination) >>= (`shouldBe` fresh (ExMeta "n·⊥4"))
+    it "puts the name of a call argument into a call of another target" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥2"))
+      let other :: Expression -> Expression
+          other body = ExApplication (ExDispatch ExRoot (AtLabel "ять")) (ArTau (AtLabel "z") body)
+      overlaid store id [taken ExTermination] (other ExTermination) >>= (`shouldBe` other (ExMeta "n·⊥2"))
+    it "leaves bare a terminator two terms name differently" $ do
+      store <- named [AtLabel "ф", AtLabel "ъ"]
+      overlaid store id [copied (AtLabel "ф") ExTermination, copied (AtLabel "ъ") ExTermination] (fresh ExTermination) >>= (`shouldBe` [(fresh ExTermination, fresh ExTermination)]) . holders
+    it "leaves bare a terminator standing at another place" $ do
+      store <- named [AtLabel "ф"]
+      overlaid store id [ExFormation [BiTau (AtLabel "ы") (copied (AtLabel "ф") ExTermination)]] (fresh ExTermination) >>= (`shouldBe` [(fresh ExTermination, fresh ExTermination)]) . holders
+    it "walks every distinct part once in two terms handing one value to two arguments" $ do
+      store <- named [AtLabel "ф"]
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ы")) (ArTau (AtLabel "l") inner)) (ArTau (AtLabel "r") inner)
+          deep :: Expression -> Expression
+          deep bottom = iterate doubled bottom !! 60
+      timeout 2000000 (overlaid store id [deep (copied (AtLabel "ф") ExTermination)] (deep (fresh ExTermination)) >>= evaluate . length . holders) >>= (`shouldBe` Just 1)
+  describe "novel" $ do
+    let named :: IO Voids
+        named = do
+          store <- voids
+          store <$ kept store (taken ExTermination) (taken (ExMeta "n·⊥6"))
+        paired :: Expression -> Expression -> Expression
+        paired left right = ExFormation [BiTau (AtLabel "лес") left, BiTau (AtLabel "ñ") right]
+    it "tells of a terminator in a part no source holds" $ do
+      store <- named
+      novel store [paired (taken ExTermination) ExXi] (paired (taken ExTermination) (taken ExTermination)) >>= (`shouldBe` True)
+    it "tells of no terminator in a part a source holds at the same place" $ do
+      store <- named
+      novel store [paired (taken ExTermination) ExXi] (paired (taken ExTermination) ExRoot) >>= (`shouldBe` False)
+    it "tells of nothing before any void was named" $ do
+      store <- voids
+      novel store [ExXi] (taken ExTermination) >>= (`shouldBe` False)

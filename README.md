@@ -34,7 +34,7 @@ Install [Cabal][cabal] first and then:
 
 ```bash
 cabal update
-cabal install --overwrite-policy=always phino-0.0.180
+cabal install --overwrite-policy=always phino-0.0.184
 phino --version
 ```
 
@@ -59,7 +59,7 @@ In a [GitHub Actions][gha] workflow, one step downloads the binary
 for the runner and puts it on the `PATH`:
 
 ```yaml
-- uses: objectionary/phino@0.0.180
+- uses: objectionary/phino@0.0.184
   with:
     version-file: phino-version.txt
 - run: phino --version
@@ -180,6 +180,7 @@ file:
 * `terminators` lists λ names that only raise, as in `[L_throw]`.
   A term holding one of them, or an application of one, passes every line
   as it is, and `join` takes it for a side that raises, as it takes `⊥`.
+  A name listed by one entry raises inside every other entry too.
   No entry of the file may answer such a name.
 * `site` is a path of one attribute from `$`, as in `$.site🌵`, naming the
   place of the `if` a fork comes from.
@@ -371,6 +372,8 @@ A protocol may hold these lines:
   comment names the formation fired.
 * `normalized …` is the term a normalization came to, where no line named it
   before, and the comment names the term it came from.
+* `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )` names the `⊥` that reading an
+  empty void gave, with the arguments the void was given.
 * `joined …`, `fabricated …`, `diverged …` and `unripe …` are what a `join`
   made of its two sides, or why it could not join them.
 * `deferred …` and `symbolized …` are the symbols a `defer` or a `symbolize`

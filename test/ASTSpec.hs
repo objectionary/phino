@@ -11,6 +11,7 @@ import AST
 import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.List (nub, sort)
+import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Grown (Grown (..), Shuffled (..))
 import System.Timeout (timeout)
@@ -660,7 +661,46 @@ spec = do
       alike one two `shouldBe` True
     prop "pairs its symbols with those of the term as the term pairs them with itself" $ \(Shuffled (one, two)) ->
       bijection one two `shouldBe` bijection one one
+  describe "mute" $
+    forM_
+      [ ("a path", ExDispatch ExRoot (AtLabel "oz"), True)
+      , ("a formation holding data and a function", ExFormation [BiDelta (BtOne "5C"), BiTau (AtLabel "uk") (ExFormation [BiLambda (Function "L_hum")]), BiVoid AtRho], True)
+      , ("a symbol in a binding", ExFormation [BiTau (AtLabel "ha") (ExFormation [BiLambda (FnSymbol 31)])], False)
+      , ("a symbol in an argument", ExApplication ExRoot (ArTau (AtLabel "yo") (ExFormation [BiLambda (FnSymbol 14)])), False)
+      , ("a name", ExDispatch (ExMeta "n·12") (AtLabel "ag"), False)
+      ]
+      ( \(desc, term, expected) ->
+          it ("tells whether symbols may stand in " ++ desc) $ mute term `shouldBe` expected
+      )
+  describe "bijection" $ do
+    it "pairs the symbols of two terms holding a part twice per level at once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "zu") (ExApplication (ExDispatch inner (AtLabel "ob")) (ArTau (AtLabel "if") inner))]
+          left :: Expression
+          left = iterate doubled (ExFormation [BiLambda (FnSymbol 17)]) !! 60
+          right :: Expression
+          right = iterate doubled (ExFormation [BiLambda (FnSymbol 23)]) !! 60
+      timeout 10000000 (evaluate (bijection left right)) `shouldReturn` Just (Just (Map.singleton 17 23))
+    it "never walks a part without symbols that both terms hold" $ do
+      let chain :: Expression
+          chain = iterate (`ExDispatch` AtLabel "gu") ExRoot !! 100000
+          form :: Int -> Expression
+          form idx = ExFormation [BiLambda (FnSymbol idx), BiTau (AtLabel "eb") chain]
+      timeout 10000000 (evaluate (length (filter (== Just (Map.singleton 2 3)) [bijection (form 2) (form idx) | idx <- [1 .. 10000]]))) `shouldReturn` Just 1
+    it "refuses a part held twice that faces two parts of other symbols" $ do
+      let shared :: Expression
+          shared = ExDispatch (ExFormation [BiLambda (FnSymbol 6)]) (AtLabel "ny")
+      bijection (ExFormation [BiTau (AtLabel "ep") shared, BiTau (AtLabel "ol") shared]) (ExFormation [BiTau (AtLabel "ep") shared, BiTau (AtLabel "ol") (ExDispatch (ExFormation [BiLambda (FnSymbol 9)]) (AtLabel "ny"))])
+        `shouldBe` Nothing
   describe "placewise" $ do
+    it "pairs the places of two terms holding a part twice per level at once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "wy") inner]
+          left :: Expression
+          left = iterate doubled (ExDispatch ExRoot (AtLabel "ra")) !! 60
+          right :: Expression
+          right = iterate doubled (ExDispatch ExRoot (AtLabel "ku")) !! 60
+      timeout 10000000 (evaluate (fmap Map.size (placewise (const Nothing) (\one _ -> one == ExDispatch ExRoot (AtLabel "ra")) left right))) `shouldReturn` Just (Just 1)
     it "pairs a bare symbol with a name standing for a bare symbol" $
       placewise (\name -> if name == "n·7" then Just (ExFormation [BiLambda (FnSymbol 41)]) else Nothing) (\_ _ -> True) (ExFormation [BiLambda (FnSymbol 13)]) (ExMeta "n·7")
         `shouldSatisfy` (/= Nothing)

@@ -15,7 +15,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Time (LocalTime (LocalTime), TimeOfDay (TimeOfDay), ZonedTime (ZonedTime), fromGregorian, hoursToTimeZone)
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import Deps (Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDispatched, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvParented, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
+import Deps (Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDispatched, EvDiverged, EvEmptied, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvHeld, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvParented, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
 import Encoding (Encoding (UNICODE))
 import Fixtures (readUtf8, recorded, recordedWhole, recordedXml, recordedXmlWith)
 import Forks (Refusal (..), Side (..))
@@ -35,7 +35,7 @@ import System.FilePath ((</>))
 import System.IO (IOMode (WriteMode), stderr, withFile)
 import System.IO.Silently (hCapture_, hSilence)
 import System.Timeout (timeout)
-import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldReturn, shouldSatisfy)
+import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldNotContain, shouldReturn, shouldSatisfy)
 
 withScratchDir :: (FilePath -> IO a) -> IO a
 withScratchDir =
@@ -140,7 +140,7 @@ spec = do
           forced text = length text `seq` text
       term <- evaluate (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "юр")), BiTau (AtLabel "жи") (nested 300000)])
       _ <- evaluate (hashExpression term)
-      timeout 300000 (evaluate (forced (printExpressionWith (const (abridged True 40)) (lettered names term) (SWEET, UNICODE, SINGLELINE, 80))))
+      timeout 300000 (evaluate (forced (printExpressionWith (const (abridged True 40)) (lettered names Map.empty term) (SWEET, UNICODE, SINGLELINE, 80))))
         `shouldReturn` Just "⟦ φ ↦ 𝑛·4·1, +1 ⟧"
   describe "resited" $ do
     it "moves an application made at one site to another" $
@@ -170,6 +170,15 @@ spec = do
     it "writes a symbol nothing can fire as opaque, with the attribute taken off it" $ do
       (_, written) <- recorded (\record -> record (EvOpaque 1 7 Morphing (ExDispatch (ExFormation [BiLambda (FnSymbol 7)]) (AtLabel "ёж"))))
       lines written `shouldBe` ["  opaque 𝜎7  # 𝕄(𝜎7:λ.ёж)"]
+    it "writes no emptied record for a terminator nobody named above" $ do
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥9") (ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ю") ExRoot))])
+      written `shouldNotContain` "emptied"
+    it "writes no emptied element for a terminator nobody named above" $ do
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥6") (ExApplication (ExMeta "n·⊥5") (ArTau (AtLabel "я") ExRoot))])
+      written `shouldNotContain` "<emptied"
+    it "leaves bare a terminator whose name no emptied record gave" $ do
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")), EvHeld (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") ExTermination)) (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") (ExMeta "n·⊥5"))), EvBoxed 1 (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") ExTermination))])
+      last (lines written) `shouldBe` "  boxed 𝑛·0·2 ≔ Φ.щ( q ↦ ⊥ )"
     it "writes the symbol a dispatch off a bare symbol gave" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvStarted 1 Morphing ExRoot, EvOpaqued 1 8 (ExDispatch (ExFormation [BiLambda (FnSymbol 7)]) (AtLabel "ёж"))])
       last (lines written) `shouldBe` "  opaque 𝜎8:λ ≔ 𝜎7:λ.ёж"
@@ -609,7 +618,7 @@ spec = do
     it "names a formation that copies an object of the world in another order by the object and the attributes it binds" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "уж") (ExFormation [BiVoid (AtLabel "kp"), BiTau (AtLabel "zv") ExRoot])]), EvAnswer 1 (ExFormation [BiTau (AtLabel "zv") ExRoot, BiTau (AtLabel "kp") (ExFormation [BiLambda (FnSymbol 9)])])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.уж\"><symbol attr=\"kp\">𝜎9</symbol></formed>"]
-    it "writes a formation that changes a bound phi without a parent as a formation of its own" $ do
+    it "spells out a formation that binds an attribute of an object of the world to another term" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "ёж") (ExFormation [BiVoid (AtLabel "q"), BiTau AtPhi (ExDispatch ExXi (AtLabel "q")), BiTau (AtLabel "w") ExRoot])]), EvAnswer 1 (ExFormation [BiTau (AtLabel "q") (ExFormation [BiLambda (FnSymbol 3)]), BiTau AtPhi (ExFormation [BiLambda (FnSymbol 5)]), BiTau (AtLabel "w") ExRoot])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><symbol attr=\"q\">𝜎3</symbol><symbol attr=\"φ\">𝜎5</symbol><ref attr=\"w\">Φ</ref></formed>"]
     it "does not attribute an unrelated formation with identical voids to the world object" $ do
@@ -626,6 +635,9 @@ spec = do
       let copy = ExFormation [BiTau (AtLabel "q") (ExFormation [BiLambda (FnSymbol 3)]), BiTau AtPhi phi]
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "source") origin]), EvAnswer 1 copy])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.source\"><symbol attr=\"q\">𝜎3</symbol></formed>"]
+    it "names a method of a copy by itself and not by a sibling that filled its void with another term" $ do
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvAnswer 1 (ExFormation [BiTau AtRho (ExFormation [BiTau (AtLabel "чиж") (ExFormation [BiTau (AtLabel "z") (ExFormation [BiLambda (FnSymbol 9)]), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))]), BiTau (AtLabel "щегол") (ExFormation [BiVoid (AtLabel "z"), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))])]), BiTau (AtLabel "z") (ExFormation [BiLambda (FnSymbol 4)]), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))])])
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·4\" of=\"𝑒·0·3.щегол\"><symbol attr=\"z\">𝜎4</symbol></formed>"]
     it "writes a formation that keeps no binding of an object of the world as a formation of its own" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "ёж") (ExFormation [BiVoid AtPhi])]), EvAnswer 1 (ExFormation [BiTau AtPhi (ExFormation [BiLambda (FnSymbol 8)])])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><symbol attr=\"φ\">𝜎8</symbol></formed>"]

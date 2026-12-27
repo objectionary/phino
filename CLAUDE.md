@@ -422,13 +422,19 @@ reading a meta bound to a formation holding one of them, or to an application
 of one (`thrown` of `Lambdas.hs`), binds its own meta to that term as it is,
 never firing or walking it, and `merged` of `Evaluate.hs` hands such a side
 to `joined` as ⊥ when the other side does not raise, so the `joined` record
-names it under `raised`. A firing hands its terminators to every 𝕄 it runs
-in (`_raising` of `ReduceContext`), which answers a dispatch off a formation
-holding one of them with that formation, never firing it, so a side such as
-`Φ.throw( m ↦ 𝜎2:λ ).q` raises the way `Φ.throw( m ↦ 𝜎2:λ )` does (#2308).
+names it under `raised`. A name listed by one entry only raises in every
+firing of the run, whichever entry fires (#2678): a firing hands the
+terminators of the whole file to every judgment it runs (`_raising` of
+`ReduceContext`), so a firing inside a side of a fork knows them too, and one
+firing answers the same wherever the memo recalls it. There 𝕄 answers a
+dispatch off a formation holding one of them with that formation, never
+firing it, so a side such as `Φ.throw( m ↦ 𝜎2:λ ).q` raises the way
+`Φ.throw( m ↦ 𝜎2:λ )` does (#2308), and `onward` of `Morph.hs` answers the
+same way an application of such a formation to an argument it has no void for,
+as `Φ.throw( m ↦ 𝜎2:λ ).eq( b ↦ 𝜎3:λ )`, which `miss` would make ⊥.
 An operand of `dataize`, a path from `$` or a meta alone, that holds one of
-them makes the firing answer ⊥ (`raising` of `Evaluate.hs`, `Raised` of
-`Answer`),
+them, or that 𝔻 brings down to one, makes the firing answer ⊥ (`raising` and
+`symbol` of `Evaluate.hs`, `Raised` of `Answer`),
 never firing the terminator, since data that comes from a raise is the same
 raise, so a join takes such a side for one that raises (#2330).
 
@@ -637,9 +643,11 @@ a `Dialect`: `plainly` writes text, and `tersely` of `LaTeX.hs`, which
 `--output=latex` picks, writes one `equation`, or `equation*` given
 `--nonumber`, holding a `split`, not `phiquation`, since the protocol is no
 𝜑-expression and its brackets, commas and colons must not be highlighted as
-such; only a 𝜑-term inside a line goes through `\phiq`. There `L_number_times`
-is written as `number.times`, while the text keeps the name of the λ function as
-it is. A cut is written as `\phinoLooped{…}` and a deferred call as
+such; only a 𝜑-term inside a line goes through `\phiq`. There the name of a λ
+function is kept as it is, as the text keeps it, with each `_` escaped as
+`\char95{}`: `L_number_times` is written as
+`\texttt{L\char95{}number\char95{}times}`. A cut is written as
+`\phinoLooped{…}` and a deferred call as
 `\phinoDeferred{…}`, and a `\providecommand` before the `equation` defines each
 unless the document did.
 Where the locator points at a call of an object of the world, read off the
@@ -701,9 +709,71 @@ expression meta, `𝑒1`, which nothing defines. The first two are named
 `𝑒·1·1` (`recorded`), counted per firing apart from the `𝑛` of the steps, so
 the markup and the text of one run give every step the same `𝑛` (#2152). A
 `<formed>` record names in `of` the object of the world the formation copies
-and holds only the attributes it binds anew (`copied`); the world is the
-normalized universe, which `universed` of `Morph.hs` hands to the writers as
-`EvWorld` and the text writer ignores.
+and holds only the voids it fills (`copied`). An application only fills voids,
+so a formation binding an attribute to another term than the object does is no
+copy of it and is spelled out in full with no `of`, even one a line such as
+`symbolize` made of a real copy (#2679). The world is the normalized universe,
+which `universed` of `Morph.hs` hands to the writers as `EvWorld` and the text
+writer ignores.
+
+A ⊥ a void came to is named too (#2686). Where `null` fires, `shading` of
+`normalized` writes `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )  # ⊥`
+(`EvEmptied`), and the markup `<emptied meta="𝑛·0·4" of="𝑛·0·2" attr="cant">`,
+with the arguments `dc` is about to drop. A named ⊥ applied to an argument
+later, as `fail` handed over and called as `ξ.fail( x ↦ … )`, comes to a ⊥ with
+a name of its own, so `vacated` of `Voids.hs` names that call too and the run
+writes `emptied 𝑛·0·7 ≔ 𝑛·0·4( x ↦ 03-:Δ )  # ⊥`, with no `attr` in the markup
+(#2690). The term stays as it is, since every ⊥ is the same term. From there on
+`normalized` runs every step over a shadow of the term as well, where a name of
+`Voids.hs`, such as `n·⊥4`, stands in place of the ⊥, so it knows which ⊥ ended
+up where. `holders` reads off the shadow every call and formation holding such
+a name, and `EvHeld`, which writes nothing, hands them to the writers, which
+print the name wherever they print that call or formation (`versioned` of
+`Deps.hs`). `inheriting` of `Morph.hs` carries the name on when 𝕄 replaces the
+head of a call, and `unveiled` does so when a firing reads an operand, since 𝔼
+reads it off the formation fired without its λ, which is another term (#2689).
+`inherited` of `Morph.hs` does so for the answer `adopted` renames, giving
+every ⊥ of the new answer the name the kept one holds at the same place, but
+only where both calls hold the same named ⊥ at the same places, since the
+memo takes every ⊥ for the same term and the later call may have got its own
+from another void (#2699).
+A line of `symbolize`, a line of `rewrite` and a join make a new term, which
+holds no name either. For `symbolize` and a join, `overlaid` of `Voids.hs`
+walks it beside the terms it was made of and gives every ⊥ the name they hold
+at the same place, and none where they disagree (#2695). A rule may move a ⊥,
+so a place says nothing after a `rewrite` line: `rewriting` of `Morph.hs`
+runs its rules again over the shadow and reads the names off what they make,
+and a ⊥ the rules wrote stays bare. It does so only where no rule can tell a
+name from a ⊥, so the second run takes the same steps and makes the same term:
+no rule spells ⊥ or a meta twice in its pattern, or has `when`, `having` or
+`where`, which may fail on a name or spend a number of `random-tau`. Otherwise,
+or where the two terms differ, no ⊥ of the new term gets a name, and every
+part the store knows keeps its own. Both walks start only where `novel` finds
+a ⊥ in a part none of those terms holds at the same place, since most terms
+these lines make hold none.
+The call `argued` works out for a loop cut or a `defer` line is a new term too,
+since an argument such as `f` may differ from every call the run made:
+`vouched` of `Morph.hs` gives an argument that came to ⊥ the name the formation
+cut or deferred, as the run made it, holds under the same attribute, if any
+(#2694).
+The store keys every name by a term, and two equal terms may hold ⊥ of two
+voids, so it only ever weakens what it knows of a term (#2706): a second
+shape of the same term keeps the names both agree on and leaves bare every ⊥
+they name apart (`meet` of `Voids.hs`), and the writers then drop every line
+naming a term that holds it. A term made with no shadow, such as the answer
+of an entry, the term of a `stay` line or of a rule with a condition, a kept
+answer a firing recalls or renames, or a ⊥ written in the program, joins the
+store holding bare every ⊥ outside the terms it was made of (`faceless`,
+`doubtful` and `seeded`), so an equal term never takes names it does not
+hold. One void, the same attribute of an equal object, keeps one name for
+the whole run, and the first line that prints it writes its `emptied`
+record. A rule with a condition that swaps two ⊥ in one formation makes a
+term equal to the one it read, which keeps the names it had (#2709).
+A ⊥ made by another rule, such as `stop`, is followed the same way under one
+name with no number and printed bare, so an equal call never keeps the name of
+an older ⊥, and neither does a ⊥ that a formation holds with no name
+(`revived`). So is the ⊥ of two equal calls of one term that got theirs from
+two voids, and a ⊥ standing alone, such as in `𝔻(⊥)`.
 
 ### Cheating
 
@@ -1173,6 +1243,13 @@ it, so an abridged line costs what it prints and no digest of a rebuilt part
 is ever asked, and each part is spelled in its own order; only the names of
 lines that left their term as it was go through `abbreviated` first, since a
 name the writer gave may hold one (#2564).
+So does `matching` of `AST.hs`, behind `alike`, `bijection` and `placewise`:
+it keeps every pair of parts it matched, so two terms holding a part twice
+per level cost their parts. A node keeps in its `Facts` whether it is `mute`,
+holding neither a symbol nor a name, and `alike` and `bijection` pass over
+two equal mute parts at once, while `symbols` and `plain` never enter one.
+A lookup of a kin compares a call with every kept firing of its shape, and
+most of a term is code with no symbol in it (#2634).
 `joined` of `Forks.hs` passes over two equal parts at once, keeps for one
 call every pair of parts it joined, and keeps every part of a side facing ⊥
 it walked, so the sides of a fork holding a part twice cost their parts and

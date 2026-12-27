@@ -97,6 +97,7 @@ library
     Sugar
     Tau
     Terse
+    Voids
     World
     XMIR
     Yaml
@@ -216,6 +217,7 @@ test-suite spec
     SugarSpec
     TauSpec
     TerseSpec
+    VoidsSpec
     WorldSpec
     XMIRSpec
     YamlSpec

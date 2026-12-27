@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, answering, doubting, effacing, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -20,7 +20,7 @@ import Chains (Chains, chained, copying, dotted, follow, planted, renamed, round
 import Control.Applicative ((<|>))
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread, myThreadId, threadDelay, throwTo)
 import Control.Exception (Exception, bracket, catch, evaluate, handleJust, throwIO, try, uninterruptibleMask_)
-import Control.Monad (forM_, guard, unless, when)
+import Control.Monad (forM_, guard, unless, when, (>=>))
 import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (first, second)
 import Data.Either (lefts)
@@ -52,6 +52,7 @@ import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
+import Voids (Voids, bottomed, doubtful, faceless, holders, kept, novel, overlaid, revived, seeded, vacated, version, voids)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
 
@@ -121,7 +122,7 @@ type Respelling = Strict.State (Store Expression)
 
 type Seeking = Strict.State (Store ())
 
-data Facts = Facts (IORef (Store Expression)) (IORef Lodgings) (IORef (Store Expression)) (IORef (Store Application)) (Maybe Chains)
+data Facts = Facts (IORef (Store Expression)) (IORef Lodgings) (IORef (Store Expression)) (IORef (Store Application)) (Maybe Chains) Voids
 
 data Application = Application {_call :: Expression, _passed :: Bool}
 
@@ -425,9 +426,11 @@ plain spelt firing@(Firing func operands normals bindings)
     goExpr (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goExpr expr
     goExpr term = pure term
     kept :: Expression -> Respelling Expression
-    kept term =
-      Strict.gets (lookup term . Map.findWithDefault [] (hashExpression term))
-        >>= maybe (walked term >>= \made -> made <$ Strict.modify' (Map.insertWith (++) (hashExpression term) [(term, made)])) pure
+    kept term
+      | mute term = pure term
+      | otherwise =
+          Strict.gets (lookup term . Map.findWithDefault [] (hashExpression term))
+            >>= maybe (walked term >>= \made -> made <$ Strict.modify' (Map.insertWith (++) (hashExpression term) [(term, made)])) pure
     walked :: Expression -> Respelling Expression
     walked term@(ExFormation bds) = intact bds term ExFormation <$> suffixed goBinding bds
     walked term@(ExApplication expr arg) = intact (expr, arg) term (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
@@ -649,6 +652,7 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
       minted' ctx._memo firing' [fresh | idx <- own, Just fresh <- [Map.lookup idx table']]
       stamp <- counted ctx._memo
       forM_ target (\call -> retained ctx._memo call stamp (Answered answer'))
+      inherited ctx form target answer answer'
       ctx._saveEval (EvRenamed (ctx._nesting + 1) target (ended answer') form [(idx, idx') | idx <- List.nub (inputs ++ answered answer), Just idx' <- [Map.lookup idx table'], idx' /= idx])
       pure answer'
   where
@@ -834,7 +838,7 @@ severed taken univ ctx state form bds before = do
     spelled (Just attr) found = pure (ExDispatch found attr)
     spelled Nothing found
       | ctx._reckoning = pure found
-      | otherwise = argued univ ctx{_reckoning = True} state form bds found
+      | otherwise = argued univ ctx{_reckoning = True} state form form bds found
 
 passing :: ReduceContext -> Expression -> Expression -> IO ()
 passing ctx form before = do
@@ -855,11 +859,11 @@ tracing ctx form = do
 
 application :: Maybe Facts -> Expression -> IO (Maybe Application)
 application Nothing _ = pure Nothing
-application (Just (Facts _ _ _ calls _)) form =
+application (Just (Facts _ _ _ calls _ _)) form =
   lookup form . Map.findWithDefault [] (hashExpression form) <$> readIORef calls
 
 registered :: Maybe Facts -> Expression -> Application -> IO ()
-registered facts form call = forM_ facts $ \(Facts _ _ _ calls _) ->
+registered facts form call = forM_ facts $ \(Facts _ _ _ calls _ _) ->
   modifyIORef' calls (Map.insertWith (\new old -> new ++ filter ((/= form) . fst) old) (hashExpression form) [(form, call)])
 
 nested :: Expression -> Bool
@@ -870,16 +874,18 @@ recited :: ReduceContext -> [(Expression, Expression)] -> IO ()
 recited ctx = mapM_ (\(term, source) -> ctx._saveEval (EvRecalled ctx._nesting term source))
 
 factual :: Bool -> IO Facts
-factual acyclic = (if acyclic then Just <$> chained else pure Nothing) >>= blank
+factual acyclic = do
+  chains <- if acyclic then Just <$> chained else pure Nothing
+  blank chains =<< voids
 
-blank :: Maybe Chains -> IO Facts
-blank chains = (\facts lodgings places calls -> Facts facts lodgings places calls chains) <$> newIORef Map.empty <*> newIORef (Lodgings Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty
+blank :: Maybe Chains -> Voids -> IO Facts
+blank chains empties = (\facts lodgings places calls -> Facts facts lodgings places calls chains empties) <$> newIORef Map.empty <*> newIORef (Lodgings Map.empty Map.empty) <*> newIORef Map.empty <*> newIORef Map.empty
 
 unstated :: ReduceContext -> IO ReduceContext
-unstated ctx = (\facts -> ctx{_facts = facts}) <$> traverse (\(Facts _ _ _ _ chains) -> blank chains) ctx._facts
+unstated ctx = (\facts -> ctx{_facts = facts}) <$> traverse (\(Facts _ _ _ _ chains empties) -> blank chains empties) ctx._facts
 
 noted :: ReduceContext -> Expression -> Expression -> IO ()
-noted ctx object source = forM_ ctx._facts $ \(Facts facts lodgings _ _ _) -> do
+noted ctx object source = forM_ ctx._facts $ \(Facts facts lodgings _ _ _ _) -> do
   known <- (Just source ==) . lookup object . Map.findWithDefault [] (hashExpression object) <$> readIORef facts
   unless known $ do
     modifyIORef' facts (Map.insertWith (++) (hashExpression object) [(object, source)])
@@ -908,11 +914,11 @@ rholess = filter ((/= Just AtRho) . attributeFromBinding)
 
 remembering :: Maybe Facts -> Expression -> IO Bool
 remembering Nothing _ = pure False
-remembering (Just (Facts facts _ _ _ _)) term = isJust . lookup term . Map.findWithDefault [] (hashExpression term) <$> readIORef facts
+remembering (Just (Facts facts _ _ _ _ _)) term = isJust . lookup term . Map.findWithDefault [] (hashExpression term) <$> readIORef facts
 
 traced :: Maybe Facts -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
 traced Nothing _ = pure Nothing
-traced (Just (Facts facts lodgings _ _ _)) form = do
+traced (Just (Facts facts lodgings _ _ _ _)) form = do
   known <- readIORef facts
   index <- readIORef lodgings
   pure (go index known [] form)
@@ -970,7 +976,7 @@ fired univ ctx site state form = sever Nothing form univ state ctx{_judgment = E
 
 voided :: ReduceContext -> Expression -> IO (Maybe [Attribute])
 voided ReduceContext{_facts = Nothing} _ = pure Nothing
-voided ctx@ReduceContext{_facts = Just (Facts facts _ _ _ _)} form@(ExFormation _) = do
+voided ctx@ReduceContext{_facts = Just (Facts facts _ _ _ _ _)} form@(ExFormation _) = do
   known <- readIORef facts
   let (voids, hops) = sourced known form
   recited ctx hops
@@ -979,7 +985,7 @@ voided _ _ = pure Nothing
 
 declaring :: ReduceContext -> IO (Expression -> Bool)
 declaring ReduceContext{_facts = Nothing} = pure (const False)
-declaring ReduceContext{_facts = Just (Facts facts _ _ _ _)} = (\known form -> maybe False (AtPhi `notElem`) (fst (sourced known form))) <$> readIORef facts
+declaring ReduceContext{_facts = Just (Facts facts _ _ _ _ _)} = (\known form -> maybe False (AtPhi `notElem`) (fst (sourced known form))) <$> readIORef facts
 
 sourced :: Store Expression -> Expression -> (Maybe [Attribute], [(Expression, Expression)])
 sourced known form = fromMaybe (Nothing, []) (placed known [] form)
@@ -1029,8 +1035,10 @@ declared univ ctx form = traced ctx._facts form >>= maybe (pure Nothing) placed
     erased (ExDispatch target attr) = ExDispatch (erased target) attr
     erased other = other
 
-argued :: Expression -> ReduceContext -> State -> Expression -> [Binding] -> Expression -> IO Expression
-argued univ ctx state site bds call = foldl ExDispatch <$> go inner <*> pure attrs
+argued :: Expression -> ReduceContext -> State -> Expression -> Expression -> [Binding] -> Expression -> IO Expression
+argued univ ctx state site origin bds call = do
+  made <- foldl ExDispatch <$> go inner <*> pure attrs
+  made <$ vouched ctx origin made
   where
     attrs :: [Attribute]
     inner :: Expression
@@ -1067,7 +1075,10 @@ argued univ ctx state site bds call = foldl ExDispatch <$> go inner <*> pure att
         keeping :: ReduceContext
         keeping = ctx{_raising = terminators ctx._symbolic}
         hanging :: Expression -> Bool
-        hanging (ExFormation bds) = not (any isLambda bds) && or [not (xiFree body) | BiTau AtPhi body <- bds]
+        hanging (ExFormation bds) = not (any isLambda bds) && not (any unfilled bds) && or [not (xiFree body) | BiTau AtPhi body <- bds]
+          where
+            unfilled (BiVoid attr) = attr /= AtRho
+            unfilled _ = False
         hanging _ = False
 
 admitted :: Expression -> ReduceContext -> IO (Either Expression ReduceContext)
@@ -1076,7 +1087,7 @@ admitted form ctx
   | otherwise = pure (Right ctx)
 
 tracking :: ReduceContext -> (Chains -> IO ()) -> IO ()
-tracking ctx action = forM_ ctx._facts (\(Facts _ _ _ _ chains) -> mapM_ action chains)
+tracking ctx action = forM_ ctx._facts (\(Facts _ _ _ _ chains _) -> mapM_ action chains)
 
 starting :: ReduceContext -> Expression -> IO ()
 starting ctx term = tracking ctx (\chains -> started chains ctx._locator term)
@@ -1089,7 +1100,7 @@ echoed form ctx = maybe unsited forked (siting form)
   where
     unsited :: IO (Maybe Expression)
     unsited = case ctx._facts of
-      Just (Facts _ _ _ _ (Just chains)) -> awaited ctx (rounds chains ctx._maxLoops ctx._entered form)
+      Just (Facts _ _ _ _ (Just chains) _) -> awaited ctx (rounds chains ctx._maxLoops ctx._entered form)
       _ -> pure Nothing
     forked :: (T.Text, Binding) -> IO (Maybe Expression)
     forked site = do
@@ -1210,6 +1221,7 @@ morph'' owner start univ state entry = go start univ state entry
             pure ((built, seq'), state')
           Just (In.Onward way built world, state') -> do
             tracking ctx (\chains -> follow (const Nothing) chains term built)
+            inheriting ctx term built
             (morphed, state'') <- onward seq state' way univ built ctx
             go morphed world state'' ctx
           Nothing -> throwIO (Unmorphable term)
@@ -1280,10 +1292,16 @@ onward :: NonEmpty Rewritten -> State -> In.Way -> Expression -> Expression -> R
 onward seq state (In.Taken step) _ expr ctx = do
   seq' <- leadsTo seq step expr ctx
   pure ((expr, seq'), state)
+onward seq state (In.Normalized step) _ (ExApplication raise@(ExFormation bds) (ArTau attr _)) ctx
+  | thrown ctx._raising raise
+  , attr /= AtRho
+  , BiVoid attr `notElem` bds =
+      (,state) . (raise,) <$> leadsTo seq step raise ctx
 onward seq state (In.Normalized step) univ expr' ctx = do
   expr <- shared ctx expr'
   look <- resolver ctx._sides
   tracking ctx (\chains -> follow look chains expr' expr)
+  inheriting ctx expr' expr
   labelled <- leadsTo seq step expr ctx
   if fed expr
     then do
@@ -1396,23 +1414,226 @@ leadsTo ((current, _) :| rest) rule expr ReduceContext{..} = do
   updated <- withLocatedExpression _locator expr current
   pure ((updated, Nothing) :| (current, Just rule) : rest)
 
+holding :: ReduceContext -> Voids -> Expression -> Expression -> IO ()
+holding ctx empties holder shape = do
+  stored <- kept empties holder shape
+  ctx._saveEval (EvHeld holder stored)
+
+inheriting :: ReduceContext -> Expression -> Expression -> IO ()
+inheriting ctx before after = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> go empties before after)
+  where
+    go :: Voids -> Expression -> Expression -> IO ()
+    go empties old@(ExApplication inner arg@(ArTau _ body)) new@(ExApplication inner' arg')
+      | arg == arg' = do
+          when (body == ExTermination) $
+            version empties (nameIn ctx._universe) old >>= holding ctx empties new . maybe new (ExApplication inner')
+          go empties inner inner'
+    go empties (ExDispatch inner attr) (ExDispatch inner' attr')
+      | attr == attr' = go empties inner inner'
+    go _ _ _ = pure ()
+
+unveiled :: ReduceContext -> Expression -> IO ()
+unveiled ctx form = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  revived empties id form >>= mapM_ (mapM_ (uncurry (holding ctx empties)) . holders . bare)
+  where
+    bare :: Expression -> Expression
+    bare (ExFormation bds) = ExFormation (filter (not . isLambda) bds)
+    bare term = term
+
+inherited :: ReduceContext -> Maybe Expression -> Maybe Expression -> Answer -> Answer -> IO ()
+inherited ctx (Just before) (Just after) answer answer'
+  | holdsBottom (ended answer') = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+      agreedCache <- newIORef Map.empty
+      laidCache <- newIORef Map.empty
+      (same, named') <- agreed agreedCache empties before after
+      if same && named'
+        then laid laidCache empties (ended answer) (ended answer') >>= mapM_ (uncurry (holding ctx empties)) . holders
+        else effacing ctx [after] (ended answer')
+  where
+    holdsBottom :: Expression -> Bool
+    holdsBottom term = go [term] Map.empty
+      where
+        go :: [Expression] -> Map.Map Int [Expression] -> Bool
+        go [] _ = False
+        go (ExTermination : _) _ = True
+        go (next : rest) seen
+          | next `elem` Map.findWithDefault [] (hashExpression next) seen = go rest seen
+          | otherwise = go (subterms next ++ rest) (Map.insertWith (++) (hashExpression next) [next] seen)
+    cached :: IORef (Map.Map Int [((Expression, Expression), result)]) -> Expression -> Expression -> IO result -> IO result
+    cached cache one two work = do
+      known <- readIORef cache
+      case lookup (one, two) (Map.findWithDefault [] digest known) of
+        Just made -> pure made
+        Nothing -> do
+          made <- work
+          made <$ modifyIORef' cache (Map.insertWith (++) digest [((one, two), made)])
+      where
+        digest :: Int
+        digest = hashExpression one * 31 + hashExpression two
+    shadowOf :: Voids -> Expression -> IO Expression
+    shadowOf empties term = fromMaybe term <$> revived empties (nameIn ctx._universe) term
+    namedBottom :: Expression -> Bool
+    namedBottom term@(ExMeta name) = unfilled term && name /= "n·⊥"
+    namedBottom _ = False
+    bodies :: Expression -> [(Attribute, Expression)]
+    bodies (ExFormation shape) = [(attr, body) | BiTau attr body <- shape]
+    bodies _ = []
+    argument :: Expression -> Maybe Expression
+    argument (ExApplication _ (ArTau _ body)) = Just body
+    argument _ = Nothing
+    combine :: [(Bool, Bool)] -> (Bool, Bool)
+    combine pairs = (all fst pairs, any snd pairs)
+    agreed :: IORef (Map.Map Int [((Expression, Expression), (Bool, Bool))]) -> Voids -> Expression -> Expression -> IO (Bool, Bool)
+    agreed cache empties one two = cached cache one two $ case (one, two) of
+      (ExFormation bds, ExFormation bds')
+        | length bds == length bds' -> do
+            first <- shadowOf empties one
+            second <- shadowOf empties two
+            combine <$> mapM (binding (bodies first) (bodies second)) (zip bds bds')
+      (ExApplication inner (ArTau attr body), ExApplication inner' (ArTau attr' body'))
+        | attr == attr' -> do
+            first <- shadowOf empties one
+            second <- shadowOf empties two
+            combine <$> sequence [agreed cache empties inner inner', placed (argument first) (argument second) body body']
+      (ExDispatch inner attr, ExDispatch inner' attr')
+        | attr == attr' -> agreed cache empties inner inner'
+      (ExPhiMeet _ _ inner, ExPhiMeet _ _ inner') -> agreed cache empties inner inner'
+      (ExPhiAgain _ _ inner, ExPhiAgain _ _ inner') -> agreed cache empties inner inner'
+      (ExMeta _, ExMeta _)
+        | unfilled one || unfilled two -> pure (one == two && namedBottom one, one == two && namedBottom one)
+        | otherwise -> pure (True, False)
+      _ -> pure (one == two && one /= ExTermination, False)
+      where
+        binding :: [(Attribute, Expression)] -> [(Attribute, Expression)] -> (Binding, Binding) -> IO (Bool, Bool)
+        binding first second (BiTau attr body, BiTau attr' body')
+          | attr == attr' = placed (lookup attr first) (lookup attr second) body body'
+        binding _ _ (BiLambda _, BiLambda _) = pure (True, False)
+        binding _ _ (left, right) = pure (left == right, False)
+        placed :: Maybe Expression -> Maybe Expression -> Expression -> Expression -> IO (Bool, Bool)
+        placed first second body body'
+          | body == ExTermination || body' == ExTermination =
+              let same = body == body' && first == second && maybe False namedBottom first
+               in pure (same, same)
+          | otherwise = agreed cache empties body body'
+    laid :: IORef (Map.Map Int [((Expression, Expression), Expression)]) -> Voids -> Expression -> Expression -> IO Expression
+    laid cache empties old new = cached cache old new $ case (old, new) of
+      (ExFormation bds, ExFormation bds')
+        | length bds == length bds' -> do
+            shadow <- shadowOf empties old
+            ExFormation <$> mapM (binding (bodies shadow)) (zip bds bds')
+      (ExApplication inner (ArTau attr body), ExApplication inner' (ArTau attr' body'))
+        | attr == attr' -> do
+            shadow <- shadowOf empties old
+            ExApplication <$> laid cache empties inner inner' <*> (ArTau attr <$> placed (argument shadow) body body')
+      (ExDispatch inner attr, ExDispatch inner' attr')
+        | attr == attr' -> (`ExDispatch` attr) <$> laid cache empties inner inner'
+      (ExPhiMeet _ _ inner, ExPhiMeet prefix idx inner') -> ExPhiMeet prefix idx <$> laid cache empties inner inner'
+      (ExPhiAgain _ _ inner, ExPhiAgain prefix idx inner') -> ExPhiAgain prefix idx <$> laid cache empties inner inner'
+      _ -> pure new
+      where
+        binding :: [(Attribute, Expression)] -> (Binding, Binding) -> IO Binding
+        binding shadow (BiTau attr body, BiTau attr' body')
+          | attr == attr' = BiTau attr <$> placed (lookup attr shadow) body body'
+        binding _ (_, right) = pure right
+        placed :: Maybe Expression -> Expression -> Expression -> IO Expression
+        placed shadow _ body'
+          | body' == ExTermination = pure (maybe ExTermination (\name -> if namedBottom name then name else ExTermination) shadow)
+        placed _ body body' = laid cache empties body body'
+inherited ctx _ after _ answer' = effacing ctx (maybeToList after) (ended answer')
+
+merging :: ReduceContext -> [Expression] -> Expression -> IO ()
+merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  novel empties sources made >>= (`when` spreading ctx empties sources made)
+
+rewriting :: ReduceContext -> (Expression -> IO Expression) -> Expression -> Expression -> IO ()
+rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+  fresh <- novel empties [source] made
+  when fresh $ do
+    shadow <- change =<< overlaid empties (nameIn ctx._universe) [source] source
+    if bottomed shadow == made
+      then spreading ctx empties [] shadow
+      else mapM_ (uncurry (holding ctx empties)) (faceless [source] made)
+
+effacing :: ReduceContext -> [Expression] -> Expression -> IO ()
+effacing ctx sources made = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> mapM_ (uncurry (holding ctx empties)) (faceless sources made))
+
+doubting :: ReduceContext -> [Expression] -> Expression -> IO ()
+doubting ctx forms answer = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  unless (bottomless answer) (doubtful empties forms >>= (`when` mapM_ (uncurry (holding ctx empties)) (faceless forms answer)))
+
+answering :: ReduceContext -> [Expression] -> Expression -> IO ()
+answering ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  seeded empties (nameIn ctx._universe) sources made >>= mapM_ (mapM_ (uncurry (holding ctx empties)) . holders)
+
+vouched :: ReduceContext -> Expression -> Expression -> IO ()
+vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+  shadow <- overlaid empties (nameIn ctx._universe) [form] form
+  when (shadow /= form) (spreading ctx empties [] (shaded shadow made))
+  where
+    shaded :: Expression -> Expression -> Expression
+    shaded shadow (ExDispatch inner attr) = ExDispatch (shaded shadow inner) attr
+    shaded shadow (ExApplication inner (ArTau attr body)) = ExApplication (shaded shadow inner) (ArTau attr (if body == ExTermination then named shadow attr else body))
+    shaded _ term = term
+    named :: Expression -> Attribute -> Expression
+    named (ExFormation bds) attr = fromMaybe ExTermination (listToMaybe [body | BiTau attr' body <- bds, attr' == attr, unfilled body])
+    named _ _ = ExTermination
+
+spreading :: ReduceContext -> Voids -> [Expression] -> Expression -> IO ()
+spreading ctx empties sources made = overlaid empties (nameIn ctx._universe) sources made >>= mapM_ (uncurry (holding ctx empties)) . holders
+
 normalized :: Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expression, NonEmpty Rewritten)
 normalized expr seq ctx@ReduceContext{..} = do
   measured ctx expr
   taken <- newIORef Map.empty
   peeled <- newIORef Map.empty
   copies <- newIORef Map.empty
-  go taken peeled copies expr seq
+  shadow <- newIORef Nothing
+  doors <- newIORef []
+  forM_ _facts $ \(Facts _ _ _ _ _ empties) -> revived empties (nameIn _universe) expr >>= mapM_ (shadowed shadow doors empties [])
+  go taken peeled copies shadow doors expr seq
   where
+    shadowed :: IORef (Maybe Expression) -> IORef [(Expression, Attribute)] -> Voids -> [Expression] -> Expression -> IO ()
+    shadowed shadow doors empties redexes term = do
+      (made', found) <- vacated empties redexes term
+      forM_ found $ \(name, source) -> do
+        origin <- (`unpeeled` source) <$> readIORef doors
+        mapM_ (uncurry (holding ctx empties)) (holders origin)
+        _saveEval (EvEmptied _nesting name (bottomed origin))
+      writeIORef shadow (Just made')
+      mapM_ (uncurry (holding ctx empties)) (holders made')
+    shading :: IORef [(Expression, Attribute)] -> IORef (Maybe Expression) -> Step -> Step -> Step
+    shading doors shadow plain step = Step step._name $ \rule term -> do
+      reached <- step._applied rule term
+      forM_ ((,) <$> reached <*> _facts) $ \((_, pairs), Facts _ _ _ _ _ empties) -> do
+        modifyIORef' doors ([(target, attr) | (ExDispatch target@(ExFormation _) attr, object) <- pairs, object /= ExTermination] ++)
+        before <- readIORef shadow
+        let redexes = [redex | (redex, ExTermination) <- pairs, not (fallen redex)]
+        if null redexes
+          then forM_ before (plain._applied rule >=> mapM_ (shadowed shadow doors empties [] . fst))
+          else shadowed shadow doors empties redexes (fromMaybe term before)
+      pure reached
+    fallen :: Expression -> Bool
+    fallen (ExDispatch ExTermination _) = True
+    fallen (ExApplication ExTermination _) = True
+    fallen _ = False
+    unpeeled :: [(Expression, Attribute)] -> Expression -> Expression
+    unpeeled doors (ExApplication inner arg) = ExApplication (unpeeled doors inner) arg
+    unpeeled doors (ExDispatch target attr) = ExDispatch (whole doors target) attr
+    unpeeled _ term = term
+    whole :: [(Expression, Attribute)] -> Expression -> Expression
+    whole doors target = maybe target (whole doors . fst) (find (uncurry (shortened (bottomed target))) doors)
+    shortened :: Expression -> Expression -> Attribute -> Bool
+    shortened (ExFormation bds) (ExFormation bds') attr = length bds' == length bds + 1 && ExFormation [bd | bd <- bds', attributeFromBinding bd /= Just attr] == ExFormation bds
+    shortened _ _ _ = False
     lazily :: Step -> Step
     lazily step
       | _engine._cheats = Step step._name (\rule term -> step._applied rule term >>= traverse (\(made', pairs) -> (,pairs) <$> postponing ctx made'))
       | otherwise = step
-    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten)
-    go taken peeled copies term chain = do
+    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef (Maybe Expression) -> IORef [(Expression, Attribute)] -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten)
+    go taken peeled copies shadow doors term chain = do
       whole <- withLocatedExpression _locator term (fst (NE.head chain))
       latest <- newIORef term
-      (rewrittens, exceeded) <- rewrite whole (map lazily _engine._normalization) (rewriteContext taken peeled copies latest ctx)
+      (rewrittens, exceeded) <- rewrite whole (map (\step -> shading doors shadow step (lazily step)) _engine._normalization) (rewriteContext taken peeled copies latest ctx)
       when exceeded $ do
         _saveEval (EvExceeded _nesting _maxCycles _judgment _site)
         throwIO (OutOfSteps (Cycles _maxCycles))
@@ -1423,7 +1644,12 @@ normalized expr seq ctx@ReduceContext{..} = do
       look <- resolver _sides
       let unfolded = spined look False term'
       tracking ctx (\chains -> follow look chains term' unfolded)
-      if unfolded == term' then pure (term', chain') else go taken peeled copies unfolded chain'
+      if unfolded == term'
+        then pure (term', chain')
+        else do
+          before <- readIORef shadow
+          forM_ ((,) <$> before <*> _facts) (\(known, Facts _ _ _ _ _ empties) -> shadowed shadow doors empties [] (spined look False known))
+          go taken peeled copies shadow doors unfolded chain'
     hidden :: Bool -> Expression -> Maybe Expression
     hidden _ (ExDispatch term _) = hidden True term
     hidden _ (ExApplication term _) = hidden True term
@@ -1453,6 +1679,8 @@ normalized expr seq ctx@ReduceContext{..} = do
             then whole._saveEval (EvRecalled whole._nesting call object)
             else do
               modifyIORef' copies (Map.insertWith (++) (hashExpression redex) [(redex, object)])
+              forM_ whole._facts $ \(Facts _ _ _ _ _ empties) ->
+                version empties (nameIn whole._universe) redex >>= holding whole empties call . maybe call (ExApplication target)
               whole._saveEval (EvApplied whole._nesting whole._judgment call object whole._site)
               when (copied bds) $ do
                 known <- remembering whole._facts head'
@@ -1509,12 +1737,12 @@ normalized expr seq ctx@ReduceContext{..} = do
       Nothing -> do
         known <- remembering whole._facts target
         held <- readIORef peeled
-        plain <- maybe (pure Map.empty) (\(Facts _ _ places _ _) -> readIORef places) whole._facts
+        plain <- maybe (pure Map.empty) (\(Facts _ _ places _ _ _) -> readIORef places) whole._facts
         let found = lookup target . Map.findWithDefault [] (hashExpression target)
         pure (if known then Just redex else (`ExDispatch` attr) <$> (found held <|> found plain))
     sourced _ _ _ = pure Nothing
     located :: ReduceContext -> Expression -> Expression -> IO ()
-    located whole object source = forM_ whole._facts $ \(Facts _ _ places _ _) -> do
+    located whole object source = forM_ whole._facts $ \(Facts _ _ places _ _ _) -> do
       held <- readIORef places
       when (isNothing (lookup object (Map.findWithDefault [] (hashExpression object) held))) (writeIORef places (Map.insertWith (++) (hashExpression object) [(object, source)] held))
     copied :: [Binding] -> Bool
@@ -1637,6 +1865,7 @@ universed :: Expression -> ReduceContext -> IO ReduceContext
 universed _ ctx@ReduceContext{_universe = Just _} = pure ctx
 universed univ ctx = do
   (normal, _) <- normalized univ ((univ, Nothing) :| []) (eager ctx){_locator = ExRoot, _maxNodes = Nothing, _saveStep = dontSaveStep}
+  effacing ctx [] normal
   ctx._saveEval (EvWorld normal)
   pure ctx{_universe = Just normal, _world = world (templates ctx._symbolic) normal}
 
