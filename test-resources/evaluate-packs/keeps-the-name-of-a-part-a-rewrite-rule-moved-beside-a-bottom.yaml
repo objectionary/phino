@@ -5,7 +5,9 @@
 # The second 'rewrite' line moves '𝑛1', which holds the ⊥ of the empty void
 # 'cant', from 'a' to 'b'. Its pattern spells ⊥, so nothing is named after
 # the place a part stood at, and '𝑛1' keeps its name in every later line,
-# as in the answer of the entry (#2695).
+# as in the answer of the entry (#2695). The copy 'r' holds the ⊥ of 'wont'
+# in the very terms 'l' holds the ⊥ of 'cant' in before 'i' is given, so it
+# holds that ⊥ bare in every line (#2706).
 symbolic: |
   - λ: L_pass
     morph:
@@ -60,10 +62,10 @@ protocol: |
         morphed 𝑛·1·6 ≔ 𝑛·1·5
       𝑛1·1 ≔ 𝑛·1·5  # 𝕄(ξ.l)
       𝕄(ξ.r):
-        𝑛·1·7 ≔ Φ.box( c ↦ 𝑛·0·3 )
-        𝑛·1·8 ≔ ⟦ i ↦ ∅, λ ⤍ L_box, c ↦ 𝑛·0·3 ⟧
+        𝑛·1·7 ≔ Φ.box( c ↦ ⊥ )
+        𝑛·1·8 ≔ ⟦ i ↦ ∅, λ ⤍ L_box, c ↦ ⊥ ⟧
         𝑛·1·9 ≔ 𝑛·1·7( i ↦ 02-:Δ )
-        𝑛·1·10 ≔ ⟦ λ ⤍ L_box, c ↦ 𝑛·0·3, i ↦ 02-:Δ ⟧
+        𝑛·1·10 ≔ ⟦ λ ⤍ L_box, c ↦ ⊥, i ↦ 02-:Δ ⟧
         remembered 𝑛·1·10 ≡ 𝑛·1·8( i ↦ 02-:Δ )
         morphed 𝑛·1·11 ≔ 𝑛·1·10
       𝑛2·1 ≔ 𝑛·1·10  # 𝕄(ξ.r)
@@ -109,10 +111,10 @@ markup: |
       </morph>
       <bound meta="𝑛1·1">𝑛·1·5</bound>
       <morph at="ξ.r">
-        <applied meta="𝑛·1·7" by="morph" at="ξ.r" of="Φ.box"><meta attr="c">𝑛·0·3</meta></applied>
-        <formed meta="𝑛·1·8" of="Φ.box"><meta attr="c">𝑛·0·3</meta></formed>
+        <applied meta="𝑛·1·7" by="morph" at="ξ.r" of="Φ.box"><bottom attr="c"/></applied>
+        <formed meta="𝑛·1·8" of="Φ.box"><bottom attr="c"/></formed>
         <applied meta="𝑛·1·9" by="morph" at="ξ.r" of="𝑛·1·7"><datum attr="i">02-</datum></applied>
-        <formed meta="𝑛·1·10" of="Φ.box"><meta attr="c">𝑛·0·3</meta><datum attr="i">02-</datum></formed>
+        <formed meta="𝑛·1·10" of="Φ.box"><bottom attr="c"/><datum attr="i">02-</datum></formed>
         <applied meta="𝑒·1·3" of="𝑛·1·8"><datum attr="i">02-</datum></applied>
         <remembered of="𝑛·1·10" as="𝑒·1·3"/>
         <morphed meta="𝑛·1·11">𝑛·1·10</morphed>

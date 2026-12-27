@@ -22,6 +22,7 @@ module AST
   , xiFree
   , ground
   , mute
+  , bottomless
   , distinct
   , repeated
   , attributeFromBinding
@@ -78,7 +79,7 @@ data Expression
   | ExPhiAgain (Maybe String) Int Expression
   | ExBytes Bytes
 
-data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool !Bool
+data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool !Bool !Bool
 
 {-# COMPLETE ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
 
@@ -128,7 +129,7 @@ known (Dispatched facts _ _) = facts
 known term = established term
 
 established :: Expression -> Facts
-established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term) (silent term)
+established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term) (silent term) (unbroken term)
 
 instance Eq Expression where
   left == right
@@ -148,7 +149,7 @@ instance Eq Expression where
         _ -> False
     where
       sealed :: Facts -> Facts -> Bool
-      sealed (Facts digest seal _ _ _ _ _ _ _) (Facts digest' seal' _ _ _ _ _ _ _) = digest == digest' && seal == seal'
+      sealed (Facts digest seal _ _ _ _ _ _ _ _) (Facts digest' seal' _ _ _ _ _ _ _ _) = digest == digest' && seal == seal'
 
 instance Ord Expression where
   compare left right
@@ -245,15 +246,15 @@ instance Show Attribute where
 
 hashExpression :: Expression -> Int
 hashExpression term = case known term of
-  Facts digest _ _ _ _ _ _ _ _ -> digest
+  Facts digest _ _ _ _ _ _ _ _ _ -> digest
 
 hashSeal :: Expression -> Int
 hashSeal term = case known term of
-  Facts _ seal _ _ _ _ _ _ _ -> seal
+  Facts _ seal _ _ _ _ _ _ _ _ -> seal
 
 hashShape :: Expression -> Int
 hashShape term = case known term of
-  Facts _ _ shape _ _ _ _ _ _ -> shape
+  Facts _ _ shape _ _ _ _ _ _ _ -> shape
 
 isName :: Text -> Bool
 isName = T.isPrefixOf "n·"
@@ -528,7 +529,7 @@ denoted = goExpr
 
 countNodes :: Expression -> Int
 countNodes term = case known term of
-  Facts _ _ _ size _ _ _ _ _ -> size
+  Facts _ _ _ size _ _ _ _ _ _ -> size
 
 tally :: Expression -> Int
 tally (ExFormation bds) = 1 + sum (map nodesInBinding bds) + length bds
@@ -546,23 +547,27 @@ tally _ = 1
 
 inert :: Expression -> Bool
 inert term = case known term of
-  Facts _ _ _ _ still _ _ _ _ -> still
+  Facts _ _ _ _ still _ _ _ _ _ -> still
 
 distinct :: Expression -> Bool
 distinct term = case known term of
-  Facts _ _ _ _ _ unique _ _ _ -> unique
+  Facts _ _ _ _ _ unique _ _ _ _ -> unique
 
 xiFree :: Expression -> Bool
 xiFree term = case known term of
-  Facts _ _ _ _ _ _ free _ _ -> free
+  Facts _ _ _ _ _ _ free _ _ _ -> free
 
 ground :: Expression -> Bool
 ground term = case known term of
-  Facts _ _ _ _ _ _ _ solid _ -> solid
+  Facts _ _ _ _ _ _ _ solid _ _ -> solid
 
 mute :: Expression -> Bool
 mute term = case known term of
-  Facts _ _ _ _ _ _ _ _ quiet -> quiet
+  Facts _ _ _ _ _ _ _ _ quiet _ -> quiet
+
+bottomless :: Expression -> Bool
+bottomless term = case known term of
+  Facts _ _ _ _ _ _ _ _ _ whole -> whole
 
 unrepeated :: Expression -> Bool
 unrepeated (ExFormation bds) = isNothing (repeated bds)
@@ -673,6 +678,20 @@ silent = \case
     still (BiTau _ expr) = mute expr
     still (BiLambda (FnSymbol _)) = False
     still _ = True
+
+unbroken :: Expression -> Bool
+unbroken = \case
+  ExFormation bds -> all whole bds
+  ExTermination -> False
+  ExApplication expr (ArTau _ arg) -> bottomless expr && bottomless arg
+  ExDispatch expr _ -> bottomless expr
+  ExPhiMeet _ _ expr -> bottomless expr
+  ExPhiAgain _ _ expr -> bottomless expr
+  _ -> True
+  where
+    whole :: Binding -> Bool
+    whole (BiTau _ expr) = bottomless expr
+    whole _ = True
 
 matchBaseObject :: Expression -> Maybe T.Text
 matchBaseObject (ExDispatch ExRoot (AtLabel label)) = Just label
