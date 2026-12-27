@@ -283,6 +283,26 @@ namedInsert term naming = Map.alter renamed (hashExpression term)
 namedDelete :: Expression -> Named a -> Named a
 namedDelete term = Map.adjust (filter ((/= term) . fst)) (hashExpression term)
 
+namedWithout :: Expression -> Named a -> Named a
+namedWithout part names = Map.mapMaybe kept (evalState (traverse (mapM tested) names) IntMap.empty)
+  where
+    kept :: [(Expression, Maybe a)] -> Maybe [(Expression, a)]
+    kept entries = case [(term, naming) | (term, Just naming) <- entries] of
+      [] -> Nothing
+      left -> Just left
+    tested :: (Expression, a) -> Strict.State (IntMap.IntMap [(Expression, Bool)]) (Expression, Maybe a)
+    tested (term, naming) = (\holds -> (term, if holds then Nothing else Just naming)) <$> go term
+    go :: Expression -> Strict.State (IntMap.IntMap [(Expression, Bool)]) Bool
+    go term
+      | bottomless term = pure False
+      | term == part = pure True
+      | otherwise = gets (lookup term . IntMap.findWithDefault [] (hashExpression term)) >>= maybe (inside term >>= \holds -> holds <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, holds)])) pure
+    inside :: Expression -> Strict.State (IntMap.IntMap [(Expression, Bool)]) Bool
+    inside (ExFormation bds) = or <$> mapM go [body | BiTau _ body <- bds]
+    inside (ExApplication inner (ArTau _ arg)) = (||) <$> go inner <*> go arg
+    inside (ExDispatch inner _) = go inner
+    inside _ = pure False
+
 namedFormation :: Expression -> a -> Named a -> Named a
 namedFormation term@(ExFormation bds) naming names
   | all ((`notElem` [Just AtLambda, Just AtDelta]) . attributeFromBinding) bds = namedInsert term naming names
@@ -721,14 +741,16 @@ saveEval handle cursor printed printed' profile report = do
         nameless term remarks protocol' = do
           value <- render term
           pure (protocol', Just (indented at (remarked (printf "renamed %s" value) remarks)))
-    written _ (EvEmptied _ _ source) protocol
-      | not (founded protocol._made source) = pure (protocol, Nothing)
+    written _ (EvEmptied _ name source) protocol
+      | not (founded protocol._made source) || isJust (namedLookup name protocol._made) = pure (protocol, Nothing)
     written at (EvEmptied _ name source) protocol = do
       let (index, counted) = numbered protocol
       form <- printed (letteredInside protocol._made protocol._emptied source)
       bottom <- printed ExTermination
       pure (counted{_made = namedInsert name (alias (opener protocol) index) counted._made}, Just (indented at (printf "emptied %s·%d ≔ %s  # %s" (labelled protocol answer) index form bottom)))
     written _ (EvHeld holder version) protocol
+      | fromMaybe holder (namedLookup holder protocol._emptied) == version = pure (protocol, Nothing)
+      | isJust (namedLookup holder protocol._emptied) = pure (protocol{_emptied = (if defined protocol._made version then namedInsert holder version else namedDelete holder) protocol._emptied, _made = namedWithout holder protocol._made, _named = namedWithout holder protocol._named}, Nothing)
       | defined protocol._made version = pure (protocol{_emptied = namedInsert holder version protocol._emptied, _made = namedDelete holder protocol._made, _named = namedDelete holder protocol._named}, Nothing)
       | otherwise = pure (protocol, Nothing)
     written _ EvDispatched protocol = pure (protocol, Nothing)
@@ -1132,8 +1154,8 @@ saveEvalXml handle cursor printed report = do
         origin <- traverse (leaf depth) source
         told <- maybe (printf "as=\"%s\"" . escapeXML <$> leaf depth reply) (\call -> testified depth nesting call reply) form
         pure (printf "<renamed %s%s>%s</renamed>" told (maybe "" (printf " from=\"%s\"" . escapeXML) origin :: String) (concat [printf "<as symbol=\"%s\" by=\"%s\"/>" (sigma old) (sigma new) :: String | (old, new) <- pairs]))
-    elements _ (EvEmptied _ _ source) nesting
-      | not (founded nesting._objects source) = pure (nesting, [])
+    elements _ (EvEmptied _ name source) nesting
+      | not (founded nesting._objects source) || isJust (namedLookup name nesting._objects) = pure (nesting, [])
     elements at (EvEmptied depth name source) nesting =
       placed at nesting $ do
         (form, given) <- vacating depth source
@@ -1141,6 +1163,8 @@ saveEvalXml handle cursor printed report = do
         modify (first (\nesting' -> nesting'{_objects = namedInsert name aliased nesting'._objects}))
         pure (printf "<emptied meta=\"%s\" %s%s" (escapeXML naming) form (closing "emptied" given))
     elements _ (EvHeld holder version) nesting
+      | fromMaybe holder (namedLookup holder nesting._vacant) == version = pure (nesting, [])
+      | isJust (namedLookup holder nesting._vacant) = pure (nesting{_vacant = (if defined nesting._objects version then namedInsert holder version else namedDelete holder) nesting._vacant, _objects = namedWithout holder nesting._objects}, [])
       | defined nesting._objects version = pure (nesting{_vacant = namedInsert holder version nesting._vacant, _objects = namedDelete holder nesting._objects}, [])
       | otherwise = pure (nesting, [])
     elements _ EvDispatched nesting = pure (nesting, [])

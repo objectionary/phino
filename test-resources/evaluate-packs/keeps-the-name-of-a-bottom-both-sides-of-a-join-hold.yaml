@@ -6,7 +6,9 @@
 # joined term holds a fresh symbol there. The ⊥ in 'v' of both sides came from
 # the empty void 'cant', so it keeps its name. The ⊥ in 'w' came from 'cant'
 # on the left and from the empty void 'wont' on the right, so the joined term
-# holds it bare (#2695).
+# holds it bare (#2695). Before 'd' is given, the right side makes the very
+# terms the left side made, with 'wont' where the left has 'cant', so the
+# right side holds the ⊥ of 'w' bare in every line (#2706).
 symbolic: |
   - λ: L_pick
     dataize:
@@ -67,10 +69,10 @@ protocol: |
       𝕄(ξ.r):
         𝑛·1·9 ≔ Φ.keep( v ↦ 𝑛·0·2 )
         𝑛·1·10 ≔ ⟦ w ↦ ∅, d ↦ ∅, λ ⤍ L_keep, v ↦ 𝑛·0·2 ⟧
-        𝑛·1·11 ≔ 𝑛·1·9( w ↦ 𝑛·0·3 )
-        𝑛·1·12 ≔ ⟦ d ↦ ∅, λ ⤍ L_keep, v ↦ 𝑛·0·2, w ↦ 𝑛·0·3 ⟧
+        𝑛·1·11 ≔ 𝑛·1·9( w ↦ ⊥ )
+        𝑛·1·12 ≔ ⟦ d ↦ ∅, λ ⤍ L_keep, v ↦ 𝑛·0·2, w ↦ ⊥ ⟧
         𝑛·1·13 ≔ 𝑛·1·11( d ↦ 𝜎3:λ )
-        𝑛·1·14 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, w ↦ 𝑛·0·3, d ↦ 𝜎3:λ ⟧
+        𝑛·1·14 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, w ↦ ⊥, d ↦ 𝜎3:λ ⟧
         remembered 𝑛·1·14 ≡ 𝑛·1·12( d ↦ 𝜎3:λ )
         morphed 𝑛·1·15 ≔ 𝑛·1·14
       𝑛2·1 ≔ 𝑛·1·14  # 𝕄(ξ.r)
@@ -126,10 +128,10 @@ markup: |
       <morph at="ξ.r">
         <applied meta="𝑛·1·9" by="morph" at="ξ.r" of="Φ.keep"><meta attr="v">𝑛·0·2</meta></applied>
         <formed meta="𝑛·1·10" of="Φ.keep"><meta attr="v">𝑛·0·2</meta></formed>
-        <applied meta="𝑛·1·11" by="morph" at="ξ.r" of="𝑛·1·9"><meta attr="w">𝑛·0·3</meta></applied>
-        <formed meta="𝑛·1·12" of="Φ.keep"><meta attr="v">𝑛·0·2</meta><meta attr="w">𝑛·0·3</meta></formed>
+        <applied meta="𝑛·1·11" by="morph" at="ξ.r" of="𝑛·1·9"><bottom attr="w"/></applied>
+        <formed meta="𝑛·1·12" of="Φ.keep"><meta attr="v">𝑛·0·2</meta><bottom attr="w"/></formed>
         <applied meta="𝑛·1·13" by="morph" at="ξ.r" of="𝑛·1·11"><symbol attr="d">𝜎3</symbol></applied>
-        <formed meta="𝑛·1·14" of="Φ.keep"><symbol attr="d">𝜎3</symbol><meta attr="v">𝑛·0·2</meta><meta attr="w">𝑛·0·3</meta></formed>
+        <formed meta="𝑛·1·14" of="Φ.keep"><symbol attr="d">𝜎3</symbol><meta attr="v">𝑛·0·2</meta><bottom attr="w"/></formed>
         <applied meta="𝑒·1·4" of="𝑛·1·12"><symbol attr="d">𝜎3</symbol></applied>
         <remembered of="𝑛·1·14" as="𝑒·1·4"/>
         <morphed meta="𝑛·1·15">𝑛·1·14</morphed>

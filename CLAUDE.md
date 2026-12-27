@@ -643,9 +643,11 @@ a `Dialect`: `plainly` writes text, and `tersely` of `LaTeX.hs`, which
 `--output=latex` picks, writes one `equation`, or `equation*` given
 `--nonumber`, holding a `split`, not `phiquation`, since the protocol is no
 𝜑-expression and its brackets, commas and colons must not be highlighted as
-such; only a 𝜑-term inside a line goes through `\phiq`. There `L_number_times`
-is written as `number.times`, while the text keeps the name of the λ function as
-it is. A cut is written as `\phinoLooped{…}` and a deferred call as
+such; only a 𝜑-term inside a line goes through `\phiq`. There the name of a λ
+function is kept as it is, as the text keeps it, with each `_` escaped as
+`\char95{}`: `L_number_times` is written as
+`\texttt{L\char95{}number\char95{}times}`. A cut is written as
+`\phinoLooped{…}` and a deferred call as
 `\phinoDeferred{…}`, and a `\providecommand` before the `equation` defines each
 unless the document did.
 Where the locator points at a call of an object of the world, read off the
@@ -730,6 +732,11 @@ print the name wherever they print that call or formation (`versioned` of
 `Deps.hs`). `inheriting` of `Morph.hs` carries the name on when 𝕄 replaces the
 head of a call, and `unveiled` does so when a firing reads an operand, since 𝔼
 reads it off the formation fired without its λ, which is another term (#2689).
+`inherited` of `Morph.hs` does so for the answer `adopted` renames, giving
+every ⊥ of the new answer the name the kept one holds at the same place, but
+only where both calls hold the same named ⊥ at the same places, since the
+memo takes every ⊥ for the same term and the later call may have got its own
+from another void (#2699).
 A line of `symbolize`, a line of `rewrite` and a join make a new term, which
 holds no name either. For `symbolize` and a join, `overlaid` of `Voids.hs`
 walks it beside the terms it was made of and gives every ⊥ the name they hold
@@ -749,6 +756,19 @@ since an argument such as `f` may differ from every call the run made:
 `vouched` of `Morph.hs` gives an argument that came to ⊥ the name the formation
 cut or deferred, as the run made it, holds under the same attribute, if any
 (#2694).
+The store keys every name by a term, and two equal terms may hold ⊥ of two
+voids, so it only ever weakens what it knows of a term (#2706): a second
+shape of the same term keeps the names both agree on and leaves bare every ⊥
+they name apart (`meet` of `Voids.hs`), and the writers then drop every line
+naming a term that holds it. A term made with no shadow, such as the answer
+of an entry, the term of a `stay` line or of a rule with a condition, a kept
+answer a firing recalls or renames, or a ⊥ written in the program, joins the
+store holding bare every ⊥ outside the terms it was made of (`faceless`,
+`doubtful` and `seeded`), so an equal term never takes names it does not
+hold. One void, the same attribute of an equal object, keeps one name for
+the whole run, and the first line that prints it writes its `emptied`
+record. A rule with a condition that swaps two ⊥ in one formation makes a
+term equal to the one it read, which keeps the names it had (#2709).
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name
