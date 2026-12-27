@@ -807,12 +807,13 @@ a `morph` or `undress` operand binds. `blamed` of `Voids.hs` walks both
 shadows side by side. Where every ⊥ facing something other than ⊥ holds one
 name, the record writes it as for a terminator, as
 `# where 𝜎3 is ⊥ raised by 𝑛·0·4` and `raised="𝑛·0·4"`. Two names, or a ⊥
-with none, give none. The shadows come from the store, which leaves bare a ⊥
-two equal terms got from two voids and every ⊥ of a term made with no shadow
-(#2706), so the record names no void a side never held, such as that of an
-equal copy, of an answer or of a ⊥ the program writes. A firing the memo
-renames drops such a name, since the ⊥ of its kin may come from another void,
-and a writer prints only a name its protocol defined.
+with none, give none. The record knows no more than the store does: the store
+leaves bare a ⊥ two equal terms got from two voids, a ⊥ an answer holds
+beside an equal copy (#2706) and a ⊥ a `rewrite` line put in the place of
+another one (#2709), so the record names none of them, while a wrong name in
+the store would be a wrong name in the record too. A firing the memo renames
+drops such a name, since the ⊥ of its kin may come from another void, and a
+writer prints only a name its protocol defined.
 
 ### Cheating
 

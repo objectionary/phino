@@ -4,9 +4,9 @@
 # yamllint disable rule:line-length
 # A 'rewrite' line with a condition swaps the ⊥ of the empty voids 'cant' and
 # 'wont' in the left side and makes a term equal to the one it read, so 'v'
-# now holds the ⊥ of 'wont'. A rule with a condition makes a term with no
-# shadow, so the store leaves its ⊥ bare and the 'joined' line names no
-# void, never 'cant' (#2696, #2709).
+# now holds the ⊥ of 'wont'. One term cannot hold the names of both, so the
+# store leaves its ⊥ bare and the 'joined' line names no void, never 'cant'
+# (#2696, #2709).
 symbolic: |
   - λ: L_pick
     dataize:

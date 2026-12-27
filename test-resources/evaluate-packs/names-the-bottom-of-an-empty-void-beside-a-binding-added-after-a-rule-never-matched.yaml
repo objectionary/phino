@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The first rule has 'when' and matches nothing, and the second one adds a
+# binding to the term the first one read. The ⊥ keeps its name in both, so the
+# second line of 'rewrite' and the 'joined' line name the void 'cant' (#2696).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    morph:
+      𝑛1: $.l
+      𝑛2: $.r
+    rewrite:
+      𝑛3:
+        of: 𝑛1
+        rules:
+          - name: none
+            pattern: ⟦ zzz ↦ 𝑒1, 𝐵1 ⟧
+            result: ⟦ zzz ↦ 𝑒1, 𝐵1 ⟧
+            when:
+              not:
+                formation: 𝑒1
+      𝑛4:
+        of: 𝑛3
+        rules:
+          - name: more
+            pattern: ⟦ v ↦ 𝑒1, 𝐵1 ⟧
+            result: ⟦ v ↦ 𝑒1, q ↦ ⟦⟧, 𝐵1 ⟧
+    join:
+      'on': 𝛿1
+      left: 𝑛3
+      right: 𝑛2
+location: Q.app
+input: >
+  ⟦
+    keep(v) ↦ ⟦ λ ⤍ L_keep ⟧,
+    pick(on, z) ↦ ⟦ λ ⤍ L_pick, l ↦ Φ.keep( v ↦ ξ.z ), r ↦ Φ.keep( v ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ⟧,
+    door(cant) ↦ ⟦ go ↦ Φ.pick( on ↦ ⟦ λ ⤍ 𝜎1 ⟧, z ↦ ξ.cant ) ⟧,
+    app ↦ Φ.door.go.v
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.pick( on ↦ 𝜎1:λ, z ↦ cant ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    normalized 𝑛·0·3 ≔ Φ.pick( on ↦ 𝜎1:λ, z ↦ 𝑛·0·2 )  # 𝑛·0·1.go
+    remembered 𝑛·0·4 ≡ Φ.pick  # ⟦ on ↦ ∅, z ↦ ∅, λ ⤍ L_pick, l ↦ Φ.keep( v ↦ z ), r ↦ Φ.keep( v ↦ 𝜎2:λ ) ⟧
+    𝑛·0·5 ≔ Φ.pick( on ↦ 𝜎1:λ )
+    𝑛·0·6 ≔ ⟦ z ↦ ∅, λ ⤍ L_pick, l ↦ Φ.keep( v ↦ z ), r ↦ Φ.keep( v ↦ 𝜎2:λ ), on ↦ 𝜎1:λ ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·4( on ↦ 𝜎1:λ )
+    𝑛·0·7 ≔ 𝑛·0·5( z ↦ 𝑛·0·2 )
+    𝑛·0·8 ≔ ⟦ λ ⤍ L_pick, l ↦ Φ.keep( v ↦ z ), r ↦ Φ.keep( v ↦ 𝜎2:λ ), on ↦ 𝜎1:λ, z ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·8 ≡ 𝑛·0·6( z ↦ 𝑛·0·2 )
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.l):
+        remembered 𝑛·1·1 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
+        𝑛·1·2 ≔ Φ.keep( v ↦ 𝑛·0·2 )
+        𝑛·1·3 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2 ⟧
+        remembered 𝑛·1·3 ≡ 𝑛·1·1( v ↦ 𝑛·0·2 )
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      𝑛1·1 ≔ 𝑛·1·3  # 𝕄(ξ.l)
+      𝕄(ξ.r):
+        𝑛·1·5 ≔ Φ.keep( v ↦ 𝜎2:λ )
+        𝑛·1·6 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝜎2:λ ⟧
+        remembered 𝑛·1·6 ≡ 𝑛·1·1( v ↦ 𝜎2:λ )
+        morphed 𝑛·1·7 ≔ 𝑛·1·6
+      𝑛2·1 ≔ 𝑛·1·6  # 𝕄(ξ.r)
+      𝑛4·1 ≔ ⟦ v ↦ 𝑛·0·2, q ↦ ⟦⟧, λ ⤍ L_keep ⟧  # rewrite(𝑛·1·3)
+      joined 𝜎4 ≔ 𝛿1·1 ? 𝜎3 : 𝜎2  # where 𝜎3 is ⊥ raised by 𝑛·0·2
+      𝑛·1·8 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝜎4:λ ⟧
+      remembered 𝑛·1·9 ≡ 𝑛·0·8  # ⟦ λ ⤍ L_keep, v ↦ 𝜎4:λ ⟧
+      evaluated 𝑛·1·10 ≔ 𝑛·1·9  # 𝑛·0·8
+    normalized 𝑛·0·9 ≔ 𝜎4:λ  # 𝑛·1·9.v
+    morphed 𝑛·0·10 ≔ 𝑛·0·9

@@ -4,7 +4,7 @@
 # yamllint disable rule:line-length
 # A 'rewrite' line with a condition swaps the ⊥ of the empty voids 'cant' and
 # 'wont' in the left side, and the operand 'k' made a term equal to what it
-# made. A rule with a condition makes a term with no shadow, so the 'joined'
+# made. The two terms hold the ⊥ of two voids in one place, so the 'joined'
 # line names no void (#2696, #2706).
 symbolic: |
   - λ: L_pick
