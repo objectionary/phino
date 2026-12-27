@@ -85,7 +85,6 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     adopting kin = do
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       answer <- adopted caller kin form
-      effacing caller [form] (ended answer)
       let (first', _, _) = kin
       followed caller form first' (ended answer)
       planting caller (case answer of Fabricated _ -> "*" <> func; _ -> func) form (ended answer) (ended answer)

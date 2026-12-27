@@ -1446,9 +1446,9 @@ inherited ctx (Just before) (Just after) answer answer'
       agreedCache <- newIORef Map.empty
       laidCache <- newIORef Map.empty
       (same, named') <- agreed agreedCache empties before after
-      when (same && named') $ do
-        shadow <- laid laidCache empties (ended answer) (ended answer')
-        mapM_ (uncurry (holding ctx empties)) (holders shadow)
+      if same && named'
+        then laid laidCache empties (ended answer) (ended answer') >>= mapM_ (uncurry (holding ctx empties)) . holders
+        else effacing ctx [after] (ended answer')
   where
     holdsBottom :: Expression -> Bool
     holdsBottom term = go [term] Map.empty
@@ -1539,7 +1539,7 @@ inherited ctx (Just before) (Just after) answer answer'
         placed shadow _ body'
           | body' == ExTermination = pure (maybe ExTermination (\name -> if namedBottom name then name else ExTermination) shadow)
         placed _ body body' = laid cache empties body body'
-inherited _ _ _ _ _ = pure ()
+inherited ctx _ after _ answer' = effacing ctx (maybeToList after) (ended answer')
 
 merging :: ReduceContext -> [Expression] -> Expression -> IO ()
 merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
