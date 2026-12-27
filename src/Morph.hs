@@ -916,6 +916,15 @@ remembering :: Maybe Facts -> Expression -> IO Bool
 remembering Nothing _ = pure False
 remembering (Just (Facts facts _ _ _ _ _)) term = isJust . lookup term . Map.findWithDefault [] (hashExpression term) <$> readIORef facts
 
+rooted :: Expression -> Maybe Expression
+rooted term = term <$ guard (grounded term)
+
+grounded :: Expression -> Bool
+grounded ExRoot = True
+grounded (ExDispatch inner _) = grounded inner
+grounded (ExApplication inner _) = grounded inner
+grounded _ = False
+
 calling :: Maybe Expression -> Maybe Facts -> Expression -> IO (Maybe Expression)
 calling _ Nothing _ = pure Nothing
 calling universe (Just (Facts facts _ _ _ _ _)) form = do
@@ -936,13 +945,6 @@ calling universe (Just (Facts facts _ _ _ _ _)) form = do
     headed :: Store Expression -> [Expression] -> Expression -> Maybe Expression
     headed known seen term@(ExFormation _) = followed known seen term <|> rooted (nameIn universe term)
     headed known seen term = spelled known seen term
-    rooted :: Expression -> Maybe Expression
-    rooted term = term <$ guard (grounded term)
-    grounded :: Expression -> Bool
-    grounded ExRoot = True
-    grounded (ExDispatch inner _) = grounded inner
-    grounded (ExApplication inner _) = grounded inner
-    grounded _ = False
 
 permuted :: Expression -> Expression -> Bool
 permuted left right = base == base' && length args == length args' && all (`elem` args') args
@@ -969,13 +971,6 @@ traced (Just (Facts facts lodgings _ _ _ _)) form = do
         ExApplication target arg -> first (`ExApplication` arg) (resolved index known passed target)
         ExDispatch target attr -> first (`ExDispatch` attr) (resolved index known passed target)
         _ -> (source, [])
-    rooted :: Expression -> Maybe Expression
-    rooted term = term <$ guard (grounded term)
-    grounded :: Expression -> Bool
-    grounded ExRoot = True
-    grounded (ExDispatch target _) = grounded target
-    grounded (ExApplication target _) = grounded target
-    grounded _ = False
     lodged :: Lodgings -> Store Expression -> Expression -> [([Attribute], Expression, Expression)]
     lodged (Lodgings nodes shapes) known term@(ExFormation bds) = sortOn (\(path, object, _) -> (length path, object /= term)) [(descended distances object, object, source) | digest <- Set.toAscList (Set.fromList (map hashExpression (concatMap (map fst) (Map.elems distances)))), (object, source) <- Map.findWithDefault [] digest known, isJust (lookup object (Map.findWithDefault [] digest distances))]
       where
