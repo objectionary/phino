@@ -4,9 +4,9 @@
 # yamllint disable rule:line-length
 # The copy of 'a' holds in 'l' the ⊥ the empty void 'cant' came to, and the
 # copy of 'b', equal to it once both ⊥ are bare, holds the ⊥ of 'wont'. Both
-# are made before the copy of 'a' fires. The store of names keeps one naming per
-# bare term, so it can no longer tell which void the side 'l' came from, and
-# the 'guarded' line names none, rather than blaming 'wont' (#2696, #2706).
+# are made before the copy of 'a' fires. The store of names meets the two
+# shapes and leaves that ⊥ bare, so the 'guarded' line names no void, never
+# 'wont' (#2696, #2706).
 symbolic: |
   - λ: L_pick
     dataize:
@@ -58,11 +58,11 @@ protocol: |
       𝑛1·1 ≔ 𝑛·1·8  # 𝕄(ξ.x)
       𝕄(ξ.y):
         emptied 𝑛·1·10 ≔ 𝑛·1·1.wont  # ⊥
-        normalized 𝑛·1·11 ≔ 𝑛·1·5( l ↦ 𝑛·1·10 )  # 𝑛·1·1.b
+        normalized 𝑛·1·11 ≔ 𝑛·1·5( l ↦ ⊥ )  # 𝑛·1·1.b
         𝑛·1·12 ≔ Φ.pick( on ↦ 𝜎1:λ )
         𝑛·1·13 ≔ ⟦ l ↦ ∅, λ ⤍ L_pick, r ↦ 01-:Δ:φ, on ↦ 𝜎1:λ ⟧
-        𝑛·1·14 ≔ 𝑛·1·12( l ↦ 𝑛·1·10 )
-        𝑛·1·15 ≔ ⟦ λ ⤍ L_pick, r ↦ 01-:Δ:φ, on ↦ 𝜎1:λ, l ↦ 𝑛·1·10 ⟧
+        𝑛·1·14 ≔ 𝑛·1·12( l ↦ ⊥ )
+        𝑛·1·15 ≔ ⟦ λ ⤍ L_pick, r ↦ 01-:Δ:φ, on ↦ 𝜎1:λ, l ↦ ⊥ ⟧
         morphed 𝑛·1·16 ≔ 𝑛·1·15
       𝑛2·1 ≔ 𝑛·1·15  # 𝕄(ξ.y)
       recalled 𝑛·1·8 ⇒ 𝑛·1·6( l ↦ 𝑛·1·2 )
@@ -122,11 +122,12 @@ markup: |
       <bound meta="𝑛1·1">𝑛·1·8</bound>
       <morph at="ξ.y">
         <emptied meta="𝑛·1·10" of="𝑛·1·1" attr="wont"/>
-        <normalized meta="𝑛·1·11" of="𝑛·1·1.b">𝑒·1·1</normalized>
+        <applied meta="𝑒·1·4" of="𝑛·1·5"><bottom attr="l"/><ref attr="ρ">Φ.door</ref></applied>
+        <normalized meta="𝑛·1·11" of="𝑛·1·1.b">𝑒·1·4</normalized>
         <applied meta="𝑛·1·12" by="morph" at="ξ.y" of="Φ.pick"><symbol attr="on">𝜎1</symbol></applied>
         <formed meta="𝑛·1·13" of="Φ.pick"><symbol attr="on">𝜎1</symbol></formed>
-        <applied meta="𝑛·1·14" by="morph" at="ξ.y" of="𝑛·1·12"><meta attr="l">𝑛·1·10</meta></applied>
-        <formed meta="𝑛·1·15" of="Φ.pick"><meta attr="l">𝑛·1·10</meta><symbol attr="on">𝜎1</symbol></formed>
+        <applied meta="𝑛·1·14" by="morph" at="ξ.y" of="𝑛·1·12"><bottom attr="l"/></applied>
+        <formed meta="𝑛·1·15" of="Φ.pick"><bottom attr="l"/><symbol attr="on">𝜎1</symbol></formed>
         <morphed meta="𝑛·1·16">𝑛·1·15</morphed>
       </morph>
       <bound meta="𝑛2·1">𝑛·1·15</bound>

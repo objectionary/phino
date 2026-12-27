@@ -326,7 +326,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     ruled :: ReduceContext -> [Y.Rule] -> Expression -> IO Expression
     ruled ctx rules term = do
       made <- change term
-      made <$ if all blind rules then rewriting ctx change term made else when (made /= term) (effacing ctx [term] made)
+      made <$ if all blind rules then rewriting ctx change term made else effacing ctx [term | made /= term] made
       where
         change :: Expression -> IO Expression
         change = awaited ctx . rewritten (RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False) rules

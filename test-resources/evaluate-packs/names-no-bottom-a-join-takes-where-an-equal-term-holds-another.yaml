@@ -4,9 +4,8 @@
 # yamllint disable rule:line-length
 # The left side holds in 'v' the ⊥ the empty void 'cant' came to. The operand
 # 'w' then makes a term equal to that side, but holding the ⊥ of 'wont'. The
-# store of names keeps one naming per bare term, so it can no longer tell which
-# void the left side came from, and the 'joined' line names none, rather than
-# blaming 'wont' (#2696, #2706).
+# store of names meets the two shapes and leaves that ⊥ bare, so the 'joined'
+# line names no void, never 'wont' (#2696, #2706).
 symbolic: |
   - λ: L_pick
     dataize:
@@ -62,8 +61,8 @@ protocol: |
         morphed 𝑛·1·7 ≔ 𝑛·1·6
       𝑛2·1 ≔ 𝑛·1·6  # 𝕄(ξ.r)
       𝕄(ξ.w):
-        𝑛·1·8 ≔ Φ.keep( v ↦ 𝑛·0·3 )
-        𝑛·1·9 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·3 ⟧
+        𝑛·1·8 ≔ Φ.keep( v ↦ ⊥ )
+        𝑛·1·9 ≔ ⟦ λ ⤍ L_keep, v ↦ ⊥ ⟧
         morphed 𝑛·1·10 ≔ 𝑛·1·9
       𝑛3·1 ≔ 𝑛·1·9  # 𝕄(ξ.w)
       joined 𝜎4 ≔ 𝛿1·1 ? 𝜎3 : 𝜎2  # where 𝜎3 is ⊥
@@ -116,8 +115,8 @@ markup: |
       </morph>
       <bound meta="𝑛2·1">𝑛·1·6</bound>
       <morph at="ξ.w">
-        <applied meta="𝑛·1·8" by="morph" at="ξ.w" of="Φ.keep"><meta attr="v">𝑛·0·3</meta></applied>
-        <formed meta="𝑛·1·9" of="Φ.keep"><meta attr="v">𝑛·0·3</meta></formed>
+        <applied meta="𝑛·1·8" by="morph" at="ξ.w" of="Φ.keep"><bottom attr="v"/></applied>
+        <formed meta="𝑛·1·9" of="Φ.keep"><bottom attr="v"/></formed>
         <morphed meta="𝑛·1·10">𝑛·1·9</morphed>
       </morph>
       <bound meta="𝑛3·1">𝑛·1·9</bound>

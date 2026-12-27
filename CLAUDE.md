@@ -768,7 +768,8 @@ store holding bare every ⊥ outside the terms it was made of (`faceless`,
 hold. One void, the same attribute of an equal object, keeps one name for
 the whole run, and the first line that prints it writes its `emptied`
 record. A rule with a condition that swaps two ⊥ in one formation makes a
-term equal to the one it read, which keeps the names it had (#2709).
+term equal to the one it read, so its term joins the store holding every ⊥
+bare even then, and the store leaves bare the ⊥ of the term it read (#2709).
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name
@@ -783,12 +784,12 @@ a `morph` or `undress` operand binds. `blamed` of `Voids.hs` walks both
 shadows side by side. Where every ⊥ facing something other than ⊥ holds one
 name, the record writes it as for a terminator, as
 `# where 𝜎3 is ⊥ raised by 𝑛·0·4` and `raised="𝑛·0·4"`. Two names, or a ⊥
-with none, give none. So does a side, or for a side that is ⊥ as a whole the
-formation fired, holding a part `kept` of `Voids.hs` was ever handed two
-shapes of (`doubted`): the store keeps one shape per bare term, so it may
-answer the names of another part equal to it once bare (#2706). A firing the
-memo renames drops such a name, since the ⊥ of its kin may come from another
-void, and a writer prints only a name its protocol defined.
+with none, give none. The shadows come from the store, which leaves bare a ⊥
+two equal terms got from two voids and every ⊥ of a term made with no shadow
+(#2706), so the record names no void a side never held, such as that of an
+equal copy, of an answer or of a ⊥ the program writes. A firing the memo
+renames drops such a name, since the ⊥ of its kin may come from another void,
+and a writer prints only a name its protocol defined.
 
 ### Cheating
 
