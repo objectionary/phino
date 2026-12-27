@@ -804,12 +804,13 @@ world, never enter such a part, since the store holds it bare from the start.
 Without that, every normalization would walk every ⊥ of the world.
 Under `--cheat` the shadow has to follow the term where `postponing` gives an
 argument a name, or the two become different terms and the store learns nothing
-of the ⊥ beside that argument. So `lazily` first lets a step run over the
-shadow, which files every ⊥ held inside the argument, and then `dubbed` of
-`Voids.hs` puts the name into the shadow, only where the argument there is the
-very term that got the name. Where a name is opened, in place of the head of a
-call or a dispatch or by `spelledBy` in `finished`, the shadow takes the shadow
-of the term it stands for, by `revealed`, and never the bare term (#2719).
+of the ⊥ beside that argument. So `shading` first runs a step over the shadow,
+which files every ⊥ held inside the argument, and only then `lazily` names the
+argument, and `dubbed` of `Voids.hs` puts the name into the shadow, only where
+the argument there is the very term that got the name. Where a name is opened,
+in place of the head of a call or a dispatch or by `spelledBy` in `finished`,
+the shadow takes the shadow of the term it stands for, by `revealed`, and never
+the bare term (#2719).
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name
