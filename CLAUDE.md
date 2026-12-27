@@ -756,6 +756,19 @@ since an argument such as `f` may differ from every call the run made:
 `vouched` of `Morph.hs` gives an argument that came to ⊥ the name the formation
 cut or deferred, as the run made it, holds under the same attribute, if any
 (#2694).
+The store keys every name by a term, and two equal terms may hold ⊥ of two
+voids, so it only ever weakens what it knows of a term (#2706): a second
+shape of the same term keeps the names both agree on and leaves bare every ⊥
+they name apart (`meet` of `Voids.hs`), and the writers then drop every line
+naming a term that holds it. A term made with no shadow, such as the answer
+of an entry, the term of a `stay` line or of a rule with a condition, a kept
+answer a firing recalls or renames, or a ⊥ written in the program, joins the
+store holding bare every ⊥ outside the terms it was made of (`faceless`,
+`doubtful` and `seeded`), so an equal term never takes names it does not
+hold. One void, the same attribute of an equal object, keeps one name for
+the whole run, and the first line that prints it writes its `emptied`
+record. A rule with a condition that swaps two ⊥ in one formation makes a
+term equal to the one it read, which keeps the names it had (#2709).
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name

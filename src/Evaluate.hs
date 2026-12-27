@@ -27,8 +27,8 @@ import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontS
 import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rewritten, sited, stayed, symbolized, terminators, thrown)
-import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, claim, coined, counted, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, rewriting, settled, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, declaring, deeper, doubting, echoed, effacing, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, rewriting, settled, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
@@ -104,7 +104,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         branches <- sides entry._ending
         let firing = Firing func (reverse conditions) (reverse normals' ++ branches) (unread entry)
         known <- remembered caller firing
-        (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first) known
+        (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ doubting caller (form : normals') (ended answer) <* maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first) known
         (answer, state') <$ kindle caller._sides caller._memo early form firing answer
       case outcome of
         Right (answer, state') -> do
@@ -171,7 +171,10 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     line ctx ending held (Morphed meta source) = reduced ctx (joining ending) held meta source
     line ctx ending held (Evaluated meta source) = evaluated ctx ending held meta source
     line ctx ending (bound, state') (Deferred meta source) = (,state') <$> deferred ctx (joining ending) state' meta source bound
-    line ctx ending held (Stayed meta source) = reshaped ctx (joining ending) "stay" (still (awaited ctx . evaluate . built . stayed)) meta source held
+    line ctx ending held (Stayed meta source) = reshaped ctx (joining ending) "stay" (still (\term -> staying term >>= \made -> made <$ rewriting ctx staying term made)) meta source held
+      where
+        staying :: Expression -> IO Expression
+        staying = awaited ctx . evaluate . built . stayed
     line ctx ending held (Rewritten meta source rules) = reshaped ctx (joining ending) "rewrite" (still (ruled ctx rules)) meta source held
     line ctx ending held (Symbolized meta source) = reshaped ctx (joining ending) "symbolize" (still (masked ctx)) meta source held
     line ctx ending held (Undressed meta source) = reshaped ctx (joining ending) "undress" (peeled ctx) meta source held
@@ -205,6 +208,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     escaped failure = failure
     told :: Kept -> IO (Expression, State)
     told (Answered answer) = do
+      doubting caller [form] (ended answer)
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       recited (caller._nesting + 1) form answer
       closed answer
@@ -284,8 +288,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       left <- buildExpressionThrows (ExMeta first._name) bound
       right <- buildExpressionThrows (ExMeta second._name) bound
       (,state') <$> case (cast left right, cast right left) of
-        (Just made, _) -> molded one first second made bound >>= kept two right
-        (_, Just made) -> kept one left bound >>= molded two second first made
+        (Just made, _) -> merging ctx [right] made >> molded one first second made bound >>= kept two right
+        (_, Just made) -> merging ctx [left] made >> kept one left bound >>= molded two second first made
         _ -> kept one left bound >>= kept two right
       where
         kept :: Meta -> Expression -> Subst -> IO Subst
@@ -322,7 +326,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     ruled :: ReduceContext -> [Y.Rule] -> Expression -> IO Expression
     ruled ctx rules term = do
       made <- change term
-      made <$ when (all blind rules) (rewriting ctx change term made)
+      made <$ if all blind rules then rewriting ctx change term made else when (made /= term) (effacing ctx [term] made)
       where
         change :: Expression -> IO Expression
         change = awaited ctx . rewritten (RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False) rules
@@ -455,6 +459,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       struck ctx._memo [(idx, Stamped) | (_, FnSymbol idx) <- fresh]
       symbolic <- foldM mint bound fresh
       built <- buildExpressionThrows template symbolic
+      answering ctx [term | let { Subst known = symbolic }, MvExpression term <- Map.elems known] built
       planting caller func form built built
       ctx._saveEval (EvBuilt ctx._nesting built)
       (normal, state'') <- settled built univ state' =<< opening Morphing ctx{_saveEval = ctx._saveEval . resited ctx._site built}
