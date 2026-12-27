@@ -670,7 +670,12 @@ answers the term it made and the pairs of redex and result it replaced, and
 `Morph.hs` writes a line for an application that became a formation other than
 its head, which of the built-in rules only `copy` does, other than one filling
 ρ, which a dispatch makes, with the judgment and the site, spelling the call as
-the head, named by `nameIn` of `Builder.hs`, applied to its argument; the
+the head, named by `nameIn` of `Builder.hs`, applied to its argument. Where
+the facts hold one source for the head and following them back spells the
+same call with its arguments in another order, the order they were applied
+in, that spelling is the head instead, since `pathOf` rebuilds a copy in
+the order of the bindings of the object it copies and a call no line made
+holds its ⊥ bare (`calling` and `permuted` of `Morph.hs`, #2710); the
 `rewrite` command saves nothing (`dontSaveMade`). One normalization copies one
 call once: `normalized` keeps every copy it made by the call, and a place
 holding the same call again writes `recalled 𝑛·0·1 ⇒ 𝑛·0·2` (`EvRecalled`), the
