@@ -332,6 +332,18 @@ spec = do
     it "recalls a fact by the names its remembered line gave both sides, after a morphed line renamed the term" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvRemembered 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]) (ExDispatch ExRoot (AtLabel "пихта")), EvMorphed 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]), EvRecalled 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]) (ExDispatch ExRoot (AtLabel "пихта"))])
       last (lines written) `shouldBe` "  recalled 𝑛·0·1 ⇒ Φ.пихта"
+    it "keeps the name of a bottom a recalled line names for the copy it was remembered for" $ do
+      let object = ExFormation [BiTau (AtLabel "g") ExTermination, BiTau AtPhi ExRoot]
+          call = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") ExTermination)
+          named = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") (ExMeta "n·⊥4"))
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "cant")]) (AtLabel "cant")), EvHeld call named, EvRemembered 1 object call, EvRecalled 1 object call])
+      last (lines written) `shouldBe` "  recalled 𝑛·0·2 ⇒ ⟦ g ↦ ∅, φ ↦ Φ ⟧( g ↦ 𝑛·0·1 )"
+    it "leaves bare a bottom a recalled line names after an equal copy from another void faded it" $ do
+      let object = ExFormation [BiTau (AtLabel "g") ExTermination, BiTau AtPhi ExRoot]
+          call = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") ExTermination)
+          named = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") (ExMeta "n·⊥4"))
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "cant")]) (AtLabel "cant")), EvHeld call named, EvRemembered 1 object call, EvHeld call call, EvRecalled 1 object call])
+      last (lines written) `shouldBe` "  recalled 𝑛·0·2 ⇒ ⟦ g ↦ ∅, φ ↦ Φ ⟧( g ↦ ⊥ )"
     it "writes the answer the memo keeps for a formation as a memoized line" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvMemoized 2 (ExDispatch ExRoot (AtLabel "налим")) (ExFormation [BiLambda (FnSymbol 8)])])
       last (lines written) `shouldBe` "    memoized 𝑛·1·1 ⇛ 𝜎8:λ  # Φ.налим"
@@ -777,6 +789,13 @@ spec = do
     it "recalls a fact as an element naming both sides the way its remembered element did, after a morphed element renamed the term" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvRemembered 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]) (ExDispatch ExRoot (AtLabel "пихта")), EvMorphed 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]), EvRecalled 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]) (ExDispatch ExRoot (AtLabel "пихта"))])
       lines written `shouldContain` ["  <recalled of=\"𝑛·0·1\" as=\"Φ.пихта\"/>"]
+    it "leaves bare a bottom a recalled element names after an equal copy from another void faded it" $ do
+      let object = ExFormation [BiTau (AtLabel "g") ExTermination, BiTau AtPhi ExRoot]
+          call = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") ExTermination)
+          named = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") (ExMeta "n·⊥4"))
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "cant")]) (AtLabel "cant")), EvHeld call named, EvRemembered 1 object call, EvHeld call call, EvRecalled 1 object call])
+      lines written `shouldContain` ["  <applied meta=\"𝑒·0·4\" of=\"𝑒·0·2\"><bottom attr=\"g\"/></applied>"]
+      lines written `shouldContain` ["  <recalled of=\"𝑛·0·2\" as=\"𝑒·0·4\"/>"]
     it "writes the answer the memo keeps for a formation as a memoized element" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvMemoized 2 (ExDispatch ExRoot (AtLabel "налим")) (ExFormation [BiLambda (FnSymbol 8)])])
       lines written `shouldContain` ["    <memoized meta=\"𝑛·1·1\" as=\"𝜎8\"/>"]

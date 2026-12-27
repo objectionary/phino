@@ -923,6 +923,21 @@ both writers keep the text they wrote for every fact (`_stated` of
 `Protocol`, `_attested` of `Nesting`) and recall a fact by that text, though
 a later line names the term anew, and `EvaluateSpec.hs` checks it on every
 pack.
+The text kept for a fact (`Stated` of `Deps.hs`) is the name of the term
+and the spelling of the call or answer it came from. When a bottom inside
+it loses the name of the void it came from, because an equal term got the
+same bottom from another void (#2713), the spelling fades with it: in the
+minutes the lost name is written bare in place (`statedBare` of
+`Deps.hs`), so the rest of the call keeps the names its remembered line
+gave it, and in the markup the fragment spelling is dropped
+(`statedWithout` of `Deps.hs`) and the recalled line writes the record
+anew holding the bottom bare, so a recalled line never repeats a name
+that belongs to another void. A spelling that is only the name of the
+term, as the alias of an answer is, stands as it is: it names the term,
+not the void inside it. `EvaluateSpec.hs` allows a recalled side to
+differ from the remembered one only by such a faded void name written
+bare, and only when another void was emptied between the two lines;
+every other name must stand unchanged.
 The morphing of an operand of an entry (`morphing` of `Morph.hs`) never cuts
 a copy the operand comes to, even one that repeats the formations above it
 more often than `--max-loops` lets through, since an entry may only hand it

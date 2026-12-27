@@ -18,7 +18,7 @@ import Control.Monad
 import Data.Aeson (FromJSON (parseJSON), camelTo2, defaultOptions, fieldLabelModifier, genericParseJSON)
 import Data.Char (isDigit)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf, nub, partition)
+import Data.List (isInfixOf, isPrefixOf, nub, partition, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text qualified as T
@@ -191,24 +191,45 @@ contextOf SymbolPack{..} loc known record = do
 testRecalls :: FilePath -> Expectation
 testRecalls pth = do
   pack <- Decode.decodeFileThrow pth
-  orphans (map (dropWhile (== ' ')) (lines (protocol (pack :: SymbolPack)))) [] `shouldBe` []
+  orphanedRecalls (map (dropWhile (== ' ')) (lines (protocol (pack :: SymbolPack)))) `shouldBe` []
+
+orphanedRecalls :: [String] -> [String]
+orphanedRecalls protocolLines = orphans protocolLines [] []
   where
-    orphans :: [String] -> [(String, String)] -> [String]
-    orphans [] _ = []
-    orphans (line : rest) facts = case (T.stripPrefix "remembered " (T.pack line) <|> T.stripPrefix "memoized " (T.pack line) <|> T.stripPrefix "renamed " (T.pack line), T.stripPrefix "recalled " (T.pack line)) of
-      (Just fact, _) -> orphans rest ([paired arrow (fst (T.breakOn "  # " fact)) | arrow <- [" ≡ ", " ⇛ "], arrow `T.isInfixOf` fact] ++ facts)
+    orphans :: [String] -> [(String, String, [String])] -> [String] -> [String]
+    orphans [] _ _ = []
+    orphans (line : rest) facts voids = case (T.stripPrefix "remembered " (T.pack line) <|> T.stripPrefix "memoized " (T.pack line) <|> T.stripPrefix "renamed " (T.pack line), T.stripPrefix "recalled " (T.pack line)) of
+      (Just fact, _) -> orphans rest ([(left, right, voids) | arrow <- [" ≡ ", " ⇛ "], arrow `T.isInfixOf` fact, let (left, right) = paired arrow (fst (T.breakOn "  # " fact))] ++ facts) voids
       (_, Just recall)
-        | paired " ⇒ " recall `elem` facts -> orphans rest facts
-        | otherwise -> line : orphans rest facts
-      _ -> orphans rest (applied line rest ++ facts)
-    applied :: String -> [String] -> [(String, String)]
-    applied line (next : _)
-      | " ≔ " `T.isInfixOf` T.pack line && " ≔ " `T.isInfixOf` T.pack next = [(named line, named next)]
-    applied _ _ = []
+        | any (told voids (paired " ⇒ " recall)) facts -> orphans rest facts voids
+        | otherwise -> line : orphans rest facts voids
+      _ -> orphans rest (applied line rest voids ++ facts) (emptied line ++ voids)
+    applied :: String -> [String] -> [String] -> [(String, String, [String])]
+    applied line (next : _) voids
+      | " ≔ " `T.isInfixOf` T.pack line && " ≔ " `T.isInfixOf` T.pack next = [(named line, named next, voids)]
+    applied _ _ _ = []
+    emptied :: String -> [String]
+    emptied line = [named (T.unpack rest) | Just rest <- [T.stripPrefix "emptied " (T.pack line)]]
     named :: String -> String
     named = T.unpack . fst . T.breakOn " ≔ " . T.pack
     paired :: T.Text -> T.Text -> (String, String)
     paired arrow text = let (left, right) = T.breakOn arrow text in (T.unpack left, T.unpack (T.drop (T.length arrow) right))
+    told :: [String] -> (String, String) -> (String, String, [String]) -> Bool
+    told voids (left, right) (left', right', voids') = left == left' && bared faded right' right
+      where
+        faded :: [String]
+        faded = if any (`notElem` voids') voids then voids' else []
+    bared :: [String] -> String -> String -> Bool
+    bared faded remembered recalled
+      | Just rest <- fadedRest, Just rest' <- stripPrefix "⊥" recalled = bared faded rest rest'
+      | (char : rest) <- remembered, (char' : rest') <- recalled = char == char' && bared faded rest rest'
+      | otherwise = null remembered && null recalled
+      where
+        fadedRest :: Maybe String
+        fadedRest = listToMaybe [drop (length name) remembered | name <- faded, name `isPrefixOf` remembered, boundary (drop (length name) remembered)]
+        boundary :: String -> Bool
+        boundary [] = True
+        boundary (char : _) = not (isDigit char || char == '·')
 
 testShares :: FilePath -> Expectation
 testShares pth = do
@@ -267,6 +288,46 @@ spec = do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testRecalls pth))
+
+  describe "lets a recalled line bare only a void name that faded since it was remembered" $ do
+    let protocol :: String -> [String]
+        protocol recalled =
+          [ "emptied 𝑛·1·2 ≔ 𝑛·1·1.cant( x ↦ 0D-:Δ )  # ⊥"
+          , "remembered 𝑛·1·10 ≡ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·2 )"
+          , "emptied 𝑛·1·12 ≔ 𝑛·1·1.wont( x ↦ 0D-:Δ )  # ⊥"
+          , recalled
+          ]
+    it "accepts the faded void name written bare, every other name standing" $
+      orphanedRecalls (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )") `shouldBe` []
+    it "accepts the remembered line repeated unchanged" $
+      orphanedRecalls (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·2 )") `shouldBe` []
+    it "rejects baring a name that no emptied line named" $
+      orphanedRecalls (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ ⊥, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ ⊥, g ↦ ⊥ )"]
+    it "rejects baring the name of the call itself" $
+      orphanedRecalls (protocol "recalled 𝑛·1·10 ⇒ ⊥( f ↦ 𝑛·1·9, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ ⊥( f ↦ 𝑛·1·9, g ↦ ⊥ )"]
+    it "rejects changing another name beside the faded one" $
+      orphanedRecalls (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·7, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·7, g ↦ ⊥ )"]
+    it "rejects naming the other void in place of the faded one" $
+      orphanedRecalls (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·12 )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·12 )"]
+    it "rejects baring a longer name the faded one only prefixes" $
+      orphanedRecalls
+        [ "emptied 𝑛·1·2 ≔ 𝑛·1·1.cant( x ↦ 0D-:Δ )  # ⊥"
+        , "remembered 𝑛·1·10 ≡ 𝑛·1·8( g ↦ 𝑛·1·20 )"
+        , "emptied 𝑛·1·12 ≔ 𝑛·1·1.wont( x ↦ 0D-:Δ )  # ⊥"
+        , "recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥ )"
+        ]
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥ )"]
+    it "rejects baring the void name when no other void was emptied since" $
+      orphanedRecalls
+        [ "emptied 𝑛·1·2 ≔ 𝑛·1·1.cant( x ↦ 0D-:Δ )  # ⊥"
+        , "remembered 𝑛·1·10 ≡ 𝑛·1·8( g ↦ 𝑛·1·2 )"
+        , "recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥ )"
+        ]
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥ )"]
 
   describe "names only what a shared record of the protocol of a pack defined above" $ do
     let resources = "test-resources/evaluate-packs"
