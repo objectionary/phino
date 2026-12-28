@@ -1693,8 +1693,9 @@ normalized expr seq ctx@ReduceContext{..} = do
         else do
           forM_ ((,) <$> side <*> _facts) $ \(opened', Facts _ _ _ _ _ empties) -> do
             shade <- revealed empties (nameIn _universe) opened'
-            known <- spined (const (Just shade)) False . fromMaybe term' <$> readIORef shadow
-            unless (known == unfolded) (shadowed shadow doors empties [] known)
+            before <- readIORef shadow
+            let known = spined (const (Just shade)) False (fromMaybe term' before)
+            unless (isNothing before && known == unfolded) (shadowed shadow doors empties [] known)
           go taken peeled copies shadow doors unfolded chain'
     hidden :: Bool -> Expression -> Maybe Expression
     hidden _ (ExDispatch term _) = hidden True term
