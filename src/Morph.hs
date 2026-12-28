@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, answering, doubting, effacing, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, expired, fired, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, answering, doubting, morph, noted, followed, starting, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -916,6 +916,45 @@ remembering :: Maybe Facts -> Expression -> IO Bool
 remembering Nothing _ = pure False
 remembering (Just (Facts facts _ _ _ _ _)) term = isJust . lookup term . Map.findWithDefault [] (hashExpression term) <$> readIORef facts
 
+rooted :: Expression -> Maybe Expression
+rooted term = term <$ guard (grounded term)
+
+grounded :: Expression -> Bool
+grounded ExRoot = True
+grounded (ExDispatch inner _) = grounded inner
+grounded (ExApplication inner _) = grounded inner
+grounded _ = False
+
+calling :: Maybe Expression -> Maybe Facts -> Expression -> IO (Maybe Expression)
+calling _ Nothing _ = pure Nothing
+calling universe (Just (Facts facts _ _ _ _ _)) form = do
+  known <- readIORef facts
+  pure (followed known [] form)
+  where
+    followed :: Store Expression -> [Expression] -> Expression -> Maybe Expression
+    followed known seen term
+      | term `elem` seen = Nothing
+      | otherwise = case [source | (object, source) <- Map.findWithDefault [] (hashExpression term) known, object == term] of
+          source : rest | all (== source) rest -> spelled known (term : seen) source
+          _ -> Nothing
+    spelled :: Store Expression -> [Expression] -> Expression -> Maybe Expression
+    spelled known seen (ExApplication inner arg) = (`ExApplication` arg) <$> headed known seen inner
+    spelled known seen (ExDispatch inner attr) = (`ExDispatch` attr) <$> headed known seen inner
+    spelled _ _ ExRoot = Just ExRoot
+    spelled _ _ _ = Nothing
+    headed :: Store Expression -> [Expression] -> Expression -> Maybe Expression
+    headed known seen term@(ExFormation _) = followed known seen term <|> rooted (nameIn universe term)
+    headed known seen term = spelled known seen term
+
+permuted :: Expression -> Expression -> Bool
+permuted left right = base == base' && length args == length args' && all (`elem` args') args
+  where
+    (base, args) = spine left
+    (base', args') = spine right
+    spine :: Expression -> (Expression, [Argument])
+    spine (ExApplication inner arg) = second (++ [arg]) (spine inner)
+    spine term = (term, [])
+
 traced :: Maybe Facts -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
 traced Nothing _ = pure Nothing
 traced (Just (Facts facts lodgings _ _ _ _)) form = do
@@ -932,13 +971,6 @@ traced (Just (Facts facts lodgings _ _ _ _)) form = do
         ExApplication target arg -> first (`ExApplication` arg) (resolved index known passed target)
         ExDispatch target attr -> first (`ExDispatch` attr) (resolved index known passed target)
         _ -> (source, [])
-    rooted :: Expression -> Maybe Expression
-    rooted term = term <$ guard (grounded term)
-    grounded :: Expression -> Bool
-    grounded ExRoot = True
-    grounded (ExDispatch target _) = grounded target
-    grounded (ExApplication target _) = grounded target
-    grounded _ = False
     lodged :: Lodgings -> Store Expression -> Expression -> [([Attribute], Expression, Expression)]
     lodged (Lodgings nodes shapes) known term@(ExFormation bds) = sortOn (\(path, object, _) -> (length path, object /= term)) [(descended distances object, object, source) | digest <- Set.toAscList (Set.fromList (map hashExpression (concatMap (map fst) (Map.elems distances)))), (object, source) <- Map.findWithDefault [] digest known, isJust (lookup object (Map.findWithDefault [] digest distances))]
       where
@@ -1554,6 +1586,10 @@ rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties)
       then spreading ctx empties [] shadow
       else mapM_ (uncurry (holding ctx empties)) (faceless [source] made)
 
+retracing :: ReduceContext -> ((Expression -> Expression) -> Expression -> IO Expression) -> Expression -> IO ()
+retracing ctx retrace source = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  overlaid empties (nameIn ctx._universe) [source] source >>= retrace bottomed >>= spreading ctx empties []
+
 effacing :: ReduceContext -> [Expression] -> Expression -> IO ()
 effacing ctx sources made = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> mapM_ (uncurry (holding ctx empties)) (faceless sources made))
 
@@ -1673,14 +1709,16 @@ normalized expr seq ctx@ReduceContext{..} = do
       | attr /= AtRho && object /= head' = do
           tracking whole (\chains -> copying chains redex object)
           made' <- readIORef copies
-          let target = nameIn whole._universe head'
-              call = ExApplication target arg
+          let named = nameIn whole._universe head'
+          target <- maybe named (\actual -> if permuted named actual then actual else named) <$> calling whole._universe whole._facts head'
+          let call = ExApplication target arg
+              naming term = if term == head' then target else nameIn whole._universe term
           if lookup redex (Map.findWithDefault [] (hashExpression redex) made') == Just object
             then whole._saveEval (EvRecalled whole._nesting call object)
             else do
               modifyIORef' copies (Map.insertWith (++) (hashExpression redex) [(redex, object)])
               forM_ whole._facts $ \(Facts _ _ _ _ _ empties) ->
-                version empties (nameIn whole._universe) redex >>= holding whole empties call . maybe call (ExApplication target)
+                version empties naming redex >>= holding whole empties call . maybe call (ExApplication target)
               whole._saveEval (EvApplied whole._nesting whole._judgment call object whole._site)
               when (copied bds) $ do
                 known <- remembering whole._facts head'
