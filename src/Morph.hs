@@ -49,7 +49,7 @@ import Printer (printExpression)
 import Random (shuffle)
 import Rewriter (RewriteContext (RewriteContext), Rewritten, rewrite)
 import Rule (RuleContext (RuleContext), Step (..))
-import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, spelledBy, told)
+import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, spelledBy, told, wasPostponed)
 import System.Timeout (timeout)
 import Text.Printf (printf)
 import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, holders, imprinted, kept, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
@@ -1878,32 +1878,40 @@ forced ctx name =
     isMeta (ExMeta _) = True
     isMeta _ = False
 
-ripened :: ReduceContext -> Expression -> IO Expression
-ripened ctx whole
-  | not ctx._engine._cheats || ground whole = pure whole
+ripened :: (Expression -> Bool) -> ReduceContext -> Expression -> IO Expression
+ripened skip ctx whole
+  | not ctx._engine._cheats || skip whole = pure whole
   | otherwise = do
       done <- newIORef Map.empty
-      ripe' <- goExpr done whole
-      look <- resolver ctx._sides
-      tracking ctx (\chains -> follow look chains whole ripe')
+      ripe' <- goExpr pure done whole
+      when (ripe' /= whole) $ do
+        unless (bottomless ripe') $
+          forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+            let reveal = revealed empties (nameIn ctx._universe)
+            shadows <- newIORef Map.empty
+            reveal whole >>= goExpr reveal shadows >>= unprinted empties >>= mapM_ (uncurry (holding ctx empties))
+        look <- resolver ctx._sides
+        tracking ctx (\chains -> follow look chains whole ripe')
       pure ripe'
   where
-    goExpr :: IORef (Store Expression) -> Expression -> IO Expression
-    goExpr done term
-      | ground term = pure term
+    goExpr :: (Expression -> IO Expression) -> IORef (Store Expression) -> Expression -> IO Expression
+    goExpr reveal done term
+      | skip term = pure term
       | otherwise = once done nested term
       where
         nested :: Expression -> IO Expression
-        nested name@(ExMeta _) = late ctx._sides name >>= maybe (pure name) (const (goExpr done =<< forced ctx name))
+        nested name@(ExMeta _) = do
+          delayed <- wasPostponed ctx._sides name
+          if delayed then forced ctx name >>= reveal >>= goExpr reveal done else pure name
         nested form@(ExFormation bds) = intact bds form ExFormation <$> suffixed goBinding bds
-        nested app@(ExApplication inner arg) = intact (inner, arg) app (uncurry ExApplication) <$> ((,) <$> goExpr done inner <*> goArgument arg)
-        nested disp@(ExDispatch inner attr) = intact inner disp (`ExDispatch` attr) <$> goExpr done inner
+        nested app@(ExApplication inner arg) = intact (inner, arg) app (uncurry ExApplication) <$> ((,) <$> goExpr reveal done inner <*> goArgument arg)
+        nested disp@(ExDispatch inner attr) = intact inner disp (`ExDispatch` attr) <$> goExpr reveal done inner
         nested other = pure other
         goBinding :: Binding -> IO Binding
-        goBinding bd@(BiTau attr term') = intact term' bd (BiTau attr) <$> goExpr done term'
+        goBinding bd@(BiTau attr term') = intact term' bd (BiTau attr) <$> goExpr reveal done term'
         goBinding bd = pure bd
         goArgument :: Argument -> IO Argument
-        goArgument arg@(ArTau attr term') = intact term' arg (ArTau attr) <$> goExpr done term'
+        goArgument arg@(ArTau attr term') = intact term' arg (ArTau attr) <$> goExpr reveal done term'
 
 salvaged :: ReduceContext -> Expression -> IO Expression
 salvaged ctx whole = finished (silenced dontSaveEval ctx) whole `catch` abandoned
@@ -1929,7 +1937,7 @@ finished ctx named' = do
 
 primed :: Expression -> ReduceContext -> IO Expression
 primed term ctx
-  | firing term = ripened ctx term
+  | firing term = ripened mute ctx term
   | otherwise = pure term
   where
     firing :: Expression -> Bool
@@ -2023,7 +2031,7 @@ morphing univ ctx expr state = do
   unparked $ do
     opened <- opening Morphing =<< universed universe aiming
     ((lazy, _), state') <- morph' (normal, (universe, Nothing) :| []) universe state{_copies = [], _raiser = if expr == ExTermination then state._raiser else raiser} opened
-    morphed <- ripened opened lazy
+    morphed <- ripened ground opened lazy
     recurring morphed state'{_copies = state._copies ++ state'._copies} opened
   where
     recurring :: Expression -> State -> ReduceContext -> IO (Expression, State)

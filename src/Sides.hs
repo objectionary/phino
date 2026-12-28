@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, late, minted, opened, named, postponed, resolver, ripe, sides, spelled, spelledBy, told) where
+module Sides (Sides, late, minted, opened, named, postponed, resolver, ripe, sides, spelled, spelledBy, told, wasPostponed) where
 
 import AST
 import Control.Monad ((>=>))
@@ -16,19 +16,21 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
 
+data Delay = Waiting | Forced
+
 data Store = Store
   { _terms :: !(Map.Map Text Expression)
   , _names :: !(IntMap.IntMap [(Expression, Text)])
   , _count :: !Int
   , _spelt :: !(Set.Set Text)
   , _told :: !(Set.Set Text)
-  , _late :: !(Set.Set Text)
+  , _delays :: !(Map.Map Text Delay)
   }
 
 newtype Sides = Sides (IORef Store)
 
 sides :: IO Sides
-sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Set.empty Set.empty)
+sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Set.empty Map.empty)
 
 named :: Sides -> Expression -> IO Expression
 named = given False
@@ -53,14 +55,24 @@ postponed :: Sides -> Expression -> IO Expression
 postponed (Sides store) term = do
   before <- _count <$> readIORef store
   name <- minted (Sides store) term
-  name <$ modifyIORef' store (\known -> if known._count == before then known else known{_late = Set.union (Set.fromList [meta | ExMeta meta <- [name]]) known._late})
+  case name of
+    ExMeta meta -> name <$ modifyIORef' store (\known -> if known._count == before then known else known{_delays = Map.insert meta Waiting known._delays})
+    _ -> pure name
+
+wasPostponed :: Sides -> Expression -> IO Bool
+wasPostponed (Sides store) (ExMeta name) = Map.member name . _delays <$> readIORef store
+wasPostponed _ _ = pure False
 
 late :: Sides -> Expression -> IO (Maybe Expression)
-late (Sides store) (ExMeta name) = (\known -> if Set.member name known._late then Map.lookup name known._terms else Nothing) <$> readIORef store
+late (Sides store) (ExMeta name) = do
+  known <- readIORef store
+  pure $ case Map.lookup name known._delays of
+    Just Waiting -> Map.lookup name known._terms
+    _ -> Nothing
 late _ _ = pure Nothing
 
 ripe :: Sides -> Expression -> Expression -> IO ()
-ripe (Sides store) (ExMeta name) term = modifyIORef' store (\known -> known{_terms = Map.insert name term known._terms, _late = Set.delete name known._late})
+ripe (Sides store) (ExMeta name) term = modifyIORef' store (\known -> known{_terms = Map.insert name term known._terms, _delays = Map.adjust (const Forced) name known._delays})
 ripe _ _ _ = pure ()
 
 spelled :: Sides -> Expression -> IO Expression

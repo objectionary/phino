@@ -895,9 +895,12 @@ one still a dispatch off a formation a name of `Sides.hs` (`postponed`), so
 the run writes `shared 𝑛·1 ≔ ⟦ … ⟧.a320` and never works it out unless asked.
 Such a name is `late`: it stands for a term that is no normal form yet.
 `forced` normalizes that term once, where 𝕄 opens the name or something is
-dispatched off it, and keeps what it came to (`ripe`). `primed` forces every
-late name a formation holding a λ holds, and `morphing` those of an operand,
-so the memo, the cut and the joins compare the terms they always did.
+dispatched off it, and keeps what it came to (`ripe`). Before a λ fires,
+`primed` uses `mute` to look inside formations for postponed arguments,
+including ones forced earlier. The memo then compares their values (#2725).
+Where that changes a term holding a ⊥, `ripened` opens the same names in
+its shadow to keep the void each ⊥ came from. For an ordinary operand,
+`morphing` still stops at a formation (`ground`).
 `finished` normalizes what is printed. An argument the φ does read is
 normalized at once, as the rules say: postponing it too made the lowering of
 EO fire some 10% more, since the memo met terms spelled by other names. An

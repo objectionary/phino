@@ -275,6 +275,33 @@ spec = do
     it "keeps every ρ the rules prescribe without it" $
       withStdin "[[ a -> Q.x(^ -> [[ ]]), b -> [[ ]] ]].a" $
         testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet"] ["Φ.x( ρ ↦ ⟦⟧, ρ ↦ ⟦ b ↦ ⟦⟧, a ↦ Φ.x( ρ ↦ ⟦⟧ ) ⟧ )"]
+    forM_
+      [ ("reuses a lambda answer for equal postponed values", "07-", "Φ.two.go.x", ("recalled", "⇒", "𝜎1:λ"), "𝜎5:λ")
+      , ("keeps distinct lambda answers for different postponed values", "09-", "Φ.two.go.x", ("memoized", "⇛", "𝜎3:λ"), "𝜎6:λ")
+      , ("reuses a lambda answer when the same postponed argument is read twice", "07-", "Φ.one.go.x", ("recalled", "⇒", "𝜎1:λ"), "𝜎5:λ")
+      ]
+      $ \(name, value, second, answer, result) -> it name $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_two\n  morph:\n    𝑛1: $.v\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_both\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+            withStdin ("⟦ f2(p, q) ↦ ⟦ φ ↦ ξ.q ⟧, one ↦ ⟦ d ↦ 07-:Δ, go ↦ ⟦ v ↦ ∅, λ ⤍ L_two ⟧( v ↦ Φ.f2( p ↦ ξ.d, q ↦ 08-:Δ ) ) ⟧, two ↦ ⟦ e ↦ " ++ value ++ ":Δ, go ↦ ⟦ v ↦ ∅, λ ⤍ L_two ⟧( v ↦ Φ.f2( p ↦ ξ.e, q ↦ 08-:Δ ) ) ⟧, app ↦ ⟦ λ ⤍ L_both, a ↦ Φ.one.go.x, b ↦ " ++ second ++ " ⟧.x ⟧") $
+              testCLISucceeded ["morph", "--cheat", "--acyclic", "--quiet", "--sweet", "--hide-rho", "--symbolic=" ++ file, "--locator=Q.app", "--minutes=" ++ path] []
+          records <- lines <$> readProtocol path
+          [(word, arrow, reply) | line <- records, "        " `isPrefixOf` line, word : _ : arrow : reply : _ <- [words line], word == "memoized" || word == "recalled"]
+            `shouldBe` [("memoized", "⇛", "𝜎1:λ"), answer]
+          last records `shouldBe` ("  morphed 𝑛·0·1 ≔ " ++ result)
+    forM_
+      [ ("keeps the name of a void beside a postponed argument when a lambda fires", "ξ.hole", "<meta attr=\"q\">𝑛·0·2</meta>")
+      , ("keeps a literal bottom bare beside a postponed argument when a lambda fires", "⊥", "<bottom attr=\"q\"/>")
+      ]
+      $ \(name, value, expected) -> it name $
+        withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_two\n  morph:\n    𝑛1: $.v\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+            withStdin ("⟦ f2(p, q) ↦ ⟦ φ ↦ ξ.q ⟧, one ↦ ⟦ d ↦ 07-:Δ, hole ↦ ∅, go ↦ ⟦ v ↦ ∅, λ ⤍ L_two ⟧( v ↦ Φ.f2( p ↦ ξ.d, q ↦ " ++ value ++ " ) ) ⟧, app ↦ Φ.one.go.x ⟧") $
+              testCLISucceeded ["morph", "--cheat", "--acyclic", "--quiet", "--sweet", "--hide-rho", "--symbolic=" ++ file, "--locator=Q.app", "--protocol=" ++ path] []
+          records <- lines <$> readProtocol path
+          records `shouldContain` ["      <formed meta=\"𝑛·1·5\" of=\"Φ.f2\"><datum attr=\"p\">07-</datum>" ++ expected ++ "</formed>"]
     it "fires a call read directly and through a sibling once" $
       withTempFileContent "cheat-atomsXXXXXX.yaml" "---\n- λ: L_fork\n  site: $.site🌵\n  dataize:\n    𝛿1: $.on🌵\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  symbolize:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  defer:\n    𝑛7: 𝑛5\n    𝑛8: 𝑛6\n  join:\n    'on': 𝛿1\n    left: 𝑛7\n    right: 𝑛8\n    otherwise: L_fork\n- λ: L_plus\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n- λ: L_at\n  dataize:\n    𝛿1: $.i\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_two\n  dataize:\n    𝛿1: $.a\n    𝛿2: $.b\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_one\n  dataize:\n    𝛿1: $.a\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" $ \atoms ->
         withStdin "⟦ if(on🌵, left🌵, right🌵, site🌵) ↦ ⟦ λ ⤍ L_fork ⟧, num(φ) ↦ ⟦ plus(ρ, x) ↦ L_plus:λ ⟧, at(i) ↦ ⟦ λ ⤍ L_at ⟧, one(a) ↦ ⟦ λ ⤍ L_one ⟧, two(a, b) ↦ ⟦ λ ⤍ L_two ⟧, r ↦ ⟦ skip(ρ, i) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ ρ.skip( i ↦ i.plus( x ↦ Φ.num( φ ↦ 01-:Δ ) ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ) ⟧, p(ρ, j) ↦ ⟦ h ↦ ρ.skip( i ↦ j ), q ↦ Φ.one( a ↦ h ), φ ↦ Φ.two( a ↦ h, b ↦ q ) ⟧ ⟧, e ↦ Φ.r.p( j ↦ Φ.num( φ ↦ 𝜎1:λ ) ) ⟧" $

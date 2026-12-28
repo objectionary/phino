@@ -6,7 +6,7 @@
 module SidesSpec where
 
 import AST
-import Sides (late, minted, postponed, ripe, sides, spelled, spelledBy)
+import Sides (late, minted, postponed, ripe, sides, spelled, spelledBy, wasPostponed)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
@@ -22,12 +22,14 @@ spec = do
       _ <- minted store (ExDispatch ExXi (AtLabel "qw"))
       name <- postponed store (ExDispatch ExXi (AtLabel "qw"))
       late store name >>= (`shouldBe` Nothing)
+      wasPostponed store name >>= (`shouldBe` False)
   describe "ripe" $ do
     it "keeps the term waiting no more" $ do
       store <- sides
       name <- postponed store (ExDispatch ExXi (AtLabel "ñb"))
       ripe store name (ExFormation [BiVoid (AtLabel "kz")])
       late store name >>= (`shouldBe` Nothing)
+      wasPostponed store name >>= (`shouldBe` True)
     it "spells the name as the term it came to" $ do
       store <- sides
       name <- postponed store (ExDispatch ExXi (AtLabel "vd"))
