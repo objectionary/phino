@@ -36,21 +36,23 @@ import Files (ensuredFile, overwrite)
 import qualified Filter as F
 import Functions (buildFunctions, execFunctions)
 import GHC.Clock (getMonotonicTime)
-import LaTeX (LatexContext (LatexContext), defaultMeetLength, defaultMeetPopularity, expressionToLaTeX, rewrittensToLatex)
+import LaTeX (LatexContext (LatexContext), defaultMeetLength, defaultMeetPopularity, expressionToLaTeX, rewrittensToLatex, tersely)
 import Lambdas (Lambdas, emptyLambdas, readLambdas, sized, taken)
-import Lining (LineFormat (SINGLELINE))
+import Lining (LineFormat (COMPACT, SINGLELINE))
 import Locator (LocatorException, locatedExpression, withLocatedExpression)
 import Logger
+import Matcher (Order (..), crowded)
 import Morph (ReduceContext (..), insideUniverse)
 import Parser (Form, parseExpressionThrows, parseExpressionThrows')
 import Paths_phino (version)
 import qualified Printer as P
 import qualified Random as R
 import Rewriter (Rewrittens', stepHeaders)
-import Sugar (SugarType (SALTY), withoutRho)
+import Sugar (SugarType (SALTY, SWEET), withoutRho)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, removeFile)
 import System.FilePath (splitExtension, takeDirectory, (</>))
 import System.IO (Handle, IOMode (WriteMode), getContents', hClose, hSetEncoding, openFile, utf8)
+import Terse (Dialect, emptyTerse, endTerse, plainly, saveTerse)
 import Text.Printf (printf)
 import XMIR (Atoms, expressionToXMIR, gitRevision, parseXMIRThrows, printXMIR, renameAtoms, xmirAtoms, xmirToPhi)
 import Yaml (normalizationRules)
@@ -108,8 +110,8 @@ saveStepFunc stepsDir ctx@PrintCtx{..} included excluded start = do
       | _canonize && isJust stepsDir = (snd . (`canonizeExpression` emptyCanon) <$> shown start) `catch` (\(_ :: LocatorException) -> pure emptyCanon)
       | otherwise = pure emptyCanon
 
-withEvalFunc :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
-withEvalFunc xml text profile ctx action = withEvalFunc' xml text profile ctx (tracked >=> action)
+withEvalFunc :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withEvalFunc xml text profile terse ctx action = withEvalFunc' xml text profile terse ctx (tracked >=> action)
   where
     tracked :: SaveEvalFunc -> IO SaveEvalFunc
     tracked record = do
@@ -120,8 +122,8 @@ withEvalFunc xml text profile ctx action = withEvalFunc' xml text profile ctx (t
           pure (progressed cursor 5 (flattened ctx) record)
         else pure record
 
-withEvalFunc' :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
-withEvalFunc' xml text profile ctx action =
+withEvalFunc' :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withEvalFunc' xml text profile terse ctx action =
   markedUp xml (\marked -> plain text (\lined -> action (\record -> marked record >> lined record)))
   where
     markedUp :: Maybe FilePath -> (SaveEvalFunc -> IO a) -> IO a
@@ -134,6 +136,12 @@ withEvalFunc' xml text profile ctx action =
         go (saveEvalXml protocol cursor (flattened ctx))
     plain :: Maybe FilePath -> (SaveEvalFunc -> IO a) -> IO a
     plain Nothing go = go dontSaveEval
+    plain (Just file) go
+      | terse = do
+          logDebug (printf "The options '--minutes' and '--terse' are specified, every new symbol will be recorded in '%s'" file)
+          cursor <- newIORef emptyTerse
+          bracket (opened file) (\protocol -> endTerse protocol cursor dialect `finally` hClose protocol) $ \protocol ->
+            go (saveTerse protocol cursor dialect)
     plain (Just file) go = do
       logDebug (printf "The option '--minutes' is specified, every firing will be recorded in '%s' as text" file)
       cursor <- newIORef emptyProtocol
@@ -141,6 +149,12 @@ withEvalFunc' xml text profile ctx action =
       watch <- if profile then Just <$> profiling else pure Nothing
       bracket (opened file) (\protocol -> endEval protocol cursor began `finally` hClose protocol) $ \protocol ->
         go (saveEval protocol cursor (flattened ctx) (salted ctx) watch)
+    dialect :: Dialect
+    dialect
+      | ctx._outputFormat == LATEX = tersely (shaped compact) (printCtxToLatexCtx compact)
+      | otherwise = plainly (flattened' COMPACT compact)
+    compact :: PrintContext
+    compact = case ctx of PrintCtx{_sugar = _, _hideRho = _, ..} -> PrintCtx{_sugar = SWEET, _hideRho = True, ..}
     opened :: FilePath -> IO Handle
     opened file = do
       createDirectoryIfMissing True (takeDirectory file)
@@ -164,11 +178,14 @@ heading record ctx judgment locator =
   record . EvRun judgment . T.pack =<< flattened ctx locator
 
 flattened :: PrintContext -> Expression -> IO String
-flattened ctx@PrintCtx{..} expr =
-  pure (P.printExpressionWith shaped expr (_sugar, UNICODE, SINGLELINE, _margin))
-  where
-    shaped :: SugarType -> EXPRESSION -> EXPRESSION
-    shaped sugar = maybe id (abridged _abridgedData) _abridged . hidden ctx sugar
+flattened = flattened' SINGLELINE
+
+flattened' :: LineFormat -> PrintContext -> Expression -> IO String
+flattened' line ctx@PrintCtx{..} expr =
+  pure (P.printExpressionWith (shaped ctx) expr (_sugar, UNICODE, line, _margin))
+
+shaped :: PrintContext -> SugarType -> EXPRESSION -> EXPRESSION
+shaped ctx@PrintCtx{..} sugar = maybe id (abridged _abridgedData) _abridged . hidden ctx sugar
 
 salted :: PrintContext -> Expression -> IO String
 salted ctx = flattened ctx{_sugar = SALTY}
@@ -314,8 +331,8 @@ printCtxToLatexCtx :: PrintContext -> LatexContext
 printCtxToLatexCtx PrintCtx{..} =
   LatexContext _sugar _line _margin _nonumber _compress _canonize _meetPopularity _meetLength _focus _expression _label _meetPrefix _headers _hideRho
 
-getRules :: Bool -> Bool -> [FilePath] -> IO [Y.Rule]
-getRules normalize shuffle rules = do
+getRules :: Order -> Bool -> Bool -> [FilePath] -> IO [Y.Rule]
+getRules order normalize shuffle rules = do
   ordered <- (++) <$> builtin <*> custom
   if shuffle
     then do
@@ -337,7 +354,7 @@ getRules normalize shuffle rules = do
       | otherwise = do
           logDebug (printf "Using rules from files: [%s]" (intercalate ", " rules))
           yamls <- mapM ensuredFile (nub rules)
-          mapM (loadRule >=> validateRewriteRule) yamls
+          mapM (loadRule >=> validateRewriteRule order) yamls
 
 loadRule :: FilePath -> IO Y.Rule
 loadRule file =
@@ -347,27 +364,29 @@ loadRule file =
     reportInvalidRule err =
       invalidCLIArguments (printf "Could not load rule from '%s'\n%s" file (Y.shiftYamlError (Yaml.prettyPrintParseException err)))
 
-validateRewriteRule :: Y.Rule -> IO Y.Rule
-validateRewriteRule rule =
-  let used = maybe [] (map Y.function) rule.where_
-   in case filter (\fn -> fn `notElem` (buildFunctions ++ execFunctions)) used of
-        (fn : _) -> invalidCLIArguments (printf "Function '%s' in rule '%s' is not supported" fn rule.name)
-        [] -> case filter (`elem` execFunctions) used of
-          [] -> case filter (\extra -> returned (Y.function extra) /= kind (Y.meta extra)) (fromMaybe [] rule.where_) of
-            [] -> pure rule
-            (extra : _) ->
-              invalidCLIArguments
-                ( printf
-                    "Function '%s' in rule '%s' returns %s, but its meta '%s' is %s"
-                    (Y.function extra)
-                    rule.name
-                    (returned (Y.function extra))
-                    (P.printExtraArg (Y.meta extra))
-                    (kind (Y.meta extra))
-                )
-          (fn : _) ->
-            invalidCLIArguments
-              (printf "Function '%s' in rule '%s' is available only for dataization and morphing, not for rewriting" fn rule.name)
+validateRewriteRule :: Order -> Y.Rule -> IO Y.Rule
+validateRewriteRule order rule
+  | order == Unordered && crowded rule.pattern = invalidCLIArguments (printf "The rule '%s' holds two binding metas in one formation of its pattern, while the bindings of a formation have no order" rule.name)
+  | otherwise =
+      let used = maybe [] (map Y.function) rule.where_
+       in case filter (\fn -> fn `notElem` (buildFunctions ++ execFunctions)) used of
+            (fn : _) -> invalidCLIArguments (printf "Function '%s' in rule '%s' is not supported" fn rule.name)
+            [] -> case filter (`elem` execFunctions) used of
+              [] -> case filter (\extra -> returned (Y.function extra) /= kind (Y.meta extra)) (fromMaybe [] rule.where_) of
+                [] -> pure rule
+                (extra : _) ->
+                  invalidCLIArguments
+                    ( printf
+                        "Function '%s' in rule '%s' returns %s, but its meta '%s' is %s"
+                        (Y.function extra)
+                        rule.name
+                        (returned (Y.function extra))
+                        (P.printExtraArg (Y.meta extra))
+                        (kind (Y.meta extra))
+                    )
+              (fn : _) ->
+                invalidCLIArguments
+                  (printf "Function '%s' in rule '%s' is available only for dataization and morphing, not for rewriting" fn rule.name)
   where
     returned :: String -> String
     returned "random-tau" = "an attribute"

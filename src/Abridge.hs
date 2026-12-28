@@ -6,9 +6,8 @@
 module Abridge (abridged) where
 
 import CST
-import qualified Data.Text as T
 import Lining (toSingleLine)
-import Render (render)
+import Render (lengthAtMost)
 
 abridged :: Bool -> Int -> EXPRESSION -> EXPRESSION
 abridged cut width = goExpr
@@ -80,7 +79,7 @@ abridged cut width = goExpr
       | cut && length bts > 8 = BT_CUT (take 2 bts) (length bts - 4) (drop (length bts - 2) bts)
     goBytes bts = bts
     short :: EXPRESSION -> Bool
-    short expr = T.length (render (toSingleLine expr)) <= width
+    short expr = lengthAtMost width (toSingleLine expr) <= width
     salient :: PAIR -> Bool
     salient PA_TAU{attr = AT_PHI{}} = True
     salient PA_FORMATION{attr = AT_PHI{}} = True

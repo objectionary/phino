@@ -10,20 +10,19 @@ module Emit (emitted) where
 import AST
 import Control.Monad (zipWithM)
 import Data.Char (isAlphaNum, isDigit, toLower, toUpper)
-import Data.List (intercalate, mapAccumL, nub)
+import Data.List (intercalate, mapAccumL, nub, partition)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Set as Set
 import qualified Data.Text as T
 import Deps (Judgment)
 import qualified Inference as In
-import Matcher (Meta (..))
-import Rewriter (fast)
+import Matcher (Meta (..), loose)
 import Rule (redex)
 import Text.Printf (printf)
 import qualified Yaml as Y
 
-data Scope = Scope (Map.Map Meta String) Int
+data Scope = Scope (Map.Map Meta String) (Map.Map Expression String) Int
 
 newtype Emitting a = Emitting (Scope -> Either String (a, Scope))
 
@@ -52,7 +51,6 @@ data Pat
   = PVar String
   | PCon String [Pat]
   | PPair Pat Pat
-  | PCons Pat Pat
   | PNil
 
 emitted :: [Y.Rule] -> [Y.Rule] -> [Y.ContextualizeRule] -> [Y.MorphRule] -> [Y.DataizeRule] -> [String] -> Either String String
@@ -76,6 +74,7 @@ emitted builtin custom contextual morphs dataizes sources = do
             , "      , En._morphing = morphings"
             , "      , En._dataization = dataizations"
             , "      , En._sources = sources"
+            , "      , En._cheats = False"
             , "      }"
             , ""
             , "-- The steps of the built-in rules of normalization, in the order of the rules."
@@ -123,11 +122,11 @@ emitted builtin custom contextual morphs dataizes sources = do
             , "-- The Contextualization function 𝒞, the conclusion of the one rule matching"
             , "-- the term and the context."
             , "contextualize :: Expression -> Expression -> Either C.ContextualizeException Expression"
-            , "contextualize term context ="
-            , "  C.concluded"
-            , "    term"
-            , "    ( concat"
-            , "        " ++ listed' 8 [printf "contextualize%s term context" name | name <- named (map (.name) contextual)]
+            , "contextualize ="
+            , "  C.tabled"
+            , "    ( \\recursion term context ->"
+            , "        concat"
+            , "          " ++ listed' 10 [printf "contextualize%s recursion term context" name | name <- named (map (.name) contextual)]
             , "    )"
             , ""
             ]
@@ -159,6 +158,7 @@ emitted builtin custom contextual morphs dataizes sources = do
                   , ("D.", "import qualified Deps as D")
                   , ("E.", "import qualified Control.Exception as E")
                   , ("En.", "import qualified Engine as En")
+                  , ("Ex.", "import qualified Control.Monad.Trans.Except as Ex")
                   , ("In.", "import qualified Inference as In")
                   , ("M.", "import qualified Matcher as M")
                   , ("Map.", "import qualified Data.Map.Strict as Map")
@@ -234,10 +234,9 @@ rewriting (name, rule) = do
     refused :: Either String ()
     refused
       | isJust rule.having = Left (printf "The rule '%s' cannot be compiled, since it has a 'having' condition" rule.name)
-      | isNothing rule.when && fast rule.pattern rule.result = Left (printf "The rule '%s' cannot be compiled, since it rewrites a formation into a formation the fast way" rule.name)
       | otherwise = Right ()
     walked :: Emitting a -> Either String a
-    walked (Emitting walk) = either (Left . printf "The rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty 1))
+    walked (Emitting walk) = either (Left . printf "The rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty Map.empty 1))
     extended :: Y.Extra -> Emitting [Qual]
     extended extra = case (extra.meta, extra.function, extra.args) of
       (Y.ArgExpression (ExMeta meta), "contextualize", [Y.ArgExpression expr, Y.ArgExpression context]) -> do
@@ -265,33 +264,37 @@ contextualizing name rule = do
     term <- matching rule.match "term"
     context <- matching rule.cmatch "context"
     premises <- mapM premised rule.premises
-    result <- built True rule.cresult >>= maybe (refuse "its conclusion names a meta nothing binds") pure
+    result <- resulted rule.match rule.cresult >>= maybe (refuse "its conclusion names a meta nothing binds") pure
     pure (term ++ context, conclusion premises result)
   let body = comprehension quals result
       arg var = if var `elem` tokens body then var else "_"
   Right
     ( unlines
         [ printf "-- The contextualization rule '%s'." (unwords (lines rule.name))
-        , printf "contextualize%s :: Expression -> Expression -> [(String, Either C.ContextualizeException Expression)]" name
-        , printf "contextualize%s %s %s =" name (arg "term") (arg "context")
+        , printf "contextualize%s :: C.Rules" name
+        , printf "contextualize%s %s %s %s =" name (arg "recursion") (arg "term") (arg "context")
         , body
         ]
     )
   where
     walked :: Emitting a -> Either String a
-    walked (Emitting walk) = either (Left . printf "The contextualization rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty 1))
+    walked (Emitting walk) = either (Left . printf "The contextualization rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty Map.empty 1))
+    resulted :: Expression -> Expression -> Emitting (Maybe String)
+    resulted (ExFormation [BiMeta matched]) (ExFormation [BiMeta result])
+      | matched == result = pure (Just "B.validated term")
+    resulted _ expr = built True expr
     premised :: Y.Premise -> Emitting (String, String)
     premised (Y.Premise result (Y.OpContextualize inner outer)) = do
       inner' <- built True inner >>= maybe (refuse "a premise names a meta nothing binds") (pure . parens)
       outer' <- built True outer >>= maybe (refuse "a premise names a meta nothing binds") (pure . parens)
       var <- introduced result
-      pure (var, printf "contextualize %s %s" inner' outer')
+      pure (var, printf "C.premise recursion %s %s" inner' outer')
     premised premise = refuse (printf "its premise '%s' is not a contextualization" (T.unpack premise.result))
     conclusion :: [(String, String)] -> String -> String
-    conclusion [] result = printf "(%s, Right %s)" (show rule.name) (parens result)
+    conclusion [] result = printf "(%s, pure (Right %s))" (show rule.name) (parens result)
     conclusion premises result =
       printf
-        "(%s, do { %s; pure %s })"
+        "(%s, Ex.runExceptT (do { %s; pure %s }))"
         (show rule.name)
         (intercalate "; " [printf "%s <- %s" var call | (var, call) <- premises])
         (parens result)
@@ -327,7 +330,7 @@ inferring kind (name, answer) rule ematch builder spine = do
     refusal :: String -> String
     refusal = printf "The %s rule '%s' cannot be compiled, since %s" kind rule.name
     walked :: Emitting a -> Either String a
-    walked (Emitting walk) = either (Left . refusal) (Right . fst) (walk (Scope Map.empty 1))
+    walked (Emitting walk) = either (Left . refusal) (Right . fst) (walk (Scope Map.empty Map.empty 1))
     premised :: [Y.Premise] -> In.Conclusion value -> Emitting String
     premised [] conclusion = ("In.Concludes " ++) . parens <$> concluded conclusion
     premised (premise : rest) conclusion = do
@@ -372,7 +375,6 @@ comprehension quals result = case fst (foldr written ([], Set.fromList (tokens r
     pattern' _ (PCon con []) = con
     pattern' used (PCon con pats) = con ++ " " ++ unwords (map (atomic used) pats)
     pattern' used (PPair left right) = "(" ++ pattern' used left ++ ", " ++ pattern' used right ++ ")"
-    pattern' used (PCons first rest) = "(" ++ pattern' used first ++ " : " ++ pattern' used rest ++ ")"
     pattern' _ PNil = "[]"
     atomic :: Set.Set String -> Pat -> String
     atomic used pat@(PCon _ (_ : _)) = "(" ++ pattern' used pat ++ ")"
@@ -387,9 +389,15 @@ matching (ExAny slot) var = meta' (Anon slot) var
 matching ExXi var = pure [Gen (PCon "ExXi" []) (single var)]
 matching ExRoot var = pure [Gen (PCon "ExRoot" []) (single var)]
 matching ExTermination var = pure [Gen (PCon "ExTermination" []) (single var)]
-matching (ExFormation bds) var = do
+matching form@(ExFormation bds) var = do
   inner <- fresh
+  novel <- case partition loose bds of
+    ([BiMeta group], [BiTau _ (ExMeta value)]) -> all isNothing <$> mapM (known . Named) [group, value]
+    _ -> pure False
   rest <- bindings bds inner
+  case rest of
+    Gen (PPair (PVar chosen) _) _ : _ | novel -> retain form (printf "B.validated (relocated %s %s)" var chosen)
+    _ -> pure ()
   pure (Gen (PCon "ExFormation" [PVar inner]) (single var) : rest)
 matching (ExDispatch expr attr) var = do
   head' <- fresh
@@ -408,25 +416,25 @@ matching (ExApplication expr (ArTau attr arg)) var = do
 matching expr _ = refuse (printf "its pattern holds the term '%s', which only a rule of YAML can match" (show expr))
 
 bindings :: [Binding] -> String -> Emitting [Qual]
-bindings [] var = pure [Gen PNil (single var)]
-bindings [BiMeta meta] var = meta' (Named meta) var
-bindings [BiAny _] _ = pure []
-bindings (BiMeta meta : rest) var = do
-  before <- fresh
-  after <- fresh
-  bound <- meta' (Named meta) before
-  others <- bindings rest after
-  pure (Gen (PPair (PVar before) (PVar after)) ("M.splits " ++ var) : bound ++ others)
-bindings (BiAny _ : rest) var = do
-  after <- fresh
-  others <- bindings rest after
-  pure (Gen (PPair (PVar "_") (PVar after)) ("M.splits " ++ var) : others)
-bindings (bd : rest) var = do
-  first <- fresh
-  after <- fresh
-  binding' <- binding bd first
-  others <- bindings rest after
-  pure (Gen (PCons (PVar first) (PVar after)) (single var) : binding' ++ others)
+bindings bds = picked [bd | bd <- bds, not (loose bd)]
+  where
+    picked :: [Binding] -> String -> Emitting [Qual]
+    picked [] var = case filter loose bds of
+      [] -> pure [Gen PNil (single var)]
+      [BiMeta meta] -> grouped (Named meta) var
+      [BiAny _] -> pure []
+      _ -> refuse "its pattern holds a formation with two binding metas, which match bindings in no single way"
+    picked (bd : rest) var = do
+      first <- fresh
+      after <- fresh
+      binding' <- binding bd first
+      others <- picked rest after
+      pure (Gen (PPair (PVar first) (PVar after)) ("M.picks " ++ var) : binding' ++ others)
+    grouped :: Meta -> String -> Emitting [Qual]
+    grouped key var =
+      known key >>= \case
+        Just bound -> pure [Guard (printf "ExFormation %s == ExFormation %s" bound var)]
+        Nothing -> bind key var >> pure []
 
 binding :: Binding -> String -> Emitting [Qual]
 binding (BiVoid attr) var = do
@@ -549,8 +557,12 @@ built _ ExRoot = pure (Just "ExRoot")
 built _ ExTermination = pure (Just "ExTermination")
 built checked (ExFormation bds) = do
   parts <- mapM part bds
-  pure (formation <$> sequence parts)
+  whole <- kept bds
+  pure (maybe formation const whole <$> sequence parts)
   where
+    kept :: [Binding] -> Emitting (Maybe String)
+    kept [BiMeta _, BiTau _ _] | checked = retained (ExFormation bds)
+    kept _ = pure Nothing
     part :: Binding -> Emitting (Maybe (Either String String))
     part (BiMeta meta) = fmap Left <$> known (Named meta)
     part bd = fmap Right <$> builtBinding checked bd
@@ -619,16 +631,22 @@ texted :: T.Text -> String
 texted text = "T.pack " ++ show (T.unpack text)
 
 known :: Meta -> Emitting (Maybe String)
-known key = Emitting (\scope@(Scope bound _) -> Right (Map.lookup key bound, scope))
+known key = Emitting (\scope@(Scope bound _ _) -> Right (Map.lookup key bound, scope))
 
 held :: Meta -> Emitting String
 held key = known key >>= maybe (refuse "it asks a normal form of a meta its pattern does not bind") pure
 
 bind :: Meta -> String -> Emitting ()
-bind key var = Emitting (\(Scope bound next) -> Right ((), Scope (Map.insert key var bound) next))
+bind key var = Emitting (\(Scope bound forms next) -> Right ((), Scope (Map.insert key var bound) forms next))
+
+retained :: Expression -> Emitting (Maybe String)
+retained form = Emitting (\scope@(Scope _ forms _) -> Right (Map.lookup form forms, scope))
+
+retain :: Expression -> String -> Emitting ()
+retain form text = Emitting (\(Scope bound forms next) -> Right ((), Scope bound (Map.insert form text forms) next))
 
 fresh :: Emitting String
-fresh = Emitting (\(Scope bound next) -> Right ("x" ++ show next, Scope bound (next + 1)))
+fresh = Emitting (\(Scope bound forms next) -> Right ("x" ++ show next, Scope bound forms (next + 1)))
 
 introduced :: T.Text -> Emitting String
 introduced result =

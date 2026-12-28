@@ -1,0 +1,215 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+-- SPDX-License-Identifier: MIT
+
+module VoidsSpec where
+
+import AST
+import Control.Exception (evaluate)
+import Data.Maybe (isJust, listToMaybe)
+import System.Timeout (timeout)
+import Test.Hspec (Spec, describe, it, shouldBe)
+import Voids (Voids, bottomed, dubbed, holders, imprinted, kept, novel, overlaid, revealed, revived, unprinted, vacated, voids)
+
+spec :: Spec
+spec = do
+  let hollow :: Expression
+      hollow = ExFormation [BiVoid (AtLabel "ёж"), BiVoid (AtLabel "уж")]
+      taken :: Expression -> Expression
+      taken body = ExApplication (ExDispatch ExRoot (AtLabel "щи")) (ArTau (AtLabel "z") body)
+      hollowed :: Expression -> Expression
+      hollowed body = ExFormation [BiVoid (AtLabel "нора"), BiTau (AtLabel "ï") body]
+  describe "vacated" $ do
+    it "tells what was read and with what argument" $ do
+      store <- voids
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "ёж")] (taken (ExApplication (ExDispatch hollow (AtLabel "ёж")) (ArTau (AtLabel "x") ExRoot)))
+      map snd found `shouldBe` [ExApplication (ExDispatch hollow (AtLabel "ёж")) (ArTau (AtLabel "x") ExRoot)]
+    it "gives two voids of one formation two names" $ do
+      store <- voids
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExApplication (taken (ExDispatch hollow (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch hollow (AtLabel "уж"))))
+      length found `shouldBe` 2
+    it "tells of no read where the attribute is absent" $ do
+      store <- voids
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "хвост")] (taken (ExDispatch hollow (AtLabel "хвост")))
+      found `shouldBe` []
+    it "drops from the read an argument given after a dispatch" $ do
+      store <- voids
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "уж")] (taken (ExApplication (ExDispatch (ExDispatch hollow (AtLabel "уж")) (AtLabel "ü")) (ArTau (AtLabel "x") ExRoot)))
+      map snd found `shouldBe` [ExDispatch hollow (AtLabel "уж")]
+    it "names a named terminator applied to an argument anew" $ do
+      store <- voids
+      (made, found) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ф") ExRoot)))
+      (made, map snd found) `shouldBe` (maybe made (taken . fst) (listToMaybe found), [ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ф") ExRoot)])
+    it "leaves bare a terminator with no name applied to an argument" $ do
+      store <- voids
+      (_, found) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥") (ArTau (AtLabel "ф") ExRoot)))
+      found `shouldBe` []
+    it "keeps the name of a terminator applied to a rho alone" $ do
+      store <- voids
+      (made, _) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥6") (ArTau AtRho ExRoot)))
+      made `shouldBe` taken (ExMeta "n·⊥6")
+    it "tells what was read in a part it met before the read" $ do
+      store <- voids
+      let part :: Expression
+          part = ExApplication (taken (ExDispatch hollow (AtLabel "уж"))) (ArTau (AtLabel "ы") (ExMeta "n·⊥5"))
+      _ <- vacated store [] part
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "уж")] part
+      map snd found `shouldBe` [ExDispatch hollow (AtLabel "уж")]
+  describe "unprinted" $ do
+    it "tells of no part it told of before" $ do
+      store <- voids
+      _ <- unprinted store (taken (ExMeta "n·⊥4"))
+      unprinted store (taken (ExMeta "n·⊥4")) >>= (`shouldBe` [])
+    it "tells of a new part around one it told of before" $ do
+      store <- voids
+      _ <- unprinted store (taken (ExMeta "n·⊥7"))
+      unprinted store (ExApplication (taken (ExMeta "n·⊥7")) (ArTau (AtLabel "ъ") (ExMeta "n·⊥3")))
+        >>= (`shouldBe` [(ExApplication (taken ExTermination) (ArTau (AtLabel "ъ") ExTermination), ExApplication (taken ExTermination) (ArTau (AtLabel "ъ") (ExMeta "n·⊥3")))])
+  describe "bottomed" $
+    it "puts the terminator back where a name stands" $ do
+      store <- voids
+      (made, _) <- vacated store [ExDispatch hollow (AtLabel "ёж")] (taken (ExDispatch hollow (AtLabel "ёж")))
+      bottomed made `shouldBe` taken ExTermination
+  describe "holders" $
+    it "leaves bare the terminator two equal calls got from two voids" $ do
+      store <- voids
+      (made, _) <- vacated store [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExFormation [BiTau (AtLabel "l") (taken (ExDispatch hollow (AtLabel "ёж"))), BiTau (AtLabel "r") (taken (ExDispatch hollow (AtLabel "уж")))])
+      holders made `shouldBe` [(taken ExTermination, taken ExTermination)]
+  describe "dubbed" $ do
+    let called :: Expression -> Expression -> Expression
+        called one two = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "жо")) (ArTau (AtLabel "p") one)) (ArTau (AtLabel "q") two)
+    it "puts a name where the term got one and keeps the name of a terminator beside it" $
+      dubbed (called (ExDispatch hollow (AtLabel "л")) ExTermination) (called (ExMeta "n·4") ExTermination) (called (ExDispatch hollow (AtLabel "л")) (ExMeta "n·⊥2"))
+        `shouldBe` called (ExMeta "n·4") (ExMeta "n·⊥2")
+    it "puts a name where the shadow holds a named terminator inside" $
+      dubbed (called (taken ExTermination) ExRoot) (called (ExMeta "n·6") ExRoot) (called (taken (ExMeta "n·⊥1")) ExRoot)
+        `shouldBe` called (ExMeta "n·6") ExRoot
+    it "puts no name where the shadow holds another term" $
+      dubbed (called ExRoot ExRoot) (called (ExMeta "n·3") ExRoot) (called hollow ExRoot)
+        `shouldBe` called hollow ExRoot
+    it "puts no name where the shadow gives the argument to another attribute" $
+      dubbed (taken ExRoot) (taken (ExMeta "n·5")) (ExApplication (ExDispatch ExRoot (AtLabel "щи")) (ArTau (AtLabel "ю") ExRoot))
+        `shouldBe` ExApplication (ExDispatch ExRoot (AtLabel "щи")) (ArTau (AtLabel "ю") ExRoot)
+    it "walks every distinct part once in a call holding the level below it twice" $ do
+      let deep :: Expression -> Expression
+          deep leaf = iterate (\below -> called below below) leaf !! 60
+      found <- timeout 10000000 (evaluate (hashExpression (dubbed (deep (called ExRoot ExTermination)) (deep (called (ExMeta "n·8") ExTermination)) (deep (called ExRoot (ExMeta "n·⊥3"))))))
+      found `shouldBe` Just (hashExpression (deep (called (ExMeta "n·8") (ExMeta "n·⊥3"))))
+  describe "revealed" $ do
+    it "takes a terminator standing alone for one with no name" $ do
+      store <- voids
+      revealed store id ExTermination >>= (`shouldBe` ExMeta "n·⊥")
+    it "gives a call back the name of its terminator" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥5"))
+      revealed store id (taken ExTermination) >>= (`shouldBe` taken (ExMeta "n·⊥5"))
+    it "leaves as it is a call holding no terminator" $ do
+      store <- voids
+      revealed store id (taken hollow) >>= (`shouldBe` taken hollow)
+  describe "revived" $ do
+    it "puts the name of a call back into it" $ do
+      store <- voids
+      (made, _) <- vacated store [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
+      mapM_ (uncurry (kept store)) (holders made)
+      revived store id (taken ExTermination) >>= (`shouldBe` Just made)
+    it "tells that a formation holds a terminator nobody named" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥7"))
+      let bare :: Expression
+          bare = ExFormation [BiTau (AtLabel "ящ") ExTermination, BiVoid (AtLabel "ль")]
+      revived store id bare >>= (`shouldBe` Just [(bare, bare)]) . fmap holders
+    it "changes nothing before any void was read" $ do
+      store <- voids
+      revived store id (taken ExTermination) >>= (`shouldBe` Nothing)
+    it "walks every distinct part once in a term handing one value to two arguments" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥3"))
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ы")) (ArTau (AtLabel "l") inner)) (ArTau (AtLabel "r") inner)
+          deep :: Expression
+          deep = iterate doubled (taken ExTermination) !! 60
+      timeout 2000000 (isJust <$> revived store id deep) >>= (`shouldBe` Just True)
+    it "tells of a terminator nobody named in a call of a formation" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥5"))
+      let nesting :: Expression -> Expression
+          nesting body = ExFormation [BiTau (AtLabel "ящ") (ExFormation [BiTau (AtLabel "ї") (ExApplication (ExDispatch ExRoot (AtLabel "эх")) (ArTau (AtLabel "q") body))])]
+      revived store id (nesting ExTermination) >>= (`shouldBe` Just (nesting (ExMeta "n·⊥")))
+    it "puts the name of a call back into a formation nested in another one" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥5"))
+      let nesting :: Expression -> Expression
+          nesting body = ExFormation [BiVoid (AtLabel "ль"), BiTau (AtLabel "ящ") (ExFormation [BiTau (AtLabel "ї") (taken body)])]
+      revived store id (nesting ExTermination) >>= (`shouldBe` Just (nesting (ExMeta "n·⊥5")))
+    it "walks every distinct part once in a formation holding one value under two attributes" $ do
+      store <- voids
+      _ <- kept store (taken ExXi) (taken (ExMeta "n·⊥3"))
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "лев") inner, BiTau (AtLabel "ñ") (ExDispatch inner (AtLabel "ы"))]
+          deep :: Expression
+          deep = iterate doubled (taken ExTermination) !! 60
+      timeout 2000000 (isJust <$> revived store id deep) >>= (`shouldBe` Just True)
+  describe "imprinted" $ do
+    it "keeps the terminators of the world with no name" $ do
+      store <- voids
+      _ <- kept store (hollowed ExTermination) (hollowed (ExMeta "n·⊥1"))
+      imprinted store (hollowed (taken ExTermination))
+      revived store id (hollowed (taken ExTermination)) >>= (`shouldBe` Just (hollowed (taken (ExMeta "n·⊥"))))
+    it "leaves the parts of the world out of what a shadow holds" $ do
+      store <- voids
+      imprinted store (hollowed (taken ExTermination))
+      unprinted store (hollowed (taken (ExMeta "n·⊥"))) >>= (`shouldBe` [])
+    it "tells of a named terminator beside a part of the world" $ do
+      store <- voids
+      imprinted store (hollowed ExTermination)
+      unprinted store (ExApplication (hollowed (ExMeta "n·⊥")) (ArTau (AtLabel "ґ") (ExMeta "n·⊥2")))
+        >>= (`shouldBe` [(ExApplication (hollowed ExTermination) (ArTau (AtLabel "ґ") ExTermination), ExApplication (hollowed ExTermination) (ArTau (AtLabel "ґ") (ExMeta "n·⊥2")))])
+  describe "overlaid" $ do
+    let copied :: Attribute -> Expression -> Expression
+        copied attr body = ExFormation [BiTau (AtLabel "щ") body, BiTau attr ExRoot]
+        named :: [Attribute] -> IO Voids
+        named attrs = do
+          store <- voids
+          mapM_ (\(attr, name) -> kept store (copied attr ExTermination) (copied attr (ExMeta name))) (zip attrs ["n·⊥4", "n·⊥9"])
+          pure store
+        fresh :: Expression -> Expression
+        fresh body = ExFormation [BiTau (AtLabel "ю") ExXi, BiTau (AtLabel "щ") body]
+    it "puts the name of a terminator into another term at the same place" $ do
+      store <- named [AtLabel "ф"]
+      overlaid store id [copied (AtLabel "ф") ExTermination] (fresh ExTermination) >>= (`shouldBe` fresh (ExMeta "n·⊥4"))
+    it "puts the name of a call argument into a call of another target" $ do
+      store <- voids
+      _ <- kept store (taken ExTermination) (taken (ExMeta "n·⊥2"))
+      let other :: Expression -> Expression
+          other body = ExApplication (ExDispatch ExRoot (AtLabel "ять")) (ArTau (AtLabel "z") body)
+      overlaid store id [taken ExTermination] (other ExTermination) >>= (`shouldBe` other (ExMeta "n·⊥2"))
+    it "leaves bare a terminator two terms name differently" $ do
+      store <- named [AtLabel "ф", AtLabel "ъ"]
+      overlaid store id [copied (AtLabel "ф") ExTermination, copied (AtLabel "ъ") ExTermination] (fresh ExTermination) >>= (`shouldBe` [(fresh ExTermination, fresh ExTermination)]) . holders
+    it "leaves bare a terminator standing at another place" $ do
+      store <- named [AtLabel "ф"]
+      overlaid store id [ExFormation [BiTau (AtLabel "ы") (copied (AtLabel "ф") ExTermination)]] (fresh ExTermination) >>= (`shouldBe` [(fresh ExTermination, fresh ExTermination)]) . holders
+    it "walks every distinct part once in two terms handing one value to two arguments" $ do
+      store <- named [AtLabel "ф"]
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ы")) (ArTau (AtLabel "l") inner)) (ArTau (AtLabel "r") inner)
+          deep :: Expression -> Expression
+          deep bottom = iterate doubled bottom !! 60
+      timeout 2000000 (overlaid store id [deep (copied (AtLabel "ф") ExTermination)] (deep (fresh ExTermination)) >>= evaluate . length . holders) >>= (`shouldBe` Just 1)
+  describe "novel" $ do
+    let named :: IO Voids
+        named = do
+          store <- voids
+          store <$ kept store (taken ExTermination) (taken (ExMeta "n·⊥6"))
+        paired :: Expression -> Expression -> Expression
+        paired left right = ExFormation [BiTau (AtLabel "лес") left, BiTau (AtLabel "ñ") right]
+    it "tells of a terminator in a part no source holds" $ do
+      store <- named
+      novel store [paired (taken ExTermination) ExXi] (paired (taken ExTermination) (taken ExTermination)) >>= (`shouldBe` True)
+    it "tells of no terminator in a part a source holds at the same place" $ do
+      store <- named
+      novel store [paired (taken ExTermination) ExXi] (paired (taken ExTermination) ExRoot) >>= (`shouldBe` False)
+    it "tells of nothing before any void was named" $ do
+      store <- voids
+      novel store [ExXi] (taken ExTermination) >>= (`shouldBe` False)

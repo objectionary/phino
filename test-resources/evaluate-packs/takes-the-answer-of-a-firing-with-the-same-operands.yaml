@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The memo of '--acyclic=plausible' keeps what a firing answered by the λ
+# The memo of '--acyclic' keeps what a firing answered by the λ
 # function and the operands it brought down, beside the formation it fired.
 # The 'evaluate' lines of 'L_pair' fire 'a' and then 'b', two formations,
 # since one reads 'x' and the other reads 'y', so the memo of formations
@@ -25,7 +25,7 @@ symbolic: |
       𝑛4: 𝑛2
     𝑛: ⟦ φ ↦ ⟦ a ↦ 𝑛3, b ↦ 𝑛4 ⟧ ⟧
 location: 'Q.p'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ dataized(target) ↦ L_dataized:λ,
     p ↦ ⟦
@@ -41,13 +41,13 @@ protocol: |
       𝕄(ξ.a):
         remembered 𝑛·1·1 ≡ Φ.dataized  # ⟦ target ↦ ∅, λ ⤍ L_dataized ⟧
         𝑛·1·2 ≔ Φ.dataized( target ↦ Φ.x )
-        𝑛·1·3 ≔ ⟦ target ↦ Φ.x, λ ⤍ L_dataized ⟧
+        𝑛·1·3 ≔ ⟦ λ ⤍ L_dataized, target ↦ Φ.x ⟧
         remembered 𝑛·1·3 ≡ 𝑛·1·1( target ↦ Φ.x )
         morphed 𝑛·1·4 ≔ 𝑛·1·3
       𝑛1·1 ≔ 𝑛·1·3  # 𝕄(ξ.a)
       𝕄(ξ.b):
         𝑛·1·5 ≔ Φ.dataized( target ↦ Φ.y )
-        𝑛·1·6 ≔ ⟦ target ↦ Φ.y, λ ⤍ L_dataized ⟧
+        𝑛·1·6 ≔ ⟦ λ ⤍ L_dataized, target ↦ Φ.y ⟧
         remembered 𝑛·1·6 ≡ 𝑛·1·1( target ↦ Φ.y )
         morphed 𝑛·1·7 ≔ 𝑛·1·6
       𝑛2·1 ≔ 𝑛·1·6  # 𝕄(ξ.b)

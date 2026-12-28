@@ -9,7 +9,7 @@
 
 module RewriterSpec where
 
-import AST (Argument (ArTau), Attribute (AtLabel, AtRho), Binding (BiMeta, BiTau, BiVoid), Expression (ExApplication, ExDispatch, ExFormation, ExRoot, ExTermination, ExXi))
+import AST (Argument (ArTau), Attribute (AtLabel, AtRho), Binding (BiMeta, BiTau, BiVoid), Expression (ExApplication, ExDispatch, ExFormation, ExRoot, ExTermination, ExXi), attributeFromBinding)
 import Control.Exception (IOException, SomeException, throw)
 import Control.Monad (forM_, unless)
 import Data.Aeson
@@ -25,10 +25,11 @@ import Files (allPathsIn, ensuredFile)
 import Fixtures (linked)
 import Functions (buildTerm)
 import GHC.Generics
+import Matcher (Order (..))
 import Must (Must (..))
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Printer (printExpression)
-import Rewriter (RewriteContext (RewriteContext), cheating, direct, every, fast, rewrite)
+import Rewriter (RewriteContext (RewriteContext), cheating, direct, every, fast, interpreted', rewrite)
 import Rule (RuleContext (RuleContext), Step (Step, _applied, _name))
 import System.FilePath (makeRelative, replaceExtension, (</>))
 import Tau (seedTaus)
@@ -50,6 +51,8 @@ data YamlPack = YamlPack
   , repeat_ :: Maybe Int
   , must :: Maybe Int
   , normalize :: Maybe Bool
+  , preserveOrder :: Maybe Bool
+  , cheat :: Maybe Bool
   }
   deriving (Generic, Show)
 
@@ -59,6 +62,7 @@ instance FromJSON YamlPack where
       defaultOptions
         { fieldLabelModifier = \case
             "repeat_" -> "repeat"
+            "preserveOrder" -> "preserve-order"
             other -> other
         }
 
@@ -279,7 +283,7 @@ spec = do
                   if normalize'
                     then pure normalizationRules
                     else pure []
-              let steps = map (stepOf linked) rules'
+              let steps = map ((if cheat pack == Just True then cheating else id) . (if preserveOrder pack == Just True then interpreted' Ordered else stepOf linked)) rules'
               (rewrittens, _) <-
                 rewrite
                   expr
@@ -319,13 +323,20 @@ spec = do
     it "names each of the steps it is handed" $
       every [Step "wd" (\_ _ -> pure Nothing), Step "ok" (\_ _ -> pure Nothing), Step "wd" (\_ _ -> pure Nothing)] Nothing (ExDispatch ExXi (AtLabel "pz"))
         `shouldBe` Set.fromList [0, 1, 2]
+  describe "interpreted'" $
+    it "tells the place it rewrote with the bindings in the order the term holds them" $ do
+      copy <- maybe (fail "no rule copy") pure (lookup "copy" [(title, rule) | rule@(Y.Rule title _ _ _ _ _ _ _) <- normalizationRules])
+      term <- parseExpressionThrows "⟦ ka ↦ ∅, wo ↦ Φ, ux ↦ ξ ⟧( ka ↦ Φ.qe )"
+      fmap (map (\(place, _) -> [attributeFromBinding bd | ExApplication (ExFormation bds) _ <- [place], bd <- bds]) . snd)
+        <$> _applied (interpreted' Unordered copy) (RuleContext buildTerm Nothing (const True) False) term
+        `shouldReturn` Just [[Just (AtLabel "ka"), Just (AtLabel "wo"), Just (AtLabel "ux")]]
   describe "direct" $ do
     it "rewrites every place the function matches at" $
       fmap fst <$> _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExDispatch (ExApplication ExXi (ArTau (AtLabel "o") ExXi)) (AtLabel "m"))
         `shouldReturn` Just (ExDispatch (ExApplication ExRoot (ArTau (AtLabel "o") ExRoot)) (AtLabel "m"))
-    it "tells every place it rewrote, beside what it rewrote it to" $
+    it "tells a place it rewrote once, beside what it rewrote it to, however often the term holds it" $
       fmap snd <$> _applied (direct "tq" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExApplication ExXi (ArTau (AtLabel "ё") ExXi))
-        `shouldReturn` Just [(ExXi, ExRoot), (ExXi, ExRoot)]
+        `shouldReturn` Just [(ExXi, ExRoot)]
     it "tells it matched nowhere" $
       _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExDispatch ExTermination (AtLabel "m"))
         `shouldReturn` Nothing
@@ -335,9 +346,9 @@ spec = do
   describe "cheating" $ do
     it "drops the ρ a rule applies to a term that already ends with one" $ do
       dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
-      term <- parseExpressionThrows "⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
+      term <- parseExpressionThrows "⟦ a ↦ Φ( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
       fmap fst <$> _applied (cheating dot) (RuleContext buildTerm Nothing (const True) False) term
-        `shouldReturn` Just (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau AtRho (ExFormation [])))
+        `shouldReturn` Just (ExApplication ExRoot (ArTau AtRho (ExFormation [])))
     it "keeps both ρ when it is not asked to cheat" $ do
       dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
       term <- parseExpressionThrows "⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"

@@ -7,13 +7,15 @@ module AbridgeSpec where
 
 import AST
 import Abridge (abridged)
+import Control.Exception (evaluate)
 import Data.Text qualified as T
 import Encoding (Encoding (..))
 import Lining (LineFormat (..))
 import Margin (defaultMargin)
 import Printer (printExpressionWith)
 import Sugar (SugarType (..))
-import Test.Hspec (Spec, describe, it, shouldBe)
+import System.Timeout (timeout)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
 import Text.Printf (printf)
 
 spec :: Spec
@@ -134,3 +136,12 @@ spec =
         (ExFormation (BiLambda (Function "F") : map (\idx -> BiVoid (AtLabel (T.pack ("sehr-langes-" <> show idx)))) [1 .. 5 :: Int]))
         (SWEET, ASCII, SINGLELINE, defaultMargin)
         `shouldBe` "[[ L> F, +5 ]]"
+    it "folds a long application holding the level below it twice without spelling it out" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "kufe")) (ArTau (AtLabel "lo") inner)) (ArTau (AtLabel "ri") inner)
+      timeout
+        10000000
+        ( let printed = printExpressionWith (const (abridged True 64)) (iterate doubled (ExDispatch ExXi (AtLabel "zug")) !! 60) (SWEET, UNICODE, SINGLELINE, defaultMargin)
+           in printed <$ evaluate (length printed)
+        )
+        `shouldReturn` Just "Φ.kufe( +2 )"

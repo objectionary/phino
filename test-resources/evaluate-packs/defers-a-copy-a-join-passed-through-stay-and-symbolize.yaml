@@ -52,7 +52,7 @@ protocol: |
           𝕄(ξ.b):
             remembered 𝑛·2·2 ≡ Φ.step  # ⟦ tup ↦ ∅, φ ↦ tup.next ⟧
             𝑛·2·3 ≔ Φ.step( tup ↦ Φ.items.tail )
-            𝑛·2·4 ≔ ⟦ tup ↦ Φ.items.tail, φ ↦ tup.next ⟧
+            𝑛·2·4 ≔ ⟦ φ ↦ tup.next, tup ↦ Φ.items.tail ⟧
             remembered 𝑛·2·4 ≡ 𝑛·2·2( tup ↦ Φ.items.tail )
             morphed 𝑛·2·5 ≔ 𝑛·2·4
           𝑛2·2 ≔ 𝑛·2·5  # 𝕄(ξ.b)
@@ -76,3 +76,8 @@ protocol: |
       evaluated 𝑛·1·7 ≔ 𝑛·1·6  # ⟦ x ↦ ⟦ c ↦ 𝜎2:λ, a ↦ 01-:Δ, b ↦ 𝑛·2·3, λ ⤍ L_fork ⟧, λ ⤍ L_use ⟧
     normalized 𝑛·0·1 ≔ 𝜎6:λ  # 𝑛·1·7.φ
     morphed 𝑛·0·2 ≔ 𝑛·0·1
+terse: |
+  𝜎1 ≔ 01-
+  𝜎3 ≔ deferred Φ.step(tup ↦ 𝜎2)
+  𝜎5 ≔ 𝜎4 ? 𝜎1 : 𝜎3
+  𝜎6 ≔ L_use(𝜎5)

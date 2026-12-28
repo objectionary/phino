@@ -6,9 +6,11 @@
 module ForksSpec (spec) where
 
 import AST
+import Control.Exception (evaluate)
 import Data.Text (Text)
 import Forks (Fabric (..), Refusal (..), Side (..), fabric, forked, joined)
 import Parser (parseExpressionThrows)
+import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec
@@ -22,6 +24,12 @@ spec = do
       joined (application [4, 4]) (application [9, 9]) 17 `shouldBe` Right (application [18, 18], [(18, (4, 9))], Nothing, 18)
     it "names two pairs sharing a symbol by two fresh symbols" $
       joined (application [5, 5]) (application [6, 7]) 20 `shouldBe` Right (application [21, 22], [(21, (5, 6)), (22, (5, 7))], Nothing, 22)
+    it "joins two formations that hold their bindings in another order" $
+      joined
+        (ExFormation [BiTau (AtLabel "qe") (ExFormation [BiLambda (FnSymbol 3)]), BiTau (AtLabel "vi") ExRoot])
+        (ExFormation [BiTau (AtLabel "vi") ExRoot, BiTau (AtLabel "qe") (ExFormation [BiLambda (FnSymbol 8)])])
+        11
+        `shouldBe` Right (ExFormation [BiTau (AtLabel "qe") (ExFormation [BiLambda (FnSymbol 12)]), BiTau (AtLabel "vi") ExRoot], [(12, (3, 8))], Nothing, 12)
     it "mints nothing for two terms that are the same" $
       joined (application [2, 6]) (application [2, 6]) 13 `shouldBe` Right (application [2, 6], [], Nothing, 13)
     it "tells the datum two formations differ in" $
@@ -52,8 +60,6 @@ spec = do
       apart "⟦ ub ↦ Φ.ka, ρ ↦ Φ.zi, xe ↦ Φ.mo ⟧" "⟦ ub ↦ Φ.ka, xe ↦ Φ.mo ⟧" >>= (`shouldBe` Left [AtRho])
     it "tells the attribute the left formation binds past the end of the right one" $
       apart "⟦ ub ↦ Φ.ka, ρ ↦ Φ ⟧" "⟦ ub ↦ Φ.ka ⟧" >>= (`shouldBe` Left [AtRho])
-    it "tells the first attribute of the left formation when both bind the same ones in other orders" $
-      apart "⟦ ub ↦ Φ.ka, xe ↦ Φ.mo ⟧" "⟦ xe ↦ Φ.mo, ub ↦ Φ.ka ⟧" >>= (`shouldBe` Left [AtLabel "ub"])
     it "tells the attribute one formation leaves void and the other binds" $
       apart "⟦ ws ↦ ∅ ⟧" "⟦ ws ↦ Φ.ug ⟧" >>= (`shouldBe` Left [AtLabel "ws"])
     it "tells the attribute bound to an application whose arguments differ and nothing inside it" $
@@ -86,10 +92,31 @@ spec = do
       apart "⊥" "⟦ x ↦ ∅, φ ↦ ξ.x.yu ⟧" >>= (`shouldBe` Right (expected, [], Nothing, 41))
     it "tells the attribute of a formation binding ⊥ where the other one binds no symbol" $
       apart "⟦ φ ↦ ⊥ ⟧" "⟦ φ ↦ Φ.ix ⟧" >>= (`shouldBe` Left [AtPhi])
+    it "passes over two equal sides holding a part twice at once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "zo") inner, BiTau (AtLabel "ep") inner]
+          side :: Expression
+          side = iterate doubled (ExFormation [BiTau (AtLabel "ka") (ExFormation [BiLambda (FnSymbol 3)])]) !! 60
+      answer <- timeout 10000000 (evaluate (joined side side 17 == Right (side, [], Nothing, 17)))
+      answer `shouldBe` Just True
+    it "walks a part two sides hold twice and differ in a symbol under once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "mu") inner, BiTau (AtLabel "ri") inner]
+          side :: Int -> Expression
+          side idx = iterate doubled (ExFormation [BiTau (AtLabel "go") (ExFormation [BiLambda (FnSymbol idx)])]) !! 60
+      answer <- timeout 10000000 (evaluate (joined (side 3) (side 8) 11 == Right (side 12, [(12, (3, 8))], Nothing, 12)))
+      answer `shouldBe` Just True
+    it "walks a part the side facing ⊥ holds twice once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "te") inner, BiTau (AtLabel "wa") inner]
+          side :: Int -> Expression
+          side idx = iterate doubled (ExFormation [BiTau (AtLabel "lu") (ExFormation [BiLambda (FnSymbol idx)])]) !! 60
+      answer <- timeout 10000000 (evaluate (joined ExTermination (side 5) 9 == Right (side 11, [(11, (10, 5))], Just 10, 11)))
+      answer `shouldBe` Just True
 
   describe "forked" $ do
     let fork :: Text -> Either Int Bytes -> String -> String -> IO (Either Refusal Expression)
-        fork func condition left right = forked (fabric (Function func)) condition <$> fmap twice (parseExpressionThrows left) <*> fmap twice (parseExpressionThrows right)
+        fork func condition left right = forked (fabric (Function func)) Nothing condition <$> fmap twice (parseExpressionThrows left) <*> fmap twice (parseExpressionThrows right)
         twice :: Expression -> (Expression, Expression)
         twice side = (side, side)
     it "asks the copies of both sides for an attribute the λ it is given picks between" $ do
@@ -114,7 +141,17 @@ spec = do
       expected <- parseExpressionThrows "⟦ ab🌵 ↦ ⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧, cd🌵 ↦ ⟦ ke ↦ Φ.ri ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_xu, ef🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, ab🌵 ↦ ξ.ρ.ab🌵.ke, cd🌵 ↦ ξ.ρ.cd🌵.ke ⟧, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_xu, ef🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, ab🌵 ↦ ξ.ρ.ab🌵.ty, cd🌵 ↦ ξ.ρ.cd🌵.ty ⟧ ⟧"
       left <- parseExpressionThrows "⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧"
       right <- parseExpressionThrows "⟦ ke ↦ Φ.ri ⟧"
-      forked (Fabric (Function "L_xu") (AtLabel "ef🌵") (AtLabel "ab🌵") (AtLabel "cd🌵")) (Left 5) (left, left) (right, right) `shouldBe` Right expected
+      forked (Fabric (Function "L_xu") (AtLabel "ef🌵") (AtLabel "ab🌵") (AtLabel "cd🌵")) Nothing (Left 5) (left, left) (right, right) `shouldBe` Right expected
+    it "gives every branch the site of the fork it fabricates from" $ do
+      expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧, right🌵 ↦ ⟦ ke ↦ Φ.ri ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ke, right🌵 ↦ ξ.ρ.right🌵.ke ⟧, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ty, right🌵 ↦ ξ.ρ.right🌵.ty ⟧ ⟧"
+      left <- parseExpressionThrows "⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧"
+      right <- parseExpressionThrows "⟦ ke ↦ Φ.ri ⟧"
+      forked (fabric (Function "L_mo")) (Just (BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtMany ["3A", "91"])]))) (Left 5) (left, left) (right, right) `shouldBe` Right expected
+    it "leaves the site void in a branch whose side waits for a site of its own and hands it on" $ do
+      expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.qo ⟧, ty ↦ Φ.wa ⟧, right🌵 ↦ ⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.ri ⟧ ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, vo ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ke( vo ↦ ξ.vo, site🌵 ↦ ξ.site🌵 ), right🌵 ↦ ξ.ρ.right🌵.ke( vo ↦ ξ.vo, site🌵 ↦ ξ.site🌵 ) ⟧, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ty, right🌵 ↦ ξ.ρ.right🌵.ty ⟧ ⟧"
+      left <- parseExpressionThrows "⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.qo ⟧, ty ↦ Φ.wa ⟧"
+      right <- parseExpressionThrows "⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.ri ⟧ ⟧"
+      forked (fabric (Function "L_mo")) (Just (BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtMany ["3A", "91"])]))) (Left 5) (left, left) (right, right) `shouldBe` Right expected
     it "tells that the left side leaves void an attribute the right side binds" $
       fork "L_oh" (Right (BtOne "52")) "⟦ ws ↦ ∅ ⟧" "⟦ ws ↦ Φ.ug ⟧" >>= (`shouldBe` Left (Unripe Lefthand (AtLabel "ws")))
     it "tells that the right side leaves void an attribute the left side binds" $

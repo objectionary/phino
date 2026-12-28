@@ -10,5 +10,5 @@ output: '⟦ found ↦ Φ ⟧'
 rules:
   custom:
     - name: anonymous-binding-run
-      pattern: '⟦ 𝐵, b ↦ 𝑒, 𝐵 ⟧'
+      pattern: '⟦ 𝐵, b ↦ 𝑒 ⟧'
       result: '⟦ found ↦ Φ ⟧'
