@@ -28,7 +28,7 @@ import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, retracing, rewriting, settled, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, retracing, rewriting, settled, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
@@ -371,7 +371,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     postponing :: ReduceContext -> State -> Expression -> Expression -> IO (Maybe Expression)
     postponing ctx state' site (ExFormation bds)
       | copied bds = do
-          voids <- voided ctx{_saveEval = dontSaveEval} (ExFormation bds)
+          voids <- voided (silenced dontSaveEval ctx) (ExFormation bds)
           known <- mapM (\bd -> if argument voids bd then resolved bd else pure bd) bds
           if any bare known then bool (Just <$> postponed known) (pure Nothing) =<< recursive else pure Nothing
       where
@@ -421,7 +421,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         reducible (ExApplication _ _) = True
         reducible _ = False
         reading :: ReduceContext
-        reading = ctx{_symbolic = emptyLambdas, _memo = Nothing, _tally = Nothing, _acyclic = False, _saveStep = dontSaveStep, _saveEval = sharing}
+        reading = silenced sharing ctx{_symbolic = emptyLambdas, _memo = Nothing, _tally = Nothing, _acyclic = False, _saveStep = dontSaveStep}
         sharing :: Evaluation -> IO ()
         sharing (EvShared _ name value) = ctx._saveEval (EvShared ctx._nesting name value)
         sharing _ = pure ()
