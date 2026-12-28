@@ -3,5 +3,5 @@
 ---
 input: '⊥'
 output: |
-  F c0
-  T c1
+  F η0
+  T η1

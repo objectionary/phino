@@ -3,8 +3,8 @@
 ---
 failure: true
 expression: '[[ D> 00-01, x -> [[ ]], b -> [[ ]] ]]'
-pattern: '[[ !B1, x -> !e1, !B2 ]]'
+pattern: '[[ !B1, x -> !e1 ]]'
 condition:
   disjoint:
     - [Δ, λ]
-    - [𝐵1, 𝐵2]
+    - [𝐵1]

@@ -1,11 +1,13 @@
+{-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, gauge, minted, opened, named, resolver, sides, spelled) where
+module Sides (Sides, late, minted, opened, named, postponed, resolver, ripe, sides, spelled, spelledBy, told) where
 
 import AST
+import Control.Monad ((>=>))
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
@@ -19,36 +21,54 @@ data Store = Store
   , _names :: !(IntMap.IntMap [(Expression, Text)])
   , _count :: !Int
   , _spelt :: !(Set.Set Text)
-  , _depths :: !(Map.Map Text Int)
+  , _told :: !(Set.Set Text)
+  , _late :: !(Set.Set Text)
   }
 
 newtype Sides = Sides (IORef Store)
 
 sides :: IO Sides
-sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty)
+sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Set.empty Set.empty)
 
 named :: Sides -> Expression -> IO Expression
-named store term = fst <$> given False store term
+named = given False
 
-minted :: Sides -> Expression -> IO (Expression, Bool)
+minted :: Sides -> Expression -> IO Expression
 minted = given True
 
-given :: Bool -> Sides -> Expression -> IO (Expression, Bool)
-given _ _ term@(ExMeta meta) | isName meta = pure (term, False)
+given :: Bool -> Sides -> Expression -> IO Expression
+given _ _ term@(ExMeta meta) | isName meta = pure term
 given spelt (Sides store) term = atomicModifyIORef' store found
   where
     digest :: Int
     digest = hashExpression term
-    found :: Store -> (Store, (Expression, Bool))
-    found known@(Store terms names count kept depths) = case lookup term (IntMap.findWithDefault [] digest names) of
-      Just name -> (known, (ExMeta name, False))
+    found :: Store -> (Store, Expression)
+    found known@(Store terms names count kept said waiting) = case lookup term (IntMap.findWithDefault [] digest names) of
+      Just name -> (known, ExMeta name)
       Nothing ->
         let name = T.pack ("n·" ++ show (succ count))
-         in (Store (Map.insert name term terms) (IntMap.insertWith (++) digest [(term, name)] names) (succ count) (if spelt then Set.insert name kept else kept) (Map.insert name (deepness (`Map.lookup` terms) (`Map.lookup` depths) term) depths), (ExMeta name, True))
+         in (Store (Map.insert name term terms) (IntMap.insertWith (++) digest [(term, name)] names) (succ count) (if spelt then Set.insert name kept else kept) said waiting, ExMeta name)
+
+postponed :: Sides -> Expression -> IO Expression
+postponed (Sides store) term = do
+  before <- _count <$> readIORef store
+  name <- minted (Sides store) term
+  name <$ modifyIORef' store (\known -> if known._count == before then known else known{_late = Set.union (Set.fromList [meta | ExMeta meta <- [name]]) known._late})
+
+late :: Sides -> Expression -> IO (Maybe Expression)
+late (Sides store) (ExMeta name) = (\known -> if Set.member name known._late then Map.lookup name known._terms else Nothing) <$> readIORef store
+late _ _ = pure Nothing
+
+ripe :: Sides -> Expression -> Expression -> IO ()
+ripe (Sides store) (ExMeta name) term = modifyIORef' store (\known -> known{_terms = Map.insert name term known._terms, _late = Set.delete name known._late})
+ripe _ _ _ = pure ()
 
 spelled :: Sides -> Expression -> IO Expression
-spelled (Sides store) whole = do
-  Store terms _ _ kept _ <- readIORef store
+spelled = spelledBy pure
+
+spelledBy :: (Expression -> IO Expression) -> Sides -> Expression -> IO Expression
+spelledBy revealing (Sides store) whole = do
+  Store terms _ _ kept _ _ <- readIORef store
   if Set.null kept
     then pure whole
     else do
@@ -71,7 +91,7 @@ spelled (Sides store) whole = do
         walk = goExpr terms kept cache
         nested :: Expression -> IO Expression
         nested meta@(ExMeta name)
-          | Set.member name kept = maybe (pure meta) walk (Map.lookup name terms)
+          | Set.member name kept = maybe (pure meta) (revealing >=> walk) (Map.lookup name terms)
         nested form@(ExFormation bds) = intact bds form ExFormation <$> mapM goBinding bds
         nested app@(ExApplication inner arg) = intact (inner, arg) app (uncurry ExApplication) <$> ((,) <$> walk inner <*> goArgument arg)
         nested disp@(ExDispatch inner attr) = intact inner disp (`ExDispatch` attr) <$> walk inner
@@ -81,7 +101,6 @@ spelled (Sides store) whole = do
         goBinding bd = pure bd
         goArgument :: Argument -> IO Argument
         goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> walk expr
-        goArgument arg@(ArAlpha alpha expr) = intact expr arg (ArAlpha alpha) <$> walk expr
 
 opened :: Sides -> Expression -> IO Expression
 opened store term = do
@@ -94,10 +113,9 @@ opened store term = do
 
 resolver :: Sides -> IO (Text -> Maybe Expression)
 resolver (Sides store) = do
-  Store terms _ _ _ _ <- readIORef store
+  Store terms _ _ _ _ _ <- readIORef store
   pure (`Map.lookup` terms)
 
-gauge :: Sides -> IO (Text -> Maybe Int)
-gauge (Sides store) = do
-  Store _ _ _ _ depths <- readIORef store
-  pure (`Map.lookup` depths)
+told :: Sides -> Expression -> IO Bool
+told (Sides store) (ExMeta name) = atomicModifyIORef' store (\known@(Store _ _ _ _ said _) -> (known{_told = Set.insert name said}, Set.notMember name said))
+told _ _ = pure False

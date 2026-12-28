@@ -3,7 +3,7 @@
 ---
 # Dispatch 𝜏1 on a formation: contextualize the dispatched body 𝑛1 and decorate
 # it with the whole formation as ρ. The context of the contextualization is
-# the formation WITHOUT the dispatched binding, ⟦𝐵1, 𝐵2⟧, on purpose: a body
+# the formation WITHOUT the dispatched binding, ⟦𝐵1⟧, on purpose: a body
 # must not reach itself, so normalization admits no recursion through ξ and
 # stays total (#967). A ξ in 𝑛1 therefore stands for a formation one attribute
 # short of the one it is written in, and that holds for every path through ξ,
@@ -35,20 +35,20 @@
 # 'isNF' asking about a term on its own — 'named' answers with the formation
 # itself and the ρ holds it.
 name: dot
-pattern: ⟦𝐵1, 𝜏1 ↦ 𝑛1, 𝐵2⟧.𝜏1
+pattern: ⟦𝐵1, 𝜏1 ↦ 𝑛1⟧.𝜏1
 when:
   not:
     in:
       - [Δ, λ]
-      - [𝐵1, 𝐵2]
+      - [𝐵1]
 result: 𝑒1(ρ ↦ 𝑒2)
 where:
   - meta: 𝑒1
     function: contextualize
     args:
       - 𝑛1
-      - ⟦𝐵1, 𝐵2⟧
+      - ⟦𝐵1⟧
   - meta: 𝑒2
     function: named
     args:
-      - ⟦𝐵1, 𝜏1 ↦ 𝑛1, 𝐵2⟧
+      - ⟦𝐵1, 𝜏1 ↦ 𝑛1⟧

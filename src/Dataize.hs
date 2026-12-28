@@ -20,9 +20,8 @@ import Deps (Evaluation (..), Judgment (..), State (..), resited)
 import Engine (Engine (..))
 import qualified Inference as In
 import Locator (locatedExpression)
-import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, onward, opening, parking, severing, universed, vetted)
+import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, parking, primed, salvaged, severing, starting, universed, vetted)
 import Rewriter (Rewritten)
-import Sides (spelled)
 
 type Dataized = (Bytes, [Rewritten])
 
@@ -37,6 +36,7 @@ dataize :: Expression -> State -> ReduceContext -> IO (Outcome, [Rewritten], Sta
 dataize universe state ctx@ReduceContext{..} = do
   expr <- locatedExpression _locator universe
   vetted Dataization expr ctx
+  starting ctx expr
   result <- try (dataize' (expr, (universe, Nothing) :| []) universe state ctx)
   case result of
     Right ((bytes, seq), state') -> pure (Dataized bytes, reverse seq, state')
@@ -53,12 +53,13 @@ dataize universe state ctx@ReduceContext{..} = do
     dead = "⊥"
     residual :: NonEmpty Rewritten -> State -> IO (Outcome, [Rewritten], State)
     residual seq parked = do
-      residue <- spelled _sides =<< locatedExpression _locator (fst (NE.head seq))
+      residue <- salvaged ctx =<< locatedExpression _locator (fst (NE.head seq))
       pure (Residual residue, reverse (NE.toList seq), parked)
 
 dataize' :: Dataizable -> Expression -> State -> ReduceContext -> IO (Dataized, State)
-dataize' (start, seq) univ held caller = do
+dataize' (given, seq) univ held caller = do
   let (state, aware) = carried held caller
+  start <- parking seq state (primed given caller)
   (expr, entered) <- severing start univ state =<< parking seq state (universed univ aware{_judgment = Dataization})
   ctx <- opening Dataization =<< deeper entered
   parking seq state $ case unknown expr of
@@ -93,7 +94,7 @@ dataize' (start, seq) univ held caller = do
 
 reduction :: ReductionFunc
 reduction univ ctx expr state = do
-  (universe, aiming) <- insideUniverse expr univ ctx
+  (universe, aiming) <- insideUniverse expr univ =<< lending expr ctx
   (outcome, _, state') <- dataize universe state aiming
   pure (reached outcome, state')
   where

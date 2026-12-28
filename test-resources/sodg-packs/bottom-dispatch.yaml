@@ -1,13 +1,13 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 # SPDX-License-Identifier: MIT
 ---
-input: '⟦ x ↦ ⊥.foo, y ↦ ⊥( α0 ↦ ⟦⟧ ) ⟧'
+input: '⟦ x ↦ ⊥.foo, y ↦ ⊥( k ↦ ⟦⟧ ) ⟧'
 output: |
-  F c0 x y
-  T c1
-  D c2 c1 foo
-  P c0 x c2
-  T c3
-  F c4
-  A c5 c3 α0 c4
-  P c0 y c5
+  F η0 x y
+  T η1
+  D η2 η1 foo
+  P η0 x η2
+  T η3
+  F η4
+  A η5 η3 k η4
+  P η0 y η5

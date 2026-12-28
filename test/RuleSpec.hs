@@ -1,5 +1,6 @@
 {-# LANGUAGE DeriveAnyClass #-}
 {-# LANGUAGE DeriveGeneric #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
@@ -20,16 +21,19 @@ import Files (allPathsIn)
 import Fixtures (linked)
 import Functions (buildTerm)
 import GHC.Generics
+import Grown (Grown (..))
 import Logger (LogLevel (DEBUG, ERROR), setLogConfig)
 import Matcher
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
+import Pointer (identical)
 import Printer (printSubsts)
-import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, meetCondition, normal, normalHeld, redex)
+import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, meetCondition, normal, normalHeld, normalWith, redex)
 import System.FilePath
 import System.IO (stderr)
 import System.IO.Silently (hCapture)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, after_, describe, expectationFailure, it, runIO, shouldBe, shouldReturn, shouldSatisfy)
+import Test.Hspec.QuickCheck (prop)
 import Yaml qualified
 
 data ConditionPack = ConditionPack
@@ -120,6 +124,11 @@ spec = do
       , ("returns false for a dispatch whose body no rule of contextualization takes", ExDispatch (ExFormation [BiTau (AtLabel "kq") (ExDispatch (ExMeta "e5") (AtLabel "wb"))]) (AtLabel "kq"), False)
       ]
       (\(desc, expr, expected) -> it desc $ isNF expr ctx `shouldBe` expected)
+
+  describe "normalWith" $ do
+    it "does not rebuild a formation before asking whether a rule matches" $ do
+      term <- parseExpressionThrows "⟦ qt ↦ Φ.vw ⟧"
+      normalWith (identical term) term `shouldBe` False
 
   describe "tells a normal form of a chain of nested copies in time" $ do
     let chain :: Int -> Expression
@@ -255,9 +264,24 @@ spec = do
         samples =
           [ "⟦ kx ↦ ξ.ow( jy ↦ Φ.ya ), λ ⤍ L_ok, b ↦ ∅ ⟧"
           , "⟦ φ ↦ Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ) ), ρ ↦ ∅, qe ↦ ⟦ Δ ⤍ 1F- ⟧ ⟧"
-          , "Φ.hz( ⟦ ab ↦ ⟦ kw ↦ ξ.ρ, λ ⤍ L_z ⟧ ⟧ ).uv( α0 ↦ ⊥ )"
+          , "Φ.hz( zo ↦ ⟦ ab ↦ ⟦ kw ↦ ξ.ρ, λ ⤍ L_z ⟧ ⟧ ).uv( ni ↦ ⊥ )"
           , "⟦ x ↦ ∅, dd ↦ ⟦ λ ⤍ L_dd, ρ ↦ ∅ ⟧, m1 ↦ ⟦ b ↦ ∅, φ ↦ ξ.ρ.dd( b ↦ ξ.b ), ρ ↦ ∅ ⟧ ⟧"
           ]
+        bearers :: [Expression]
+        bearers =
+          [ ExFormation [BiTau (AtLabel "le🌵") (ExMeta "n·4"), BiTau (AtLabel "ow") (ExApplication (ExDispatch (ExMeta "n·2·7") (AtLabel "ka")) (ArTau (AtLabel "is") (ExMeta "n·9")))]
+          , ExApplication (ExMeta "n·1") (ArTau AtRho ExXi)
+          , ExDispatch (ExMeta "n·1") AtPhi
+          , ExApplication (ExDispatch (ExMeta "n·3·1") (AtLabel "ve")) (ArTau AtPhi (ExFormation [BiTau (AtLabel "gy") (ExMeta "n·3·2"), BiVoid AtRho]))
+          ]
+        christened :: Expression -> Expression
+        christened = \case
+          ExTermination -> ExMeta "n·5·8"
+          ExMeta _ -> ExMeta "n·6"
+          ExFormation bds -> ExFormation (map (\case BiTau attr expr -> BiTau attr (christened expr); bd -> bd) bds)
+          ExDispatch expr attr -> ExDispatch (christened expr) attr
+          ExApplication expr (ArTau attr arg) -> ExApplication (christened expr) (ArTau attr (christened arg))
+          expr -> expr
         context :: RuleContext
         context = RuleContext buildTerm Nothing (_normal linked) False
         matches :: Expression -> Yaml.Rule -> IO [Subst]
@@ -268,6 +292,14 @@ spec = do
     it "does not find a normalization rule matching anywhere in an inert term" $ do
       terms <- mapM parseExpressionThrows samples
       found <- concat <$> sequence [matches term rule | term <- terms, rule <- Yaml.normalizationRules]
+      found `shouldBe` []
+    it "takes every term holding names for inert" $
+      all inert bearers `shouldBe` True
+    it "does not find a normalization rule matching anywhere in an inert term holding names" $ do
+      found <- concat <$> sequence [matches term rule | term <- bearers, rule <- Yaml.normalizationRules]
+      found `shouldBe` []
+    prop "does not find a normalization rule matching anywhere in an inert part of a random term holding names" $ \(Grown term) -> do
+      found <- concat <$> sequence [matches part rule | part <- map fst (sites False (const [()]) (christened term)), inert part, rule <- Yaml.normalizationRules]
       found `shouldBe` []
 
   describe "a condition that cannot be built" $ do

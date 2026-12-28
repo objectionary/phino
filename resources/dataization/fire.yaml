@@ -10,9 +10,10 @@ when:
     - in:
         - λ
         - 𝐵1
-    - disjoint:
-        - [Δ]
-        - [𝐵1]
+    - not:
+        in:
+          - Δ
+          - 𝐵1
 premises:
   - n-result: 𝑛1
     evaluate:

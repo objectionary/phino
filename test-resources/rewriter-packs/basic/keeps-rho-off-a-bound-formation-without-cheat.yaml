@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# Without cheating, 'dot' applies ρ to a formation that already binds one,
+# and leaves it to 'stay' to drop it (#2630).
+rules:
+  basic:
+    - dot
+input: |
+  ⟦ a ↦ ⟦ m ↦ 01-:Δ, ρ ↦ Φ.parent ⟧ ⟧.a
+output: |-
+  ⟦ m ↦ 01-:Δ, ρ ↦ Φ.parent ⟧( ρ ↦ ⟦ a ↦ ⟦ m ↦ 01-:Δ, ρ ↦ Φ.parent ⟧ ⟧ )

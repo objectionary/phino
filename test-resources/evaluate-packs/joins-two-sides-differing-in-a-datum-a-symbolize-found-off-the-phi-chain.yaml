@@ -27,7 +27,7 @@ symbolic: |
 location: 'Q.y'
 hide-rho: false
 input: '⟦ bool(if) ↦ ⟦ φ ↦ if ⟧, y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎1 ⟧, a ↦ ⟦ φ ↦ Φ.bool( if ↦ ⟦ φ ↦ ⟦ Δ ⤍ FF- ⟧ ⟧ ) ⟧, b ↦ ⟦ φ ↦ Φ.bool( if ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧ ) ⟧, λ ⤍ L_fork ⟧.φ ⟧'
-result: '⟦ if ↦ 𝜎4:λ:φ, φ ↦ if ⟧'
+result: '⟦ φ ↦ if, if ↦ 𝜎4:λ:φ ⟧'
 protocol: |
   𝕄(Φ.y):
     𝔼(L_fork):
@@ -48,6 +48,6 @@ protocol: |
     normalized 𝑛·0·1 ≔ Φ.bool( if ↦ 𝜎4:λ:φ, ρ ↦ 𝑛·1·4 )  # 𝑛·1·4.φ
     remembered 𝑛·0·2 ≡ Φ.bool  # ⟦ if ↦ ∅, φ ↦ if ⟧
     𝑛·0·3 ≔ Φ.bool( if ↦ 𝜎4:λ:φ )
-    𝑛·0·4 ≔ ⟦ if ↦ 𝜎4:λ:φ, φ ↦ if ⟧
+    𝑛·0·4 ≔ ⟦ φ ↦ if, if ↦ 𝜎4:λ:φ ⟧
     remembered 𝑛·0·4 ≡ 𝑛·0·2( if ↦ 𝜎4:λ:φ )
     morphed 𝑛·0·5 ≔ 𝑛·0·4

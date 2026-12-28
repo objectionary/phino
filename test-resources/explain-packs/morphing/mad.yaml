@@ -6,6 +6,6 @@ latex: |-
   \begin{phinoMorphingInference}
     \phinoName{mad}
     \phinoCondition{ \phinoNotAbsolute{ n_1 } }
-    \phinoPremise{ \phinoMorph{ T }{ e }{ s_1 }{ n_2 }{ s_2 } }
-    \phinoConclusion{ \phinoMorph{ n ( \tau -> n_1 ) }{ e }{ s_1 }{ n_2 }{ s_2 } }
+    \phinoPremise{ \phinoMorph{ T }{ e }{ s_1 }{ \gamma }{ n_2 }{ s_2 } }
+    \phinoConclusion{ \phinoMorph{ n ( \tau -> n_1 ) }{ e }{ s_1 }{ \gamma }{ n_2 }{ s_2 } }
   \end{phinoMorphingInference}

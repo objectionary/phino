@@ -8,7 +8,7 @@ module CLI.Types where
 
 import AST
 import Control.Exception (Exception)
-import Deps (Acyclic)
+import Deps (Duration)
 import Lining (LineFormat)
 import Logger (LogLevel)
 import Must (Must)
@@ -113,16 +113,16 @@ data OptsDataize = OptsDataize
   , _seed :: Int
   , _quiet :: Bool
   , _partial :: Bool
-  , _acyclic :: Maybe Acyclic
+  , _acyclic :: Bool
   , _maxLoops :: Int
   , _compress :: Bool
   , _maxDepth :: Int
   , _maxCycles :: Int
   , _maxSteps :: Int
   , _maxFirings :: Maybe Int
-  , _maxSeconds :: Maybe Int
+  , _maxSeconds :: Maybe Duration
   , _maxNodes :: Maybe Int
-  , _maxMemory :: Maybe Int
+  , _maxMemory :: Int
   , _margin :: Int
   , _meetPopularity :: Maybe Int
   , _meetLength :: Maybe Int
@@ -138,6 +138,7 @@ data OptsDataize = OptsDataize
   , _protocol :: Maybe FilePath
   , _minutes :: Maybe FilePath
   , _profile :: Bool
+  , _terse :: Bool
   , _abridged :: Maybe Int
   , _abridgedData :: Bool
   , _symbolic :: Maybe FilePath
@@ -165,16 +166,16 @@ data OptsMorph = OptsMorph
   , _seed :: Int
   , _quiet :: Bool
   , _partial :: Bool
-  , _acyclic :: Maybe Acyclic
+  , _acyclic :: Bool
   , _maxLoops :: Int
   , _compress :: Bool
   , _maxDepth :: Int
   , _maxCycles :: Int
   , _maxSteps :: Int
   , _maxFirings :: Maybe Int
-  , _maxSeconds :: Maybe Int
+  , _maxSeconds :: Maybe Duration
   , _maxNodes :: Maybe Int
-  , _maxMemory :: Maybe Int
+  , _maxMemory :: Int
   , _margin :: Int
   , _meetPopularity :: Maybe Int
   , _meetLength :: Maybe Int
@@ -190,6 +191,7 @@ data OptsMorph = OptsMorph
   , _protocol :: Maybe FilePath
   , _minutes :: Maybe FilePath
   , _profile :: Bool
+  , _terse :: Bool
   , _abridged :: Maybe Int
   , _abridgedData :: Bool
   , _symbolic :: Maybe FilePath
@@ -226,6 +228,7 @@ data OptsRewrite = OptsRewrite
   , _omitComments :: Bool
   , _depthSensitive :: Bool
   , _cheat :: Bool
+  , _preserveOrder :: Bool
   , _nonumber :: Bool
   , _inPlace :: Bool
   , _update :: Bool
@@ -276,6 +279,7 @@ data OptsMatch = OptsMatch
   , _flat :: LineFormat
   , _pattern :: Maybe String
   , _when :: Maybe String
+  , _preserveOrder :: Bool
   , _inputFile :: Maybe FilePath
   , _seed :: Int
   }
@@ -284,6 +288,7 @@ data OptsSodg = OptsSodg
   { _logLevel :: LogLevel
   , _logLines :: Int
   , _inputFormat :: IOFormat
+  , _dropTests :: Bool
   , _inputFile :: Maybe FilePath
   }
 

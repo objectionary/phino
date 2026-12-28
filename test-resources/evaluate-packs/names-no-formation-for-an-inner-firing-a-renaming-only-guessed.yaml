@@ -1,0 +1,466 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The memo of '--acyclic' takes the 'sin' of 'd' for a renaming of the 'sin' of
+# 'f' and renames in turn the 'neg' it read, kept with the call of 'a'. The 'f'
+# spells its argument through 'same', so the renaming cannot tell which call
+# the inner 'neg' stands for. Its 'renamed' record names no formation, and 'g',
+# the first call that meets the inner firing, takes its answer and gives the
+# memo its formation, so no call has two answers in the protocol (#2666).
+symbolic: |
+  - λ: L_(abs|neg|sin)
+    dataize:
+      𝛿1: $.x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_all
+    dataize:
+      𝛿1: $.a
+      𝛿2: $.b
+      𝛿3: $.f
+      𝛿4: $.c
+      𝛿5: $.d
+      𝛿6: $.e
+      𝛿7: $.g
+    𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧
+location: 'Q.app'
+acyclic: true
+input: >
+  ⟦ abs(x) ↦ ⟦ λ ⤍ L_abs ⟧,
+    neg(x) ↦ ⟦ λ ⤍ L_neg ⟧,
+    sin(x) ↦ ⟦ λ ⤍ L_sin ⟧,
+    same(x) ↦ ⟦ φ ↦ ξ.x ⟧,
+    all(a, b, f, c, d, e, g) ↦ ⟦ λ ⤍ L_all ⟧,
+    app ↦ Φ.all(
+      a ↦ Φ.neg( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ),
+      b ↦ Φ.same( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ),
+      f ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.same( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ) ) ),
+      c ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ),
+      d ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ) ),
+      e ↦ Φ.neg( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ),
+      g ↦ Φ.neg( x ↦ Φ.abs( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) )
+    ).φ ⟧
+result: '𝜎9:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.all  # ⟦ a ↦ ∅, b ↦ ∅, f ↦ ∅, c ↦ ∅, d ↦ ∅, e ↦ ∅, g ↦ ∅, λ ⤍ L_all ⟧
+    𝑛·0·2 ≔ Φ.all( a ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) )
+    𝑛·0·3 ≔ ⟦ b ↦ ∅, f ↦ ∅, c ↦ ∅, d ↦ ∅, e ↦ ∅, g ↦ ∅, λ ⤍ L_all, a ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( a ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) )
+    𝑛·0·4 ≔ 𝑛·0·2( b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) )
+    𝑛·0·5 ≔ ⟦ f ↦ ∅, c ↦ ∅, d ↦ ∅, e ↦ ∅, g ↦ ∅, λ ⤍ L_all, a ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) )
+    𝑛·0·6 ≔ 𝑛·0·4( f ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ) ) )
+    𝑛·0·7 ≔ ⟦ c ↦ ∅, d ↦ ∅, e ↦ ∅, g ↦ ∅, λ ⤍ L_all, a ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), f ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ) ) ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( f ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ) ) )
+    𝑛·0·8 ≔ 𝑛·0·6( c ↦ Φ.abs( x ↦ 𝜎2:λ ) )
+    𝑛·0·9 ≔ ⟦ d ↦ ∅, e ↦ ∅, g ↦ ∅, λ ⤍ L_all, a ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), f ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ) ), c ↦ Φ.abs( x ↦ 𝜎2:λ ) ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( c ↦ Φ.abs( x ↦ 𝜎2:λ ) )
+    𝑛·0·10 ≔ 𝑛·0·8( d ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎2:λ ) ) ) )
+    𝑛·0·11 ≔ ⟦ e ↦ ∅, g ↦ ∅, λ ⤍ L_all, a ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), f ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ) ), c ↦ Φ.abs( x ↦ 𝜎2:λ ), d ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎2:λ ) ) ) ⟧
+    remembered 𝑛·0·11 ≡ 𝑛·0·9( d ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎2:λ ) ) ) )
+    𝑛·0·12 ≔ 𝑛·0·10( e ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) )
+    𝑛·0·13 ≔ ⟦ g ↦ ∅, λ ⤍ L_all, a ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), f ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ) ), c ↦ Φ.abs( x ↦ 𝜎2:λ ), d ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎2:λ ) ) ), e ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ⟧
+    remembered 𝑛·0·13 ≡ 𝑛·0·11( e ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) )
+    𝑛·0·14 ≔ 𝑛·0·12( g ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎2:λ ) ) )
+    𝑛·0·15 ≔ ⟦ λ ⤍ L_all, a ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), b ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), f ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.same( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ) ) ), c ↦ Φ.abs( x ↦ 𝜎2:λ ), d ↦ Φ.sin( x ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎2:λ ) ) ), e ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) ), g ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎2:λ ) ) ⟧
+    remembered 𝑛·0·15 ≡ 𝑛·0·13( g ↦ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎2:λ ) ) )
+    𝔼(L_all):
+      𝔻(ξ.a):
+        𝕄(ξ.a):
+          remembered 𝑛·1·1 ≡ Φ.neg  # ⟦ x ↦ ∅, λ ⤍ L_neg ⟧
+          𝑛·1·2 ≔ Φ.neg( x ↦ Φ.abs( x ↦ 𝜎1:λ ) )
+          𝑛·1·3 ≔ ⟦ λ ⤍ L_neg, x ↦ Φ.abs( x ↦ 𝜎1:λ ) ⟧
+          remembered 𝑛·1·3 ≡ 𝑛·1·1( x ↦ Φ.abs( x ↦ 𝜎1:λ ) )
+          morphed 𝑛·1·4 ≔ 𝑛·1·3
+        𝔼(L_neg):
+          𝔻(ξ.x):
+            𝕄(ξ.x):
+              remembered 𝑛·2·1 ≡ Φ.abs  # ⟦ x ↦ ∅, λ ⤍ L_abs ⟧
+              𝑛·2·2 ≔ Φ.abs( x ↦ 𝜎1:λ )
+              𝑛·2·3 ≔ ⟦ λ ⤍ L_abs, x ↦ 𝜎1:λ ⟧
+              remembered 𝑛·2·3 ≡ 𝑛·2·1( x ↦ 𝜎1:λ )
+              morphed 𝑛·2·4 ≔ 𝑛·2·3
+            𝔼(L_abs):
+              𝔻(ξ.x):
+                𝛿·3·1 ≔ 𝔻(𝜎1:λ)
+              𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.x)
+              𝑛·3·1 ≔ 𝜎3:λ  # 𝑛 of L_abs
+              𝕄(𝑛·3·1):
+                morphed 𝑛·3·2 ≔ 𝜎3:λ
+              𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
+              memoized 𝑛·2·3 ⇛ 𝜎3:λ
+              evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·2·3
+            𝛿·2·1 ≔ 𝔻(𝜎3:λ)
+          𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.x)
+          𝑛·2·5 ≔ 𝜎4:λ  # 𝑛 of L_neg
+          𝕄(𝑛·2·5):
+            morphed 𝑛·2·6 ≔ 𝜎4:λ
+          𝑛·2·7 ≔ 𝑛·2·6  # 𝕄(𝑛·2·5)
+          memoized 𝑛·1·3 ⇛ 𝜎4:λ
+          evaluated 𝑛·2·8 ≔ 𝑛·2·7  # 𝑛·1·3
+        𝛿·1·1 ≔ 𝔻(𝜎4:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.a)
+      𝔻(ξ.b):
+        𝕄(ξ.b):
+          remembered 𝑛·1·5 ≡ Φ.same  # ⟦ x ↦ ∅, φ ↦ x ⟧
+          𝑛·1·6 ≔ Φ.same( x ↦ 𝑛·2·2 )
+          𝑛·1·7 ≔ ⟦ φ ↦ x, x ↦ 𝑛·2·2 ⟧
+          remembered 𝑛·1·7 ≡ 𝑛·1·5( x ↦ 𝑛·2·2 )
+          morphed 𝑛·1·8 ≔ 𝑛·1·7
+        boxed 𝑛·1·9 ≔ 𝑛·1·8.φ
+        normalized 𝑛·1·10 ≔ 𝑛·2·2  # 𝑛·1·9
+        𝕄(𝑛·1·9):
+          𝑛·1·11 ≔ Φ.abs( x ↦ 𝜎1:λ )
+          𝑛·1·12 ≔ ⟦ λ ⤍ L_abs, x ↦ 𝜎1:λ ⟧
+          morphed 𝑛·1·13 ≔ 𝑛·1·12
+        𝔼(L_abs):  # 𝔻(𝑛·1·9)
+          recalled 𝑛·2·3 ⇒ 𝜎3:λ
+          𝑛·4·1 ≔ 𝑛·3·3  # 𝑛 of L_abs
+          𝑛·4·2 ≔ 𝑛·3·3  # 𝕄(𝑛·4·1)
+          evaluated 𝑛·4·3 ≔ 𝑛·4·2  # 𝑛·1·12
+        𝛿·1·2 ≔ 𝔻(𝜎3:λ)
+      𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.b)
+      𝔻(ξ.f):
+        𝕄(ξ.f):
+          remembered 𝑛·1·14 ≡ Φ.sin  # ⟦ x ↦ ∅, λ ⤍ L_sin ⟧
+          𝑛·1·15 ≔ Φ.sin( x ↦ Φ.neg( x ↦ 𝑛·1·6 ) )
+          𝑛·1·16 ≔ ⟦ λ ⤍ L_sin, x ↦ Φ.neg( x ↦ 𝑛·1·6 ) ⟧
+          remembered 𝑛·1·16 ≡ 𝑛·1·14( x ↦ Φ.neg( x ↦ 𝑛·1·6 ) )
+          morphed 𝑛·1·17 ≔ 𝑛·1·16
+        𝔼(L_sin):
+          𝔻(ξ.x):
+            𝕄(ξ.x):
+              𝑛·5·1 ≔ Φ.neg( x ↦ 𝑛·1·6 )
+              𝑛·5·2 ≔ ⟦ λ ⤍ L_neg, x ↦ 𝑛·1·6 ⟧
+              remembered 𝑛·5·2 ≡ 𝑛·1·1( x ↦ 𝑛·1·6 )
+              morphed 𝑛·5·3 ≔ 𝑛·5·2
+            𝔼(L_neg):
+              recalled 𝑛·1·3 ⇒ 𝜎4:λ
+              memoized 𝑛·5·2 ⇛ 𝜎4:λ
+              𝑛·6·1 ≔ 𝑛·2·7  # 𝑛 of L_neg
+              𝑛·6·2 ≔ 𝑛·2·7  # 𝕄(𝑛·6·1)
+              evaluated 𝑛·6·3 ≔ 𝑛·6·2  # 𝑛·5·2
+            𝛿·5·1 ≔ 𝔻(𝜎4:λ)
+          𝛿1·5 ≔ 𝛿·5·1  # 𝔻(ξ.x)
+          𝑛·5·4 ≔ 𝜎5:λ  # 𝑛 of L_sin
+          𝕄(𝑛·5·4):
+            morphed 𝑛·5·5 ≔ 𝜎5:λ
+          𝑛·5·6 ≔ 𝑛·5·5  # 𝕄(𝑛·5·4)
+          memoized 𝑛·1·16 ⇛ 𝜎5:λ
+          evaluated 𝑛·5·7 ≔ 𝑛·5·6  # 𝑛·1·16
+        𝛿·1·3 ≔ 𝔻(𝜎5:λ)
+      𝛿3·1 ≔ 𝛿·1·3  # 𝔻(ξ.f)
+      𝔻(ξ.c):
+        𝕄(ξ.c):
+          𝑛·1·18 ≔ Φ.abs( x ↦ 𝜎2:λ )
+          𝑛·1·19 ≔ ⟦ λ ⤍ L_abs, x ↦ 𝜎2:λ ⟧
+          remembered 𝑛·1·19 ≡ 𝑛·2·1( x ↦ 𝜎2:λ )
+          morphed 𝑛·1·20 ≔ 𝑛·1·19
+        𝔼(L_abs):
+          renamed 𝑛·1·19 ⇛ 𝜎6:λ  # from 𝑛·1·12, 𝜎1 as 𝜎2, 𝜎3 as 𝜎6
+          𝑛·7·1 ≔ 𝜎6:λ  # 𝑛 of L_abs
+          𝑛·7·2 ≔ 𝜎6:λ  # 𝕄(𝑛·7·1)
+          evaluated 𝑛·7·3 ≔ 𝑛·7·2  # 𝑛·1·19
+        𝛿·1·4 ≔ 𝔻(𝜎6:λ)
+      𝛿4·1 ≔ 𝛿·1·4  # 𝔻(ξ.c)
+      𝔻(ξ.d):
+        𝕄(ξ.d):
+          𝑛·1·21 ≔ Φ.sin( x ↦ Φ.neg( x ↦ 𝑛·1·18 ) )
+          𝑛·1·22 ≔ ⟦ λ ⤍ L_sin, x ↦ Φ.neg( x ↦ 𝑛·1·18 ) ⟧
+          remembered 𝑛·1·22 ≡ 𝑛·1·14( x ↦ Φ.neg( x ↦ 𝑛·1·18 ) )
+          morphed 𝑛·1·23 ≔ 𝑛·1·22
+        𝔼(L_sin):
+          𝔼(L_neg):  # 𝔻(ξ.d)
+            renamed 𝜎7:λ  # from 𝑛·1·3, 𝜎4 as 𝜎7
+          renamed 𝑛·1·22 ⇛ 𝜎8:λ  # from 𝑛·1·16, 𝜎3 as 𝜎6, 𝜎5 as 𝜎8
+          𝑛·8·1 ≔ 𝜎8:λ  # 𝑛 of L_sin
+          𝑛·8·2 ≔ 𝜎8:λ  # 𝕄(𝑛·8·1)
+          evaluated 𝑛·8·3 ≔ 𝑛·8·2  # 𝑛·1·22
+        𝛿·1·5 ≔ 𝔻(𝜎8:λ)
+      𝛿5·1 ≔ 𝛿·1·5  # 𝔻(ξ.d)
+      𝔻(ξ.e):
+        𝕄(ξ.e):
+          𝑛·1·24 ≔ Φ.neg( x ↦ 𝑛·1·11 )
+          𝑛·1·25 ≔ ⟦ λ ⤍ L_neg, x ↦ 𝑛·1·11 ⟧
+          morphed 𝑛·1·26 ≔ 𝑛·1·25
+        𝔼(L_neg):
+          recalled 𝑛·1·3 ⇒ 𝜎4:λ
+          𝑛·10·1 ≔ 𝑛·6·2  # 𝑛 of L_neg
+          𝑛·10·2 ≔ 𝑛·6·2  # 𝕄(𝑛·10·1)
+          evaluated 𝑛·10·3 ≔ 𝑛·10·2  # 𝑛·1·25
+        𝛿·1·6 ≔ 𝔻(𝜎4:λ)
+      𝛿6·1 ≔ 𝛿·1·6  # 𝔻(ξ.e)
+      𝔻(ξ.g):
+        𝕄(ξ.g):
+          𝑛·1·27 ≔ Φ.neg( x ↦ 𝑛·1·18 )
+          𝑛·1·28 ≔ ⟦ λ ⤍ L_neg, x ↦ 𝑛·1·18 ⟧
+          remembered 𝑛·1·28 ≡ 𝑛·1·1( x ↦ 𝑛·1·18 )
+          morphed 𝑛·1·29 ≔ 𝑛·1·28
+        𝔼(L_neg):
+          memoized 𝑛·1·28 ⇛ 𝜎7:λ
+          𝑛·11·1 ≔ 𝜎7:λ  # 𝑛 of L_neg
+          𝑛·11·2 ≔ 𝜎7:λ  # 𝕄(𝑛·11·1)
+          evaluated 𝑛·11·3 ≔ 𝑛·11·2  # 𝑛·1·28
+        𝛿·1·7 ≔ 𝔻(𝜎7:λ)
+      𝛿7·1 ≔ 𝛿·1·7  # 𝔻(ξ.g)
+      𝑛·1·30 ≔ 𝜎9:λ:φ  # 𝑛 of L_all
+      𝕄(𝑛·1·30):
+        morphed 𝑛·1·31 ≔ 𝜎9:λ:φ
+      𝑛·1·32 ≔ 𝑛·1·31  # 𝕄(𝑛·1·30)
+      remembered 𝑛·1·32 ≡ 𝑛·0·15
+      memoized 𝑛·0·15 ⇛ 𝑛·1·32
+      evaluated 𝑛·1·33 ≔ 𝑛·1·32  # 𝑛·0·15
+    normalized 𝑛·0·16 ≔ 𝜎9:λ  # 𝑛·1·33.φ
+    morphed 𝑛·0·17 ≔ 𝑛·0·16
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.all"/>
+    <applied meta="𝑒·0·1" of="Φ.abs"><symbol attr="x">𝜎1</symbol></applied>
+    <applied meta="𝑒·0·2" of="Φ.neg"><meta attr="x">𝑒·0·1</meta></applied>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.all"><meta attr="a">𝑒·0·2</meta></applied>
+    <formed meta="𝑛·0·3" of="Φ.all"><meta attr="a">𝑒·0·2</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·1"><meta attr="a">𝑒·0·2</meta></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·3"/>
+    <applied meta="𝑒·0·4" of="Φ.same"><meta attr="x">𝑒·0·1</meta></applied>
+    <applied meta="𝑛·0·4" by="morph" at="Φ.app" of="𝑛·0·2"><meta attr="b">𝑒·0·4</meta></applied>
+    <formed meta="𝑛·0·5" of="Φ.all"><meta attr="a">𝑒·0·2</meta><meta attr="b">𝑒·0·4</meta></formed>
+    <applied meta="𝑒·0·5" of="𝑛·0·3"><meta attr="b">𝑒·0·4</meta></applied>
+    <remembered of="𝑛·0·5" as="𝑒·0·5"/>
+    <applied meta="𝑒·0·6" of="Φ.neg"><meta attr="x">𝑒·0·4</meta></applied>
+    <applied meta="𝑒·0·7" of="Φ.sin"><meta attr="x">𝑒·0·6</meta></applied>
+    <applied meta="𝑛·0·6" by="morph" at="Φ.app" of="𝑛·0·4"><meta attr="f">𝑒·0·7</meta></applied>
+    <formed meta="𝑛·0·7" of="Φ.all"><meta attr="a">𝑒·0·2</meta><meta attr="b">𝑒·0·4</meta><meta attr="f">𝑒·0·7</meta></formed>
+    <applied meta="𝑒·0·8" of="𝑛·0·5"><meta attr="f">𝑒·0·7</meta></applied>
+    <remembered of="𝑛·0·7" as="𝑒·0·8"/>
+    <applied meta="𝑒·0·9" of="Φ.abs"><symbol attr="x">𝜎2</symbol></applied>
+    <applied meta="𝑛·0·8" by="morph" at="Φ.app" of="𝑛·0·6"><meta attr="c">𝑒·0·9</meta></applied>
+    <formed meta="𝑛·0·9" of="Φ.all"><meta attr="a">𝑒·0·2</meta><meta attr="b">𝑒·0·4</meta><meta attr="c">𝑒·0·9</meta><meta attr="f">𝑒·0·7</meta></formed>
+    <applied meta="𝑒·0·10" of="𝑛·0·7"><meta attr="c">𝑒·0·9</meta></applied>
+    <remembered of="𝑛·0·9" as="𝑒·0·10"/>
+    <applied meta="𝑒·0·11" of="Φ.neg"><meta attr="x">𝑒·0·9</meta></applied>
+    <applied meta="𝑒·0·12" of="Φ.sin"><meta attr="x">𝑒·0·11</meta></applied>
+    <applied meta="𝑛·0·10" by="morph" at="Φ.app" of="𝑛·0·8"><meta attr="d">𝑒·0·12</meta></applied>
+    <formed meta="𝑛·0·11" of="Φ.all"><meta attr="a">𝑒·0·2</meta><meta attr="b">𝑒·0·4</meta><meta attr="c">𝑒·0·9</meta><meta attr="d">𝑒·0·12</meta><meta attr="f">𝑒·0·7</meta></formed>
+    <applied meta="𝑒·0·13" of="𝑛·0·9"><meta attr="d">𝑒·0·12</meta></applied>
+    <remembered of="𝑛·0·11" as="𝑒·0·13"/>
+    <applied meta="𝑛·0·12" by="morph" at="Φ.app" of="𝑛·0·10"><meta attr="e">𝑒·0·2</meta></applied>
+    <formed meta="𝑛·0·13" of="Φ.all"><meta attr="a">𝑒·0·2</meta><meta attr="b">𝑒·0·4</meta><meta attr="c">𝑒·0·9</meta><meta attr="d">𝑒·0·12</meta><meta attr="e">𝑒·0·2</meta><meta attr="f">𝑒·0·7</meta></formed>
+    <applied meta="𝑒·0·14" of="𝑛·0·11"><meta attr="e">𝑒·0·2</meta></applied>
+    <remembered of="𝑛·0·13" as="𝑒·0·14"/>
+    <applied meta="𝑛·0·14" by="morph" at="Φ.app" of="𝑛·0·12"><meta attr="g">𝑒·0·11</meta></applied>
+    <formed meta="𝑛·0·15" of="Φ.all"><meta attr="a">𝑒·0·2</meta><meta attr="b">𝑒·0·4</meta><meta attr="c">𝑒·0·9</meta><meta attr="d">𝑒·0·12</meta><meta attr="e">𝑒·0·2</meta><meta attr="f">𝑒·0·7</meta><meta attr="g">𝑒·0·11</meta></formed>
+    <applied meta="𝑒·0·15" of="𝑛·0·13"><meta attr="g">𝑒·0·11</meta></applied>
+    <remembered of="𝑛·0·15" as="𝑒·0·15"/>
+    <evaluate λ="L_all" by="morph" at="Φ.app">
+      <dataize at="ξ.a">
+        <morph at="ξ.a">
+          <remembered meta="𝑛·1·1" as="Φ.neg"/>
+          <applied meta="𝑛·1·2" by="morph" at="ξ.a" of="Φ.neg"><meta attr="x">𝑒·0·1</meta></applied>
+          <formed meta="𝑛·1·3" of="Φ.neg"><meta attr="x">𝑒·0·1</meta></formed>
+          <applied meta="𝑒·1·1" of="𝑛·1·1"><meta attr="x">𝑒·0·1</meta></applied>
+          <remembered of="𝑛·1·3" as="𝑒·1·1"/>
+          <morphed meta="𝑛·1·4">𝑛·1·3</morphed>
+        </morph>
+        <evaluate λ="L_neg" by="dataize" at="ξ.a">
+          <dataize at="ξ.x">
+            <morph at="ξ.x">
+              <remembered meta="𝑛·2·1" as="Φ.abs"/>
+              <applied meta="𝑛·2·2" by="morph" at="ξ.x" of="Φ.abs"><symbol attr="x">𝜎1</symbol></applied>
+              <formed meta="𝑛·2·3" of="Φ.abs"><symbol attr="x">𝜎1</symbol></formed>
+              <applied meta="𝑒·2·1" of="𝑛·2·1"><symbol attr="x">𝜎1</symbol></applied>
+              <remembered of="𝑛·2·3" as="𝑒·2·1"/>
+              <morphed meta="𝑛·2·4">𝑛·2·3</morphed>
+            </morph>
+            <evaluate λ="L_abs" by="dataize" at="ξ.x">
+              <dataize at="ξ.x">
+                <manufactured meta="𝛿·3·1">𝜎1</manufactured>
+              </dataize>
+              <bound meta="𝛿1·3">𝛿·3·1</bound>
+              <minted symbol="𝜎3">𝜎1</minted>
+              <built meta="𝑛·3·1">𝜎3</built>
+              <morph at="𝑛·3·1">
+                <morphed meta="𝑛·3·2">𝜎3</morphed>
+              </morph>
+              <answered meta="𝑛·3·3">𝜎3</answered>
+              <memoized of="𝑛·2·3" as="𝜎3"/>
+              <evaluated meta="𝑛·3·4" of="𝑛·2·3">𝜎3</evaluated>
+            </evaluate>
+            <manufactured meta="𝛿·2·1">𝜎3</manufactured>
+          </dataize>
+          <bound meta="𝛿1·2">𝛿·2·1</bound>
+          <minted symbol="𝜎4">𝜎3</minted>
+          <built meta="𝑛·2·5">𝜎4</built>
+          <morph at="𝑛·2·5">
+            <morphed meta="𝑛·2·6">𝜎4</morphed>
+          </morph>
+          <answered meta="𝑛·2·7">𝜎4</answered>
+          <memoized of="𝑛·1·3" as="𝜎4"/>
+          <evaluated meta="𝑛·2·8" of="𝑛·1·3">𝜎4</evaluated>
+        </evaluate>
+        <manufactured meta="𝛿·1·1">𝜎4</manufactured>
+      </dataize>
+      <bound meta="𝛿1·1">𝛿·1·1</bound>
+      <dataize at="ξ.b">
+        <morph at="ξ.b">
+          <remembered meta="𝑛·1·5" as="Φ.same"/>
+          <applied meta="𝑛·1·6" by="morph" at="ξ.b" of="Φ.same"><meta attr="x">𝑛·2·2</meta></applied>
+          <formed meta="𝑛·1·7" of="Φ.same"><meta attr="x">𝑛·2·2</meta></formed>
+          <applied meta="𝑒·1·2" of="𝑛·1·5"><meta attr="x">𝑛·2·2</meta></applied>
+          <remembered of="𝑛·1·7" as="𝑒·1·2"/>
+          <morphed meta="𝑛·1·8">𝑛·1·7</morphed>
+        </morph>
+        <boxed meta="𝑛·1·9">𝑛·1·8.φ</boxed>
+        <formed meta="𝑒·1·3"><meta attr="x">𝑛·2·2</meta></formed>
+        <applied meta="𝑒·1·4" of="𝑛·2·2"><meta attr="ρ">𝑒·1·3</meta><meta attr="ρ">𝑛·1·6</meta></applied>
+        <normalized meta="𝑛·1·10" of="𝑛·1·9">𝑒·1·4</normalized>
+        <morph at="𝑛·1·9">
+          <applied meta="𝑛·1·11" by="morph" at="𝑛·1·9" of="Φ.abs"><symbol attr="x">𝜎1</symbol></applied>
+          <formed meta="𝑛·1·12" of="Φ.abs"><symbol attr="x">𝜎1</symbol></formed>
+          <morphed meta="𝑛·1·13">𝑛·1·12</morphed>
+        </morph>
+        <evaluate λ="L_abs" by="dataize" at="𝑛·1·9">
+          <recalled of="𝑛·2·3" as="𝜎3"/>
+          <built meta="𝑛·4·1">𝜎3</built>
+          <answered meta="𝑛·4·2">𝜎3</answered>
+          <evaluated meta="𝑛·4·3" of="𝑛·1·12">𝜎3</evaluated>
+        </evaluate>
+        <manufactured meta="𝛿·1·2">𝜎3</manufactured>
+      </dataize>
+      <bound meta="𝛿2·1">𝛿·1·2</bound>
+      <dataize at="ξ.f">
+        <morph at="ξ.f">
+          <remembered meta="𝑛·1·14" as="Φ.sin"/>
+          <applied meta="𝑛·1·15" by="morph" at="ξ.f" of="Φ.sin"><meta attr="x">𝑒·0·6</meta></applied>
+          <formed meta="𝑛·1·16" of="Φ.sin"><meta attr="x">𝑒·0·6</meta></formed>
+          <applied meta="𝑒·1·5" of="𝑛·1·14"><meta attr="x">𝑒·0·6</meta></applied>
+          <remembered of="𝑛·1·16" as="𝑒·1·5"/>
+          <morphed meta="𝑛·1·17">𝑛·1·16</morphed>
+        </morph>
+        <evaluate λ="L_sin" by="dataize" at="ξ.f">
+          <dataize at="ξ.x">
+            <morph at="ξ.x">
+              <applied meta="𝑛·5·1" by="morph" at="ξ.x" of="Φ.neg"><meta attr="x">𝑛·1·6</meta></applied>
+              <formed meta="𝑛·5·2" of="Φ.neg"><meta attr="x">𝑛·1·6</meta></formed>
+              <applied meta="𝑒·5·1" of="𝑛·1·1"><meta attr="x">𝑛·1·6</meta></applied>
+              <remembered of="𝑛·5·2" as="𝑒·5·1"/>
+              <morphed meta="𝑛·5·3">𝑛·5·2</morphed>
+            </morph>
+            <evaluate λ="L_neg" by="dataize" at="ξ.x">
+              <recalled of="𝑛·1·3" as="𝜎4"/>
+              <memoized of="𝑛·5·2" as="𝜎4"/>
+              <built meta="𝑛·6·1">𝜎4</built>
+              <answered meta="𝑛·6·2">𝜎4</answered>
+              <evaluated meta="𝑛·6·3" of="𝑛·5·2">𝜎4</evaluated>
+            </evaluate>
+            <manufactured meta="𝛿·5·1">𝜎4</manufactured>
+          </dataize>
+          <bound meta="𝛿1·5">𝛿·5·1</bound>
+          <minted symbol="𝜎5">𝜎4</minted>
+          <built meta="𝑛·5·4">𝜎5</built>
+          <morph at="𝑛·5·4">
+            <morphed meta="𝑛·5·5">𝜎5</morphed>
+          </morph>
+          <answered meta="𝑛·5·6">𝜎5</answered>
+          <memoized of="𝑛·1·16" as="𝜎5"/>
+          <evaluated meta="𝑛·5·7" of="𝑛·1·16">𝜎5</evaluated>
+        </evaluate>
+        <manufactured meta="𝛿·1·3">𝜎5</manufactured>
+      </dataize>
+      <bound meta="𝛿3·1">𝛿·1·3</bound>
+      <dataize at="ξ.c">
+        <morph at="ξ.c">
+          <applied meta="𝑛·1·18" by="morph" at="ξ.c" of="Φ.abs"><symbol attr="x">𝜎2</symbol></applied>
+          <formed meta="𝑛·1·19" of="Φ.abs"><symbol attr="x">𝜎2</symbol></formed>
+          <applied meta="𝑒·1·6" of="𝑛·2·1"><symbol attr="x">𝜎2</symbol></applied>
+          <remembered of="𝑛·1·19" as="𝑒·1·6"/>
+          <morphed meta="𝑛·1·20">𝑛·1·19</morphed>
+        </morph>
+        <evaluate λ="L_abs" by="dataize" at="ξ.c">
+          <minted symbol="𝜎6">𝜎2</minted>
+          <renamed of="𝑛·1·19" as="𝜎6" from="𝑛·1·12"><as symbol="𝜎1" by="𝜎2"/><as symbol="𝜎3" by="𝜎6"/></renamed>
+          <built meta="𝑛·7·1">𝜎6</built>
+          <answered meta="𝑛·7·2">𝜎6</answered>
+          <evaluated meta="𝑛·7·3" of="𝑛·1·19">𝜎6</evaluated>
+        </evaluate>
+        <manufactured meta="𝛿·1·4">𝜎6</manufactured>
+      </dataize>
+      <bound meta="𝛿4·1">𝛿·1·4</bound>
+      <dataize at="ξ.d">
+        <morph at="ξ.d">
+          <applied meta="𝑛·1·21" by="morph" at="ξ.d" of="Φ.sin"><meta attr="x">𝑒·0·11</meta></applied>
+          <formed meta="𝑛·1·22" of="Φ.sin"><meta attr="x">𝑒·0·11</meta></formed>
+          <applied meta="𝑒·1·7" of="𝑛·1·14"><meta attr="x">𝑒·0·11</meta></applied>
+          <remembered of="𝑛·1·22" as="𝑒·1·7"/>
+          <morphed meta="𝑛·1·23">𝑛·1·22</morphed>
+        </morph>
+        <evaluate λ="L_sin" by="dataize" at="ξ.d">
+          <evaluate λ="L_neg" by="dataize" at="ξ.d">
+            <minted symbol="𝜎7">𝜎6</minted>
+            <renamed as="𝜎7" from="𝑛·1·3"><as symbol="𝜎4" by="𝜎7"/></renamed>
+          </evaluate>
+          <minted symbol="𝜎8">𝜎7</minted>
+          <renamed of="𝑛·1·22" as="𝜎8" from="𝑛·1·16"><as symbol="𝜎3" by="𝜎6"/><as symbol="𝜎5" by="𝜎8"/></renamed>
+          <built meta="𝑛·8·1">𝜎8</built>
+          <answered meta="𝑛·8·2">𝜎8</answered>
+          <evaluated meta="𝑛·8·3" of="𝑛·1·22">𝜎8</evaluated>
+        </evaluate>
+        <manufactured meta="𝛿·1·5">𝜎8</manufactured>
+      </dataize>
+      <bound meta="𝛿5·1">𝛿·1·5</bound>
+      <dataize at="ξ.e">
+        <morph at="ξ.e">
+          <applied meta="𝑛·1·24" by="morph" at="ξ.e" of="Φ.neg"><meta attr="x">𝑛·1·11</meta></applied>
+          <formed meta="𝑛·1·25" of="Φ.neg"><meta attr="x">𝑛·1·11</meta></formed>
+          <morphed meta="𝑛·1·26">𝑛·1·25</morphed>
+        </morph>
+        <evaluate λ="L_neg" by="dataize" at="ξ.e">
+          <recalled of="𝑛·1·3" as="𝜎4"/>
+          <built meta="𝑛·10·1">𝜎4</built>
+          <answered meta="𝑛·10·2">𝜎4</answered>
+          <evaluated meta="𝑛·10·3" of="𝑛·1·25">𝜎4</evaluated>
+        </evaluate>
+        <manufactured meta="𝛿·1·6">𝜎4</manufactured>
+      </dataize>
+      <bound meta="𝛿6·1">𝛿·1·6</bound>
+      <dataize at="ξ.g">
+        <morph at="ξ.g">
+          <applied meta="𝑛·1·27" by="morph" at="ξ.g" of="Φ.neg"><meta attr="x">𝑛·1·18</meta></applied>
+          <formed meta="𝑛·1·28" of="Φ.neg"><meta attr="x">𝑛·1·18</meta></formed>
+          <applied meta="𝑒·1·8" of="𝑛·1·1"><meta attr="x">𝑛·1·18</meta></applied>
+          <remembered of="𝑛·1·28" as="𝑒·1·8"/>
+          <morphed meta="𝑛·1·29">𝑛·1·28</morphed>
+        </morph>
+        <evaluate λ="L_neg" by="dataize" at="ξ.g">
+          <memoized of="𝑛·1·28" as="𝜎7"/>
+          <built meta="𝑛·11·1">𝜎7</built>
+          <answered meta="𝑛·11·2">𝜎7</answered>
+          <evaluated meta="𝑛·11·3" of="𝑛·1·28">𝜎7</evaluated>
+        </evaluate>
+        <manufactured meta="𝛿·1·7">𝜎7</manufactured>
+      </dataize>
+      <bound meta="𝛿7·1">𝛿·1·7</bound>
+      <minted symbol="𝜎9">𝜎4 𝜎3 𝜎5 𝜎6 𝜎8 𝜎4 𝜎7</minted>
+      <formed meta="𝑒·1·9"><symbol attr="φ">𝜎9</symbol></formed>
+      <built meta="𝑛·1·30">𝑒·1·9</built>
+      <morph at="𝑛·1·30">
+        <morphed meta="𝑛·1·31">𝑒·1·9</morphed>
+      </morph>
+      <answered meta="𝑛·1·32">𝑛·1·31</answered>
+      <remembered of="𝑛·1·32" as="𝑛·0·15"/>
+      <memoized of="𝑛·0·15" as="𝑛·1·32"/>
+      <evaluated meta="𝑛·1·33" of="𝑛·0·15">𝑛·1·32</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·16" of="𝑛·1·33.φ">𝜎9</normalized>
+    <morphed meta="𝑛·0·17">𝜎9</morphed>
+  </morph>
+terse: |
+  all(Φ.neg(x ↦ Φ.abs(x ↦ 𝜎1)), Φ.same(x ↦ Φ.abs(x ↦ 𝜎1)), Φ.sin(x ↦ Φ.neg(x ↦ Φ.same(x ↦ Φ.abs(x ↦ 𝜎1)))), Φ.abs(x ↦ 𝜎2), Φ.sin(x ↦ Φ.neg(x ↦ Φ.abs(x ↦ 𝜎2))), Φ.neg(x ↦ Φ.abs(x ↦ 𝜎1)), Φ.neg(x ↦ Φ.abs(x ↦ 𝜎2))):
+  𝜎3 ≔ L_abs(𝜎1)
+  𝜎4 ≔ L_neg(𝜎3)
+  𝜎5 ≔ L_sin(𝜎4)
+  𝜎6 ≔ L_abs(𝜎2)
+  𝜎7 ≔ L_neg(𝜎6)
+  𝜎8 ≔ L_sin(𝜎7)
+  𝜎9 ≔ L_all(𝜎4, 𝜎3, 𝜎5, 𝜎6, 𝜎8, 𝜎4, 𝜎7)

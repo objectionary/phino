@@ -12,6 +12,7 @@ module Sodg
   , commands
   , sodg
   , printCommands
+  , untested
   , vertex
   )
 where
@@ -95,10 +96,7 @@ commands expr = reverse . snd <$> top expr
       AtRho -> Right "ρ"
       other -> patterned place (ExDispatch ExXi other)
     argument :: Text -> Argument -> Either SodgException (Text, Expression)
-    argument place = \case
-      ArTau attr value -> (,value) <$> attribute place attr
-      ArAlpha (Alpha idx) value -> Right ("α" <> T.pack (show idx), value)
-      other -> patterned place (ExApplication ExXi other)
+    argument place (ArTau attr value) = (,value) <$> attribute place attr
     bytes :: Text -> Bytes -> Either SodgException Text
     bytes place = \case
       BtEmpty -> Right "--"
@@ -113,11 +111,30 @@ commands expr = reverse . snd <$> top expr
       FnSymbol idx -> Right ("𝜎" <> T.pack (show idx))
       other -> patterned place (ExFormation [BiLambda other])
 
+untested :: Expression -> Expression
+untested = \case
+  ExFormation bds -> ExFormation (map inner (filter kept bds))
+  ExDispatch base attr -> ExDispatch (untested base) attr
+  ExApplication proto (ArTau attr value) -> ExApplication (untested proto) (ArTau attr (untested value))
+  other -> other
+  where
+    kept :: Binding -> Bool
+    kept = \case
+      BiTau (AtLabel label) _ -> not (test label)
+      BiVoid (AtLabel label) -> not (test label)
+      _ -> True
+    test :: Text -> Bool
+    test label = any (`T.isPrefixOf` label) ["p🌵", "n🌵", "+", "-"]
+    inner :: Binding -> Binding
+    inner = \case
+      BiTau attr value -> BiTau attr (untested value)
+      other -> other
+
 sodg :: Expression -> IO [Command]
 sodg = either throwIO pure . commands
 
 vertex :: Int -> String
-vertex idx = 'c' : show idx
+vertex idx = 'η' : show idx
 
 printCommands :: [Command] -> String
 printCommands = concatMap ((++ "\n") . unwords . spelled)

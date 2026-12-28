@@ -1,0 +1,84 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 'door' hands two empty voids to 'inner', which applies the first one to a
+# datum and to the second one, and hands the outcome to 'deep', which applies
+# it once more. Every application gets a record of its own, naming the ⊥ it is
+# applied to and the ⊥ it is given (#2690).
+symbolic: |
+  - λ: L_keep
+    dataize:
+      𝛿1: $.v
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: Q.app
+input: >
+  ⟦
+    keep(v) ↦ ⟦ λ ⤍ L_keep ⟧,
+    deep(last) ↦ ⟦ φ ↦ Φ.keep( v ↦ ξ.last( z ↦ ⟦ Δ ⤍ 05- ⟧ ) ) ⟧,
+    inner(fail, other) ↦ ⟦ φ ↦ Φ.deep( last ↦ ξ.fail( x ↦ ⟦ Δ ⤍ 03- ⟧, y ↦ ξ.other ) ) ⟧,
+    door(cant, wont) ↦ ⟦ φ ↦ Φ.inner( fail ↦ ξ.cant, other ↦ ξ.wont ) ⟧,
+    app ↦ Φ.door.φ.φ.φ
+  ⟧
+result: '⟦ λ ⤍ L_keep, v ↦ ⊥ ⟧'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.door  # ⟦ cant ↦ ∅, wont ↦ ∅, φ ↦ Φ.inner( fail ↦ cant, other ↦ wont ) ⟧
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    emptied 𝑛·0·3 ≔ 𝑛·0·1.wont  # ⊥
+    normalized 𝑛·0·4 ≔ Φ.inner( fail ↦ 𝑛·0·2, other ↦ 𝑛·0·3 )  # 𝑛·0·1.φ
+    remembered 𝑛·0·5 ≡ Φ.inner  # ⟦ fail ↦ ∅, other ↦ ∅, φ ↦ Φ.deep( last ↦ fail( x ↦ 03-:Δ, y ↦ other ) ) ⟧
+    𝑛·0·6 ≔ Φ.inner( fail ↦ 𝑛·0·2 )
+    𝑛·0·7 ≔ ⟦ other ↦ ∅, φ ↦ Φ.deep( last ↦ fail( x ↦ 03-:Δ, y ↦ other ) ), fail ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( fail ↦ 𝑛·0·2 )
+    𝑛·0·8 ≔ 𝑛·0·6( other ↦ 𝑛·0·3 )
+    𝑛·0·9 ≔ ⟦ φ ↦ Φ.deep( last ↦ fail( x ↦ 03-:Δ, y ↦ other ) ), fail ↦ 𝑛·0·2, other ↦ 𝑛·0·3 ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( other ↦ 𝑛·0·3 )
+    emptied 𝑛·0·10 ≔ 𝑛·0·2( x ↦ 03-:Δ, y ↦ 𝑛·0·3 )  # ⊥
+    normalized 𝑛·0·11 ≔ Φ.deep( last ↦ 𝑛·0·10 )  # 𝑛·0·9.φ
+    remembered 𝑛·0·12 ≡ Φ.deep  # ⟦ last ↦ ∅, φ ↦ Φ.keep( v ↦ last( z ↦ 05-:Δ ) ) ⟧
+    𝑛·0·13 ≔ Φ.deep( last ↦ 𝑛·0·10 )
+    𝑛·0·14 ≔ ⟦ φ ↦ Φ.keep( v ↦ last( z ↦ 05-:Δ ) ), last ↦ 𝑛·0·10 ⟧
+    remembered 𝑛·0·14 ≡ 𝑛·0·12( last ↦ 𝑛·0·10 )
+    emptied 𝑛·0·15 ≔ 𝑛·0·10( z ↦ 05-:Δ )  # ⊥
+    normalized 𝑛·0·16 ≔ Φ.keep( v ↦ 𝑛·0·15 )  # 𝑛·0·14.φ
+    remembered 𝑛·0·17 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
+    𝑛·0·18 ≔ Φ.keep( v ↦ 𝑛·0·15 )
+    𝑛·0·19 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·15 ⟧
+    remembered 𝑛·0·19 ≡ 𝑛·0·17( v ↦ 𝑛·0·15 )
+    morphed 𝑛·0·20 ≔ 𝑛·0·19
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.door"/>
+    <emptied meta="𝑛·0·2" of="𝑛·0·1" attr="cant"/>
+    <emptied meta="𝑛·0·3" of="𝑛·0·1" attr="wont"/>
+    <applied meta="𝑒·0·1" of="Φ.inner"><meta attr="fail">𝑛·0·2</meta><meta attr="other">𝑛·0·3</meta><ref attr="ρ">Φ.door</ref></applied>
+    <normalized meta="𝑛·0·4" of="𝑛·0·1.φ">𝑒·0·1</normalized>
+    <remembered meta="𝑛·0·5" as="Φ.inner"/>
+    <applied meta="𝑛·0·6" by="morph" at="Φ.app" of="Φ.inner"><meta attr="fail">𝑛·0·2</meta></applied>
+    <formed meta="𝑛·0·7" of="Φ.inner"><meta attr="fail">𝑛·0·2</meta></formed>
+    <applied meta="𝑒·0·2" of="𝑛·0·5"><meta attr="fail">𝑛·0·2</meta></applied>
+    <remembered of="𝑛·0·7" as="𝑒·0·2"/>
+    <applied meta="𝑛·0·8" by="morph" at="Φ.app" of="𝑛·0·6"><meta attr="other">𝑛·0·3</meta></applied>
+    <formed meta="𝑛·0·9" of="Φ.inner"><meta attr="fail">𝑛·0·2</meta><meta attr="other">𝑛·0·3</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·7"><meta attr="other">𝑛·0·3</meta></applied>
+    <remembered of="𝑛·0·9" as="𝑒·0·3"/>
+    <emptied meta="𝑛·0·10" of="𝑛·0·2"><datum attr="x">03-</datum><meta attr="y">𝑛·0·3</meta></emptied>
+    <applied meta="𝑒·0·4" of="Φ.deep"><meta attr="last">𝑛·0·10</meta><meta attr="ρ">𝑛·0·8</meta></applied>
+    <normalized meta="𝑛·0·11" of="𝑛·0·9.φ">𝑒·0·4</normalized>
+    <remembered meta="𝑛·0·12" as="Φ.deep"/>
+    <applied meta="𝑛·0·13" by="morph" at="Φ.app" of="Φ.deep"><meta attr="last">𝑛·0·10</meta></applied>
+    <formed meta="𝑛·0·14" of="Φ.deep"><meta attr="last">𝑛·0·10</meta></formed>
+    <applied meta="𝑒·0·5" of="𝑛·0·12"><meta attr="last">𝑛·0·10</meta></applied>
+    <remembered of="𝑛·0·14" as="𝑒·0·5"/>
+    <emptied meta="𝑛·0·15" of="𝑛·0·10"><datum attr="z">05-</datum></emptied>
+    <applied meta="𝑒·0·6" of="Φ.keep"><meta attr="v">𝑛·0·15</meta><meta attr="ρ">𝑛·0·13</meta></applied>
+    <normalized meta="𝑛·0·16" of="𝑛·0·14.φ">𝑒·0·6</normalized>
+    <remembered meta="𝑛·0·17" as="Φ.keep"/>
+    <applied meta="𝑛·0·18" by="morph" at="Φ.app" of="Φ.keep"><meta attr="v">𝑛·0·15</meta></applied>
+    <formed meta="𝑛·0·19" of="Φ.keep"><meta attr="v">𝑛·0·15</meta></formed>
+    <applied meta="𝑒·0·7" of="𝑛·0·17"><meta attr="v">𝑛·0·15</meta></applied>
+    <remembered of="𝑛·0·19" as="𝑒·0·7"/>
+    <morphed meta="𝑛·0·20">𝑛·0·19</morphed>
+  </morph>

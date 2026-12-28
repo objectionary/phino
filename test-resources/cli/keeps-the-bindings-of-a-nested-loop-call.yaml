@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+options:
+  - --cheat
+  - --partial
+  - --acyclic
+  - --max-loops=0
+  - --max-seconds=5
+  - --max-memory=2G
+  - --locator=Q.t
+input: |
+  ⟦
+    wrap(v) ↦ ⟦⟧,
+    down(i) ↦ ⟦
+      λ ⤍ L_fork,
+      on🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧,
+      left🌵 ↦ Φ.down( i ↦ Φ.wrap( v ↦ i ) ),
+      right🌵 ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧
+    ⟧,
+    t ↦ Φ.down( i ↦ ⟦ Δ ⤍ 01- ⟧ )
+  ⟧
+symbolic: |
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    cast:
+      𝑛5: 𝑛3
+      𝑛6: 𝑛4
+    join:
+      on: 𝛿1
+      left: 𝑛5
+      right: 𝑛6
+      otherwise: L_fork
+protocol:
+  - >-
+    <looped symbol="𝜎3" by="evaluate" at="𝑛1"
+    of="𝑛·1·2" object="Φ.down"><with><meta attr="i">𝑛·2·8</meta></with></looped>
+  - '<joined symbol="𝜎4" on="𝛿1·2" left="𝜎3" right="𝜎2"/>'
+  - '<joined symbol="𝜎5" on="𝛿1·1" left="𝜎4" right="𝜎2"/>'

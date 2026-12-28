@@ -16,6 +16,7 @@ module Builder
   , buildBytes
   , buildBytesThrows
   , formed
+  , validated
   , nameIn
   , pathOf
   , BuildException (..)
@@ -24,7 +25,6 @@ where
 
 import AST
 import Control.Exception (Exception, throw)
-import Control.Monad (zipWithM)
 import Data.List (find)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
@@ -64,15 +64,6 @@ buildAttribute (AtAny slot) (Subst mp) = case Map.lookup (Anon slot) mp of
   Just (MvAttribute attr) -> Right attr
   _ -> Left (slotMsg slot)
 buildAttribute attr _ = Right attr
-
-buildAlpha :: Alpha -> Subst -> Built Alpha
-buildAlpha (AlMeta meta) (Subst mp) = case Map.lookup (Named meta) mp of
-  Just (MvIndex idx) -> Right (Alpha idx)
-  _ -> Left (metaMsg meta)
-buildAlpha (AlAny slot) (Subst mp) = case Map.lookup (Anon slot) mp of
-  Just (MvIndex idx) -> Right (Alpha idx)
-  _ -> Left (slotMsg slot)
-buildAlpha a _ = Right a
 
 buildBytes :: Bytes -> Subst -> Built Bytes
 buildBytes (BtMeta meta) (Subst mp) = case Map.lookup (Named meta) mp of
@@ -119,10 +110,6 @@ buildArgument (ArTau attr expr) subst = do
   attribute <- buildAttribute attr subst
   expression <- buildExpression expr subst
   Right (ArTau attribute expression)
-buildArgument (ArAlpha alpha expr) subst = do
-  alpha' <- buildAlpha alpha subst
-  expression <- buildExpression expr subst
-  Right (ArAlpha alpha' expression)
 
 buildBindings :: [Binding] -> Subst -> Built [Binding]
 buildBindings [] _ = Right []
@@ -153,14 +140,16 @@ pathOf universe@(ExFormation world) form@(ExFormation bds)
     candidate :: Expression -> Binding -> Maybe Expression
     candidate path (BiTau attr (ExFormation origin))
       | attr /= AtRho && length origin == length bds = do
-          args <- zipWithM (argument path) origin bds
+          args <- mapM (\bd -> Map.lookup (attributeFromBinding bd) placed >>= argument path bd) origin
           Just (foldl ExApplication (ExDispatch path attr) (concat args))
     candidate _ _ = Nothing
+    placed :: Map.Map (Maybe Attribute) Binding
+    placed = Map.fromList [(attributeFromBinding bd, bd) | bd <- bds]
     argument :: Expression -> Binding -> Binding -> Maybe [Argument]
     argument path (BiVoid AtRho) (BiTau AtRho value)
       | value == path = Just []
     argument _ (BiVoid attr) (BiTau attr' value)
-      | attr == attr' && attr /= AtRho && closed value = Just [ArTau attr value]
+      | attr == attr' && attr /= AtRho && ground value = Just [ArTau attr value]
     argument _ origin binding
       | origin == binding = Just []
       | otherwise = Nothing
@@ -171,21 +160,16 @@ pathOf universe@(ExFormation world) form@(ExFormation bds)
     tau :: Attribute -> Binding -> Bool
     tau attr (BiTau attr' _) = attr == attr'
     tau _ _ = False
-    closed :: Expression -> Bool
-    closed (ExFormation _) = True
-    closed ExRoot = True
-    closed ExTermination = True
-    closed (ExApplication target (ArTau _ value)) = closed target && closed value
-    closed (ExApplication target (ArAlpha _ value)) = closed target && closed value
-    closed (ExDispatch target _) = closed target
-    closed _ = False
 pathOf _ form = form
 
 nameIn :: Maybe Expression -> Expression -> Expression
 nameIn universe form = maybe form (`pathOf` form) universe
 
 formed :: [Binding] -> Expression
-formed bds = either (throw . CouldNotBuildExpression (ExFormation bds)) id (unique (ExFormation bds))
+formed = validated . ExFormation
+
+validated :: Expression -> Expression
+validated expr = either (throw . CouldNotBuildExpression expr) id (unique expr)
 
 unique :: Expression -> Built Expression
 unique expr@(ExFormation bds)
