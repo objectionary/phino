@@ -63,7 +63,7 @@ type ReductionFunc = Expression -> ReduceContext -> Expression -> State -> IO (M
 type EvaluationFunc = ReduceContext -> State -> Expression -> Expression -> IO (Expression, State)
 
 emptyState :: State
-emptyState = State Nothing Nothing []
+emptyState = State Nothing Nothing [] Nothing Map.empty
 
 data Steps = Steps
   { _limit :: Int
@@ -1326,7 +1326,7 @@ inferred expr univ state ctx rules = do
 onward :: NonEmpty Rewritten -> State -> In.Way -> Expression -> Expression -> ReduceContext -> IO (Morphed, State)
 onward seq state (In.Taken step) _ expr ctx = do
   seq' <- leadsTo seq step expr ctx
-  pure ((expr, seq'), state)
+  pure ((expr, seq'), state{_raiser = Nothing})
 onward seq state (In.Normalized step) _ (ExApplication raise@(ExFormation bds) (ArTau attr _)) ctx
   | thrown ctx._raising raise
   , attr /= AtRho
@@ -1346,10 +1346,14 @@ onward seq state (In.Normalized step) univ expr' ctx = do
       seq' <- leadsTo labelled (Morphing, "fed") answer ctx
       pure ((answer, seq'), state)
     else do
-      normal@(term, _) <- normalized expr labelled ctx
+      (term, seq', raiser) <- normalized expr labelled ctx
       unless (term `elem` [expr, bare expr]) (ctx._saveEval (EvNormalized ctx._nesting (rooted expr) term))
-      pure (normal, state)
+      ((term, seq'),) <$> evaluate (if dead expr then state else state{_raiser = raiser})
   where
+    dead :: Expression -> Bool
+    dead (ExApplication inner (ArTau AtRho _)) = dead inner
+    dead (ExDispatch inner _) = dead inner
+    dead term = term == ExTermination
     fed :: Expression -> Bool
     fed (ExApplication inner (ArTau AtRho _)) = fed inner
     fed (ExApplication inner _) = symbolic inner
@@ -1370,7 +1374,7 @@ onward seq state (In.Normalized step) univ expr' ctx = do
 onward seq state (In.Named step) univ expr ctx = case ctx._universe of
   Just world -> onward seq state (In.Taken step) univ world ctx
   Nothing -> onward seq state (In.Normalized step) univ expr ctx
-onward seq state (In.Staged stage) _ expr ctx = morph' (expr, seq) stage state ctx
+onward seq state (In.Staged stage) _ expr ctx = morph' (expr, seq) stage state{_raiser = Nothing} ctx
 
 shared :: ReduceContext -> Expression -> IO Expression
 shared ctx whole = do
@@ -1604,28 +1608,19 @@ answering :: ReduceContext -> [Expression] -> Expression -> IO ()
 answering ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
   seeded empties (nameIn ctx._universe) sources made >>= mapM_ (mapM_ (uncurry (holding ctx empties)) . holders)
 
-culprit :: ReduceContext -> Expression -> (Maybe Expression, Expression) -> (Maybe Expression, Expression) -> IO (Maybe Expression)
-culprit ctx form left right = case ctx._facts of
+culprit :: ReduceContext -> (Expression, Maybe Expression) -> (Expression, Maybe Expression) -> IO (Maybe Expression)
+culprit ctx left right = case ctx._facts of
   Just (Facts _ _ _ _ _ empties) -> awaited ctx (blaming empties)
   Nothing -> pure Nothing
   where
     blaming :: Voids -> IO (Maybe Expression)
     blaming empties = do
-      shadow <- revealed empties (nameIn ctx._universe) form
-      one <- veiled empties shadow left
-      two <- veiled empties shadow right
+      one <- veiled empties left
+      two <- veiled empties right
       evaluate (blamed one two)
-    veiled :: Voids -> Expression -> (Maybe Expression, Expression) -> IO Expression
-    veiled _ shadow (path, ExTermination) = pure (fromMaybe ExTermination (path >>= reached shadow))
-    veiled empties _ (_, side) = revealed empties (nameIn ctx._universe) side
-    reached :: Expression -> Expression -> Maybe Expression
-    reached shadow path = mfilter unfilled (walked shadow path)
-    walked :: Expression -> Expression -> Maybe Expression
-    walked shadow ExXi = Just shadow
-    walked shadow (ExDispatch inner attr) = case walked shadow inner of
-      Just (ExFormation bds) -> listToMaybe [body | BiTau attr' body <- bds, attr' == attr]
-      _ -> Nothing
-    walked _ _ = Nothing
+    veiled :: Voids -> (Expression, Maybe Expression) -> IO Expression
+    veiled _ (ExTermination, raiser) = pure (fromMaybe ExTermination raiser)
+    veiled empties (side, _) = revealed empties (nameIn ctx._universe) side
 
 vouched :: ReduceContext -> Expression -> Expression -> IO ()
 vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
@@ -1643,7 +1638,7 @@ vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
 spreading :: ReduceContext -> Voids -> [Expression] -> Expression -> IO ()
 spreading ctx empties sources made = overlaid empties (nameIn ctx._universe) sources made >>= mapM_ (uncurry (holding ctx empties)) . holders
 
-normalized :: Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expression, NonEmpty Rewritten)
+normalized :: Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
 normalized expr seq ctx@ReduceContext{..} = do
   measured ctx expr
   taken <- newIORef Map.empty
@@ -1699,7 +1694,7 @@ normalized expr seq ctx@ReduceContext{..} = do
     shortened :: Expression -> Expression -> Attribute -> Bool
     shortened (ExFormation bds) (ExFormation bds') attr = length bds' == length bds + 1 && ExFormation [bd | bd <- bds', attributeFromBinding bd /= Just attr] == ExFormation bds
     shortened _ _ _ = False
-    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef (Maybe Expression) -> IORef [(Expression, Attribute)] -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten)
+    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef (Maybe Expression) -> IORef [(Expression, Attribute)] -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
     go taken peeled copies shadow doors term chain = do
       whole <- withLocatedExpression _locator term (fst (NE.head chain))
       latest <- newIORef term
@@ -1715,7 +1710,7 @@ normalized expr seq ctx@ReduceContext{..} = do
       let unfolded = spined look False term'
       tracking ctx (\chains -> follow look chains term' unfolded)
       if unfolded == term'
-        then pure (term', chain')
+        then (term',chain',) <$> (evaluate . mfilter (const (term' == ExTermination)) . mfilter unfilled =<< readIORef shadow)
         else do
           forM_ ((,) <$> side <*> _facts) $ \(opened', Facts _ _ _ _ _ empties) -> do
             shade <- revealed empties (nameIn _universe) opened'
@@ -1872,7 +1867,7 @@ forced ctx name =
   late ctx._sides name >>= \case
     Nothing -> opened ctx._sides name
     Just term -> do
-      (normal, _) <- normalized term ((term, Nothing) :| []) ctx{_locator = ExRoot, _saveStep = dontSaveStep}
+      (normal, _, _) <- normalized term ((term, Nothing) :| []) ctx{_locator = ExRoot, _saveStep = dontSaveStep}
       side <- if isMeta normal then forced ctx normal else pure normal
       ripe ctx._sides name side
       look <- resolver ctx._sides
@@ -1923,7 +1918,7 @@ finished ctx named' = do
     then pure whole
     else do
       unless (bottomless whole) (forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> respelled empties))
-      fst <$> normalized whole ((whole, Nothing) :| []) (eager ctx){_locator = ExRoot, _saveStep = dontSaveStep}
+      (\(normal, _, _) -> normal) <$> normalized whole ((whole, Nothing) :| []) (eager ctx){_locator = ExRoot, _saveStep = dontSaveStep}
   where
     respelled :: Voids -> IO ()
     respelled empties =
@@ -1949,20 +1944,20 @@ universed :: Expression -> ReduceContext -> IO ReduceContext
 universed _ ctx@ReduceContext{_universe = Just _} = pure ctx
 universed univ ctx = do
   effacing ctx [] univ
-  (normal, _) <- normalized univ ((univ, Nothing) :| []) (eager ctx){_locator = ExRoot, _maxNodes = Nothing, _saveStep = dontSaveStep}
+  (normal, _, _) <- normalized univ ((univ, Nothing) :| []) (eager ctx){_locator = ExRoot, _maxNodes = Nothing, _saveStep = dontSaveStep}
   effacing ctx [] normal
   forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> imprinted empties normal)
   ctx._saveEval (EvWorld normal)
   pure ctx{_universe = Just normal, _world = world (templates ctx._symbolic) normal}
 
-insideUniverse :: Expression -> Expression -> ReduceContext -> IO (Expression, ReduceContext)
+insideUniverse :: Expression -> Expression -> ReduceContext -> IO (Expression, ReduceContext, Maybe Expression)
 insideUniverse expr univ ctx@ReduceContext{_buildTerm = buildTerm} = case univ of
   ExFormation bds -> do
     (TeAttribute attr) <- buildTerm "random-tau" [] substEmpty
     let aiming = ctx{_locator = ExDispatch ExRoot attr}
         synthetic = ExFormation (BiTau attr expr : bds)
-    (normal, _) <- normalized expr ((synthetic, Nothing) :| []) (eager aiming)
-    pure (ExFormation (BiTau attr normal : bds), aiming{_universe = extended attr normal})
+    (normal, _, raiser) <- normalized expr ((synthetic, Nothing) :| []) (eager aiming)
+    pure (ExFormation (BiTau attr normal : bds), aiming{_universe = extended attr normal}, raiser)
   _ -> throwIO (userError "Can't reduce an expression inside a universe which is not a formation")
   where
     extended :: Attribute -> Expression -> Maybe Expression
@@ -1979,8 +1974,8 @@ opening judgment ctx
 
 settled :: Expression -> Expression -> State -> ReduceContext -> IO (Expression, State)
 settled term univ state ctx = do
-  (normal, _) <- normalized term ((univ, Nothing) :| []) ctx
-  ((morphed, _), state') <- morph' (normal, (univ, Nothing) :| []) univ state ctx
+  (normal, _, raiser) <- normalized term ((univ, Nothing) :| []) ctx
+  ((morphed, _), state') <- morph' (normal, (univ, Nothing) :| []) univ state{_raiser = raiser} ctx
   pure (morphed, state')
 
 held :: (T.Text -> Maybe Expression) -> [Expression] -> Expression -> Bool
@@ -2023,11 +2018,11 @@ lending expr ctx
 
 morphing :: Expression -> ReduceContext -> Expression -> State -> IO (Expression, State)
 morphing univ ctx expr state = do
-  (universe, aiming) <- insideUniverse expr univ =<< lending expr ctx
+  (universe, aiming, raiser) <- insideUniverse expr univ =<< lending expr ctx
   normal <- locatedExpression aiming._locator universe
   unparked $ do
     opened <- opening Morphing =<< universed universe aiming
-    ((lazy, _), state') <- morph' (normal, (universe, Nothing) :| []) universe state{_copies = []} opened
+    ((lazy, _), state') <- morph' (normal, (universe, Nothing) :| []) universe state{_copies = [], _raiser = if expr == ExTermination then state._raiser else raiser} opened
     morphed <- ripened opened lazy
     recurring morphed state'{_copies = state._copies ++ state'._copies} opened
   where

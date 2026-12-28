@@ -837,22 +837,33 @@ an older ⊥, and neither does a ⊥ that a formation holds with no name
 two voids, and a ⊥ standing alone, such as in `𝔻(⊥)`.
 
 A join tells which empty void raised the ⊥ it takes for a symbol, or the ⊥
-a whole side is under `guarded` (#2696). `culprit` of `Morph.hs` takes the
-shadow of each side, and for a side that is ⊥ as a whole, the name the
-formation fired holds at the path the side reads, directly or through the meta
-a `morph` or `undress` operand binds. `blamed` of `Voids.hs` walks both
-shadows side by side. Where every ⊥ facing something other than ⊥ holds one
-name, the record writes it as for a terminator, as
-`# where 𝜎3 is ⊥ raised by 𝑛·0·4` and `raised="𝑛·0·4"`. Two names, or a ⊥
-with none, give none. The record knows no more than the store does: the store
-leaves bare a ⊥ two equal terms got from two voids, a ⊥ an answer holds
-beside an equal copy (#2706), a ⊥ a `rewrite` line put in the place of
-another one (#2709) and a ⊥ the program writes (#2719), so the record names
-none of them, while a wrong name in the store would be a wrong name in the
-record too. A firing the memo renames drops such a name, since the ⊥ of its
+a whole side is under `guarded` (#2696). The name of a whole side comes from
+the run that brought the side down, never from a search of the formation fired
+(#2731). Where `normalized` of `Morph.hs` comes to ⊥, it answers the name its
+shadow came to beside the term, and `_raiser` of `State` carries that name out
+of 𝕄. So a side reading its argument as `ξ.z`, through a chain of attributes or
+through a call names the same void as one holding the ⊥ itself. Where a premise
+of 𝕄 came to ⊥ and the rule goes on with `⊥.a` or `⊥( ρ ↦ … )`, the name stays
+(`dead` of `onward`). In `Evaluate.hs`, `hold` binds a meta to a term and files
+the name of its ⊥ in `_raisers`, which belongs to one firing, and a line
+reading a meta starts from the name filed for it (`blaming`). So `morph`,
+`undress`, `stay`, `evaluate`, `rewrite`, `symbolize`, `defer` and `cast` hand
+on the name of a ⊥ they leave as it is. There is no name where a line got stuck
+on a symbol and bound its meta to ⊥, where a rule of a `rewrite` line fired,
+even one that made the same ⊥, and where a firing answered the ⊥.
+`culprit` of `Morph.hs` takes the shadow of every side that isn't ⊥ as a whole,
+and `blamed` of `Voids.hs` walks both side by side. Where every ⊥ facing
+something other than ⊥ holds one name, the record writes it as for a
+terminator, as `# where 𝜎3 is ⊥ raised by 𝑛·0·4` and `raised="𝑛·0·4"`. Two
+names, or a ⊥ with none, give none. The record knows no more than the store
+does: the store leaves bare a ⊥ two equal terms got from two voids, a ⊥ an
+answer holds beside an equal copy (#2706), a ⊥ a `rewrite` line put in the
+place of another one (#2709) and a ⊥ the program writes (#2719), so the record
+names none of them, while a wrong name in the store would be a wrong name in
+the record too. A firing the memo renames drops such a name, since the ⊥ of its
 kin may come from another void. A writer prints only a name its protocol
 defined, since a side may hold the ⊥ of a void the run read in silence alone,
-which has no `emptied` line (`_veiled`).
+which has no `emptied` line (`founded` of `Deps.hs`).
 
 ### Cheating
 

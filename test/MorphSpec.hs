@@ -252,7 +252,7 @@ spec = do
         reduced src = do
           univ <- parseExpressionThrows universe
           target <- parseExpressionThrows src
-          (extended, ctx) <- insideUniverse target univ =<< defaultReduceContext ExRoot
+          (extended, ctx, _) <- insideUniverse target univ =<< defaultReduceContext ExRoot
           (outcome, _, _) <- dataize extended emptyState ctx
           pure outcome
     it "reduces an expression the program does not contain" $ do
@@ -265,7 +265,7 @@ spec = do
       univ <- parseExpressionThrows universe
       target <- parseExpressionThrows "Q.y"
       ctx <- defaultReduceContext ExRoot
-      (_, aiming) <- insideUniverse target univ ctx{_site = ExDispatch ExXi (AtLabel "ψ")}
+      (_, aiming, _) <- insideUniverse target univ ctx{_site = ExDispatch ExXi (AtLabel "ψ")}
       aiming._site `shouldBe` ExDispatch ExXi (AtLabel "ψ")
     it "refuses a universe which is not a formation" $ do
       target <- parseExpressionThrows "Q.y"

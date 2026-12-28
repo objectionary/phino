@@ -94,7 +94,7 @@ dataize' (given, seq) univ held caller = do
 
 reduction :: ReductionFunc
 reduction univ ctx expr state = do
-  (universe, aiming) <- insideUniverse expr univ =<< lending expr ctx
+  (universe, aiming, _) <- insideUniverse expr univ =<< lending expr ctx
   (outcome, _, state') <- dataize universe state aiming
   pure (reached outcome, state')
   where
