@@ -4,9 +4,10 @@
 module WatchSpec (spec) where
 
 import Control.Concurrent (threadDelay)
-import Control.Exception (handle, try)
-import Control.Monad (replicateM_, unless, when)
-import Data.IORef (modifyIORef', newIORef, readIORef)
+import Control.Exception (evaluate, handle, try, uninterruptibleMask_)
+import Control.Monad (replicateM_, unless)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
+import Data.Map.Strict qualified as Map
 import Fixtures (overdue)
 import GHC.Clock (getMonotonicTime)
 import GHC.Stats (GCDetails (gcdetails_live_bytes), RTSStats (gc), getRTSStats)
@@ -51,13 +52,18 @@ spec = do
     it "stops nothing more once a slow handler has relieved it" $ do
       deadline <- overdue 73
       sentry <- watch
-      let spinning :: Double -> IO ()
-          spinning until' = do
-            now <- getMonotonicTime
-            when (now < until') (spinning until')
-      watched sentry (Just deadline) (Just 79) $ do
-        handle (\(Overrun _) -> getMonotonicTime >>= spinning . (+ 0.3) >> relieved sentry) (threadDelay 20000000)
-        threadDelay 300000 `shouldReturn` ()
+      watched sentry (Just deadline) (Just 79) (handle (\(Overrun _) -> uninterruptibleMask_ (threadDelay 300000) >> relieved sentry) (threadDelay 20000000) >> threadDelay 300000) `shouldReturn` ()
+    it "stops nothing for the garbage no collection has taken yet" $ do
+      performMajorGC
+      live <- fromIntegral . gcdetails_live_bytes . gc <$> getRTSStats
+      sentry <- watch
+      ballast <- newIORef Map.empty
+      watched sentry Nothing (Just (live + 16000000)) $ do
+        relieved sentry
+        writeIORef ballast =<< evaluate (Map.fromList [(key, key) | key <- [1 .. 700000 :: Int]])
+        performMajorGC
+        writeIORef ballast Map.empty
+        attended sentry (threadDelay 200000) `shouldReturn` ()
     it "stops nothing after it was relieved" $ do
       deadline <- overdue 53
       sentry <- watch
