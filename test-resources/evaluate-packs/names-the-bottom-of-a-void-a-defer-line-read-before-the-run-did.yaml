@@ -54,11 +54,13 @@ protocol: |
     𝑛·0·9 ≔ Φ.mk( x ↦ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ )
     𝑛·0·10 ≔ ⟦ s ↦ Φ.sel( l ↦ x.go, r ↦ ⟦⟧ ).l, t ↦ x.go, x(cant) ↦ ⟦ d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ⟧
     normalized 𝑛·0·11 ≔ Φ.sel( l ↦ 𝑛·1, r ↦ ⟦⟧ ).l  # 𝑛·0·10.s
-    normalized 𝑛·0·12 ≔ ⟦ l ↦ ∅, r ↦ ∅, φ ↦ r ⟧  # Φ.sel
+    remembered 𝑛·0·12 ≡ Φ.sel  # ⟦ l ↦ ∅, r ↦ ∅, φ ↦ r ⟧
     𝑛·0·13 ≔ Φ.sel( l ↦ 𝑛·1 )
     𝑛·0·14 ≔ ⟦ r ↦ ∅, φ ↦ r, l ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·14 ≡ 𝑛·0·12( l ↦ 𝑛·1 )
     𝑛·0·15 ≔ 𝑛·0·14( r ↦ ⟦⟧ )
     𝑛·0·16 ≔ ⟦ φ ↦ r, l ↦ 𝑛·1, r ↦ ⟦⟧ ⟧
+    remembered 𝑛·0·16 ≡ 𝑛·0·15
     normalized 𝑛·0·17 ≔ Φ.pair( v ↦ 07-:Δ, w ↦ ⊥ )  # 𝑛·0·16.l
     normalized 𝑛·0·18 ≔ ⟦ v ↦ ∅, w ↦ ∅, next ↦ 𝑛·0·9.t ⟧  # Φ.pair
     𝑛·0·19 ≔ Φ.pair( v ↦ 07-:Δ )
@@ -120,13 +122,16 @@ markup: |
     <formed meta="𝑛·0·10" of="Φ.mk"><meta attr="x">𝑒·1·3</meta></formed>
     <applied meta="𝑒·0·6" of="Φ.sel"><meta attr="l">𝑛·1</meta><meta attr="r">𝑒·0·3</meta></applied>
     <normalized meta="𝑛·0·11" of="𝑛·0·10.s">𝑒·0·6.l</normalized>
-    <normalized meta="𝑛·0·12" of="Φ.sel">Φ.sel</normalized>
+    <remembered meta="𝑛·0·12" as="Φ.sel"/>
     <applied meta="𝑛·0·13" by="morph" at="Φ.app" of="Φ.sel"><meta attr="l">𝑛·1</meta></applied>
     <formed meta="𝑛·0·14" of="Φ.sel"><meta attr="l">𝑛·1</meta></formed>
+    <applied meta="𝑒·0·7" of="𝑛·0·12"><meta attr="l">𝑛·1</meta></applied>
+    <remembered of="𝑛·0·14" as="𝑒·0·7"/>
     <applied meta="𝑛·0·15" by="morph" at="Φ.app" of="𝑛·0·14"><meta attr="r">𝑒·0·3</meta></applied>
     <formed meta="𝑛·0·16" of="Φ.sel"><meta attr="l">𝑛·1</meta><meta attr="r">𝑒·0·3</meta></formed>
-    <applied meta="𝑒·0·7" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/><meta attr="ρ">𝑛·0·16</meta></applied>
-    <normalized meta="𝑛·0·17" of="𝑛·0·16.l">𝑒·0·7</normalized>
+    <remembered of="𝑛·0·16" as="𝑛·0·15"/>
+    <applied meta="𝑒·0·8" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/><meta attr="ρ">𝑛·0·16</meta></applied>
+    <normalized meta="𝑛·0·17" of="𝑛·0·16.l">𝑒·0·8</normalized>
     <normalized meta="𝑛·0·18" of="Φ.pair">Φ.pair</normalized>
     <applied meta="𝑛·0·19" by="morph" at="Φ.app" of="Φ.pair"><datum attr="v">07-</datum></applied>
     <formed meta="𝑛·0·20" of="Φ.pair"><datum attr="v">07-</datum></formed>
@@ -136,8 +141,8 @@ markup: |
     <applied meta="𝑛·0·24" by="morph" at="Φ.app" of="Φ.mk"><meta attr="x">𝑒·1·3</meta></applied>
     <formed meta="𝑛·0·25" of="Φ.mk"><meta attr="x">𝑒·1·3</meta></formed>
     <emptied meta="𝑛·0·26" of="𝑒·1·3" attr="cant"/>
-    <applied meta="𝑒·0·8" of="𝑛·0·19"><meta attr="w">𝑛·0·26</meta></applied>
-    <normalized meta="𝑛·0·27" of="𝑛·0·25.t">𝑒·0·8</normalized>
+    <applied meta="𝑒·0·9" of="𝑛·0·19"><meta attr="w">𝑛·0·26</meta></applied>
+    <normalized meta="𝑛·0·27" of="𝑛·0·25.t">𝑒·0·9</normalized>
     <applied meta="𝑛·0·28" by="morph" at="Φ.app" of="Φ.pair"><datum attr="v">07-</datum></applied>
     <formed meta="𝑛·0·29" of="Φ.pair"><datum attr="v">07-</datum></formed>
     <applied meta="𝑛·0·30" by="morph" at="Φ.app" of="𝑛·0·28"><meta attr="w">𝑛·0·26</meta></applied>
