@@ -1922,6 +1922,7 @@ eager ctx = ctx{_engine = ctx._engine{_cheats = False}}
 universed :: Expression -> ReduceContext -> IO ReduceContext
 universed _ ctx@ReduceContext{_universe = Just _} = pure ctx
 universed univ ctx = do
+  effacing ctx [] univ
   (normal, _) <- normalized univ ((univ, Nothing) :| []) (eager ctx){_locator = ExRoot, _maxNodes = Nothing, _saveStep = dontSaveStep}
   effacing ctx [] normal
   forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> imprinted empties normal)
