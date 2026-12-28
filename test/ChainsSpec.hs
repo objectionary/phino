@@ -105,10 +105,10 @@ spec = do
             chains <- chained
             object <- evaluate (iterate doubled (datum "6C") !! depth)
             redex <- evaluate (ExDispatch (ExFormation [BiTau (AtLabel "va") object]) (AtLabel "va"))
-            before <- getAllocationCounter
+            opening <- getAllocationCounter
             dotted chains False redex object
-            after <- getAllocationCounter
-            pure (before - after)
+            closing <- getAllocationCounter
+            pure (opening - closing)
       small <- spent 7
       large <- spent 14
       large `shouldSatisfy` (< 10 * small)

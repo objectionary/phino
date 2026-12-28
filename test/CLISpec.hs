@@ -1937,12 +1937,12 @@ spec = do
               spent depth =
                 withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
                   hClose stream
-                  before <- getAllocationCounter
+                  opening <- getAllocationCounter
                   withLambdasOf atoms $ \file ->
                     withStdin (world depth) $
                       testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--quiet", "--hide-rho", "--max-memory=2G", "--minutes=" ++ path, "--abridged=100"] []
-                  after <- getAllocationCounter
-                  pure (before - after)
+                  closing <- getAllocationCounter
+                  pure (opening - closing)
           small <- spent 8
           large <- spent 16
           large `shouldSatisfy` (< 4 * small)
