@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The memo of '--acyclic=plausible' keeps what a firing answered by the λ
+# The memo of '--acyclic' keeps what a firing answered by the λ
 # function and the operands it brought down, beside the formation it fired.
 # The 'evaluate' lines of 'L_pair' fire 'a' and then 'b', two formations,
 # since one reads 'x' and the other reads 'y', so the memo of formations
@@ -25,7 +25,7 @@ symbolic: |
       𝑛4: 𝑛2
     𝑛: ⟦ φ ↦ ⟦ a ↦ 𝑛3, b ↦ 𝑛4 ⟧ ⟧
 location: 'Q.p'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ dataized(target) ↦ L_dataized:λ,
     p ↦ ⟦

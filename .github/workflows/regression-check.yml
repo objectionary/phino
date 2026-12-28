@@ -52,16 +52,18 @@ jobs:
         run: |
           set -e
           git checkout ${{ github.event.pull_request.base.sha }}
-          if ! cabal build all --enable-benchmarks; then
+          rm -f cabal.project.local
+          cabal run exe:phino -f -compiled -- compile
+          if ! cabal build all --enable-benchmarks --builddir=dist-compiled; then
             echo "::warning::bench does not build at the merge-base, so it is built there with benchmark/Main.hs of the PR head"
             git checkout ${{ github.event.pull_request.head.sha }} -- benchmark/Main.hs
-            cabal build all --enable-benchmarks
+            cabal build all --enable-benchmarks --builddir=dist-compiled
           fi
-          phino_dir=$(dirname "$(cabal list-bin phino)")
+          phino_dir=$(dirname "$(cabal list-bin phino --builddir=dist-compiled)")
           PATH="$phino_dir:$PATH" make benchmark/tmp/native.phi
           cp benchmark/tmp/native.phi /tmp/native.phi
           cp benchmark/tmp/Native.xmir /tmp/Native.xmir
-          cp "$(cabal list-bin bench --enable-benchmarks)" /tmp/bench-base
+          cp "$(cabal list-bin bench --enable-benchmarks --builddir=dist-compiled)" /tmp/bench-base
           mkdir -p /tmp/base/benchmark/tmp
           cp benchmark/*.phi benchmark/*.yaml /tmp/base/benchmark/
           cp /tmp/native.phi /tmp/Native.xmir /tmp/base/benchmark/tmp/
@@ -69,8 +71,10 @@ jobs:
         run: |
           set -e
           git checkout ${{ github.event.pull_request.head.sha }}
-          cabal build all --enable-benchmarks
-          cp "$(cabal list-bin bench --enable-benchmarks)" /tmp/bench-head
+          rm -f cabal.project.local
+          cabal run exe:phino -f -compiled -- compile
+          cabal build all --enable-benchmarks --builddir=dist-compiled
+          cp "$(cabal list-bin bench --enable-benchmarks --builddir=dist-compiled)" /tmp/bench-head
           mkdir -p benchmark/tmp
           cp /tmp/native.phi benchmark/tmp/native.phi
           cp /tmp/Native.xmir benchmark/tmp/Native.xmir

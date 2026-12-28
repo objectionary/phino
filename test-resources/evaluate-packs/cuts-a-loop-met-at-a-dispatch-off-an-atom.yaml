@@ -3,7 +3,7 @@
 ---
 # yamllint disable rule:line-length
 # A loop found where 𝕄 is about to dispatch 'q' off a copy of the atom
-# 'L_times', under '--acyclic=plausible'. The operand of 'L_dataized' reads
+# 'L_times', under '--acyclic'. The operand of 'L_dataized' reads
 # 'Φ.x.q' again, so the dispatch repeats the one above it. The cut answers the
 # whole dispatch with a fresh symbol, named after the call the facts trace with
 # 'q' on top, and leaves the argument of the call as it is, since working it
@@ -18,7 +18,7 @@ symbolic: |
       𝛿1: $.target
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.y'
-acyclic: plausible
+acyclic: true
 partial: true
 input: >
   ⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧,
@@ -49,7 +49,7 @@ protocol: |
               𝑛·2·3 ≔ ⟦ λ ⤍ L_times, b ↦ 𝑛·1·2 ⟧
               recalled 𝑛·0·4 ⇒ 𝑛·0·2( b ↦ Φ.dataized( target ↦ Φ.x.q ) )
               recalled 𝑛·0·2 ⇒ Φ.times
-              looped 𝜎1 ≔ 𝑛·2·2.q  # plausible, repeats 𝑛·2·3
+              looped 𝜎1 ≔ 𝑛·2·2.q  # repeats 𝑛·2·3
               morphed 𝑛·2·4 ≔ 𝜎1:λ
             𝛿·2·1 ≔ 𝔻(𝜎1:λ)
           𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.target)

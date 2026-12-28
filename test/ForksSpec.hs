@@ -6,9 +6,11 @@
 module ForksSpec (spec) where
 
 import AST
+import Control.Exception (evaluate)
 import Data.Text (Text)
 import Forks (Fabric (..), Refusal (..), Side (..), fabric, forked, joined)
 import Parser (parseExpressionThrows)
+import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec
@@ -90,6 +92,27 @@ spec = do
       apart "⊥" "⟦ x ↦ ∅, φ ↦ ξ.x.yu ⟧" >>= (`shouldBe` Right (expected, [], Nothing, 41))
     it "tells the attribute of a formation binding ⊥ where the other one binds no symbol" $
       apart "⟦ φ ↦ ⊥ ⟧" "⟦ φ ↦ Φ.ix ⟧" >>= (`shouldBe` Left [AtPhi])
+    it "passes over two equal sides holding a part twice at once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "zo") inner, BiTau (AtLabel "ep") inner]
+          side :: Expression
+          side = iterate doubled (ExFormation [BiTau (AtLabel "ka") (ExFormation [BiLambda (FnSymbol 3)])]) !! 60
+      answer <- timeout 10000000 (evaluate (joined side side 17 == Right (side, [], Nothing, 17)))
+      answer `shouldBe` Just True
+    it "walks a part two sides hold twice and differ in a symbol under once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "mu") inner, BiTau (AtLabel "ri") inner]
+          side :: Int -> Expression
+          side idx = iterate doubled (ExFormation [BiTau (AtLabel "go") (ExFormation [BiLambda (FnSymbol idx)])]) !! 60
+      answer <- timeout 10000000 (evaluate (joined (side 3) (side 8) 11 == Right (side 12, [(12, (3, 8))], Nothing, 12)))
+      answer `shouldBe` Just True
+    it "walks a part the side facing ⊥ holds twice once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "te") inner, BiTau (AtLabel "wa") inner]
+          side :: Int -> Expression
+          side idx = iterate doubled (ExFormation [BiTau (AtLabel "lu") (ExFormation [BiLambda (FnSymbol idx)])]) !! 60
+      answer <- timeout 10000000 (evaluate (joined ExTermination (side 5) 9 == Right (side 11, [(11, (10, 5))], Just 10, 11)))
+      answer `shouldBe` Just True
 
   describe "forked" $ do
     let fork :: Text -> Either Int Bytes -> String -> String -> IO (Either Refusal Expression)

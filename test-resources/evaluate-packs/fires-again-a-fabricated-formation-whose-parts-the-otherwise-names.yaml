@@ -35,6 +35,8 @@ protocol: |
         morphed 𝑛·1·1 ≔ ⟦ φ ↦ Φ.hx( ke ↦ 𝜎2:λ ), ob ↦ Φ.hx ⟧
       𝕄(ξ.b🌵):
         morphed 𝑛·1·2 ≔ Φ.hx( ke ↦ 𝜎3:λ ):φ
+      shared 𝑛·1 ≔ ⟦ φ ↦ Φ.hx( ke ↦ 𝜎2:λ ), ob ↦ Φ.hx ⟧
+      shared 𝑛·2 ≔ Φ.hx( ke ↦ 𝜎3:λ ):φ
       fabricated 𝑛·1·3 ≔ 𝑛·1·1 and 𝑛·1·2  # ⟦ a🌵 ↦ 𝑛·1·1, b🌵 ↦ 𝑛·1·2, φ ↦ ⟦ λ ⤍ L_fork, c🌵 ↦ 𝜎1:λ, a🌵 ↦ ρ.a🌵.φ, b🌵 ↦ ρ.b🌵.φ ⟧, ob ↦ ⟦ λ ⤍ L_fork, c🌵 ↦ 𝜎1:λ, a🌵 ↦ ρ.a🌵.ob, b🌵 ↦ ρ.b🌵.ob ⟧ ⟧
       evaluated 𝑛·1·4 ≔ 𝑛·1·3  # ⟦ c🌵 ↦ 𝜎1:λ, a🌵 ↦ 𝑛·1·1, b🌵 ↦ 𝑛·1·2, λ ⤍ L_fork ⟧
     normalized 𝑛·0·1 ≔ ⟦ λ ⤍ L_fork, c🌵 ↦ 𝜎1:λ, a🌵 ↦ ρ.a🌵.φ, b🌵 ↦ ρ.b🌵.φ ⟧  # 𝑛·1·4.φ

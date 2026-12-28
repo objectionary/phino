@@ -17,16 +17,16 @@ import Control.Exception (Exception, IOException, catch, displayException, throw
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isNothing, listToMaybe)
+import Data.Maybe (fromMaybe, isNothing)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Deps
 import Locator (locatedExpression, withLocatedExpression)
 import Logger (logDebug)
-import Matcher (Order (..), Subst, sites)
+import Matcher (Order (..), Subst, sites, spot)
 import Must (Must (..), exceedsUpperBound, inRange)
 import Printer (printExpression)
-import Replacer (ReplaceExpressionFunc, replaceExpression, replaceExpressionFast)
+import Replacer (ReplaceExpressionFunc, replaceEverywhere, replaceExpression, replaceExpressionFast)
 import Rule (RuleContext (RuleContext), Step (..))
 import qualified Rule as R
 import Text.Printf (printf)
@@ -128,6 +128,16 @@ tryBuildAndReplaceFast cheat placed state = buildAndReplace' cheat placed state 
 
 cheated :: Bool -> Expression -> Expression
 cheated True (ExApplication inner@(ExApplication _ (ArTau AtRho _)) (ArTau AtRho _)) = cheated True inner
+cheated True (ExApplication inner (ArTau AtRho _))
+  | dispatched inner || bound inner = inner
+  where
+    bound :: Expression -> Bool
+    bound (ExFormation bds) = not (null [() | BiTau AtRho _ <- bds])
+    bound _ = False
+    dispatched :: Expression -> Bool
+    dispatched (ExDispatch _ _) = True
+    dispatched (ExApplication head' _) = dispatched head'
+    dispatched _ = False
 cheated _ expr = expr
 
 cheating :: Step -> Step
@@ -165,14 +175,19 @@ interpreted' :: Order -> Y.Rule -> Step
 interpreted' order rule = Step rule.name applied
   where
     applied :: RuleContext -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
-    applied ctx expr =
-      R.matchExpressionInOrder order expr rule ctx >>= \case
-        [] -> pure Nothing
-        matched
-          | isNothing rule.when && isNothing rule.having -> Just <$> tryBuildAndReplaceFast ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched)
-          | otherwise -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceExpression
+    applied ctx expr = case order of
+      Unordered ->
+        R.matchRedexes expr rule ctx >>= \case
+          [] -> pure Nothing
+          matched -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceEverywhere
+      Ordered ->
+        R.matchExpressionInOrder order expr rule ctx >>= \case
+          [] -> pure Nothing
+          matched
+            | isNothing rule.when && isNothing rule.having -> Just <$> tryBuildAndReplaceFast ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched)
+            | otherwise -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceExpression
     placed :: Expression -> Expression -> Expression
-    placed whole built = maybe built fst (listToMaybe (sites (R.redex rule) (\term -> [() | term == built]) whole))
+    placed whole built = fromMaybe built (spot (R.redex rule) built whole)
 
 direct :: String -> Bool -> (Maybe Expression -> Expression -> [Expression]) -> Step
 direct name redex rewritten = Step name applied
@@ -180,7 +195,7 @@ direct name redex rewritten = Step name applied
     applied :: RuleContext -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
     applied (RuleContext _ universe _ cheat) expr = pure $ case [(site, cheated cheat made) | (site, made) <- sites redex (rewritten universe) expr] of
       [] -> Nothing
-      found -> Just (replaceExpression (expr, map fst found, map (const . snd) found), found)
+      found -> Just (replaceEverywhere (expr, map fst found, map (const . snd) found), found)
 
 every :: [Step] -> Maybe Expression -> Expression -> Set Int
 every steps _ _ = Set.fromList (zipWith const [0 ..] steps)

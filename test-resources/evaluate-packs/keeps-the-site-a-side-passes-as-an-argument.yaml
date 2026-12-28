@@ -23,7 +23,7 @@ symbolic: |
       right: 𝑛4
       otherwise: L_fork
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 partial: true
 input: >
   ⟦ g ↦ ⟦ λ ⤍ L_fork, v🌵x ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎2 ⟧, left🌵 ↦ ξ.v🌵x, right🌵 ↦ ⟦ Δ ⤍ 01- ⟧ ⟧,

@@ -6,7 +6,7 @@
 # above, the way nested calls of one 'and' share the 'if' inside 'bool'. The
 # entry names the site of a fork, and all three hold the same site, yet the
 # arguments of each copy are held inside the copy above it: the calls shrink
-# and end, so under '--acyclic=plausible' none of them repeats another, even
+# and end, so under '--acyclic' none of them repeats another, even
 # with '--max-loops=0' (#2495).
 symbolic: |
   - λ: L_fork
@@ -24,7 +24,7 @@ symbolic: |
       left: 𝑛3
       right: 𝑛4
 location: 'Q.app'
-acyclic: plausible
+acyclic: true
 loops: 0
 partial: true
 input: >

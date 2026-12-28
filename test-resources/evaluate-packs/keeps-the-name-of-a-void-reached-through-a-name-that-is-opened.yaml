@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The ⊥ of 'cant' leaves the term before the name 'p' stands for is opened, and the ⊥ of
+# 'hole' made after that still has to get its own name (#2719).
+cheat: true
+symbolic: |
+  []
+location: Q.app
+input: |-
+  ⟦
+    f(v) ↦ ⟦ t ↦ ξ.c ⟧,
+    mid ↦ ⟦
+      e ↦ ⟦ hole ↦ ∅, m ↦ Φ.f( v ↦ ξ.hole ) ⟧,
+      go ↦ ⟦ z ↦ ∅, h ↦ ⟦ ρ ↦ ⟦⟧, p ↦ ∅, φ ↦ ⟦⟧ ⟧ ⟧( z ↦ ξ.cant ).h( p ↦ ξ.e ).p.m,
+      cant ↦ ∅
+    ⟧,
+    app ↦ Φ.mid.go
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ e(hole) ↦ Φ.f( v ↦ hole ):m, go ↦ ⟦ z ↦ ∅, h ↦ ⟦ p ↦ ∅, φ ↦ ⟦⟧ ⟧ ⟧( z ↦ cant ).h( p ↦ e ).p.m, cant ↦ ∅ ⟧  # Φ.mid
+    shared 𝑛·1 ≔ ⟦ e(hole) ↦ Φ.f( v ↦ hole ):m, cant ↦ ∅ ⟧.e
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    𝑛·0·3 ≔ ⟦ z ↦ ∅, h ↦ ⟦ p ↦ ∅, φ ↦ ⟦⟧ ⟧ ⟧( z ↦ 𝑛·0·2 )
+    𝑛·0·4 ≔ ⟦ h ↦ ⟦ p ↦ ∅, φ ↦ ⟦⟧ ⟧, z ↦ 𝑛·0·2 ⟧
+    𝑛·0·5 ≔ ⟦ p ↦ ∅, φ ↦ ⟦⟧ ⟧( p ↦ 𝑛·1 )
+    𝑛·0·6 ≔ ⟦ φ ↦ ⟦⟧, p ↦ 𝑛·1 ⟧
+    emptied 𝑛·0·7 ≔ ⟦ hole ↦ ∅, m ↦ Φ.f( v ↦ hole ) ⟧.hole  # ⊥
+    normalized 𝑛·0·8 ≔ Φ.f( v ↦ 𝑛·0·7 )  # 𝑛·0·1.go
+    normalized 𝑛·0·9 ≔ ⟦ v ↦ ∅, t ↦ c ⟧  # Φ.f
+    𝑛·0·10 ≔ Φ.f( v ↦ 𝑛·0·7 )
+    𝑛·0·11 ≔ ⟦ t ↦ c, v ↦ 𝑛·0·7 ⟧
+    morphed 𝑛·0·12 ≔ 𝑛·0·11

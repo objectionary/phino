@@ -3,7 +3,7 @@
 ---
 # yamllint disable rule:line-length
 # Two joins on one condition answer each its own sides (#1940). The memo of
-# 'plausible' keeps the answer of a firing by the λ name and the operands it
+# '--acyclic' keeps the answer of a firing by the λ name and the operands it
 # came down to, and a join reads its sides as well as its condition, so the
 # second join, on the condition the first one read, reduces its own sides and
 # answers 70 instead of the 7 of the first join.
@@ -29,7 +29,7 @@ symbolic: |
       left: $.then
       right: $.else
 location: 'Q.@'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ bytes(φ) ↦ ⟦⟧,
     bool(φ) ↦ ⟦ if ↦ ⟦ ρ ↦ ∅, then ↦ ∅, else ↦ ∅, λ ⤍ L_fork ⟧ ⟧,

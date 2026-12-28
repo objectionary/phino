@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The memo of '--acyclic=plausible': 𝔼 is a function of the formation it
+# The memo of '--acyclic': 𝔼 is a function of the formation it
 # fires, so two bindings spelling one term fire one formation twice, and a
 # run firing it afresh each time mints two symbols for one value and fires
 # everything under the second once more (#1476). The 'evaluate' lines of
@@ -27,7 +27,7 @@ symbolic: |
       𝑛4: 𝑛2
     𝑛: ⟦ φ ↦ ⟦ a ↦ 𝑛3, b ↦ 𝑛4 ⟧ ⟧
 location: 'Q.p'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ bytes(φ) ↦ ⟦⟧,
     number(φ) ↦ ⟦ plus(ρ, x) ↦ ⟦ λ ⤍ L_number_plus ⟧ ⟧,

@@ -42,7 +42,7 @@ import Parser (Form (POLYFORM), parseExpressionThrows)
 import qualified Printer as P
 import qualified Random as R
 import Rewriter
-import Rule (RuleContext (..), matchExpressionWithRule)
+import Rule (RuleContext (..), matchExpressionInOrder)
 import Sides (sides)
 import Slots (anonymous)
 import Sodg (printCommands, sodg, untested)
@@ -52,6 +52,7 @@ import System.FilePath (takeDirectory, (</>))
 import System.Random (mkStdGen, setStdGen)
 import Tau (seedTaus)
 import Text.Printf (printf)
+import World (barren)
 import XMIR
 import qualified Yaml as Y
 
@@ -190,7 +191,7 @@ runDataize args OptsDataize{..} = do
   minted <- newIORef 0
   named <- sides
   memo <- memoized _acyclic
-  facts <- factual
+  facts <- factual _acyclic
   linked <- (if _cheat then cheat else id) <$> engine
   header <- headerOf args _inputFile input expr _symbolic lambdas
   ((outcome, chain, _), universe, aim) <-
@@ -198,9 +199,10 @@ runDataize args OptsDataize{..} = do
       _protocol
       _minutes
       _profile
+      _terse
       printCtx
       ( \record -> do
-          let ctx = ReduceContext loc loc Nothing _maxDepth _maxCycles _maxNodes _maxMemory (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] Map.empty (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
+          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
           (universe, aiming) <- aimed printCtx Dataization header _inside expr ctx
           started universe aiming
           (,universe,aiming._locator) <$> dataize universe emptyState aiming
@@ -231,8 +233,10 @@ runDataize args OptsDataize{..} = do
       when (_headers && not _sequence) (invalidCLIArguments "The option --headers requires --sequence, since only the intermediate steps get headers")
       when (isJust _abridged && isNothing _protocol && isNothing _minutes) (invalidCLIArguments "The option --abridged requires --protocol or --minutes, since only the protocol is abridged")
       when (_profile && isNothing _minutes) (invalidCLIArguments "The option --profile requires --minutes, since only the minutes are profiled")
+      when (_terse && isNothing _minutes) (invalidCLIArguments "The option --terse requires --minutes, since only the minutes are terse")
+      when (_terse && _profile) (invalidCLIArguments "The options --terse and --profile cannot be used together, since terse lines hold symbols only")
       when (_abridgedData && isNothing _abridged) (invalidCLIArguments "The option --abridged-data requires --abridged, since only an abridged protocol cuts its data")
-      when (_maxLoops > 0 && isNothing _acyclic) (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
+      when (_maxLoops > 0 && not _acyclic) (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
       when (isJust _inside) $ do
         parsed <- parseExpressionThrows _locator
         when
@@ -285,7 +289,7 @@ runMorph args OptsMorph{..} = do
   minted <- newIORef 0
   named <- sides
   memo <- memoized _acyclic
-  facts <- factual
+  facts <- factual _acyclic
   linked <- (if _cheat then cheat else id) <$> engine
   header <- headerOf args _inputFile input expr _symbolic lambdas
   ((morphed, chain, _), universe, aim) <-
@@ -293,9 +297,10 @@ runMorph args OptsMorph{..} = do
       _protocol
       _minutes
       _profile
+      _terse
       printCtx
       ( \record -> do
-          let ctx = ReduceContext loc loc Nothing _maxDepth _maxCycles _maxNodes _maxMemory (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] Map.empty (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
+          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
           (universe, aiming) <- aimed printCtx Morphing header _inside expr ctx
           started universe aiming
           (,universe,aiming._locator) <$> morph universe emptyState aiming
@@ -322,8 +327,10 @@ runMorph args OptsMorph{..} = do
       when (_headers && not _sequence) (invalidCLIArguments "The option --headers requires --sequence, since only the intermediate steps get headers")
       when (isJust _abridged && isNothing _protocol && isNothing _minutes) (invalidCLIArguments "The option --abridged requires --protocol or --minutes, since only the protocol is abridged")
       when (_profile && isNothing _minutes) (invalidCLIArguments "The option --profile requires --minutes, since only the minutes are profiled")
+      when (_terse && isNothing _minutes) (invalidCLIArguments "The option --terse requires --minutes, since only the minutes are terse")
+      when (_terse && _profile) (invalidCLIArguments "The options --terse and --profile cannot be used together, since terse lines hold symbols only")
       when (_abridgedData && isNothing _abridged) (invalidCLIArguments "The option --abridged-data requires --abridged, since only an abridged protocol cuts its data")
-      when (_maxLoops > 0 && isNothing _acyclic) (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
+      when (_maxLoops > 0 && not _acyclic) (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
       when (isJust _inside) $ do
         parsed <- parseExpressionThrows _locator
         when
@@ -429,12 +436,12 @@ runMatch OptsMatch{..} = do
     then logDebug "The --pattern is not provided, no substitutions are built"
     else do
       ptn <- parseExpressionThrows (fromJust _pattern)
-      when (crowded ptn) (invalidCLIArguments "The --pattern holds two binding metas in one formation, while the bindings of a formation have no order")
+      when (crowded ptn && not _preserveOrder) (invalidCLIArguments "The --pattern holds two binding metas in one formation, while the bindings of a formation have no order unless --preserve-order is given")
       condition <- traverse parseConditionThrows _when
       traverse_ (throwIO . AnonymousMetaInCondition . T.unpack) (anonymous condition)
       traverse_ (throwIO . UnboundMetaInCondition . T.unpack) (listToMaybe (unboundMetas ptn condition))
       linked <- engine
-      substs <- matchExpressionWithRule expr (rule ptn condition) (RuleContext (building linked) Nothing linked._normal False)
+      substs <- matchExpressionInOrder (if _preserveOrder then Ordered else Unordered) expr (rule ptn condition) (RuleContext (building linked) Nothing linked._normal False)
       if null substs
         then throwIO EmptySubstsOnMatch
         else putStrLn (P.printSubsts' substs (_sugarType, UNICODE, _flat, defaultMargin))

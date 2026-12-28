@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 'each' calls itself forever, handing the same function 'f' to every next
+# round. The function is a formation whose void 'x' nobody has filled and
+# whose φ reads that void, so working the argument out by taking its φ
+# would write '⊥' into the call the cut names, the same as for a real
+# terminator. The cut keeps the function as it is instead (#2684).
+symbolic: |
+  - λ: L_wrap
+    dataize:
+      𝛿1: $.x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: 'Q.main'
+acyclic: true
+partial: true
+input: >
+  ⟦ wrap(x) ↦ ⟦ λ ⤍ L_wrap ⟧,
+    each(f) ↦ ⟦ φ ↦ Φ.each( f ↦ ξ.f ) ⟧,
+    main ↦ Φ.wrap( x ↦ Φ.each( f ↦ ⟦ x ↦ ∅, φ ↦ ξ.x ⟧ ) ).q ⟧
+result: '𝜎3:λ'
+protocol: |
+  𝕄(Φ.main):
+    remembered 𝑛·0·1 ≡ Φ.wrap  # ⟦ x ↦ ∅, λ ⤍ L_wrap ⟧
+    𝑛·0·2 ≔ Φ.wrap( x ↦ Φ.each( f ↦ ⟦ x ↦ ∅, φ ↦ x ⟧ ) )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_wrap, x ↦ Φ.each( f ↦ ⟦ x ↦ ∅, φ ↦ x ⟧ ) ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ Φ.each( f ↦ ⟦ x ↦ ∅, φ ↦ x ⟧ ) )
+    𝔼(L_wrap):
+      𝔻(ξ.x):
+        𝕄(ξ.x):
+          remembered 𝑛·1·1 ≡ Φ.each  # ⟦ f ↦ ∅, φ ↦ Φ.each( f ↦ f ) ⟧
+          𝑛·1·2 ≔ Φ.each( f ↦ ⟦ x ↦ ∅, φ ↦ x ⟧ )
+          𝑛·1·3 ≔ ⟦ φ ↦ Φ.each( f ↦ f ), f(x) ↦ x:φ ⟧
+          remembered 𝑛·1·3 ≡ 𝑛·1·1( f ↦ ⟦ x ↦ ∅, φ ↦ x ⟧ )
+          morphed 𝑛·1·4 ≔ 𝑛·1·3
+        boxed 𝑛·1·5 ≔ 𝑛·1·4.φ
+        remembered 𝑛·1·6 ≡ 𝑛·1·4.f  # ⟦ x ↦ ∅, φ ↦ x ⟧
+        normalized 𝑛·1·7 ≔ 𝑛·1·2  # 𝑛·1·5
+        𝕄(𝑛·1·5):
+          𝑛·1·8 ≔ Φ.each( f ↦ 𝑛·1·6 )
+          𝑛·1·9 ≔ ⟦ φ ↦ Φ.each( f ↦ f ), f ↦ 𝑛·1·6 ⟧
+          morphed 𝑛·1·10 ≔ 𝑛·1·9
+        recalled 𝑛·1·3 ⇒ 𝑛·1·1( f ↦ ⟦ x ↦ ∅, φ ↦ x ⟧ )
+        recalled 𝑛·1·1 ⇒ Φ.each
+        𝕄(𝑛·1·10.f):
+          morphed 𝑛·1·11 ≔ 𝑛·1·6
+        looped 𝜎1 ≔ Φ.each( f ↦ 𝑛·1·11 )  # 𝔻(𝑛·1·5), repeats 𝑛·1·10
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.x)
+      𝑛·1·12 ≔ 𝜎2:λ  # 𝑛 of L_wrap
+      𝕄(𝑛·1·12):
+        morphed 𝑛·1·13 ≔ 𝜎2:λ
+      𝑛·1·14 ≔ 𝑛·1·13  # 𝕄(𝑛·1·12)
+      memoized 𝑛·0·3 ⇛ 𝜎2:λ
+      evaluated 𝑛·1·15 ≔ 𝑛·1·14  # 𝑛·0·3
+    opaque 𝜎3:λ ≔ 𝜎2:λ.q
+    morphed 𝑛·0·4 ≔ 𝜎3:λ

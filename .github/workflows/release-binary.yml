@@ -26,7 +26,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up GHC and Cabal
-        uses: haskell-actions/setup@v2.12.1
+        uses: haskell-actions/setup@v2.13.1
         with:
           ghc-version: '9.6.7'
           cabal-version: '3.18.2.0'
@@ -59,7 +59,7 @@ jobs:
           make compiled
           make binary
       - name: Upload phino binary to Amazon S3
-        uses: aws-actions/configure-aws-credentials@v6.3.2
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           aws-access-key-id: ${{ secrets.S3_KEY }}
           aws-secret-access-key: ${{ secrets.S3_SECRET }}

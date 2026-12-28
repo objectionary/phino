@@ -13,7 +13,7 @@ symbolic: |
       𝛿2: $.x
     𝑛: Φ.number( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )
 location: 'Q.@'
-acyclic: proven
+acyclic: true
 input: >
   ⟦ bytes(φ) ↦ ⟦⟧,
     number(φ) ↦ ⟦ plus(ρ, x) ↦ ⟦ λ ⤍ L_number_plus ⟧ ⟧,
@@ -65,6 +65,7 @@ protocol: |
         𝑛·1·24 ≔ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎1:λ ⟧
         morphed 𝑛·1·25 ≔ 𝑛·1·24
       𝑛·1·26 ≔ 𝑛·1·25  # 𝕄(𝑛·1·22)
+      memoized 𝑛·0·6 ⇛ 𝑛·1·26
       evaluated 𝑛·1·27 ≔ 𝑛·1·26  # 𝑛·0·6
     normalized 𝑛·0·7 ≔ 𝜎1:λ  # 𝑛·1·27.φ
     morphed 𝑛·0·8 ≔ 𝑛·0·7

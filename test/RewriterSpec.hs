@@ -52,6 +52,7 @@ data YamlPack = YamlPack
   , must :: Maybe Int
   , normalize :: Maybe Bool
   , preserveOrder :: Maybe Bool
+  , cheat :: Maybe Bool
   }
   deriving (Generic, Show)
 
@@ -282,7 +283,7 @@ spec = do
                   if normalize'
                     then pure normalizationRules
                     else pure []
-              let steps = map (if preserveOrder pack == Just True then interpreted' Ordered else stepOf linked) rules'
+              let steps = map ((if cheat pack == Just True then cheating else id) . (if preserveOrder pack == Just True then interpreted' Ordered else stepOf linked)) rules'
               (rewrittens, _) <-
                 rewrite
                   expr
@@ -333,9 +334,9 @@ spec = do
     it "rewrites every place the function matches at" $
       fmap fst <$> _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExDispatch (ExApplication ExXi (ArTau (AtLabel "o") ExXi)) (AtLabel "m"))
         `shouldReturn` Just (ExDispatch (ExApplication ExRoot (ArTau (AtLabel "o") ExRoot)) (AtLabel "m"))
-    it "tells every place it rewrote, beside what it rewrote it to" $
+    it "tells a place it rewrote once, beside what it rewrote it to, however often the term holds it" $
       fmap snd <$> _applied (direct "tq" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExApplication ExXi (ArTau (AtLabel "ё") ExXi))
-        `shouldReturn` Just [(ExXi, ExRoot), (ExXi, ExRoot)]
+        `shouldReturn` Just [(ExXi, ExRoot)]
     it "tells it matched nowhere" $
       _applied (direct "tx" False (\_ expr -> [ExRoot | ExXi <- [expr]])) (RuleContext buildTerm Nothing (const True) False) (ExDispatch ExTermination (AtLabel "m"))
         `shouldReturn` Nothing
@@ -345,9 +346,9 @@ spec = do
   describe "cheating" $ do
     it "drops the ρ a rule applies to a term that already ends with one" $ do
       dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
-      term <- parseExpressionThrows "⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
+      term <- parseExpressionThrows "⟦ a ↦ Φ( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
       fmap fst <$> _applied (cheating dot) (RuleContext buildTerm Nothing (const True) False) term
-        `shouldReturn` Just (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau AtRho (ExFormation [])))
+        `shouldReturn` Just (ExApplication ExRoot (ArTau AtRho (ExFormation [])))
     it "keeps both ρ when it is not asked to cheat" $ do
       dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
       term <- parseExpressionThrows "⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"

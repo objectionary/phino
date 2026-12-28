@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# Without cheating, normalization keeps the ρ that 'dot' applies to a body
+# reading Φ.r, since no rule drops it (#2593).
+normalize: true
+input: |
+  ⟦ k ↦ ⟦ w ↦ Φ.r, u ↦ ⟦⟧ ⟧.w ⟧
+output: |-
+  ⟦ k ↦ Φ.r( ρ ↦ ⟦ u ↦ ⟦⟧, w ↦ Φ.r ⟧ ) ⟧

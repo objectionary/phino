@@ -8,7 +8,7 @@
 module Margin (defaultMargin, withMargin, withLines, WithMargin) where
 
 import CST
-import Lining (LineFormat (..), ToSingleLine (..))
+import Lining (LineFormat (..), ToSingleLine, toSingleLine, withLineFormat)
 import Render (Render (..), displayWidth, lastLineWidthAtMost, widthAtMost)
 
 defaultMargin :: Int
@@ -18,8 +18,8 @@ withMargin :: (WithMargin a) => Int -> a -> a
 withMargin margin = withMargin' (0, margin)
 
 withLines :: (WithMargin a, ToSingleLine a) => LineFormat -> Int -> a -> a
-withLines SINGLELINE _ = toSingleLine
 withLines MULTILINE margin = withMargin margin
+withLines line _ = withLineFormat line
 
 class WithMargin a where
   withMargin' :: (Int, Int) -> a -> a

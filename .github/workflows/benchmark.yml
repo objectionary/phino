@@ -52,10 +52,10 @@ jobs:
           cabal build all
           cabal list-bin phino | xargs dirname >> "$GITHUB_PATH"
       - run: |
-          set -e
-          output=$(make bench 2>&1)
-          echo "$output"
-          result=$(echo "$output" | grep -E "^(=== |  )")
+          set -eo pipefail
+          make bench 2>&1 | tee bench.log
+          result=$(grep -E "^(=== |  )" bench.log)
+          rm bench.log
           sum=$(
             printf "\`\`\`text\n"
             echo "$result"

@@ -34,7 +34,7 @@ Install [Cabal][cabal] first and then:
 
 ```bash
 cabal update
-cabal install --overwrite-policy=always phino-0.0.172
+cabal install --overwrite-policy=always phino-0.0.184
 phino --version
 ```
 
@@ -59,7 +59,7 @@ In a [GitHub Actions][gha] workflow, one step downloads the binary
 for the runner and puts it on the `PATH`:
 
 ```yaml
-- uses: objectionary/phino@0.0.172
+- uses: objectionary/phino@0.0.184
   with:
     version-file: phino-version.txt
 - run: phino --version
@@ -180,10 +180,11 @@ file:
 * `terminators` lists λ names that only raise, as in `[L_throw]`.
   A term holding one of them, or an application of one, passes every line
   as it is, and `join` takes it for a side that raises, as it takes `⊥`.
+  A name listed by one entry raises inside every other entry too.
   No entry of the file may answer such a name.
 * `site` is a path of one attribute from `$`, as in `$.site🌵`, naming the
   place of the `if` a fork comes from.
-  Under `--acyclic=plausible`, a formation of the entry repeats one above it
+  Under `--acyclic`, a formation of the entry repeats one above it
   only when both hold the same site, and `symbolize` leaves the site as it is.
 
 An entry holds either `𝑛` or `join`, never both.
@@ -245,7 +246,7 @@ Five options stop a run that goes on for too long:
 * `--max-seconds` bounds how many seconds the whole run may take,
   such as `0.5`;
 * `--max-nodes` bounds how many nodes the term of the run may grow to;
-* `--max-memory` bounds the live heap of the run, such as `8G`.
+* `--max-memory` bounds the live heap of the run, `4G` by default.
 
 `--partial` leaves a site in place when it runs out of steps, firings,
 seconds, nodes or memory.
@@ -279,20 +280,16 @@ It takes every option of `dataize`.
 `phino` stops no recursion by itself, so a run that never ends fails once
 `--max-steps` runs out, with `Morphing did not finish before reaching the
 limit of steps: --max-steps=<n>`.
-The `--acyclic=<mode>` option makes the run notice a loop instead.
+The `--acyclic` option makes the run notice a loop instead.
 When a reduction is about to enter a formation it is already inside, the run
 answers a copy of an object binding φ with a fresh symbol and goes on, and
 stops at any other formation and leaves the term in place, as `--partial`
 does.
-The mode says when two formations are the same:
-
-* `proven` means equal up to a renaming of symbols;
-* `plausible` also means that the later one holds the earlier one under
-  wrappers it gained, such as a growing accumulator, so it may cut a
-  recursion that would have stopped.
-
-Under `plausible`, a formation is fired only once, and a later firing of it
-takes the answer of the first one.
+It is the same formation when it is equal to one the run is inside, or when it
+is one more copy of an object, made at the same place of the program by a
+call the run is inside.
+A formation is fired only once, and a later firing of it takes the answer of
+the first one.
 The `--max-loops=<n>` option lets a reduction enter such a formation `n` more
 times before it is cut.
 `dataize` takes `--acyclic` too, and fails on a term left in place unless
@@ -306,23 +303,23 @@ The `--minutes` option writes the same tree as indented text, and one run
 may take both.
 With `--profile`, every record of the minutes ends with the milliseconds
 it took, the time since the start, and the memory in use.
-Here, `L_down` answers with a call of its own object over a fresh symbol, so
+Here, `L_down` answers with a call of its own object over the same argument, so
 without `--acyclic` the run would go on until `--max-steps` runs out:
 
 ```bash
 $ cat down.yaml
 - λ: L_down
-  dataize:
-    𝛿1: $.x
-  𝑛: Φ.down( x ↦ ⟦ λ ⤍ 𝜎 ⟧ )
+  morph:
+    𝑛1: $.x
+  𝑛: Φ.down( x ↦ 𝑛1 )
 $ cat down.phi
 ⟦
   down ↦ ⟦ x ↦ ∅, λ ⤍ L_down ⟧,
   y ↦ Φ.down( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).φ
 ⟧
-$ phino morph --symbolic=down.yaml --locator=Q.y --acyclic=proven \
+$ phino morph --symbolic=down.yaml --locator=Q.y --acyclic \
     --minutes=down.txt --sweet --hide-rho down.phi
-𝜎3:λ
+𝜎2:λ
 $ cat down.txt
 𝕄(Φ.y):
   remembered 𝑛·0·1 ≡ Φ.down  # ⟦ x ↦ ∅, λ ⤍ L_down ⟧
@@ -330,23 +327,22 @@ $ cat down.txt
   𝑛·0·3 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎1:λ ⟧
   remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ 𝜎1:λ )
   𝔼(L_down):
-    𝔻(ξ.x):
-      𝛿·1·1 ≔ 𝔻(𝜎1:λ)
-    𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.x)
-    𝑛·1·1 ≔ Φ.down( x ↦ 𝜎2:λ )  # 𝑛 of L_down
-    𝕄(𝑛·1·1):
-      𝑛·1·2 ≔ Φ.down( x ↦ 𝜎2:λ )
-      𝑛·1·3 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎2:λ ⟧
-      remembered 𝑛·1·3 ≡ 𝑛·0·1( x ↦ 𝜎2:λ )
-      morphed 𝑛·1·4 ≔ 𝑛·1·3
-    𝑛·1·5 ≔ 𝑛·1·3  # 𝕄(𝑛·1·1)
-    remembered 𝑛·1·3 ≡ 𝑛·0·3
-    evaluated 𝑛·1·6 ≔ 𝑛·1·3  # 𝑛·0·3
-  recalled 𝑛·1·3 ⇒ 𝑛·0·3
+    𝕄(ξ.x):
+      morphed 𝑛·1·1 ≔ 𝜎1:λ
+    𝑛1·1 ≔ 𝑛·1·1  # 𝕄(ξ.x)
+    𝑛·1·2 ≔ 𝑛·0·2  # 𝑛 of L_down
+    𝕄(𝑛·1·2):
+      𝑛·1·3 ≔ Φ.down( x ↦ 𝜎1:λ )
+      𝑛·1·4 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎1:λ ⟧
+      morphed 𝑛·1·5 ≔ 𝑛·1·4
+    𝑛·1·6 ≔ 𝑛·1·4  # 𝕄(𝑛·1·2)
+    remembered 𝑛·1·4 ≡ 𝑛·1·4
+    memoized 𝑛·1·4 ⇛ 𝑛·1·4
+    evaluated 𝑛·1·7 ≔ 𝑛·1·4  # 𝑛·1·4
   recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ 𝜎1:λ )
   recalled 𝑛·0·1 ⇒ Φ.down
-  looped 𝜎3 ≔ 𝑛·0·2.φ  # proven, repeats 𝑛·0·3
-  morphed 𝑛·0·4 ≔ 𝜎3:λ
+  looped 𝜎2 ≔ 𝑛·1·3.φ  # repeats 𝑛·1·4
+  morphed 𝑛·0·4 ≔ 𝜎2:λ
 ```
 
 In a name such as `𝑛·1·2`, the first number counts the firings, `0` outside
@@ -376,6 +372,8 @@ A protocol may hold these lines:
   comment names the formation fired.
 * `normalized …` is the term a normalization came to, where no line named it
   before, and the comment names the term it came from.
+* `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )` names the `⊥` that reading an
+  empty void gave, with the arguments the void was given.
 * `joined …`, `fabricated …`, `diverged …` and `unripe …` are what a `join`
   made of its two sides, or why it could not join them.
 * `deferred …` and `symbolized …` are the symbols a `defer` or a `symbolize`
@@ -386,18 +384,20 @@ A protocol may hold these lines:
   nothing can fire; the comment names the term 𝕄 or 𝔻 worked on.
   `opaque 𝜎2:λ ≔ 𝜎1:λ.foo` is the new symbol an attribute of a symbol gives.
 * `stuck …` closes a firing that got stuck, and `stall …` stands under one
-  that `--acyclic=plausible` answered with an earlier stall.
+  that `--acyclic` answered with an earlier stall.
 * `remembered 𝑛·0·1 ≡ Φ.down` is a fact the run keeps: the term on the
   left came from the one on the right, a path or a call of the world, or
   a formation it was the answer of.
-* `memoized 𝑛·0·5 ⇛ 𝑛·1·9` is what `--acyclic=plausible` keeps: the
+* `memoized 𝑛·0·5 ⇛ 𝑛·1·9` is what `--acyclic` keeps: the
   formation on the left fired to the term on the right.
 * `renamed 𝑛·1·10 ⇛ 𝜎5:λ` is a memo entry used for a formation alike it up
-  to symbols, with the symbols the comment lists renamed.
+  to symbols, with the symbols the comment lists renamed; one renamed inside
+  it, as `renamed 𝜎5:λ`, names no formation.
 * `recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ ⟦⟧ )` is a fact or a memo entry used again,
   spelled as its `remembered` or `memoized` line spelled it.
 * `looped …` is where `--acyclic` cut a loop, and `looped 𝜎1 ≔ …` names
-  the call of the object it answered with that symbol, when a fact names it.
+  the call of the object it answered with that symbol, when a fact names it,
+  or else the copy itself.
 * `passed 𝑛·1·2 ≔ …` is where an operand came to an object `--acyclic`
   takes for a loop, handed on as it is.
 * `starved …`, `spent …`, `timeout …`, `oversized …` and `blown …` are
@@ -405,6 +405,70 @@ A protocol may hold these lines:
   `--max-memory` ran out.
 * `msec …`, `firings …` and `fps …` close the file, and the listing above
   leaves them and the `# …` lines out, since they differ from run to run.
+
+The XML closes with the same three numbers and then, unlike the text, with
+the `<statistics>` of the run.
+Here they are for `two.phi`, dataized as [above](#morph):
+
+```xml
+<statistics>
+  <lambda λ="L_number_plus" firings="2"/>
+  <formations>14</formations>
+  <applications>12</applications>
+  <dispatches>25</dispatches>
+  <loops>0</loops>
+</statistics>
+```
+
+* `<lambda>` tells how many times one λ function fired, the most fired first.
+  There is one for every name an `<evaluate>` element holds, its `firings`
+  is the number of such elements, and all of them sum up to `<firings>`.
+* `<applications>` is how many times a formation got an argument for one of
+  its void attributes other than `ρ`, so a call with two arguments counts
+  twice.
+  It is the number of `<applied>` elements that have a `by` attribute, since
+  those with no `by` only name a term.
+* `<dispatches>` is how many times normalization took an attribute off a
+  formation, `φ`, `ρ` and every name of a path such as `Φ.number` included.
+  A dispatch has no element of its own, and one that ends in `⊥` or is
+  taken off a symbol does not count.
+* `<formations>` is how many new formations the run made by filling a void
+  of another one: one per application, and one per formation whose void `ρ`
+  got the object it was dispatched from.
+  A formation written in the answer of a λ function, or fabricated by
+  a `join`, does not count.
+* `<loops>` is how many loops `--acyclic` cut, the number of `<looped>`
+  elements.
+
+One step of normalization handles equal terms once, wherever they stand, so
+they count once.
+A firing answered from memory counts as a firing, but the applications and
+the dispatches it did not repeat do not.
+A symbolic run fires both sides of a fork, so its totals are not those of
+a real execution.
+
+With `--terse`, the minutes hold nothing but one line per new symbol, and
+the symbols are numbered from one, in the order they appear:
+
+```bash
+$ cat terse.phi
+⟦
+  bytes ↦ ⟦ φ ↦ ∅ ⟧,
+  number ↦ ⟦ φ ↦ ∅, plus(ρ, x) ↦ ⟦ λ ⤍ L_number_plus ⟧ ⟧,
+  φ ↦ 5.plus( x ↦ 6 ).plus( x ↦ 7 )
+⟧
+$ phino dataize --symbolic=atoms.yaml --quiet \
+    --minutes=terse.txt --terse terse.phi
+$ cat terse.txt
+𝜎1 ≔ L_number_plus(5.0, 6.0)
+𝜎2 ≔ L_number_plus(𝜎1, 7.0)
+```
+
+If `--locator` points to a call, such as `Φ.power( x ↦ …, n ↦ … )`, the minutes
+start with it, as `power(𝜎1, 𝜎2):`, and its arguments are numbered first.
+
+With `--output=latex`, the same lines make one `equation`, for the `mathtools`
+and `eolang` packages.
 
 The `--abridged` option folds every formation longer than sixty-four
 characters, or than `--abridged=WIDTH`, into its `φ`, `Δ` and `λ` and a count
@@ -718,7 +782,8 @@ This is the list of supported meta variables:
                 binds an absolute sub-expression, so no explicit `absolute:`
                 or `nf:` guard is needed
 * `!B` || `𝐵` - list of bindings, at most one in a formation, which has
-                no order, unless `rewrite --preserve-order`
+                no order, unless `--preserve-order` of
+                `rewrite` or `match`
 * `!d` || `𝛿` - bytes in meta delta binding
 * `!F` || `𝑓` - function name in meta lambda binding
 * `!S` || `𝜎` - a symbol standing where a λ name stands (see

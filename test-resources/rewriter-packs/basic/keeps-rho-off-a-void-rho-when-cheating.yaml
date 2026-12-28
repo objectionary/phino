@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# A formation leaving ρ void takes the ρ that 'dot' applies, so a cheating run
+# keeps it for 'copy' (#2630).
+rules:
+  basic:
+    - dot
+cheat: true
+input: |
+  ⟦ a ↦ ⟦ m ↦ 01-:Δ, ρ ↦ ∅ ⟧ ⟧.a
+output: |-
+  ⟦ m ↦ 01-:Δ, ρ ↦ ∅ ⟧( ρ ↦ ⟦ a ↦ ⟦ m ↦ 01-:Δ, ρ ↦ ∅ ⟧ ⟧ )

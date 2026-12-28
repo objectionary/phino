@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The argument postponed is opened by the very normalization that postponed it, and the ⊥
+# of 'cant' inside goes on to the call of 'pair' with its name (#2719).
+cheat: true
+symbolic: |
+  - λ: L_two
+    morph:
+      𝑛1: $.v
+      𝑛2: $.w
+    𝑛: ⟦ z ↦ Φ.pair( v ↦ 𝑛1, w ↦ 𝑛2 ) ⟧
+location: Q.app
+input: |-
+  ⟦
+    pair(v, w) ↦ ⟦ t ↦ ξ.c ⟧,
+    mid(x) ↦ ⟦ e ↦ ⟦ ρ ↦ ∅, m ↦ Φ.pair( v ↦ ξ.ρ.x, w ↦ ⊥ ) ⟧, go ↦ ⟦ p ↦ ∅, q ↦ ∅, φ ↦ ξ.q ⟧( p ↦ ξ.e, q ↦ ⊥ ).p.m ⟧,
+    door(cant) ↦ ⟦ go ↦ Φ.mid( x ↦ ξ.cant ).go ⟧,
+    app ↦ Φ.door.go
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.mid( x ↦ cant ).go ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    normalized 𝑛·0·3 ≔ Φ.mid( x ↦ 𝑛·0·2 ).go  # 𝑛·0·1.go
+    normalized 𝑛·0·4 ≔ ⟦ x ↦ ∅, e ↦ Φ.pair( v ↦ ρ.x, w ↦ ⊥ ):m, go ↦ ⟦ p ↦ ∅, q ↦ ∅, φ ↦ q ⟧( p ↦ e, q ↦ ⊥ ).p.m ⟧  # Φ.mid
+    𝑛·0·5 ≔ Φ.mid( x ↦ 𝑛·0·2 )
+    𝑛·0·6 ≔ ⟦ e ↦ Φ.pair( v ↦ ρ.x, w ↦ ⊥ ):m, go ↦ ⟦ p ↦ ∅, q ↦ ∅, φ ↦ q ⟧( p ↦ e, q ↦ ⊥ ).p.m, x ↦ 𝑛·0·2 ⟧
+    shared 𝑛·1 ≔ ⟦ e ↦ Φ.pair( v ↦ ρ.x, w ↦ ⊥ ):m, x ↦ 𝑛·0·2 ⟧.e
+    𝑛·0·7 ≔ ⟦ p ↦ ∅, q ↦ ∅, φ ↦ q ⟧( p ↦ 𝑛·1 )
+    𝑛·0·8 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·1 ⟧
+    𝑛·0·9 ≔ 𝑛·0·8( q ↦ ⊥ )
+    𝑛·0·10 ≔ ⟦ φ ↦ q, p ↦ 𝑛·1, q ↦ ⊥ ⟧
+    normalized 𝑛·0·11 ≔ Φ.pair( v ↦ 𝑛·0·2, w ↦ ⊥ )  # 𝑛·0·6.go
+    normalized 𝑛·0·12 ≔ ⟦ v ↦ ∅, w ↦ ∅, t ↦ c ⟧  # Φ.pair
+    𝑛·0·13 ≔ Φ.pair( v ↦ 𝑛·0·2 )
+    𝑛·0·14 ≔ ⟦ w ↦ ∅, t ↦ c, v ↦ 𝑛·0·2 ⟧
+    𝑛·0·15 ≔ 𝑛·0·13( w ↦ ⊥ )
+    𝑛·0·16 ≔ ⟦ t ↦ c, v ↦ 𝑛·0·2, w ↦ ⊥ ⟧
+    morphed 𝑛·0·17 ≔ 𝑛·0·16

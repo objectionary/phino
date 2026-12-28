@@ -27,16 +27,17 @@ data Engine = Engine
   , _morphing :: [Inference Expression]
   , _dataization :: [Inference Bytes]
   , _sources :: [String]
+  , _cheats :: Bool
   }
 
 yaml :: Engine
-yaml = Engine steps (every steps) Map.empty normal contextualize (map morphingOf Y.morphingRules) (map dataizationOf Y.dataizationRules) current
+yaml = Engine steps (every steps) Map.empty normal contextualize (map morphingOf Y.morphingRules) (map dataizationOf Y.dataizationRules) current False
   where
     steps :: [Step]
     steps = map interpreted Y.normalizationRules
 
 cheat :: Engine -> Engine
-cheat engine = engine{_normalization = map cheating engine._normalization, _rules = Map.map cheating engine._rules}
+cheat engine = engine{_normalization = map cheating engine._normalization, _rules = Map.map cheating engine._rules, _cheats = True}
 
 stepOf :: Engine -> Y.Rule -> Step
 stepOf engine rule = fromMaybe (interpreted rule) (Map.lookup (show rule) engine._rules)

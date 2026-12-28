@@ -11,12 +11,15 @@ import CLI.Types (CmdException (..), IOFormat (..))
 import Control.Concurrent (threadDelay)
 import Control.Exception
 import Control.Monad (forM_, unless)
+import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
 import Data.Char (isDigit)
-import Data.List (intercalate, isInfixOf, isPrefixOf, sort)
+import Data.List (intercalate, isInfixOf, isPrefixOf, nub, sort, stripPrefix)
+import Data.String (fromString)
 import Data.Text qualified as T
 import Data.Time.Clock (addUTCTime, getCurrentTime)
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Version (showVersion)
+import Data.Yaml qualified as Yaml
 import Files (allPathsIn)
 import Fixtures (explainPack, lambdasFile, loopingLambdas, readProtocol, readUtf8, recording, withLambdasOf)
 import GHC.IO.Encoding (TextEncoding (textEncodingName), getFileSystemEncoding)
@@ -30,6 +33,16 @@ import System.Timeout (timeout)
 import Test.Hspec
 import Text.Printf (printf)
 import Text.XML qualified as X
+
+data ForkPack = ForkPack [String] String T.Text [String]
+
+instance FromJSON ForkPack where
+  parseJSON = withObject "fork fixture" $ \pack ->
+    ForkPack
+      <$> pack .: fromString "options"
+      <*> pack .: fromString "input"
+      <*> pack .: fromString "symbolic"
+      <*> pack .: fromString "protocol"
 
 withStdin :: String -> IO a -> IO a
 withStdin input action =
@@ -255,19 +268,33 @@ spec = do
 
   describe "--cheat" $ do
     it "drops a ρ applied to a term that already ends with one" $
-      withStdin "[[ a -> Q.x(^ -> [[ ]]), b -> [[ ]] ]].a" $
-        testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet", "--cheat"] ["Φ.x( ρ ↦ ⟦⟧ )"]
+      withStdin "[[ a -> Q(^ -> [[ ]]), b -> [[ ]] ]].a" $
+        testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet", "--cheat"] ["Φ( ρ ↦ ⟦⟧ )"]
     it "keeps every ρ the rules prescribe without it" $
       withStdin "[[ a -> Q.x(^ -> [[ ]]), b -> [[ ]] ]].a" $
         testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet"] ["Φ.x( ρ ↦ ⟦⟧, ρ ↦ ⟦ b ↦ ⟦⟧, a ↦ Φ.x( ρ ↦ ⟦⟧ ) ⟧ )"]
+    it "fires a call read directly and through a sibling once" $
+      withTempFileContent "cheat-atomsXXXXXX.yaml" "---\n- λ: L_fork\n  site: $.site🌵\n  dataize:\n    𝛿1: $.on🌵\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  symbolize:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  defer:\n    𝑛7: 𝑛5\n    𝑛8: 𝑛6\n  join:\n    'on': 𝛿1\n    left: 𝑛7\n    right: 𝑛8\n    otherwise: L_fork\n- λ: L_plus\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n- λ: L_at\n  dataize:\n    𝛿1: $.i\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_two\n  dataize:\n    𝛿1: $.a\n    𝛿2: $.b\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_one\n  dataize:\n    𝛿1: $.a\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" $ \atoms ->
+        withStdin "⟦ if(on🌵, left🌵, right🌵, site🌵) ↦ ⟦ λ ⤍ L_fork ⟧, num(φ) ↦ ⟦ plus(ρ, x) ↦ L_plus:λ ⟧, at(i) ↦ ⟦ λ ⤍ L_at ⟧, one(a) ↦ ⟦ λ ⤍ L_one ⟧, two(a, b) ↦ ⟦ λ ⤍ L_two ⟧, r ↦ ⟦ skip(ρ, i) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ ρ.skip( i ↦ i.plus( x ↦ Φ.num( φ ↦ 01-:Δ ) ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ) ⟧, p(ρ, j) ↦ ⟦ h ↦ ρ.skip( i ↦ j ), q ↦ Φ.one( a ↦ h ), φ ↦ Φ.two( a ↦ h, b ↦ q ) ⟧ ⟧, e ↦ Φ.r.p( j ↦ Φ.num( φ ↦ 𝜎1:λ ) ) ⟧" $
+          testCLISucceeded ["dataize", "--cheat", "--acyclic", "--max-loops=2", "--max-firings=18", "--locator=Q.e", "--symbolic=" ++ atoms] ["40-45-00-00-00-00-00-00"]
     it "keeps the terms of nested forks small while dataizing" $
       withTempFileContent "cheat-atomsXXXXXX.yaml" "- λ: L_eq\n  𝑛: '⟦ if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ⟧'\n- λ: L_fork\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    'on': $.on🌵\n    left: 𝑛3\n    right: 𝑛4\n    otherwise: L_fork\n" $ \atoms ->
         withStdin "[[ eq -> L_eq:λ, false -> [[ if(left, right) -> right:φ ]], entry -> [[ φ -> s.if(left -> s, right -> s), s -> Q.outer ]], outer -> [[ φ -> h.if(left -> Q.good, right -> h), h -> Q.inner ]], good -> [[ φ -> Q.eq, text -> [[ D> 00- ]] ]], inner -> Q.eq.if(left -> Q.false, right -> Q.eq.if(left -> Q.false, right -> Q.good)), e1 -> Q.entry.text ]]" $
-          testCLISucceeded ["dataize", "--cheat", "--acyclic=plausible", "--max-loops=2", "--max-nodes=5000", "--locator=Q.e1", "--symbolic=" ++ atoms] ["00-"]
+          testCLISucceeded ["dataize", "--cheat", "--acyclic", "--max-loops=2", "--max-nodes=5000", "--locator=Q.e1", "--symbolic=" ++ atoms] ["00-"]
+    forM_
+      [ ("applies no call of a long chain given to an argument nobody reads", "right", "01-", "<applications>3</applications>")
+      , ("applies every call of a long chain given to an argument somebody reads", "left", "02-", "<applications>83</applications>")
+      ]
+      $ \(name, taken, bytes, applied) -> it name $
+        withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+          hClose stream
+          withStdin ("⟦ pick(left, right) ↦ ⟦ φ ↦ " ++ taken ++ " ⟧, top(z) ↦ ⟦ φ ↦ Φ.pick( left ↦ a40, right ↦ 01-:Δ ), pair(ρ, x, y) ↦ ⟦ φ ↦ x ⟧, a0 ↦ z, " ++ intercalate ", " ["a" ++ show idx ++ " ↦ pair( x ↦ a" ++ show (pred idx) ++ ", y ↦ z )" | idx <- [1 .. 40 :: Int]] ++ " ⟧, e ↦ Φ.top( z ↦ 02-:Δ ) ⟧") $
+            testCLISucceeded ["dataize", "--cheat", "--acyclic", "--locator=Q.e", "--max-cycles=200", "--protocol=" ++ path] [bytes]
+          readUtf8 path >>= (`shouldContain` applied)
     it "lets the terms of nested forks grow while dataizing without it" $
       withTempFileContent "cheat-atomsXXXXXX.yaml" "- λ: L_eq\n  𝑛: '⟦ if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ⟧'\n- λ: L_fork\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    'on': $.on🌵\n    left: 𝑛3\n    right: 𝑛4\n    otherwise: L_fork\n" $ \atoms ->
         withStdin "[[ eq -> L_eq:λ, false -> [[ if(left, right) -> right:φ ]], entry -> [[ φ -> s.if(left -> s, right -> s), s -> Q.outer ]], outer -> [[ φ -> h.if(left -> Q.good, right -> h), h -> Q.inner ]], good -> [[ φ -> Q.eq, text -> [[ D> 00- ]] ]], inner -> Q.eq.if(left -> Q.false, right -> Q.eq.if(left -> Q.false, right -> Q.good)), e1 -> Q.entry.text ]]" $
-          testCLIFailed ["dataize", "--acyclic=plausible", "--max-loops=2", "--max-nodes=5000", "--locator=Q.e1", "--symbolic=" ++ atoms] ["--max-nodes=5000"]
+          testCLIFailed ["dataize", "--acyclic", "--max-loops=2", "--max-nodes=5000", "--locator=Q.e1", "--symbolic=" ++ atoms] ["--max-nodes=5000"]
 
   describe "--hide-rho" $
     forM_
@@ -540,7 +567,12 @@ spec = do
         ,
           ( "with an unsafe --label and --output=latex"
           , ["rewrite", "--label=eq:bad%tag", "--output=latex"]
-          , ["The --label option must contain only letters, numbers, colons, periods, underscores, and hyphens"]
+          , ["The --label option must contain only letters, numbers, colons, underscores, and hyphens"]
+          )
+        ,
+          ( "with a period in --label and --output=latex"
+          , ["rewrite", "--label=a.b", "--output=latex"]
+          , ["The --label option must contain only letters, numbers, colons, underscores, and hyphens"]
           )
         ,
           ( "with --compress and --output != latex"
@@ -1616,12 +1648,32 @@ spec = do
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<applied meta=\"𝑒·0·1\" of=\"𝜎1\"><datum attr=\"k\">01-</datum></applied>", "<fed symbol=\"𝜎2\" of=\"𝑒·0·1\"/>"]
 
+    it "joins distinct fresh symbols from calls with different unread bindings" $
+      withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+        hClose stream
+        withLambdasOf (T.pack "- λ: L_sent\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_fork\n  site: $.site🌵\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  evaluate: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  join: {'on': 𝛿1, left: 𝑛3, right: 𝑛4, otherwise: L_fork}\n") $ \file ->
+          withStdin "⟦ sent(ink) ↦ L_sent:λ, main ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.sent( ink ↦ ⟦ φ ↦ 2A-:Δ ⟧ ), right🌵 ↦ Φ.sent( ink ↦ ⟦ φ ↦ 2B-:Δ ⟧ ), site🌵 ↦ 01-:Δ ⟧ ⟧" $
+            runCLI ["dataize", "--cheat", "--partial", "--acyclic", "--max-loops=0", "--max-seconds=5", "--quiet", "--symbolic=" ++ file, "--locator=Q.main", "--protocol=" ++ path]
+        protocol <- readProtocol path
+        filter (\record -> any (`isPrefixOf` record) ["<minted ", "<joined "]) (map (dropWhile (== ' ')) (lines protocol))
+          `shouldBe` ["<minted symbol=\"𝜎2\"/>", "<minted symbol=\"𝜎3\"/>", "<joined symbol=\"𝜎4\" on=\"𝛿1·1\" left=\"𝜎2\" right=\"𝜎3\"/>"]
+
+    it "keeps unread arguments lazy when the rule reads another argument" $
+      withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+        hClose stream
+        withLambdasOf (T.pack "- λ: L_sent\n  dataize: {𝛿1: $.shade}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_untouched\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_fork\n  site: $.site🌵\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  evaluate: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  join: {'on': 𝛿1, left: 𝑛3, right: 𝑛4, otherwise: L_fork}\n") $ \file ->
+          withStdin "⟦ sent(shade, ink) ↦ L_sent:λ, untouched ↦ L_untouched:λ, main ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ Φ.sent( shade ↦ 4D-:Δ, ink ↦ Φ.untouched.φ ), right🌵 ↦ Φ.sent( shade ↦ 4D-:Δ, ink ↦ ⟦ φ ↦ 2B-:Δ ⟧ ), site🌵 ↦ 01-:Δ ⟧ ⟧" $
+            runCLI ["dataize", "--cheat", "--partial", "--acyclic", "--max-loops=0", "--max-seconds=5", "--quiet", "--symbolic=" ++ file, "--locator=Q.main", "--protocol=" ++ path]
+        protocol <- readProtocol path
+        filter (\record -> any (`isPrefixOf` record) ["<minted ", "<joined "]) (map (dropWhile (== ' ')) (lines protocol))
+          `shouldBe` ["<minted symbol=\"𝜎2\">4D-</minted>", "<minted symbol=\"𝜎3\">4D-</minted>", "<joined symbol=\"𝜎4\" on=\"𝛿1·1\" left=\"𝜎2\" right=\"𝜎3\"/>"]
+
     it "writes the symbol a renamed answer mints to the XML protocol with the operands it stands for" $
       withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
         hClose stream
         withLambdasOf (T.pack "- λ: L_not\n  dataize: {𝛿1: $.x}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_and\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
           withStdin "⟦ not ↦ ⟦ λ ⤍ L_not, x ↦ ∅ ⟧, and ↦ ⟦ λ ⤍ L_and, a ↦ ∅, b ↦ ∅ ⟧, app ↦ Φ.and( a ↦ Φ.not( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), b ↦ Φ.not( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ) ⟧" $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<minted symbol=\"𝜎4\">𝜎2</minted>"]
 
@@ -1630,7 +1682,7 @@ spec = do
         hClose stream
         withLambdasOf (T.pack "- λ: L_fork\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  evaluate: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  join: {'on': 𝛿1, left: 𝑛3, right: 𝑛4, otherwise: L_fork}\n- λ: L_and\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
           withStdin "⟦ f ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ∅, left🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, right🌵 ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧, and ↦ ⟦ λ ⤍ L_and, a ↦ ∅, b ↦ ∅ ⟧, app ↦ Φ.and( a ↦ Φ.f( on🌵 ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), b ↦ Φ.f( on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧ ) ) ⟧" $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<joined symbol=\"𝜎6\" on=\"𝜎4\" left=\"𝜎1\" right=\"𝜎2\"/>"]
 
@@ -1639,7 +1691,7 @@ spec = do
         hClose stream
         withLambdasOf (T.pack "- λ: L_fork\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  evaluate: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  join: {'on': 𝛿1, left: 𝑛3, right: 𝑛4, otherwise: L_fork}\n- λ: L_and\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
           withStdin "⟦ f ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ∅, left🌵 ↦ ∅, right🌵 ↦ ∅ ⟧, and ↦ ⟦ λ ⤍ L_and, a ↦ ∅, b ↦ ∅ ⟧, app ↦ Φ.and( a ↦ Φ.f( on🌵 ↦ ⟦ Δ ⤍ 01- ⟧, left🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, right🌵 ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), b ↦ Φ.f( on🌵 ↦ ⟦ Δ ⤍ 01- ⟧, left🌵 ↦ ⟦ λ ⤍ 𝜎3 ⟧, right🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧ ) ) ⟧" $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<joined symbol=\"𝜎6\" on=\"01-\" left=\"𝜎3\" right=\"𝜎4\"/>"]
 
@@ -1648,7 +1700,7 @@ spec = do
         hClose stream
         withLambdasOf (T.pack "- λ: L_fork\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  evaluate: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  join: {'on': 𝛿1, left: 𝑛3, right: 𝑛4, otherwise: L_fork}\n- λ: L_and\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
           withStdin "⟦ f ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ∅, left🌵 ↦ ⊥, right🌵 ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧, and ↦ ⟦ λ ⤍ L_and, a ↦ ∅, b ↦ ∅ ⟧, app ↦ Φ.and( a ↦ Φ.f( on🌵 ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), b ↦ Φ.f( on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧ ) ) ⟧" $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<joined symbol=\"𝜎7\" on=\"𝜎4\" left=\"𝜎8\" right=\"𝜎2\" terminator=\"𝜎8\"/>"]
 
@@ -1657,7 +1709,7 @@ spec = do
         hClose stream
         withLambdasOf (T.pack "- λ: L_not\n  dataize: {𝛿1: $.x}\n  morph: {𝑛1: $.y}\n  symbolize: {𝑛2: 𝑛1}\n  𝑛: ⟦ φ ↦ 𝑛2 ⟧\n- λ: L_and\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
           withStdin "⟦ not ↦ ⟦ λ ⤍ L_not, x ↦ ∅, y ↦ ⟦ φ ↦ 01-:Δ ⟧ ⟧, and ↦ ⟦ λ ⤍ L_and, a ↦ ∅, b ↦ ∅ ⟧, app ↦ Φ.and( a ↦ Φ.not( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), b ↦ Φ.not( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ) ⟧" $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
         protocol <- readProtocol path
         filter ("<minted symbol=\"𝜎4\"" `isPrefixOf`) (map (dropWhile (== ' ')) (lines protocol)) `shouldBe` []
 
@@ -1690,7 +1742,7 @@ spec = do
             ["dataize", "--symbolic=" ++ endless, "--max-steps=400", "--max-firings=5"]
             ["[ERROR]: Evaluation did not finish before reaching the limit of firings: --max-firings=5"]
 
-    describe "--acyclic=proven" $ do
+    describe "--acyclic" $ do
       let circling = "⟦ cyc ↦ ⟦ x ↦ ∅, φ ↦ Φ.cyc( x ↦ ξ.x ) ⟧, t ↦ Φ.cyc( x ↦ ⟦⟧ ) ⟧"
       it "spends the whole budget and fails on the limit without the flag" $
         withStdin circling $
@@ -1701,13 +1753,13 @@ spec = do
       it "answers the copy it came back to with a symbol with the flag" $
         withStdin circling $
           testCLISucceeded
-            ["dataize", "--locator=Q.t", "--acyclic=proven", "--max-steps=4000"]
+            ["dataize", "--locator=Q.t", "--acyclic", "--max-steps=4000"]
             ["40-45-00-00-00-00-00-00"]
 
       it "answers the same with --partial" $
         withStdin circling $
           testCLISucceeded
-            ["dataize", "--locator=Q.t", "--acyclic=proven", "--partial", "--max-steps=4000", "--flat", "--hide-rho"]
+            ["dataize", "--locator=Q.t", "--acyclic", "--partial", "--max-steps=4000", "--flat", "--hide-rho"]
             ["40-45-00-00-00-00-00-00"]
 
       it "writes the cut to the protocol where the formation would have opened" $
@@ -1715,7 +1767,7 @@ spec = do
           hClose stream
           withStdin circling $
             testCLISucceeded
-              ["dataize", "--locator=Q.t", "--acyclic=proven", "--partial", "--minutes=" ++ path, "--sweet", "--hide-rho", "--flat", "--quiet"]
+              ["dataize", "--locator=Q.t", "--acyclic", "--partial", "--minutes=" ++ path, "--sweet", "--hide-rho", "--flat", "--quiet"]
               []
           records <- readProtocol path
           lines records
@@ -1736,7 +1788,7 @@ spec = do
                        , "  recalled 𝑛·0·1 ⇒ Φ.cyc"
                        , "  𝕄(𝑛·0·9.x):"
                        , "    morphed 𝑛·0·10 ≔ ⟦⟧"
-                       , "  looped 𝜎1 ≔ Φ.cyc( x ↦ 𝑛·0·10 )  # 𝔻(𝑛·0·5), proven, repeats 𝑛·0·9"
+                       , "  looped 𝜎1 ≔ Φ.cyc( x ↦ 𝑛·0·10 )  # 𝔻(𝑛·0·5), repeats 𝑛·0·9"
                        , "  𝛿·0·1 ≔ 𝔻(𝜎1:λ)"
                        ]
 
@@ -1745,7 +1797,7 @@ spec = do
           hClose stream
           withStdin circling $
             testCLISucceeded
-              ["dataize", "--locator=Q.t", "--acyclic=proven", "--partial", "--protocol=" ++ path, "--sweet", "--hide-rho", "--flat", "--quiet"]
+              ["dataize", "--locator=Q.t", "--acyclic", "--partial", "--protocol=" ++ path, "--sweet", "--hide-rho", "--flat", "--quiet"]
               []
           records <- readProtocol path
           lines records
@@ -1773,49 +1825,57 @@ spec = do
                        , "  <morph at=\"𝑛·0·9.x\">"
                        , "    <morphed meta=\"𝑛·0·10\">𝑒·0·1</morphed>"
                        , "  </morph>"
-                       , "  <looped symbol=\"𝜎1\" by=\"dataize\" match=\"proven\" at=\"𝑛·0·5\" of=\"𝑛·0·9\" object=\"Φ.cyc\"><with><meta attr=\"x\">𝑛·0·10</meta></with></looped>"
+                       , "  <looped symbol=\"𝜎1\" by=\"dataize\" at=\"𝑛·0·5\" of=\"𝑛·0·9\" object=\"Φ.cyc\"><with><meta attr=\"x\">𝑛·0·10</meta></with></looped>"
                        , "  <manufactured meta=\"𝛿·0·1\">𝜎1</manufactured>"
                        , "</dataize>"
                        ]
 
-      it "writes a plausible cut to the protocol as plausible" $
+      it "names a cut on a copy of an object with a void φ by the copy it answered" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
           hClose stream
-          withStdin circling $
-            testCLISucceeded
-              ["dataize", "--locator=Q.t", "--acyclic=plausible", "--partial", "--minutes=" ++ path, "--sweet", "--hide-rho", "--flat", "--quiet"]
-              []
+          withLambdasOf (T.pack "- λ: L_ezh\n  𝑛: Φ.num( φ ↦ ⟦ λ ⤍ L_ezh, s ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧ )\n") $ \file ->
+            withStdin "⟦ num ↦ ⟦ φ ↦ ∅ ⟧, app ↦ Φ.num( φ ↦ ⟦ λ ⤍ L_ezh, s ↦ ⟦⟧ ⟧ ) ⟧" $
+              testCLISucceeded
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--minutes=" ++ path, "--sweet", "--hide-rho", "--quiet"]
+                []
           records <- readProtocol path
-          lines records `shouldContain` ["  looped 𝜎1 ≔ Φ.cyc( x ↦ 𝑛·0·10 )  # 𝔻(𝑛·0·5), plausible, repeats 𝑛·0·9"]
+          lines records `shouldContain` ["  looped 𝜎3 ≔ 𝑛·2·7  # 𝔻(𝑛·0·7), repeats 𝑛·1·7"]
 
-      it "refuses the flag without a mode" $
-        withStdin "⟦ t ↦ ⟦ Δ ⤍ 01-02 ⟧ ⟧" $
-          testCLIFailed ["dataize", "--locator=Q.t", "--acyclic"] ["The option `--acyclic` expects an argument"]
+      it "names the object of a cut on a copy of an object with a void φ in the XML protocol" $
+        withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_ezh\n  𝑛: Φ.num( φ ↦ ⟦ λ ⤍ L_ezh, s ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧ )\n") $ \file ->
+            withStdin "⟦ num ↦ ⟦ φ ↦ ∅ ⟧, app ↦ Φ.num( φ ↦ ⟦ λ ⤍ L_ezh, s ↦ ⟦⟧ ⟧ ) ⟧" $
+              testCLISucceeded
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--protocol=" ++ path, "--sweet", "--hide-rho", "--quiet"]
+                []
+          records <- readProtocol path
+          lines records `shouldContain` ["  <looped symbol=\"𝜎3\" by=\"dataize\" at=\"𝑛·0·7\" of=\"𝑛·1·6\" object=\"𝑛·2·6\"/>"]
 
-      it "refuses a mode it does not know" $
+      it "refuses a value given to the flag" $
         withStdin "⟦ t ↦ ⟦ Δ ⤍ 01-02 ⟧ ⟧" $
-          testCLIFailed ["dataize", "--locator=Q.t", "--acyclic=sure"] ["The value 'sure' can't be used for '--acyclic' option"]
+          testCLIFailed ["dataize", "--locator=Q.t", "--acyclic=sure"] ["Invalid option `--acyclic=sure'"]
 
       it "answers a terminating program the same way with the flag" $
         withStdin "⟦ t ↦ ⟦ Δ ⤍ 01-02 ⟧ ⟧" $
-          testCLISucceeded ["dataize", "--locator=Q.t", "--acyclic=proven"] ["01-02"]
+          testCLISucceeded ["dataize", "--locator=Q.t", "--acyclic"] ["01-02"]
 
     describe "--max-loops" $ do
       let once = "⟦ f ↦ ⟦ x ↦ ∅, φ ↦ ξ.x.again ⟧, start ↦ ⟦ again ↦ Φ.f( x ↦ Φ.stop( v ↦ Φ.start ) ) ⟧, stop ↦ ⟦ v ↦ ∅, again ↦ ⟦ Δ ⤍ 01- ⟧ ⟧, t ↦ Φ.f( x ↦ Φ.start ) ⟧"
-      it "cuts a recursion that stops after one round without the flag" $
+      it "lets a recursion that stops after one round through without the flag" $
         withStdin once $
           testCLISucceeded
-            ["dataize", "--locator=Q.t", "--acyclic=plausible"]
-            ["40-45-00-00-00-00-00-00"]
+            ["dataize", "--locator=Q.t", "--acyclic"]
+            ["01-"]
 
       it "dataizes a recursion that stops after one round with --max-loops=1" $
         withStdin once $
-          testCLISucceeded ["dataize", "--locator=Q.t", "--acyclic=plausible", "--max-loops=1"] ["01-"]
+          testCLISucceeded ["dataize", "--locator=Q.t", "--acyclic", "--max-loops=1"] ["01-"]
 
       it "cuts a recursion that never stops with --max-loops=1" $
         withStdin "⟦ cyc ↦ ⟦ x ↦ ∅, φ ↦ Φ.cyc( x ↦ ξ.x ) ⟧, t ↦ Φ.cyc( x ↦ ⟦⟧ ) ⟧" $
           testCLISucceeded
-            ["dataize", "--locator=Q.t", "--acyclic=proven", "--max-loops=1", "--max-steps=4000"]
+            ["dataize", "--locator=Q.t", "--acyclic", "--max-loops=1", "--max-steps=4000"]
             ["40-45-00-00-00-00-00-00"]
 
       describe "over a recursion that takes an attribute off its own call" $ do
@@ -1824,15 +1884,15 @@ spec = do
         it "cuts the recursion by --max-loops, not by --max-steps" $
           withLambdasOf atoms $ \file ->
             withStdin world $
-              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--max-loops=1", "--partial", "--cheat", "--max-steps=1000", "--max-firings=50"] ["40-45-00-00-00-00-00-00"]
+              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--max-loops=1", "--partial", "--cheat", "--max-steps=1000", "--max-firings=50"] ["40-45-00-00-00-00-00-00"]
         it "writes the cut of the dispatch off the copy that repeats one above" $
           withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
             hClose stream
             withLambdasOf atoms $ \file ->
               withStdin world $
-                testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--max-loops=1", "--partial", "--cheat", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
+                testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--max-loops=1", "--partial", "--cheat", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
             records <- map (dropWhile (== ' ')) . lines <$> readProtocol path
-            records `shouldContain` ["looped 𝜎5 ≔ 𝑛·5·1.plus  # plausible, repeats 𝑛·0·4"]
+            records `shouldContain` ["looped 𝜎5 ≔ 𝑛·2·13.plus  # repeats 𝑛·0·17"]
 
       describe "over a world whose levels share the value below them twice" $ do
         let level :: String -> String
@@ -1849,14 +1909,14 @@ spec = do
                   hClose stream
                   withLambdasOf firings $ \file ->
                     withStdin (triple target) $
-                      testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.p", "--acyclic=plausible", "--max-loops=1", "--partial", "--cheat", "--sweet", "--hide-rho", "--max-cycles=1000", "--minutes=" ++ path] ["⊥"]
+                      testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.p", "--acyclic", "--max-loops=1", "--partial", "--cheat", "--sweet", "--hide-rho", "--max-cycles=1000", "--minutes=" ++ path] ["⊥"]
                   map (dropWhile (== ' ')) . lines <$> readProtocol path
         it "fires the atom without walking the shared values as a tree" $
           timeout
             60000000
             ( withLambdasOf atoms $ \file ->
                 withStdin world $
-                  testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--max-loops=1", "--max-cycles=1000"] ["40-45-00-00-00-00-00-00"]
+                  testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--max-loops=1", "--max-cycles=1000"] ["40-45-00-00-00-00-00-00"]
             )
             >>= (`shouldBe` Just ())
         it "takes the answer of a kindred firing without walking the shared values as a tree" $
@@ -1870,7 +1930,7 @@ spec = do
         it "cuts the recursion by --max-loops, not by --max-steps" $
           withLambdasOf atoms $ \file ->
             withStdin world $
-              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--max-loops=1", "--max-steps=200"] ["40-45-00-00-00-00-00-00"]
+              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--max-loops=1", "--max-steps=200"] ["40-45-00-00-00-00-00-00"]
 
       describe "over copies of one object made inside each other with a new argument every time" $ do
         let world = "⟦ f ↦ ⟦ x ↦ ∅, φ ↦ ξ.x.call ⟧, " ++ intercalate ", " [printf "a%d ↦ ⟦ call ↦ Φ.f( x ↦ Φ.a%d ) ⟧" index (index `mod` 5 + 1) | index <- [1 .. 5 :: Int]] ++ ", app ↦ Φ.f( x ↦ Φ.a1 ) ⟧"
@@ -1879,24 +1939,24 @@ spec = do
               withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
                 hClose stream
                 withStdin world $
-                  testCLISucceeded ["dataize", "--locator=Q.app", "--acyclic=plausible", "--max-loops=" ++ loops, "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
+                  testCLISucceeded ["dataize", "--locator=Q.app", "--acyclic", "--max-loops=" ++ loops, "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
                 length . filter (\record -> "𝑛" `isPrefixOf` record && "φ ↦ x.call" `isInfixOf` record) . map (dropWhile (== ' ')) . lines <$> readProtocol path
-        it "cuts the second copy with --max-loops=0" $
-          copies "0" >>= (`shouldBe` 2)
-        it "cuts the third copy with --max-loops=1" $
-          copies "1" >>= (`shouldBe` 3)
-        it "cuts the fourth copy with --max-loops=2" $
-          copies "2" >>= (`shouldBe` 4)
+        it "cuts the copy that comes back after one lap of the ring with --max-loops=0" $
+          copies "0" >>= (`shouldBe` 6)
+        it "cuts the copy that comes back after two laps of the ring with --max-loops=1" $
+          copies "1" >>= (`shouldBe` 11)
+        it "cuts the copy that comes back after three laps of the ring with --max-loops=2" $
+          copies "2" >>= (`shouldBe` 16)
 
       describe "over copies of one object two levels down made inside each other with a new argument every time" $ do
         let world = "⟦ p ↦ ⟦ o ↦ ⟦ f ↦ ⟦ x ↦ ∅, φ ↦ ξ.x.call ⟧ ⟧ ⟧, " ++ intercalate ", " [printf "a%d ↦ ⟦ call ↦ Φ.p.o.f( x ↦ Φ.a%d ) ⟧" index (index `mod` 5 + 1) | index <- [1 .. 5 :: Int]] ++ ", app ↦ Φ.p.o.f( x ↦ Φ.a1 ) ⟧"
-        it "cuts the third copy with --max-loops=1" $
+        it "cuts the copy that comes back after two laps of the ring with --max-loops=1" $
           withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
             hClose stream
             withStdin world $
-              testCLISucceeded ["dataize", "--locator=Q.app", "--acyclic=plausible", "--max-loops=1", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
+              testCLISucceeded ["dataize", "--locator=Q.app", "--acyclic", "--max-loops=1", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
             protocol <- readProtocol path
-            length (filter (\record -> "𝑛" `isPrefixOf` record && "φ ↦ x.call" `isInfixOf` record) (map (dropWhile (== ' ')) (lines protocol))) `shouldBe` 3
+            length (filter (\record -> "𝑛" `isPrefixOf` record && "φ ↦ x.call" `isInfixOf` record) (map (dropWhile (== ' ')) (lines protocol))) `shouldBe` 11
 
       describe "over copies of one atom fired inside each other with a new argument every time" $ do
         let world = "⟦ f ↦ ⟦ x ↦ ∅, λ ⤍ L_g ⟧, " ++ intercalate ", " [printf "a%d ↦ ⟦ φ ↦ Φ.f( x ↦ Φ.a%d ) ⟧" index (index `mod` 5 + 1) | index <- [1 .. 5 :: Int]] ++ ", app ↦ Φ.f( x ↦ Φ.a1 ) ⟧"
@@ -1907,41 +1967,54 @@ spec = do
                 hClose stream
                 withLambdasOf atoms $ \file ->
                   withStdin world $
-                    testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic=plausible", "--max-loops=" ++ loops, "--partial", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
+                    testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--max-loops=" ++ loops, "--partial", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
                 length . filter ("𝔼(L_g)" `isPrefixOf`) . map (dropWhile (== ' ')) . lines <$> readProtocol path
-        it "cuts the second firing with --max-loops=0" $
-          firings "0" >>= (`shouldBe` 1)
-        it "cuts the third firing with --max-loops=1" $
-          firings "1" >>= (`shouldBe` 2)
-        it "cuts the fourth firing with --max-loops=2" $
-          firings "2" >>= (`shouldBe` 3)
+        it "cuts the firing that comes back after one lap of the ring with --max-loops=0" $
+          firings "0" >>= (`shouldBe` 5)
+        it "cuts the firing that comes back after two laps of the ring with --max-loops=1" $
+          firings "1" >>= (`shouldBe` 10)
+        it "cuts the firing that comes back after three laps of the ring with --max-loops=2" $
+          firings "2" >>= (`shouldBe` 15)
 
       it "dont cut copies of one atom fired inside each other with an argument the copy above holds" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
           hClose stream
           withLambdasOf (T.pack "- λ: L_d\n  dataize:\n    𝛿1: $.t\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
             withStdin "⟦ d(t) ↦ ⟦ λ ⤍ L_d ⟧, e ↦ Φ.d( t ↦ Φ.d( t ↦ Φ.d( t ↦ Φ.d( t ↦ Φ.d( t ↦ Φ.d( t ↦ 01-:Δ ) ) ) ) ) ) ⟧" $
-              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.e", "--acyclic=plausible", "--max-loops=0", "--partial", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
+              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.e", "--acyclic", "--max-loops=0", "--partial", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
+          records <- readProtocol path
+          lines records `shouldNotSatisfy` any (isInfixOf "looped")
+
+      it "dont cut copies of one object nested inside each other with an argument the copy above holds" $
+        withStdin "⟦ f(c, n) ↦ n:φ, app ↦ Φ.f( c ↦ 01-:Δ, n ↦ Φ.f( c ↦ 02-:Δ, n ↦ Φ.f( c ↦ 03-:Δ, n ↦ Φ.f( c ↦ 04-:Δ, n ↦ 2A-:Δ ) ) ) ) ⟧" $
+          testCLISucceeded ["dataize", "--locator=Q.app", "--acyclic", "--max-loops=0", "--partial"] ["2A-"]
+
+      it "dont cut nested calls whose copy of an object an atom answers in place of the call below" $
+        withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_add\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.b\n  𝑛: Φ.num( φ ↦ Φ.bits( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ) )\n") $ \file ->
+            withStdin "⟦ bits(φ) ↦ ⟦ ⟧, num(φ) ↦ ⟦ add(ρ, b) ↦ L_add:λ, sub(ρ, b) ↦ ρ.add( b ↦ Φ.num( φ ↦ b ) ):φ ⟧, app ↦ Φ.num( φ ↦ 01-:Δ ).sub( b ↦ Φ.num( φ ↦ 02-:Δ ).sub( b ↦ Φ.num( φ ↦ 03-:Δ ).sub( b ↦ Φ.num( φ ↦ 04-:Δ ).sub( b ↦ Φ.num( φ ↦ 05-:Δ ) ) ) ) ) ⟧" $
+              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--max-loops=2", "--partial", "--quiet", "--sweet", "--hide-rho", "--minutes=" ++ path] []
           records <- readProtocol path
           lines records `shouldNotSatisfy` any (isInfixOf "looped")
 
       it "refuses a negative count" $
         withStdin once $
-          testCLIFailed ["dataize", "--locator=Q.t", "--acyclic=plausible", "--max-loops=-1"] ["--max-loops must be >= 0"]
+          testCLIFailed ["dataize", "--locator=Q.t", "--acyclic", "--max-loops=-1"] ["--max-loops must be >= 0"]
 
       it "refuses the flag without --acyclic" $
         withStdin once $
           testCLIFailed ["dataize", "--locator=Q.t", "--max-loops=1"] ["The option --max-loops requires --acyclic, since only --acyclic cuts a loop"]
 
-    describe "--acyclic=plausible over a mutual recursion of four objects" $ do
+    describe "--acyclic over a mutual recursion of four objects" $ do
       let world = "⟦ bit(fork) ↦ ⟦ if ↦ ξ.fork, φ ↦ ξ.fork( left ↦ FF-:Δ, right ↦ 00-:Δ ) ⟧, eq(a, b) ↦ ⟦ λ ⤍ L_eq ⟧, byte(data, i) ↦ ⟦ λ ⤍ L_byte ⟧, plus(i) ↦ ⟦ λ ⤍ L_plus ⟧, read(p) ↦ ⟦ at ↦ ξ.p ⟧, f1(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ 28-:Δ ).if( left ↦ Φ.read( p ↦ Φ.f4( i ↦ Φ.plus( i ↦ ξ.i ) ).at ), right ↦ Φ.read( p ↦ Φ.plus( i ↦ ξ.i ) ) ) ⟧, " ++ intercalate ", " [printf "f%d(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ %02X-:Δ ).if( left ↦ Φ.read( p ↦ ξ.i ), right ↦ Φ.f%d( i ↦ Φ.f%d( i ↦ ξ.i ).at ) ) ⟧" level (0x28 + level :: Int) level (level - 1) | level <- [2 .. 4 :: Int]] ++ ", t ↦ Φ.f4( i ↦ 00-:Δ ).at ⟧"
           atoms = T.pack "- λ: L_fork\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  stay: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  evaluate: {𝑛5: 𝑛3, 𝑛6: 𝑛4}\n  undress: {𝑛15: 𝑛5, 𝑛16: 𝑛6}\n  symbolize: {𝑛11: 𝑛15, 𝑛12: 𝑛16}\n  defer: {𝑛13: 𝑛11, 𝑛14: 𝑛12}\n  cast: {𝑛19: 𝑛13, 𝑛20: 𝑛14}\n  join: {'on': 𝛿1, left: 𝑛19, right: 𝑛20, otherwise: L_fork}\n- λ: L_eq\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: Φ.bit( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ )\n- λ: L_byte\n  dataize: {𝛿1: $.data, 𝛿2: $.i}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_plus\n  dataize: {𝛿1: $.i}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
       it "answers the rounds alike an earlier one from memory, within a cap of firings the work of every round runs over" $
         withLambdasOf atoms $ \file ->
           withStdin world $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=plausible", "--max-loops=1", "--max-firings=400"] ["40-45-00-00-00-00-00-00"]
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic", "--max-loops=1", "--max-firings=400"] ["40-45-00-00-00-00-00-00"]
 
-    describe "--acyclic=plausible over an accumulator that grows every round" $ do
+    describe "--acyclic over an accumulator that grows every round" $ do
       let world = "⟦ bit(fork) ↦ ⟦ if ↦ ξ.fork, φ ↦ ξ.fork( left ↦ FF-:Δ, right ↦ 00-:Δ ) ⟧, eq(a, b) ↦ ⟦ λ ⤍ L_eq ⟧, byte(data, i) ↦ ⟦ λ ⤍ L_byte ⟧, plus(x) ↦ ⟦ λ ⤍ L_plus ⟧, state(at, groups) ↦ ⟦ φ ↦ ξ.at ⟧, more(acc) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.acc.at ), b ↦ 29-:Δ ).if( left ↦ ξ.acc, right ↦ Φ.more( acc ↦ Φ.more( acc ↦ Φ.state( at ↦ Φ.plus( x ↦ ξ.acc.at ), groups ↦ ξ.acc.groups ) ) ) ) ⟧, e1 ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ Φ.more( acc ↦ Φ.state( at ↦ 00-:Δ, groups ↦ 00-:Δ ) ).at ) ⟧"
           atoms = T.pack "- λ: L_fork\n  dataize: {𝛿1: $.on🌵}\n  morph: {𝑛1: $.left🌵, 𝑛2: $.right🌵}\n  stay: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  evaluate: {𝑛5: 𝑛3, 𝑛6: 𝑛4}\n  undress: {𝑛15: 𝑛5, 𝑛16: 𝑛6}\n  symbolize: {𝑛11: 𝑛15, 𝑛12: 𝑛16}\n  defer: {𝑛13: 𝑛11, 𝑛14: 𝑛12}\n  cast: {𝑛19: 𝑛13, 𝑛20: 𝑛14}\n  join: {'on': 𝛿1, left: 𝑛19, right: 𝑛20, otherwise: L_fork}\n- λ: L_eq\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: Φ.bit( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ )\n- λ: L_byte\n  dataize: {𝛿1: $.data, 𝛿2: $.i}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_plus\n  dataize: {𝛿1: $.x}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
       it "shares the accumulator by a name, so no line of the minutes grows with the rounds" $
@@ -1949,14 +2022,20 @@ spec = do
           hClose stream
           withLambdasOf atoms $ \file ->
             withStdin world $
-              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.e1", "--acyclic=plausible", "--max-loops=2", "--max-seconds=60", "--minutes=" ++ path, "--sweet", "--hide-rho"] ["40-45-00-00-00-00-00-00"]
+              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.e1", "--acyclic", "--max-loops=2", "--max-seconds=60", "--minutes=" ++ path, "--sweet", "--hide-rho"] ["40-45-00-00-00-00-00-00"]
           records <- lines <$> readProtocol path
           (any (isPrefixOf "shared " . dropWhile (== ' ')) records, maximum (map length records) < 1000) `shouldBe` (True, True)
 
-      it "gives an argument read off a copy one name, so a chain of recursions stays within a cap of firings" $
-        withLambdasOf atoms $ \file ->
-          withStdin "⟦ bit(fork) ↦ ⟦ if ↦ ξ.fork, φ ↦ ξ.fork( left ↦ FF-:Δ, right ↦ 00-:Δ ) ⟧, eq(a, b) ↦ ⟦ λ ⤍ L_eq ⟧, byte(data, i) ↦ ⟦ λ ⤍ L_byte ⟧, num(v) ↦ ⟦ φ ↦ ξ.v, next ↦ Φ.num( v ↦ ξ.v ) ⟧, r1(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ 0A-:Δ ).if( left ↦ ξ.i, right ↦ Φ.r1( i ↦ ξ.i.next ) ) ⟧, r2(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ 22-:Δ ).if( left ↦ Φ.r2( i ↦ Φ.r1( i ↦ ξ.i.next ) ), right ↦ ξ.i ) ⟧, r3(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ 23-:Δ ).if( left ↦ Φ.r3( i ↦ Φ.r2( i ↦ ξ.i.next ) ), right ↦ ξ.i ) ⟧, r4(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ 24-:Δ ).if( left ↦ Φ.r4( i ↦ Φ.r3( i ↦ ξ.i.next ) ), right ↦ ξ.i ) ⟧, e1 ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ Φ.r4( i ↦ Φ.num( v ↦ 00-:Δ ) ) ) ⟧" $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.e1", "--acyclic=plausible", "--max-loops=1", "--max-firings=600"] ["40-45-00-00-00-00-00-00"]
+      describe "through a chain of recursions" $ do
+        let chain = "⟦ bit(fork) ↦ ⟦ if ↦ ξ.fork, φ ↦ ξ.fork( left ↦ FF-:Δ, right ↦ 00-:Δ ) ⟧, eq(a, b) ↦ ⟦ λ ⤍ L_eq ⟧, byte(data, i) ↦ ⟦ λ ⤍ L_byte ⟧, num(v) ↦ ⟦ φ ↦ ξ.v, next ↦ Φ.num( v ↦ ξ.v ) ⟧, r1(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ 0A-:Δ ).if( left ↦ ξ.i, right ↦ Φ.r1( i ↦ ξ.i.next ) ) ⟧, r2(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ 22-:Δ ).if( left ↦ Φ.r2( i ↦ Φ.r1( i ↦ ξ.i.next ) ), right ↦ ξ.i ) ⟧, r3(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ 23-:Δ ).if( left ↦ Φ.r3( i ↦ Φ.r2( i ↦ ξ.i.next ) ), right ↦ ξ.i ) ⟧, r4(i) ↦ ⟦ φ ↦ Φ.eq( a ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ ξ.i ), b ↦ 24-:Δ ).if( left ↦ Φ.r4( i ↦ Φ.r3( i ↦ ξ.i.next ) ), right ↦ ξ.i ) ⟧, e1 ↦ Φ.byte( data ↦ 𝜎1:λ, i ↦ Φ.r4( i ↦ Φ.num( v ↦ 00-:Δ ) ) ) ⟧"
+        it "gives an argument read off a copy one name, so the chain stays within a cap of firings" $
+          withLambdasOf atoms $ \file ->
+            withStdin chain $
+              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.e1", "--acyclic", "--max-loops=1", "--max-firings=600"] ["40-45-00-00-00-00-00-00"]
+        it "cuts the loops through forks a join fabricated with no site within a cap of firings" $
+          withLambdasOf atoms $ \file ->
+            withStdin chain $
+              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.e1", "--acyclic", "--max-loops=2", "--max-firings=60", "--max-seconds=60"] ["40-45-00-00-00-00-00-00"]
 
     describe "--acyclic at a recursive call" $ do
       let recursive = "⟦ call(a) ↦ ⟦ λ ⤍ L_call ⟧, wrap(v) ↦ ⟦⟧, down(i) ↦ ⟦ φ ↦ Φ.call( a ↦ Φ.down( i ↦ Φ.wrap( v ↦ i ) ) ) ⟧, t ↦ Φ.down( i ↦ ⟦ Δ ⤍ 01- ⟧ ) ⟧"
@@ -1968,22 +2047,19 @@ spec = do
               withLambdasOf calling $ \file ->
                 withStdin recursive $
                   testCLISucceeded
-                    ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=plausible", recording path, "--quiet", "--sweet", "--hide-rho"]
+                    ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic", recording path, "--quiet", "--sweet", "--hide-rho"]
                     []
               lines <$> readProtocol path
       it "answers the recursive call it cuts with a fresh symbol and goes on" $
         withLambdasOf calling $ \file ->
           withStdin recursive $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=plausible"] ["40-45-00-00-00-00-00-00"]
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic"] ["40-45-00-00-00-00-00-00"]
 
-      it "writes the recursive call an operand comes to to the protocol as passed, as a call of the object" $
-        recorded "protocolXXXXXX.txt" >>= (`shouldContain` ["      passed 𝑛·1·4 ≔ Φ.down( i ↦ Φ.wrap( v ↦ 01-:Δ ) )  # plausible, repeats 𝑛·0·4"])
-
-      it "writes the recursive call an operand comes to to the XML protocol as passed, with the object and the metas of its arguments" $
-        recorded "protocolXXXXXX.xml" >>= (`shouldContain` ["      <passed meta=\"𝑛·1·4\" by=\"morph\" match=\"plausible\" at=\"ξ.a\" of=\"𝑛·0·4\" object=\"Φ.down\"><with><meta attr=\"i\">𝑒·0·2</meta></with></passed>"])
+      it "writes the recursive call it cuts to the XML protocol, with the object and the metas of its arguments" $
+        recorded "protocolXXXXXX.xml" >>= (`shouldContain` ["  <looped symbol=\"𝜎1\" by=\"evaluate\" at=\"𝑛·0·14.a\" of=\"𝑛·1·7\" object=\"Φ.down\"><with><meta attr=\"i\">𝑒·0·8</meta></with></looped>"])
 
       it "cuts the recursive call after the firing that handed it back" $
-        recorded "protocolXXXXXX.txt" >>= (`shouldContain` ["  looped 𝜎1 ≔ Φ.down( i ↦ Φ.wrap( v ↦ 01-:Δ ) )  # 𝔼(𝑛·0·13.a), plausible, repeats 𝑛·0·13"])
+        recorded "protocolXXXXXX.txt" >>= (`shouldContain` ["  looped 𝜎1 ≔ Φ.down( i ↦ Φ.wrap( v ↦ Φ.wrap( v ↦ 01-:Δ ) ) )  # 𝔼(𝑛·0·14.a), repeats 𝑛·1·7"])
 
     describe "--acyclic at a recursive call through a fork" $ do
       let recursive = "⟦ if(c, a, b) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ξ.c, left🌵 ↦ ξ.a, right🌵 ↦ ξ.b ⟧, wrap(v) ↦ ⟦⟧, down(i) ↦ ⟦ φ ↦ Φ.if( c ↦ ⟦ λ ⤍ 𝜎1 ⟧, a ↦ Φ.down( i ↦ Φ.wrap( v ↦ i ) ), b ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧ ) ⟧, t ↦ Φ.down( i ↦ ⟦ Δ ⤍ 01- ⟧ ) ⟧"
@@ -1995,22 +2071,22 @@ spec = do
               withLambdasOf forking $ \file ->
                 withStdin recursive $
                   testCLISucceeded
-                    ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=plausible", "--max-loops=" ++ loops, recording path, "--quiet", "--sweet", "--hide-rho"]
+                    ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic", "--max-loops=" ++ loops, recording path, "--quiet", "--sweet", "--hide-rho"]
                     []
               lines <$> readProtocol path
       it "answers the copy a side of a fork makes again with a fresh symbol and joins" $
         withLambdasOf forking $ \file ->
           withStdin recursive $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=plausible", "--max-loops=1"] ["40-45-00-00-00-00-00-00"]
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic", "--max-loops=1"] ["40-45-00-00-00-00-00-00"]
 
-      it "writes the copy a side of a fork comes to again to the protocol as passed, as a call of the object" $
-        recorded "1" "protocolXXXXXX.txt" >>= (`shouldContain` ["        passed 𝑛·3·4 ≔ Φ.down( i ↦ Φ.wrap( v ↦ Φ.wrap( v ↦ 01-:Δ ) ) )  # plausible, repeats 𝑛·0·4"])
+      it "writes the call a side of a fork repeats to the protocol as a call of the object" $
+        recorded "1" "protocolXXXXXX.txt" >>= (`shouldContain` ["    looped 𝜎3 ≔ 𝑛·2·14( b ↦ 𝑛·1·4 )  # 𝔼(𝑛·2·6.a.φ), repeats 𝑛·0·13"])
 
-      it "writes the copy a side of a fork comes to again to the XML protocol as passed, with the object and the metas of its arguments" $
-        recorded "1" "protocolXXXXXX.xml" >>= (`shouldContain` ["        <passed meta=\"𝑛·3·4\" by=\"morph\" match=\"plausible\" at=\"ξ.left🌵\" of=\"𝑛·0·4\" object=\"Φ.down\"><with><meta attr=\"i\">𝑒·2·3</meta></with></passed>"])
+      it "writes the call a side of a fork repeats to the XML protocol, with the object and the metas of its arguments" $
+        recorded "1" "protocolXXXXXX.xml" >>= (`shouldContain` ["    <looped symbol=\"𝜎3\" by=\"evaluate\" at=\"𝑛·2·6.a.φ\" of=\"𝑛·0·13\" object=\"Φ.if\"><with><symbol attr=\"c\">𝜎1</symbol><meta attr=\"a\">𝑒·2·11</meta><meta attr=\"b\">𝑛·1·4</meta></with></looped>"])
 
-      it "counts the copies the sides of earlier rounds of a fork made under --max-loops=2" $
-        recorded "2" "protocolXXXXXX.txt" >>= (`shouldContain` ["          passed 𝑛·6·4 ≔ Φ.down( i ↦ Φ.wrap( v ↦ Φ.wrap( v ↦ Φ.wrap( v ↦ 01-:Δ ) ) ) )  # plausible, repeats 𝑛·0·4"])
+      it "counts the calls the sides of earlier rounds of a fork made under --max-loops=2" $
+        recorded "2" "protocolXXXXXX.txt" >>= (`shouldContain` ["    looped 𝜎3 ≔ 𝑛·4·7( a ↦ 𝑛·5·2, b ↦ 𝑛·4·14 ).φ.left🌵.φ  # 𝔼(𝑛1 of L_fork), repeats 𝑛·0·16"])
 
     describe "--acyclic at an object an atom only hands back" $ do
       let world = "⟦ call(a) ↦ ⟦ λ ⤍ L_call ⟧, down ↦ ⟦ φ ↦ Φ.call( a ↦ Φ.down ).at, at ↦ 2A-:Δ ⟧, t ↦ Φ.down ⟧"
@@ -2022,20 +2098,19 @@ spec = do
               withLambdasOf calling $ \file ->
                 withStdin world $
                   testCLISucceeded
-                    ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=plausible", recording path, "--quiet", "--sweet", "--hide-rho"]
+                    ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic", recording path, "--quiet", "--sweet", "--hide-rho"]
                     []
               lines <$> readProtocol path
-      forM_ ["plausible", "proven"] $ \mode ->
-        it ("hands the object back as it is and takes the attribute off it under --acyclic=" ++ mode) $
-          withLambdasOf calling $ \file ->
-            withStdin world $
-              testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=" ++ mode] ["2A-"]
+      it "hands the object back as it is and takes the attribute off it" $
+        withLambdasOf calling $ \file ->
+          withStdin world $
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic"] ["2A-"]
 
       it "writes the object it hands back to the protocol as passed" $
-        recorded "protocolXXXXXX.txt" >>= (`shouldContain` ["        passed 𝑛·1·2 ≔ Φ.down  # plausible, repeats 𝑛·1·1"])
+        recorded "protocolXXXXXX.txt" >>= (`shouldContain` ["        passed 𝑛·1·2 ≔ Φ.down  # repeats 𝑛·1·1"])
 
       it "writes the object it hands back to the XML protocol as passed" $
-        recorded "protocolXXXXXX.xml" >>= (`shouldContain` ["        <passed meta=\"𝑛·1·2\" by=\"morph\" match=\"plausible\" at=\"ξ.a\" of=\"𝑛·1·1\" object=\"Φ.down\"/>"])
+        recorded "protocolXXXXXX.xml" >>= (`shouldContain` ["        <passed meta=\"𝑛·1·2\" by=\"morph\" at=\"ξ.a\" of=\"𝑛·1·1\" object=\"Φ.down\"/>"])
 
     describe "--acyclic at a copy holding a λ" $ do
       let recursive = "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, fork(left, right) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧, x ↦ Φ.dataized( target ↦ Φ.fork( left ↦ Φ.dataized( target ↦ Φ.x ), right ↦ ⟦ λ ⤍ 𝜎3 ⟧ ) ) ⟧"
@@ -2047,16 +2122,16 @@ spec = do
               withLambdasOf forking $ \file ->
                 withStdin recursive $
                   testCLISucceeded
-                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2", "--partial", recording path, "--quiet", "--sweet", "--hide-rho"]
+                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2", "--partial", recording path, "--quiet", "--sweet", "--hide-rho"]
                     []
               lines <$> readProtocol path
       it "answers the copy holding a λ it cuts with a fresh symbol and goes on" $
         withLambdasOf forking $ \file ->
           withStdin recursive $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
 
       it "writes the copy holding a λ it cuts to the protocol as a call of the object" $
-        recorded "protocolXXXXXX.txt" >>= (`shouldContain` ["                      looped 𝜎8 ≔ Φ.dataized( target ↦ 𝜎7:λ )  # plausible, repeats 𝑛·7·2"])
+        recorded "protocolXXXXXX.txt" >>= (`shouldContain` ["                                looped 𝜎6 ≔ Φ.dataized( target ↦ 𝜎5:λ )  # repeats 𝑛·9·3"])
 
     describe "--acyclic at a copy holding a λ that evaluate fires" $ do
       let recursive = "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, fork(left, right) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧, num(φ) ↦ ⟦⟧, x ↦ ⟦ φ ↦ Φ.fork( left ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), right ↦ Φ.num( φ ↦ Φ.dataized( target ↦ Φ.x ) ) ) ⟧ ⟧"
@@ -2064,7 +2139,7 @@ spec = do
       it "answers the copy holding a λ that evaluate cuts with a fresh symbol and goes on" $
         withLambdasOf forking $ \file ->
           withStdin recursive $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
 
     describe "--acyclic at a copy whose call ends with an attribute" $ do
       let recursive = "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, fork(left, right) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧, num(φ) ↦ ⟦⟧, x ↦ Φ.fork( left ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ), right ↦ Φ.fork( left ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), right ↦ Φ.num( φ ↦ Φ.dataized( target ↦ Φ.x.φ ) ) ) ) ⟧"
@@ -2076,14 +2151,14 @@ spec = do
               withLambdasOf forking $ \file ->
                 withStdin recursive $
                   testCLISucceeded
-                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2", "--partial", recording path, "--quiet", "--sweet", "--hide-rho"]
+                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2", "--partial", recording path, "--quiet", "--sweet", "--hide-rho"]
                     []
               lines <$> readProtocol path
       it "writes the copy it cuts to the protocol as a call of the object with the attribute it ends with" $
-        recorded "protocolXXXXXX.txt" >>= (`shouldSatisfy` any (isInfixOf "looped 𝜎6 ≔ Φ.fork( left ↦ 𝑛·7·5, right ↦ 𝑛·8·2 ).right🌵.φ  # 𝔼(𝑛2 of L_fork), plausible"))
+        recorded "protocolXXXXXX.txt" >>= (`shouldSatisfy` any (isInfixOf "looped 𝜎6 ≔ Φ.fork( left ↦ 𝑛·13·9, right ↦ 𝑛·15·2 ).φ  # repeats 𝑛·0·8"))
 
       it "writes the copy it cuts to the XML protocol with the object, the metas of its arguments and the attribute it ends with" $
-        recorded "protocolXXXXXX.xml" >>= (`shouldSatisfy` any (isInfixOf "object=\"Φ.fork\" dispatch=\"right🌵.φ\"><with><meta attr=\"left\">𝑛·7·5</meta><meta attr=\"right\">𝑛·8·2</meta></with></looped>"))
+        recorded "protocolXXXXXX.xml" >>= (`shouldSatisfy` any (isInfixOf "object=\"Φ.fork\" dispatch=\"φ\"><with><meta attr=\"left\">𝑛·13·9</meta><meta attr=\"right\">𝑛·15·2</meta></with></looped>"))
 
     describe "--acyclic at a copy whose argument repeats the same loop" $ do
       let recursive = "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, times(b) ↦ ⟦ λ ⤍ L_times ⟧, x ↦ Φ.times( b ↦ Φ.dataized( target ↦ Φ.x ) ) ⟧"
@@ -2091,7 +2166,7 @@ spec = do
       it "ends the run with an answer once it cuts the loop" $
         withLambdasOf atoms $ \file ->
           withStdin recursive $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2", "--max-seconds=30"] ["40-45-00-00-00-00-00-00"]
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2", "--max-seconds=30"] ["40-45-00-00-00-00-00-00"]
 
       it "writes the cut of the argument inside the cut of the call to the protocol" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
@@ -2099,10 +2174,10 @@ spec = do
           withLambdasOf atoms $ \file ->
             withStdin recursive $
               testCLISucceeded
-                ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2", "--max-seconds=30", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2", "--max-seconds=30", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
                 []
           records <- readProtocol path
-          filter (isInfixOf "looped") (lines records) `shouldBe` ["                          looped 𝜎1 ≔ Φ.dataized( target ↦ Φ.x )  # 𝔼(𝑛·6·3.b), plausible, repeats 𝑛·6·6", "                          looped 𝜎2 ≔ Φ.times( b ↦ 𝜎1:λ )  # plausible, repeats 𝑛·6·3"]
+          filter (isInfixOf "looped") (lines records) `shouldBe` ["                          looped 𝜎1 ≔ Φ.dataized( target ↦ Φ.x )  # 𝔼(𝑛·6·3.b), repeats 𝑛·6·6", "                          looped 𝜎2 ≔ Φ.times( b ↦ 𝜎1:λ )  # repeats 𝑛·6·3"]
 
     describe "--acyclic at a copy whose argument raises" $
       it "writes the copy of the terminator into the call it cuts by its name, never firing it" $
@@ -2111,12 +2186,51 @@ spec = do
           withLambdasOf (T.pack "- λ: L_times\n  terminators: [L_throw]\n  dataize:\n    𝛿1: $.b\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_dataized\n  terminators: [L_throw]\n  dataize:\n    𝛿1: $.target\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
             withStdin "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, throw(message) ↦ ⟦ λ ⤍ L_throw ⟧, times(b, c) ↦ ⟦ λ ⤍ L_times ⟧, x ↦ Φ.times( b ↦ Φ.dataized( target ↦ Φ.x ), c ↦ Φ.throw( message ↦ 𝜎1:λ ) ) ⟧" $
               testCLISucceeded
-                ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2", "--max-seconds=30", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2", "--max-seconds=30", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
                 []
           records <- readProtocol path
-          filter (isInfixOf "looped 𝜎3") (lines records) `shouldBe` ["                          looped 𝜎3 ≔ Φ.times( b ↦ 𝜎2:λ, c ↦ 𝑛·6·12 )  # plausible, repeats 𝑛·6·5"]
+          filter (isInfixOf "looped 𝜎3") (lines records) `shouldBe` ["                          looped 𝜎3 ≔ Φ.times( b ↦ 𝜎2:λ, c ↦ 𝑛·6·12 )  # repeats 𝑛·6·5"]
+
+    describe "--acyclic at a copy whose argument raises outside of any λ function" $
+      it "ends with a symbol for the call it cuts, never firing the terminator" $
+        withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_neg\n  terminators: [L_stop]\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+            withStdin "⟦ neg(x) ↦ ⟦ λ ⤍ L_neg ⟧, stop(message) ↦ ⟦ λ ⤍ L_stop ⟧, next(a, b) ↦ ⟦ φ ↦ Φ.next( a ↦ Φ.neg( x ↦ ξ.a ), b ↦ Φ.stop( message ↦ ξ.a ) ) ⟧, app ↦ Φ.next( a ↦ ⟦ λ ⤍ 𝜎1 ⟧, b ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ⟧" $
+              testCLISucceeded
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--max-seconds=30", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
+                []
+          records <- readProtocol path
+          filter (\line -> any (`isInfixOf` line) ["looped", "unanswered", "𝔻(𝜎4:λ)"]) (lines records) `shouldBe` ["  looped 𝜎4 ≔ Φ.next( a ↦ 𝜎3:λ, b ↦ 𝑛·0·27 )  # 𝔻(𝑛·0·14), repeats 𝑛·0·13", "  𝛿·0·1 ≔ 𝔻(𝜎4:λ)"]
+
+    describe "--acyclic at a copy whose argument comes to a bare symbol outside of any λ function" $
+      it "ends with a symbol for the call it cuts, never firing the bare symbol" $
+        withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_neg\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+            withStdin "⟦ next(a) ↦ ⟦ φ ↦ Φ.next( a ↦ ξ.a.foo ) ⟧, app ↦ Φ.next( a ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ⟧" $
+              testCLISucceeded
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--max-seconds=30", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
+                []
+          records <- readProtocol path
+          filter (\line -> any (`isInfixOf` line) ["looped", "opaque 𝜎3  #", "𝔻(𝜎4:λ)"]) (lines records) `shouldBe` ["  looped 𝜎4 ≔ Φ.next( a ↦ 𝜎3:λ )  # 𝔻(𝑛·0·10), repeats 𝑛·0·9", "  𝛿·0·1 ≔ 𝔻(𝜎4:λ)"]
 
     describe "--acyclic at a fork the memo fabricated" $ do
+      forM_
+        [ ("joins both literal branches through the fabricated φ with no loops allowed", "joins-literals-through-a-fabricated-phi")
+        , ("keeps the bindings of a nested loop call", "keeps-the-bindings-of-a-nested-loop-call")
+        ]
+        $ \(name, fixture) -> it name $ do
+          ForkPack options input lambdas expected <- Yaml.decodeFileThrow ("test-resources/cli/" ++ fixture ++ ".yaml")
+          withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+            hClose stream
+            withLambdasOf lambdas $ \file ->
+              withStdin input $
+                runCLI (["dataize", "--symbolic=" ++ file, "--quiet", "--protocol=" ++ path] ++ options)
+            records <- readProtocol path
+            filter (\line -> any (`isPrefixOf` line) ["<symbolized ", "<joined ", "<passed ", "<looped "]) (map (dropWhile (== ' ')) (lines records))
+              `shouldBe` expected
+
       let recursive = "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, bool(fork) ↦ ⟦ if ↦ ξ.fork ⟧, num(φ) ↦ ⟦⟧, p ↦ ⟦ φ ↦ Φ.bool( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ).if( left ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), right ↦ Φ.num( φ ↦ Φ.dataized( target ↦ Φ.p ) ) ) ⟧, q ↦ ⟦ φ ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ) ⟧, x ↦ Φ.bool( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ).if( left ↦ Φ.p, right ↦ Φ.q ) ⟧"
           forking = T.pack "- λ: L_fork\n  dataize:\n    𝛿1: $.on🌵\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n    otherwise: L_fork\n- λ: L_dataized\n  dataize:\n    𝛿1: $.target\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
           recorded :: IO [String]
@@ -2126,21 +2240,21 @@ spec = do
               withLambdasOf forking $ \file ->
                 withStdin recursive $
                   testCLISucceeded
-                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
+                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
                     []
               lines <$> readProtocol path
       it "answers the fork it cuts inside a formation the memo fabricated with a fresh symbol and goes on" $
         withLambdasOf forking $ \file ->
           withStdin recursive $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
 
-      it "writes the fork it cuts inside a fabricated formation by its symbol alone, since no fact names it" $
-        recorded >>= (`shouldSatisfy` any (isInfixOf "looped 𝜎6  # 𝔻("))
+      it "writes the fork it cuts inside a fabricated formation as the fork itself, since no fact names it" $
+        recorded >>= (`shouldSatisfy` any (isInfixOf "looped 𝜎6 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧  # 𝔻("))
 
       it "answers the fork it cuts inside a formation fabricated from a fork of the world with a fresh symbol and goes on" $
         withLambdasOf forking $ \file ->
           withStdin "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, fork(left, right) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧, num(φ) ↦ ⟦⟧, p ↦ ⟦ φ ↦ Φ.fork( left ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), right ↦ Φ.num( φ ↦ Φ.dataized( target ↦ Φ.p ) ) ) ⟧, q ↦ ⟦ φ ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ) ⟧, x ↦ Φ.fork( left ↦ Φ.p, right ↦ Φ.q ) ⟧" $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
 
     describe "--acyclic at a fork written in place" $ do
       let recursive = "⟦ dataized(target) ↦ ⟦ λ ⤍ L_dataized ⟧, bool(fork) ↦ ⟦ if ↦ ξ.fork ⟧, num(φ) ↦ ⟦⟧, p ↦ ⟦ φ ↦ Φ.bool( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ).if( left ↦ Φ.num( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ), right ↦ Φ.num( φ ↦ Φ.dataized( target ↦ Φ.p ) ) ) ⟧, x ↦ Φ.p ⟧"
@@ -2152,13 +2266,13 @@ spec = do
               withLambdasOf forking $ \file ->
                 withStdin recursive $
                   testCLISucceeded
-                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
+                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
                     []
               lines <$> readProtocol path
       it "answers the fork it cuts with a fresh symbol and goes on" $
         withLambdasOf forking $ \file ->
           withStdin recursive $
-            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
+            testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2"] ["40-45-00-00-00-00-00-00"]
 
       it "writes the loop it cuts as a call of the object whose bindings the copy repeats exactly" $
         recorded >>= (`shouldSatisfy` any (isInfixOf "looped 𝜎5 ≔ Φ.p  #"))
@@ -2176,11 +2290,11 @@ spec = do
               withLambdasOf forking $ \file ->
                 withStdin recursive $
                   testCLISucceeded
-                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic=plausible", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
+                    ["dataize", "--symbolic=" ++ file, "--locator=Q.x", "--acyclic", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
                     []
               lines <$> readProtocol path
-      it "writes the loop it cuts at the fabricated fork by its symbol alone, since no fact names it" $
-        recorded >>= (`shouldSatisfy` any (isInfixOf "looped 𝜎7  # 𝔻(𝑛·9·12), plausible"))
+      it "writes the loop it cuts as a call of the object that holds both forks" $
+        recorded >>= (`shouldSatisfy` any (isInfixOf "looped 𝜎7 ≔ Φ.p  # repeats 𝑛·13·1"))
 
       it "dont get stuck above the nested fork it cuts" $
         recorded >>= (`shouldNotSatisfy` any (isInfixOf "stuck L_dataized"))
@@ -2192,7 +2306,7 @@ spec = do
           withLambdasOf (T.pack "- λ: L_d\n  dataize:\n    𝛿1: $.t\n  𝑛: Φ.w( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n") $ \file ->
             withStdin "⟦ w ↦ ⟦ φ ↦ ∅, me ↦ ξ, you ↦ ξ, x ↦ Φ.d( t ↦ ξ ).me.you ⟧, d(t) ↦ ⟦ λ ⤍ L_d ⟧, e ↦ Φ.d( t ↦ Φ.d( t ↦ Φ.d( t ↦ ⟦ φ ↦ Φ.d( t ↦ ⟦ Δ ⤍ 01- ⟧ ).x ⟧ ) ) ) ⟧" $
               testCLISucceeded
-                ["dataize", "--symbolic=" ++ file, "--locator=Q.e", "--acyclic=plausible", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.e", "--acyclic", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"]
                 []
           records <- readProtocol path
           lines records `shouldNotSatisfy` any (isInfixOf "looped")
@@ -2204,7 +2318,7 @@ spec = do
           withLambdasOf (T.pack "- λ: L_fork\n  dataize:\n    𝛿1: $.on🌵\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  stay:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  evaluate:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  undress:\n    𝑛15: 𝑛5\n    𝑛16: 𝑛6\n  symbolize:\n    𝑛11: 𝑛15\n    𝑛12: 𝑛16\n  defer:\n    𝑛13: 𝑛11\n    𝑛14: 𝑛12\n  cast:\n    𝑛19: 𝑛13\n    𝑛20: 𝑛14\n  join:\n    on: 𝛿1\n    left: 𝑛19\n    right: 𝑛20\n    otherwise: L_fork\n") $ \file ->
             withStdin "⟦ bit(fork) ↦ ⟦ if ↦ ξ.fork, φ ↦ ξ.fork( left ↦ FF-:Δ, right ↦ 00-:Δ ) ⟧, no ↦ Φ.bit( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ 00-:Δ, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ), maybe ↦ Φ.bit( fork ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ξ.left, right🌵 ↦ ξ.right ⟧ ), next(x) ↦ ⟦ φ ↦ ξ.x ⟧, down(i) ↦ ⟦ φ ↦ Φ.maybe.if( left ↦ Φ.no, right ↦ Φ.down( i ↦ Φ.next( x ↦ ξ.i ) ) ) ⟧, l🌵 ↦ ⟦ e1 ↦ Φ.down( i ↦ 𝜎3:λ ).if( left ↦ FF-:Δ, right ↦ 00-:Δ ) ⟧ ⟧" $
               testCLISucceeded
-                ["dataize", "--symbolic=" ++ file, "--locator=Q.l🌵.e1", "--acyclic=plausible", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho", "--max-steps=1000", "--max-seconds=10"]
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.l🌵.e1", "--acyclic", "--max-loops=2", "--partial", "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho", "--max-steps=1000", "--max-seconds=10"]
                 []
           records <- readProtocol path
           lines records `shouldSatisfy` any (isInfixOf "looped")
@@ -2412,6 +2526,60 @@ spec = do
       it "refuses --profile without --minutes" $
         withStdin "[[ D> 01- ]]" $
           testCLIFailed ["dataize", "--profile", "--quiet"] ["The option --profile requires --minutes"]
+
+      it "refuses --terse without --minutes" $
+        withStdin "[[ D> 01- ]]" $
+          testCLIFailed ["dataize", "--terse", "--quiet"] ["The option --terse requires --minutes"]
+
+      it "refuses --terse together with --profile" $
+        withStdin "[[ D> 01- ]]" $
+          testCLIFailed ["morph", "--terse", "--profile", "--minutes=минуты.txt", "--quiet"] ["The options --terse and --profile cannot be used together"]
+
+      forM_
+        [ ("writes one line per symbol", [], "x.foo(Φ.o_z):\n𝜎1 ≔ L_ni_ma(2.0, 0A-0B)\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2(k🌵 ↦ Φ.o_z)\n")
+        ,
+          ( "writes one LaTeX environment"
+          , ["--output=latex", "--nonumber"]
+          , "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{equation*}\n\\begin{split}\n  \\MoveEqLeft[1] \\texttt{x.foo}(\\text{\\phiq{Q . |o\\char95{}z|}})\\colon \\\\\n  \\sigma_{1} &\\coloneqq \\texttt{L\\char95{}ni\\char95{}ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
+          )
+        ]
+        ( \(desc, options, expected) ->
+            it (desc ++ " under --terse") $
+              withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+                hClose stream
+                withLambdasOf (T.pack "- λ: L_ni_ma\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+                  withStdin "⟦ bytes(φ) ↦ ⟦⟧, number(φ) ↦ ⟦⟧, o_z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 2, b ↦ 0A-0B:Δ ⟧, app ↦ Φ.x.foo( k🌵 ↦ Φ.o_z ) ⟧" $
+                    testCLISucceeded (["morph", "--symbolic=" ++ file, "--locator=Q.app", "--terse", "--minutes=" ++ path, "--quiet"] ++ options) []
+                records <- readUtf8 path
+                records `shouldBe` expected
+        )
+
+      it "writes a cut through a macro of its own under --terse" $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_down\n  morph: {𝑛1: $.x}\n  𝑛: Φ.down( x ↦ 𝑛1 )\n") $ \file ->
+            withStdin "⟦ down ↦ ⟦ x ↦ ∅, λ ⤍ L_down ⟧, y ↦ Φ.down( x ↦ ⟦ λ ⤍ 𝜎7 ⟧ ).φ ⟧" $
+              testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--acyclic", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
+          records <- readUtf8 path
+          lines records `shouldContain` ["  \\sigma_{2} &\\coloneqq \\phinoLooped{\\text{\\phiq{Q . |down| ( |x| -> \\sigma_1 ) . @}}}"]
+
+      it "writes a deferred call through a macro of its own under --terse" $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_late\n  morph: {𝑛1: $.x}\n  defer: {𝑛2: 𝑛1}\n  𝑛: 𝑛2\n") $ \file ->
+            withStdin "⟦ kid ↦ ⟦ u ↦ ∅, φ ↦ ξ.u ⟧, y ↦ ⟦ λ ⤍ L_late, x ↦ Φ.kid( u ↦ ⟦ λ ⤍ 𝜎7 ⟧ ) ⟧.φ ⟧" $
+              testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
+          records <- readUtf8 path
+          lines records `shouldContain` ["  \\sigma_{2} &\\coloneqq \\phinoDeferred{\\text{\\phiq{Q . |kid| ( |u| -> \\sigma_1 )}}} \\\\"]
+
+      it "numbers the equation of --terse without --nonumber" $
+        withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_one\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
+            withStdin "⟦ y ↦ ⟦ λ ⤍ L_one ⟧.φ ⟧" $
+              testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.y", "--terse", "--output=latex", "--minutes=" ++ path, "--quiet"] []
+          records <- readUtf8 path
+          filter (isInfixOf "{equation") (lines records) `shouldBe` ["\\begin{equation}", "\\end{equation}"]
 
       it "opens the protocol with a header naming the phino that wrote it" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
@@ -2932,7 +3100,7 @@ spec = do
             withTempFile template $ \(path, stream) -> do
               hClose stream
               withStdin "⟦ m(p) ↦ ⟦ φ ↦ ξ.a( tup ↦ ξ.p ).φ, a(ρ, tup) ↦ ⟦ φ ↦ ρ.a( tup ↦ ξ.tup.tail ).φ ⟧ ⟧, x ↦ Φ.m( p ↦ 𝜎1:λ ) ⟧" $
-                testCLISucceeded ["dataize", "--acyclic=plausible", "--max-loops=2", "--max-cycles=7", "--partial", "--locator=Q.x", recording path, "--quiet", "--sweet", "--hide-rho"] []
+                testCLISucceeded ["dataize", "--acyclic", "--max-loops=2", "--max-cycles=7", "--partial", "--locator=Q.x", recording path, "--quiet", "--sweet", "--hide-rho"] []
               records <- readProtocol path
               any (isPrefixOf record . dropWhile (== ' ')) (lines records) `shouldBe` True
 
@@ -2943,7 +3111,7 @@ spec = do
             withTempFile template $ \(path, stream) -> do
               hClose stream
               withStdin "⟦ m(p) ↦ ⟦ φ ↦ ξ.a( tup ↦ ξ.p ).φ, a(ρ, tup) ↦ ⟦ φ ↦ ρ.a( tup ↦ ξ.tup.tail ).φ ⟧ ⟧, x ↦ Φ.m( p ↦ 𝜎1:λ ) ⟧" $
-                testCLISucceeded ["dataize", "--acyclic=plausible", "--max-loops=2", "--max-nodes=60", "--partial", "--locator=Q.x", recording path, "--quiet", "--sweet", "--hide-rho"] []
+                testCLISucceeded ["dataize", "--acyclic", "--max-loops=2", "--max-nodes=60", "--partial", "--locator=Q.x", recording path, "--quiet", "--sweet", "--hide-rho"] []
               records <- readProtocol path
               any (isPrefixOf record . dropWhile (== ' ')) (lines records) `shouldBe` True
 
@@ -2954,7 +3122,7 @@ spec = do
             withTempFile template $ \(path, stream) -> do
               hClose stream
               withStdin "⟦ m(p) ↦ ⟦ φ ↦ ξ.a( tup ↦ ξ.p ).φ, a(ρ, tup) ↦ ⟦ φ ↦ ρ.a( tup ↦ ξ.tup.tail ).φ ⟧ ⟧, x ↦ Φ.m( p ↦ 𝜎1:λ ) ⟧" $
-                testCLISucceeded ["dataize", "--acyclic=plausible", "--max-loops=2", "--max-memory=1K", "--partial", "--locator=Q.x", recording path, "--quiet", "--sweet", "--hide-rho"] []
+                testCLISucceeded ["dataize", "--acyclic", "--max-loops=2", "--max-memory=1K", "--partial", "--locator=Q.x", recording path, "--quiet", "--sweet", "--hide-rho"] []
               records <- readProtocol path
               any (isPrefixOf record . dropWhile (== ' ')) (lines records) `shouldBe` True
 
@@ -3171,7 +3339,7 @@ spec = do
             withStdin "[[ D> 01- ]]" $
               testCLISucceeded ["dataize", "--protocol=" ++ path, "--quiet"] []
             records <- readUtf8 path
-            (reverse (lines records) !! 3) `shouldSatisfy` isPrefixOf "  <msec>"
+            filter (isPrefixOf "  <msec>") (lines records) `shouldSatisfy` ((== 1) . length)
 
         it "closes the '<protocol>' root with its firings" $
           withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
@@ -3181,13 +3349,51 @@ spec = do
             records <- readUtf8 path
             lines records `shouldContain` ["  <firings>0</firings>"]
 
-        it "closes the '<protocol>' root with its fps, then '</protocol>' itself" $
+        it "closes the '<protocol>' root with its fps, its statistics, then '</protocol>' itself" $
           withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
             hClose stream
             withStdin "[[ D> 01- ]]" $
               testCLISucceeded ["dataize", "--protocol=" ++ path, "--quiet"] []
             records <- readUtf8 path
-            reverse (take 2 (reverse (lines records))) `shouldBe` ["  <fps>0</fps>", "</protocol>"]
+            dropWhile (/= "  <fps>0</fps>") (lines records)
+              `shouldBe` [ "  <fps>0</fps>"
+                         , "  <statistics>"
+                         , "    <formations>0</formations>"
+                         , "    <applications>0</applications>"
+                         , "    <dispatches>0</dispatches>"
+                         , "    <loops>0</loops>"
+                         , "  </statistics>"
+                         , "</protocol>"
+                         ]
+
+        it "counts every λ function as many times as its element stands in the same file" $
+          withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+            hClose stream
+            withStdin mixed $
+              testCLISucceeded ["dataize", symbolic, "--protocol=" ++ path, "--quiet"] []
+            records <- lines <$> readUtf8 path
+            let named tag = [takeWhile (/= '"') rest | line <- records, Just rest <- [stripPrefix ("<" ++ tag ++ " λ=\"") (dropWhile (== ' ') line)]]
+                fired = named "evaluate"
+            filter (isPrefixOf "    <lambda ") records
+              `shouldMatchList` [printf "    <lambda λ=\"%s\" firings=\"%d\"/>" name (length (filter (== name) fired)) | name <- nub fired]
+
+        it "counts firings of λ functions that sum up to the firings of the run" $
+          withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+            hClose stream
+            withStdin mixed $
+              testCLISucceeded ["dataize", symbolic, "--protocol=" ++ path, "--quiet"] []
+            records <- lines <$> readUtf8 path
+            let counts = map (read . takeWhile isDigit . drop 1 . dropWhile (/= '"') . last . words) (filter (isPrefixOf "    <lambda ") records) :: [Int]
+            records `shouldContain` [printf "  <firings>%d</firings>" (sum counts)]
+
+        it "counts as many applications as it made while reducing" $
+          withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+            hClose stream
+            withStdin mixed $
+              testCLISucceeded ["dataize", symbolic, "--protocol=" ++ path, "--quiet"] []
+            records <- lines <$> readUtf8 path
+            let made = length (filter (\line -> "<applied " `isInfixOf` line && " by=\"" `isInfixOf` line) records)
+            records `shouldContain` [printf "    <applications>%d</applications>" made]
 
         it "nests what a φ body dataizes inside the element of the box rule that entered it" $
           withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
@@ -3492,8 +3698,7 @@ spec = do
                          , "    <applied meta=\"𝑛·0·4\" by=\"morph\" at=\"𝑛·0·1\" of=\"Φ.number\"><meta attr=\"φ\">𝑒·0·1</meta></applied>"
                          , "    <formed meta=\"𝑛·0·5\" of=\"Φ.number\"><meta attr=\"φ\">𝑒·0·1</meta></formed>"
                          , "    <normalized meta=\"𝑛·0·6\" of=\"𝑛·0·5.plus\">𝑛·0·4.plus</normalized>"
-                         , "    <applied meta=\"𝑒·0·9\" of=\"𝑒·0·4.plus\"><meta attr=\"x\">𝑒·0·6</meta></applied>"
-                         , "    <shared meta=\"𝑛·1\">𝑒·0·9</shared>"
+                         , "    <shared meta=\"𝑛·1\">𝑒·0·7</shared>"
                          , "    <applied meta=\"𝑛·0·7\" by=\"morph\" at=\"𝑛·0·1\" of=\"𝑛·0·4.plus\"><meta attr=\"x\">𝑛·1</meta></applied>"
                          , "    <formed meta=\"𝑛·0·8\" of=\"𝑛·0·4.plus\"><meta attr=\"x\">𝑛·1</meta></formed>"
                          , "    <morphed meta=\"𝑛·0·9\">𝑛·0·8</morphed>"
@@ -4449,13 +4654,13 @@ spec = do
       it "fails once the term grows over --max-nodes" $
         withStdin growing $
           testCLIFailed
-            ["dataize", "--acyclic=plausible", "--max-loops=2", "--max-nodes=60", "--locator=Q.x"]
+            ["dataize", "--acyclic", "--max-loops=2", "--max-nodes=60", "--locator=Q.x"]
             ["[ERROR]: Evaluation did not finish before reaching the limit of nodes: --max-nodes=60"]
 
       it "ends the growing term with --partial" $
         withStdin growing $
           testCLISucceeded
-            ["morph", "--acyclic=plausible", "--max-loops=2", "--max-nodes=60", "--partial", "--locator=Q.x", "--flat", "--hide-rho", "--sweet"]
+            ["morph", "--acyclic", "--max-loops=2", "--max-nodes=60", "--partial", "--locator=Q.x", "--flat", "--hide-rho", "--sweet"]
             ["Φ.m( p ↦ 𝜎1:λ )"]
 
       it "passes a small run in a large program under --max-nodes" $
@@ -4475,13 +4680,13 @@ spec = do
       it "fails once the heap grows over --max-memory" $
         withStdin growing $
           testCLIFailed
-            ["dataize", "--acyclic=plausible", "--max-loops=2", "--max-memory=1K", "--locator=Q.x"]
+            ["dataize", "--acyclic", "--max-loops=2", "--max-memory=1K", "--locator=Q.x"]
             ["[ERROR]: Evaluation did not finish before reaching the limit of memory: --max-memory=1K"]
 
       it "ends the growing term with --partial under --max-memory" $
         withStdin growing $
           testCLISucceeded
-            ["morph", "--acyclic=plausible", "--max-loops=2", "--max-memory=1K", "--partial", "--locator=Q.x", "--flat", "--hide-rho", "--sweet"]
+            ["morph", "--acyclic", "--max-loops=2", "--max-memory=1K", "--partial", "--locator=Q.x", "--flat", "--hide-rho", "--sweet"]
             ["Φ.m( p ↦ 𝜎1:λ )"]
 
       it "passes a small run in a large program under --max-memory" $
@@ -4549,7 +4754,7 @@ spec = do
             withStdin rungs $
               testCLISucceeded
                 ["morph", "--symbolic=" ++ table, "--max-seconds=0.01", "--locator=Q.x", "--partial", "--flat", "--hide-rho", "--sweet"]
-                ["⟦ λ ⤍ L_split, n ↦ Φ.l1 ⟧.foo"]
+                [".foo"]
 
       it "prints the residue of a dataization once the --max-seconds budget is spent with --partial" $
         ladder $ \table ->
@@ -4557,7 +4762,7 @@ spec = do
             withStdin rungs $
               testCLISucceeded
                 ["dataize", "--symbolic=" ++ table, "--max-seconds=0.01", "--locator=Q.x", "--partial", "--flat", "--hide-rho", "--sweet"]
-                ["⟦ λ ⤍ L_split, n ↦ Φ.l1 ⟧.foo"]
+                [".foo"]
 
       forM_ [(testCLIFailed, ["--max-seconds=0.01"], ["--locator=Q.x"]), (testCLISucceeded, [], ["--locator=Q.x", "--partial"])] $ \(run, outputs, opts) ->
         it ("writes the timeout as the last line of the protocol with " ++ unwords opts) $
@@ -4677,59 +4882,49 @@ spec = do
         records <- recordedWith (joining <> counting) [] "⟦ box(x, w) ↦ ⟦ φ ↦ x.next ⟧, num(φ) ↦ ⟦⟧, inc(x) ↦ ⟦ λ ⤍ L_inc ⟧, items ↦ ⟦ tail ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧, y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎2 ⟧, a ↦ ⟦ Δ ⤍ 01- ⟧, b ↦ Φ.box( x ↦ Φ.items.tail, w ↦ Φ.inc( x ↦ ⟦ Δ ⤍ 2A- ⟧ ) ), λ ⤍ L_fork ⟧ ⟧"
         filter (isInfixOf "<deferred") records `shouldBe` ["    <deferred symbol=\"𝜎4\" by=\"morph\" at=\"𝑛2.φ\" of=\"Φ.box\"><with><symbol attr=\"x\">𝜎1</symbol><meta attr=\"w\">𝑛·2·7</meta></with></deferred>"]
 
-    describe "--acyclic=plausible" $ do
+    describe "--acyclic" $ do
       let twins = "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], pair(a, b) -> [[ L> L_pair ]], t -> Φ.pair( a -> 7.plus( x -> 5.plus( x -> 6 ) ), b -> 7.plus( x -> 5.plus( x -> 6 ) ) ).φ ]]"
           pairs = T.pack "- λ: L_number_plus\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.number( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n- λ: L_pair\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: ⟦ φ ↦ ⟦ a ↦ 𝑛3, b ↦ 𝑛4 ⟧ ⟧\n"
-          recorded :: String -> IO [String]
-          recorded mode =
+          recorded :: IO [String]
+          recorded =
             withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
               hClose stream
               withLambdasOf pairs $ \file ->
                 withStdin twins $
                   testCLISucceeded
-                    ["morph", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=" ++ mode, "--minutes=" ++ path, "--quiet"]
+                    ["morph", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic", "--minutes=" ++ path, "--quiet"]
                     []
               lines <$> readProtocol path
-      it "charges a formation once per argument spelling it under proven" $
+      it "charges a firing the memo answers" $
         withLambdasOf pairs $ \file ->
           withStdin twins $
             testCLIFailed
-              ["morph", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=proven", "--max-firings=4"]
-              ["[ERROR]: Evaluation did not finish before reaching the limit of firings: --max-firings=4"]
-
-      it "charges a firing the memo answers under plausible" $
-        withLambdasOf pairs $ \file ->
-          withStdin twins $
-            testCLIFailed
-              ["morph", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=plausible", "--max-firings=3"]
+              ["morph", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic", "--max-firings=3"]
               ["[ERROR]: Evaluation did not finish before reaching the limit of firings: --max-firings=3"]
 
-      it "answers every firing within the budget under plausible" $
+      it "answers every firing within the budget" $
         withLambdasOf pairs $ \file ->
           withStdin twins $
             testCLISucceeded
-              ["morph", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic=plausible", "--max-firings=4", "--flat", "--hide-rho", "--sweet"]
+              ["morph", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic", "--max-firings=4", "--flat", "--hide-rho", "--sweet"]
               ["b ↦ ⟦ plus(x) ↦ L_number_plus:λ, φ ↦ 𝜎2:λ ⟧"]
 
-      it "reduces the operands of a formation once per argument spelling it under proven" $
-        recorded "proven" >>= (`shouldSatisfy` ((== 4) . length . filter (isInfixOf "𝛿1·")))
+      it "reduces the operands of a formation once for the run" $
+        recorded >>= (`shouldSatisfy` ((== 2) . length . filter (isInfixOf "𝛿1·")))
 
-      it "reduces the operands of a formation once for the run under plausible" $
-        recorded "plausible" >>= (`shouldSatisfy` ((== 2) . length . filter (isInfixOf "𝛿1·")))
+      it "writes a recalled firing at its own site" $
+        recorded >>= (`shouldSatisfy` ((== 3) . length . filter (isInfixOf "𝔼(L_number_plus)")))
 
-      it "writes a recalled firing at its own site under plausible" $
-        recorded "plausible" >>= (`shouldSatisfy` ((== 3) . length . filter (isInfixOf "𝔼(L_number_plus)")))
+      it "answers a recalled firing with the line of the first" $
+        recorded >>= (`shouldContain` ["      𝑛·4·1 ≔ 𝑛·2·21  # 𝑛 of L_number_plus"])
 
-      it "answers a recalled firing with the line of the first under plausible" $
-        recorded "plausible" >>= (`shouldContain` ["      𝑛·4·1 ≔ 𝑛·2·21  # 𝑛 of L_number_plus"])
-
-      it "dataizes to the same datum under plausible" $
+      it "dataizes to the same datum" $
         withStdin chained $
           testCLISucceeded
-            ["dataize", symbolic, "--acyclic=plausible", "--locator=Q.@"]
+            ["dataize", symbolic, "--acyclic", "--locator=Q.@"]
             ["40-45-00-00-00-00-00-00"]
 
-    describe "--acyclic=proven" $ do
+    describe "--acyclic" $ do
       let looping = "⟦ x ↦ ⟦ λ ⤍ L_loop ⟧.foo ⟧"
       it "spends the whole budget and fails on the limit without the flag" $
         loopingLambdas $ \endless ->
@@ -4742,13 +4937,13 @@ spec = do
         loopingLambdas $ \endless ->
           withStdin looping $
             testCLISucceeded
-              ["morph", "--symbolic=" ++ endless, "--locator=Q.x", "--acyclic=proven", "--max-steps=4000", "--flat", "--hide-rho"]
+              ["morph", "--symbolic=" ++ endless, "--locator=Q.x", "--acyclic", "--max-steps=4000", "--flat", "--hide-rho"]
               ["⟦ λ ⤍ 𝜎1 ⟧"]
 
       it "answers a terminating program the same way with the flag" $
         withStdin chained $
           testCLISucceeded
-            ["morph", symbolic, "--acyclic=proven", "--locator=Q.@", "--sweet", "--hide-rho", "--flat"]
+            ["morph", symbolic, "--acyclic", "--locator=Q.@", "--sweet", "--hide-rho", "--flat"]
             ["⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧"]
 
     describe "--max-loops" $ do
@@ -4758,7 +4953,7 @@ spec = do
             hClose stream
             withStdin "⟦ x ↦ ⟦ λ ⤍ L_loop ⟧.foo ⟧" $
               testCLISucceeded
-                ["morph", "--symbolic=" ++ endless, "--locator=Q.x", "--acyclic=proven", "--max-loops=1", "--minutes=" ++ path, "--quiet"]
+                ["morph", "--symbolic=" ++ endless, "--locator=Q.x", "--acyclic", "--max-loops=1", "--minutes=" ++ path, "--quiet"]
                 []
             records <- readProtocol path
             length (filter (isInfixOf "𝔼(L_loop)") (lines records)) `shouldBe` 2
@@ -5108,6 +5303,24 @@ spec = do
     it "numbers two anonymous captures of one kind, so they stay apart" $
       withStdin "[[ a -> [[ ]], b -> Q ]]" $
         testCLISucceeded ["match", "--pattern=[[ !t -> !e, !t -> !e ]]"] ["e#1 >> ⟦⟧\ne#2 >> Φ\nt#1 >> a\nt#2 >> b"]
+
+    it "refuses a pattern holding two binding metas in one formation" $
+      withStdin "⟦ a ↦ Φ.vo, b ↦ ⟦⟧ ⟧" $
+        testCLIFailed
+          ["match", "--pattern=⟦ 𝐵1, a ↦ Φ.vo, 𝐵2 ⟧"]
+          ["The --pattern holds two binding metas in one formation"]
+
+    it "matches two binding metas around a binding with --preserve-order" $
+      withStdin "⟦ m ↦ ⟦ ka ↦ Φ.zu, we ↦ ⟦⟧ ⟧ ⟧" $
+        testCLISucceeded
+          ["match", "--preserve-order", "--flat", "--pattern=⟦ 𝐵1, ka ↦ Φ.zu, 𝐵2 ⟧"]
+          ["B1 >> ⟦⟧\nB2 >> ⟦ we ↦ ⟦⟧ ⟧"]
+
+    it "does not match a binding out of its place with --preserve-order" $
+      withStdin "⟦ we ↦ Φ.vo, ka ↦ Φ.zu ⟧" $
+        testCLIFailed
+          ["match", "--preserve-order", "--pattern=⟦ ka ↦ Φ.zu, 𝐵1 ⟧"]
+          ["Provided pattern was not matched"]
 
     it "prints many substitutions" $
       withStdin "[[ x -> Q.x, y -> Q.y ]]" $

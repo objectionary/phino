@@ -3,17 +3,16 @@
 ---
 # yamllint disable rule:line-length
 # Copies of the atom 'd' fired inside each other, since 'L_d' dataizes its
-# 't', which holds the next call. The facts lead every copy back to 'Φ.d', yet
-# the argument of each copy is held inside the copy above it: the calls shrink
-# and end, so under '--acyclic=plausible' none of them repeats another, even
-# with '--max-loops=0' (#2466).
+# 't', which holds the next call. The calls are nested by hand, each one at a
+# place of its own, so they end, and under '--acyclic' none of them repeats
+# another, even with '--max-loops=0' (#2466, #2645).
 symbolic: |
   - λ: L_d
     dataize:
       𝛿1: $.t
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
 location: 'Q.e'
-acyclic: plausible
+acyclic: true
 loops: 0
 partial: true
 input: >

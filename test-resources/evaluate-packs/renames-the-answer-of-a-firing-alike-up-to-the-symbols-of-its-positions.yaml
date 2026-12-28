@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The memo of '--acyclic=plausible' names a position by the symbol 𝔻 brought
+# The memo of '--acyclic' names a position by the symbol 𝔻 brought
 # it down to. The firing of 'b' brings 'Φ.v' down to '𝜎2', so the formation
 # of 'c', '⟦ target ↦ Φ.v, λ ⤍ L_dataized ⟧', is the formation of 'a' with
 # '𝜎2' in place of '𝜎1'. The memo of formations misses it, yet the firing of
@@ -29,7 +29,7 @@ symbolic: |
       𝑛6: 𝑛3
     𝑛: ⟦ φ ↦ ⟦ a ↦ 𝑛4, b ↦ 𝑛5, c ↦ 𝑛6 ⟧ ⟧
 location: 'Q.p'
-acyclic: plausible
+acyclic: true
 input: >
   ⟦ dataized(target) ↦ L_dataized:λ,
     peek(target) ↦ L_peek:λ,

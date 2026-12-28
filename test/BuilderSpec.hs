@@ -221,6 +221,9 @@ spec = do
       formed [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")] `shouldBe` ExFormation [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")]
     it "refuses bindings carrying one attribute twice" $
       print (formed [BiVoid (AtLabel "ee"), BiTau (AtLabel "ee") ExXi]) `shouldThrow` anyException
+  describe "validated" $
+    it "refuses a formation carrying one attribute twice" $
+      evaluate (validated (ExFormation [BiVoid (AtLabel "pq"), BiTau (AtLabel "pq") ExRoot])) `shouldThrow` anyException
   describe "nameIn" $ do
     it "leaves a formation as it is where no world is known" $
       nameIn Nothing (ExFormation [BiVoid (AtLabel "vy")]) `shouldBe` ExFormation [BiVoid (AtLabel "vy")]

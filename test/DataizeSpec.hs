@@ -16,11 +16,10 @@ import Data.Aeson (FromJSON)
 import Data.IORef (newIORef)
 import Data.List (find, isInfixOf, isPrefixOf, nub)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize, dataize', reduction)
-import Deps (Judgment (..), State, dontSaveEval, dontSaveStep)
+import Deps (Duration (..), Judgment (..), State, dontSaveEval, dontSaveStep)
 import Engine (Engine (_normal), building)
 import Evaluate (evaluation)
 import Files (allPathsIn)
@@ -29,7 +28,7 @@ import GHC.Generics (Generic)
 import Grown (reversed)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (ReduceContext (..), Steps (..), emptyState, execBuildTerm)
+import Morph (ReduceContext (..), Steps (..), emptyState, execBuildTerm, timed)
 import Parser (Form (MONOFORM), parseBytes, parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
@@ -37,6 +36,7 @@ import Sides (sides)
 import System.FilePath (makeRelative)
 import Tau (seedTaus)
 import Test.Hspec
+import World (barren)
 import Yaml qualified
 
 test :: (Eq a, Show a) => ((Expression, NonEmpty Rewritten) -> Expression -> State -> ReduceContext -> IO ((a, [Rewritten]), State)) -> [(String, Expression, Expression, a)] -> Spec
@@ -53,6 +53,7 @@ data DataizePack = DataizePack
   , symbolic :: Maybe Bool
   , result :: Maybe String
   , fails :: Maybe String
+  , seconds :: Maybe Int
   }
   deriving (Generic, Show, FromJSON)
 
@@ -62,7 +63,8 @@ testDataize turn known pth = do
   expr <- turn <$> parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   base <- defaultReduceContext loc
-  let ctx = base{_symbolic = if symbolic == Just True then known else emptyLambdas}
+  deadline <- timed ((\cap -> Duration (show cap) (fromIntegral cap)) <$> seconds)
+  let ctx = base{_symbolic = if symbolic == Just True then known else emptyLambdas, _deadline = deadline}
   case (result, fails) of
     (Just res, Nothing) -> do
       bts <- either (fail . ("cannot read the expected bytes: " ++)) pure (parseBytes res)
@@ -179,7 +181,7 @@ spec = do
         expr <- parseExpressionThrows "⟦ @ ↦ ⟦ λ ⤍ L_loop ⟧ ⟧"
         minted <- newIORef 0
         named <- sides
-        dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing Nothing 1 Nothing False True False Nothing 0 Dataization [] Map.empty Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+        dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
           `shouldThrow` (\e -> "--max-steps=40" `isInfixOf` show (e :: SomeException))
 
     it "parks the step limit as a residual with --partial" $
@@ -187,7 +189,7 @@ spec = do
         expr <- parseExpressionThrows "⟦ @ ↦ ⟦ λ ⤍ L_loop ⟧ ⟧"
         minted <- newIORef 0
         named <- sides
-        (outcome, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing Nothing 1 Nothing False True True Nothing 0 Dataization [] Map.empty Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+        (outcome, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing Nothing 1 Nothing False True True False 0 Dataization [] [] [] Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
         case outcome of
           Residual _ -> pure ()
           Dataized bts -> expectationFailure ("expected a residual, dataized to " ++ show bts)
@@ -317,12 +319,12 @@ spec = do
     forM_
       [
         ( "--max-cycles"
-        , \minted named -> ReduceContext ExRoot ExRoot Nothing 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing True True False Nothing 0 Dataization [] Map.empty Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
+        , \minted named -> ReduceContext ExRoot ExRoot Nothing barren 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing True True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
         , "--max-cycles=0"
         )
       ,
         ( "--max-depth"
-        , \minted named -> ReduceContext ExRoot ExRoot Nothing 0 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing True True False Nothing 0 Dataization [] Map.empty Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
+        , \minted named -> ReduceContext ExRoot ExRoot Nothing barren 0 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing True True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
         , "--max-depth=0"
         )
       ]
@@ -336,13 +338,13 @@ spec = do
       expr <- parseExpressionThrows wrapped
       minted <- newIORef 0
       named <- sides
-      (value, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing 1 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False Nothing 0 Dataization [] Map.empty Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+      (value, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 1 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
       value `shouldBe` Dataized (BtOne "00")
     it "throws once --max-cycles is exhausted even without --depth-sensitive" $ do
       expr <- parseExpressionThrows wrapped
       minted <- newIORef 0
       named <- sides
-      dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False Nothing 0 Dataization [] Map.empty Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+      dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
         `shouldThrow` (\e -> "--max-cycles=0" `isInfixOf` show (e :: SomeException))
 
   describe "labels every step with a defined rule or operation" $ do
