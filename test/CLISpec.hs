@@ -13,6 +13,7 @@ import Control.Exception
 import Control.Monad (forM_, unless)
 import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
 import Data.Char (isDigit)
+import Data.Int (Int64)
 import Data.List (intercalate, isInfixOf, isPrefixOf, nub, sort, stripPrefix)
 import Data.String (fromString)
 import Data.Text qualified as T
@@ -29,6 +30,7 @@ import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileE
 import System.Exit (ExitCode (ExitFailure))
 import System.FilePath (takeFileName, (</>))
 import System.IO
+import System.Mem (getAllocationCounter)
 import System.Timeout (timeout)
 import Test.Hspec
 import Text.Printf (printf)
@@ -1923,6 +1925,27 @@ spec = do
           recorded "v" >>= (`shouldSatisfy` maybe False (elem "renamed 𝑛·1·14 ⇛ 𝜎5:λ  # from 𝑛·1·5, 𝜎1 as 𝜎2, 𝜎3 as 𝜎5"))
         it "takes the answer of a firing of the same operands without walking the shared values as a tree" $
           recorded "w" >>= (`shouldSatisfy` maybe False (elem "recalled 𝑛·1·5 ⇒ 𝜎3:λ"))
+
+      describe "over a join whose sides hold the level below them twice" $
+        it "abridges the protocol without walking the shared sides as a tree" $ do
+          let level :: Int -> String
+              level index = printf "g%d(x, y) ↦ ⟦ go ↦ Φ.g%d( x ↦ Φ.pair( l ↦ ξ.x, r ↦ ξ.x ), y ↦ Φ.pair( l ↦ ξ.y, r ↦ ξ.y ) ).go ⟧, " index (pred index)
+              world :: Int -> String
+              world depth = "⟦ pair(l, r) ↦ L_pair:λ, pick(on, a, b) ↦ L_pick:λ, g0(x, y) ↦ ⟦ go ↦ Φ.pick( on ↦ 𝜎1:λ, a ↦ ξ.x, b ↦ ξ.y ).l ⟧, " ++ concatMap level [1 .. depth] ++ printf "app ↦ Φ.g%d( x ↦ 𝜎2:λ, y ↦ 𝜎3:λ ).go ⟧" depth
+              atoms = T.pack "- λ: L_pick\n  dataize: {𝛿1: $.on}\n  morph: {𝑛1: $.a, 𝑛2: $.b}\n  join: {'on': 𝛿1, left: 𝑛1, right: 𝑛2}\n"
+              spent :: Int -> IO Int64
+              spent depth =
+                withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+                  hClose stream
+                  opening <- getAllocationCounter
+                  withLambdasOf atoms $ \file ->
+                    withStdin (world depth) $
+                      testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--quiet", "--hide-rho", "--max-memory=2G", "--minutes=" ++ path, "--abridged=100"] []
+                  closing <- getAllocationCounter
+                  pure (opening - closing)
+          small <- spent 8
+          large <- spent 16
+          large `shouldSatisfy` (< 4 * small)
 
       describe "over a recursion that hands its own growing call to an atom" $ do
         let world = "⟦ go(x) ↦ ⟦ λ ⤍ L_go ⟧, seq(i) ↦ ⟦ ok ↦ Φ.go( x ↦ Φ.seq( i ↦ i.next ).ok ) ⟧, app ↦ Φ.seq( i ↦ 𝜎1:λ ).ok ⟧"

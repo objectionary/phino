@@ -1040,7 +1040,11 @@ normalization resolved, `planted` the answer of a firing, under the λ name of
 the entry or, for a formation a join fabricated, that name after `*`, `renamed`
 an answer the memo renamed, and `follow` a term another one was turned into,
 part by part. A copy with several origins repeats only where every one of them
-does. All this is kept only under `--acyclic`.
+does. `seed` gives a part a place every time it reaches it but goes inside it
+only once per part of the body it came from, since a value a join answered may
+hold a part twice at every level, and a place per path took twice the memory
+every level, past `--max-memory` and `--max-seconds` (#2702). All this is kept
+only under `--acyclic`.
 `--max-loops=<n>`
 (`_maxLoops` of `ReduceContext`) softens the cut: `enter` cuts a frame only
 once more than `n` of the formations above it are equal to its own, or `n` of
