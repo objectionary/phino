@@ -51,6 +51,8 @@ data State = State
   { _manufactured :: Maybe Int
   , _stuck :: Maybe T.Text
   , _copies :: [Expression]
+  , _raiser :: Maybe Expression
+  , _raisers :: Map.Map T.Text Expression
   }
 
 type BuildTermMethodS = [ExtraArgument] -> Subst -> IO (Term, State)

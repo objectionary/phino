@@ -223,7 +223,7 @@ aimed printCtx judgment header (Just src) expr@(ExFormation _) ctx = do
   target <- parseExpressionThrows src
   logDebug (printf "The option '--inside' is specified, reducing '%s' inside the given universe" (P.printExpression target))
   held <- newIORef []
-  (universe, aiming) <- insideUniverse target expr ctx{_saveEval = \record -> modifyIORef' held (record :)}
+  (universe, aiming, _) <- insideUniverse target expr ctx{_saveEval = \record -> modifyIORef' held (record :)}
   ctx._saveEval (EvHeader header aiming._locator target)
   heading ctx._saveEval printCtx judgment aiming._locator
   mapM_ (ctx._saveEval . resited ctx._site aiming._locator) . reverse =<< readIORef held
