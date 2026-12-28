@@ -93,6 +93,7 @@ data Ending
 
 data Lambda = Lambda
   { _key :: Text
+  , _alias :: Maybe Text
   , _dataized :: [(Meta, Expression)]
   , _morphed :: [(Meta, Expression)]
   , _undressed :: [(Meta, Expression)]
@@ -116,12 +117,13 @@ instance FromJSON Lambda where
   parseJSON = withObject "Lambda" $ \entry -> do
     key <- entry .:? "λ" >>= maybe (fail "The entry has no 'λ' key") pure
     unknown (T.unpack key) entry
+    alias <- entry .:? "alias"
     (dataized, weighing) <- partitionEithers <$> reductions key bytesMeta Dataized entry "dataize"
     ending <- concluded (T.unpack key) dataized entry
     (morphed, reading) <- partitionEithers <$> reductions key expressionMeta Morphed entry "morph"
     (undressed, peeling) <- partitionEithers <$> reductions key expressionMeta Undressed entry "undress"
     lambda <-
-      Lambda key dataized morphed undressed
+      Lambda key alias dataized morphed undressed
         <$> (written (T.unpack key) entry >>= ordered (T.unpack key) (map (_name . fst) (morphed ++ undressed)) . ((weighing ++ reading ++ peeling) ++))
         <*> entry .:? "terminators" .!= []
         <*> (entry .:? "site" >>= traverse (located (T.unpack key)))
@@ -139,7 +141,7 @@ instance FromJSON Lambda where
         name : _ -> fail (printf "The key '%s' of λ function '%s' is none of the keys an entry reads: %s" (T.unpack name) key (T.unpack (T.intercalate ", " known)))
         where
           known :: [Text]
-          known = ["λ", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "site", "𝑛"]
+          known = ["λ", "alias", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "site", "𝑛"]
       located :: String -> Text -> Yaml.Parser Attribute
       located key spelling = case parseExpression (T.unpack spelling) of
         Right (ExDispatch ExXi attr@(AtLabel _)) -> pure attr

@@ -137,6 +137,10 @@ file:
 
 * `λ` is a regular expression that matches the whole λ name.
   No two entries may match the same name.
+* An optional `alias` names the function in `--minutes`, including `--terse`
+  and its LaTeX output. For example, `alias: EQ` prints `𝔼(EQ):` for a firing
+  of `L_number_eq`. All names matched by one entry share its alias.
+  Matching, memoization, `--protocol` and the result keep the original names.
 * `dataize` binds a bytes meta to the data a term comes down to through
   dataization, 𝔻.
   The term is a path from `$`, as in `𝛿1: $.ρ`, or a meta another line binds,
