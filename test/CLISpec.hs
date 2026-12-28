@@ -4828,8 +4828,27 @@ spec = do
         it ("prints nothing of a result " ++ command ++ " cannot spell within --max-seconds") $
           bounded $
             withStdin ("⟦ pick(p, q) ↦ ⟦ φ ↦ ξ.q ⟧, pair(v, w) ↦ ⟦ ⟧, g0(x) ↦ ⟦ go ↦ Φ.pick( p ↦ ξ.x, q ↦ " ++ holder ++ "( z ↦ ξ.x ) ) ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go ⟧, " rung (pred rung) | rung <- [1 .. height]] ++ printf "x ↦ Φ.g%d( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go ⟧" height) $ do
-              (out, result) <- withStdout (try (runCLI ([command, "--locator=Q.x", "--max-seconds=0.2"] ++ options)) :: IO (Either ExitCode ()))
+              (out, result) <- withStdout (try (runCLI ([command, "--locator=Q.x", "--max-seconds=0.2", "--max-memory=500M"] ++ options)) :: IO (Either ExitCode ()))
               (result, lines out) `shouldBe` (Left (ExitFailure 1), ["[ERROR]: Evaluation did not finish before reaching the limit of seconds: --max-seconds=0.2"])
+
+      forM_ [("morph", ["--locator=Q.x"], "Φ.o"), ("dataize", ["--locator=Q.x"], "Φ.o"), ("morph", ["--inside=⟦ λ ⤍ L_none ⟧"], "⟦ λ ⤍ L_none ⟧")] $ \(command, options, residue) ->
+        it (unwords ("prints the residue of a large program" : command : options) ++ " has no time to start on") $
+          bounded $
+            withStdin ("⟦ x ↦ Φ.o, o ↦ ⟦ ⟧, big ↦ ⟦ " ++ intercalate ", " [printf "q%d ↦ ⟦ c ↦ Φ.o.k%d ⟧" idx idx | idx <- [0 .. 39999 :: Int]] ++ " ⟧ ⟧") $ do
+              (out, result) <- withStdout (try (runCLI ([command, "--partial", "--max-seconds=0.01", "--max-memory=1G", "--flat"] ++ options)) :: IO (Either ExitCode ()))
+              (result, lines out) `shouldBe` (Right (), [residue])
+
+      it "writes no answer of a rule whose condition --max-seconds cut" $
+        withLambdasOf (T.pack "- λ: L_pick\n  morph:\n    𝑛1: $.x\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n      rules:\n        - name: mark\n          pattern: ⟦ v ↦ 𝑒1, 𝐵1 ⟧\n          when:\n            and:\n              - not:\n                  part-of:\n                    - Φ.nope\n                    - 𝐵1\n              - formation: 𝑒1\n          result: ⟦ marked ↦ ⟦⟧ ⟧\n  𝑛: ⟦ φ ↦ 𝑛2 ⟧\n") $ \table ->
+          withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+            hClose stream
+            bounded $
+              withStdin ("⟦ g0(x) ↦ ⟦ go ↦ ξ.x ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ ⟦ v ↦ ∅, w ↦ ∅ ⟧( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧, " rung (pred rung) | rung <- [1 .. 27 :: Int]] ++ "y ↦ ⟦ x ↦ Φ.g27( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go, λ ⤍ L_pick ⟧.φ ⟧") $
+                testCLIFailed
+                  ["morph", "--max-seconds=0.3", "--max-memory=1G", "--locator=Q.y", "--symbolic=" ++ table, "--minutes=" ++ path, "--quiet"]
+                  ["--max-seconds=0.3"]
+            records <- readProtocol path
+            filter (isInfixOf "𝑛2·1") (lines records) `shouldBe` []
 
       forM_ ["--minutes", "--protocol"] $ \option ->
         it ("records with " ++ option ++ " the limit that cut the normalization of --inside") $

@@ -5,7 +5,7 @@ module WatchSpec (spec) where
 
 import Control.Concurrent (threadDelay)
 import Control.Exception (handle, try)
-import Control.Monad (replicateM_, unless)
+import Control.Monad (replicateM_, unless, when)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Fixtures (overdue)
 import GHC.Clock (getMonotonicTime)
@@ -42,12 +42,22 @@ spec = do
       let looking :: IO ()
           looking = glanced sentry Clock >> threadDelay 1000 >> looking
       timeout 10000000 (watched sentry Nothing (Just 59) looking) `shouldThrow` (\(Overrun budget) -> budget == Memory 59)
-    it "stops an action once though both limits have passed" $ do
+    it "stops an action again after a handler has swallowed the stop" $ do
       deadline <- overdue 47
       sentry <- watch
       stops <- newIORef (0 :: Int)
-      watched sentry (Just deadline) (Just 61) (replicateM_ 3 (handle (\(Overrun _) -> modifyIORef' stops (+ 1)) (threadDelay 300000)))
-      readIORef stops `shouldReturn` 1
+      _ <- timeout 20000000 (watched sentry (Just deadline) (Just 61) (replicateM_ 3 (handle (\(Overrun _) -> modifyIORef' stops (+ 1)) (threadDelay 1000000))))
+      readIORef stops `shouldReturn` 3
+    it "stops nothing more once a slow handler has relieved it" $ do
+      deadline <- overdue 73
+      sentry <- watch
+      let spinning :: Double -> IO ()
+          spinning until' = do
+            now <- getMonotonicTime
+            when (now < until') (spinning until')
+      watched sentry (Just deadline) (Just 79) $ do
+        handle (\(Overrun _) -> getMonotonicTime >>= spinning . (+ 0.3) >> relieved sentry) (threadDelay 20000000)
+        threadDelay 300000 `shouldReturn` ()
     it "stops nothing after it was relieved" $ do
       deadline <- overdue 53
       sentry <- watch
@@ -69,11 +79,17 @@ spec = do
       watched sentry (Just deadline) Nothing (relieved sentry >> attended sentry (pure ()) >> threadDelay 300000) `shouldReturn` ()
 
   describe "roomy" $ do
-    it "keeps a limit the heap fits in" $
-      roomy 9007199254740993 `shouldReturn` 9007199254740993
-    it "leaves room over a limit the heap barely fits in" $ do
+    it "keeps the limit of a run nothing has cut" $ do
+      sentry <- watch
+      roomy sentry 73 `shouldReturn` 73
+    it "keeps the limit of a cut run the heap fits in" $ do
+      sentry <- watch
+      relieved sentry
+      roomy sentry 9007199254740993 `shouldReturn` 9007199254740993
+    it "leaves a quarter of the limit over the heap of a cut run" $ do
       performMajorGC
       live <- fromIntegral . gcdetails_live_bytes . gc <$> getRTSStats
-      roomy (live + 79) >>= (`shouldSatisfy` (> live + 79))
-    it "leaves room over a limit the heap has outgrown" $
-      roomy 73 >>= (`shouldSatisfy` (> 73))
+      sentry <- watch
+      relieved sentry
+      room <- roomy sentry live
+      (room, live) `shouldSatisfy` (\(given, held) -> given > held && given < 2 * held)

@@ -116,6 +116,9 @@ CST to `Text`. This keeps layout concerns out of the semantic layer.
 `flattened` of `Lining.hs` puts a term on one line with the given padding inside
 its brackets: a space for `SINGLELINE`, nothing for `COMPACT`, which only the
 text of `--terse` is printed with (#2661).
+The printer hands out the `pieces` of a text one by one, and `withMargin'` tells
+whether a part fits a line by the part before its margins were set, so nothing
+but the text being kept takes memory (#2733).
 
 `abridged` of `Abridge.hs` asks whether a part fits the `--abridged` width
 with `lengthAtMost` of `Render.hs`, which stops once the text grows wider, so a
@@ -1164,19 +1167,34 @@ So work made of short steps is still cut by its own checks, never by chance
 (#2196), and a join, a line of an entry, the facts of a cut, a record of a
 protocol or the places of `Chains` is cut wherever it stands. `overseen` of
 `Morph.hs` catches the throw in the innermost frame, writes `timeout` or `blown`
-there, and goes on as `clocked` and `measured` do. The watch throws once and
-`halted` closes it, so one cut writes one record; only `salvaged` opens it again
-for its own work (`attended`). A loop that allocates nothing cannot be stopped.
+there, and goes on as `clocked` and `measured` do. The watch throws again every
+tick until `halted` closes it (`relieved`), so a handler that swallows a throw
+cannot switch it off, and one cut still writes one record. Only `salvaged` opens
+it again for its own work (`attended`). `Overrun` is an asynchronous exception,
+and a condition of a rule never takes such one for "not met": `attempted` of
+`Rule.hs` throws it on with `throwTo`, since a plain `throwIO` inside
+`unsafePerformIO` would stay in the thunk forever. Before it throws for the
+memory, the watch collects garbage and looks again. The heap is known only as
+of the last collection, so a run cut by `--max-memory` may stop at another
+place every time. A loop that allocates nothing cannot be stopped.
+A limit may pass even before the first step, in a large program, so `embarked`
+of `CLI/Helpers.hs` runs the header, the heading and `started`, and answers a
+cut there with the site as it was given under `--partial`. `aimed` does the same
+for the term of `--inside`.
 
 A cut must never leave half a record, so a writer of a protocol is a
 `DraftEvalFunc`: it spells the whole record first, which a cut may stop, and
 answers the action that writes it and keeps the new state, which `committed`
 runs masked, after the drafts of both protocols are ready. In the same way
 `printed` of `CLI/Runners.hs` spells the whole output before it prints any of
-it, so a result cut by a limit prints nothing and fails the command. A residue
-a limit cut under `--partial` is printed all the same, since once the deadline
-has passed no clock limits the printing, and since the printing may take twice
-what the run left alive even where that is over the limit (`roomy`).
+it, so a result cut by a limit prints nothing and fails the command, even under
+`--partial`. It keeps the output as packed chunks and stays within
+`--max-memory`, as the run does. A residue a limit cut under `--partial` is
+printed all the same, since once the deadline has passed no clock limits the
+printing, and since the printing may then take a quarter of `--max-memory` over
+what the run left alive (`roomy`). The process takes more than the limit, since
+the limit counts live bytes, while the collector copies them and the program is
+read before the watch starts.
 
 `--max-steps` bounds the depth of one branch, so a recursion that widens the
 term instead of nesting it fires forever inside it. `--max-firings` bounds the

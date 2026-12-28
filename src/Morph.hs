@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, fired, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, fired, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -1232,13 +1232,14 @@ morph'' owner start univ state entry = go start univ state entry
 
 morph :: Expression -> State -> ReduceContext -> IO (Expression, [Rewritten], State)
 morph universe state caller@ReduceContext{..} = do
-  expr <- locatedExpression _locator universe
-  prepared <- try (overseen caller (vetted Morphing expr caller >> starting caller expr >> universed universe caller))
+  prepared <- try (overseen caller (locatedExpression _locator universe >>= \expr -> vetted Morphing expr caller >> starting caller expr >> (expr,) <$> (opening Morphing =<< universed universe caller)))
   case prepared of
-    Left (OutOfSteps _) | _partial -> pure (expr, [(universe, Nothing)], state)
+    Left (OutOfSteps _) | _partial -> untouched
     Left failure -> throwIO (failure :: ReduceException)
-    Right univCtx -> reduced expr =<< opening Morphing univCtx
+    Right (expr, ctx) -> reduced expr ctx
   where
+    untouched :: IO (Expression, [Rewritten], State)
+    untouched = (,[(universe, Nothing)],state) <$> locatedExpression _locator universe
     reduced :: Expression -> ReduceContext -> IO (Expression, [Rewritten], State)
     reduced expr ctx = do
       result <- try (overseen ctx (morph' (expr, (universe, Nothing) :| []) universe state ctx))
@@ -1246,7 +1247,7 @@ morph universe state caller@ReduceContext{..} = do
         Right ((morphed, seq), state') -> (,reverse (NE.toList seq),state') <$> overseen ctx (finished ctx morphed)
         Left (StuckAt func seq parked) | _partial -> residue seq parked{_stuck = Just func}
         Left (OutOfStepsAt _ seq parked) | _partial -> residue seq parked
-        Left (OutOfSteps _) | _partial -> pure (expr, [(universe, Nothing)], state)
+        Left (OutOfSteps _) | _partial -> untouched
         Left (LoopingAt _ seq parked) -> residue seq parked
         Left failure -> throwIO (failure :: ReduceException)
     residue :: NonEmpty Rewritten -> State -> IO (Expression, [Rewritten], State)
@@ -1909,9 +1910,9 @@ universed univ ctx = do
   pure ctx{_universe = Just normal, _world = world (templates ctx._symbolic) normal}
 
 insideUniverse :: Expression -> Expression -> ReduceContext -> IO (Expression, ReduceContext, Maybe Expression)
-insideUniverse expr univ ctx@ReduceContext{_buildTerm = buildTerm} = case univ of
+insideUniverse expr univ ctx = case univ of
   ExFormation bds -> do
-    (TeAttribute attr) <- buildTerm "random-tau" [] substEmpty
+    attr <- lodging ctx
     let aiming = ctx{_locator = ExDispatch ExRoot attr}
         synthetic = ExFormation (BiTau attr expr : bds)
     (normal, _, raiser) <- normalized expr ((synthetic, Nothing) :| []) (eager aiming)
@@ -1922,6 +1923,11 @@ insideUniverse expr univ ctx@ReduceContext{_buildTerm = buildTerm} = case univ o
     extended attr normal = case ctx._universe of
       Just (ExFormation bds) -> Just (ExFormation (BiTau attr normal : bds))
       _ -> Nothing
+
+lodging :: ReduceContext -> IO Attribute
+lodging ReduceContext{_buildTerm = buildTerm} = do
+  (TeAttribute attr) <- buildTerm "random-tau" [] substEmpty
+  pure attr
 
 opening :: Judgment -> ReduceContext -> IO ReduceContext
 opening judgment ctx

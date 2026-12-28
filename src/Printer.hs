@@ -51,7 +51,7 @@ printExpressionHidingRho' = printExpressionWith withoutRho
 
 printExpressionWith :: (SugarType -> EXPRESSION -> EXPRESSION) -> Expression -> PrintConfig -> String
 printExpressionWith hide ex (sugar, encoding, line, margin) =
-  T.unpack $ render (withLines line margin $ withEncoding encoding $ hide sugar $ withSugarType sugar $ expressionToCST ex)
+  concatMap T.unpack $ pieces (withLines line margin $ withEncoding encoding $ hide sugar $ withSugarType sugar $ expressionToCST ex)
 
 printExpression :: Expression -> String
 printExpression ex = printExpression' ex defaultPrintConfig

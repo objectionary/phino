@@ -22,7 +22,8 @@ import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromJust, isJust, isNothing, listToMaybe)
 import qualified Data.Text as T
-import qualified Data.Text.IO as T
+import qualified Data.Text.Lazy as L
+import qualified Data.Text.Lazy.IO as L
 import Dataize
 import Deps (Judgment (..), dontSaveMade)
 import Emit (emitted)
@@ -174,9 +175,11 @@ runRewrite OptsRewrite{..} = do
 printed :: Watch -> Maybe Deadline -> Int -> [IO String] -> IO ()
 printed sentry deadline cap texts = do
   spent <- maybe (pure False) past deadline
-  room <- roomy cap
-  handle (throwIO . exceeded) (watched sentry (if spent then Nothing else deadline) (Just room) (mapM (>>= evaluate . T.pack) texts)) >>= mapM_ T.putStrLn
+  room <- roomy sentry cap
+  handle (throwIO . exceeded) (watched sentry (if spent then Nothing else deadline) (Just room) (mapM (>>= spelt . L.pack) texts)) >>= mapM_ L.putStrLn
   where
+    spelt :: L.Text -> IO L.Text
+    spelt text = text <$ evaluate (L.length text)
     exceeded :: Overrun -> ReduceException
     exceeded (Overrun (Memory _)) = OutOfSteps (Memory cap)
     exceeded (Overrun budget) = OutOfSteps budget
@@ -216,10 +219,9 @@ runDataize args OptsDataize{..} = do
       printCtx
       ( \record -> do
           let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
-          supervised sentry deadline (Just _maxMemory) $ do
-            (universe, aiming) <- overseen ctx (aimed printCtx Dataization header _inside expr ctx)
-            overseen aiming (started universe aiming)
-            (,universe,aiming._locator) <$> dataize universe emptyState aiming
+          supervised sentry deadline (Just _maxMemory) . overseen ctx $ do
+            (announcement, universe, aiming) <- aimed printCtx Dataization header _inside expr ctx
+            (,universe,aiming._locator) <$> embarked aiming universe Residual (announcement >> started universe aiming) (dataize universe emptyState aiming)
       )
   printed sentry deadline _maxMemory $
     [exclude chain >>= include >>= \shown -> printRewrittens printCtx (shown, False) | _sequence]
@@ -313,10 +315,9 @@ runMorph args OptsMorph{..} = do
       printCtx
       ( \record -> do
           let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
-          supervised sentry deadline (Just _maxMemory) $ do
-            (universe, aiming) <- overseen ctx (aimed printCtx Morphing header _inside expr ctx)
-            overseen aiming (started universe aiming)
-            (,universe,aiming._locator) <$> morph universe emptyState aiming
+          supervised sentry deadline (Just _maxMemory) . overseen ctx $ do
+            (announcement, universe, aiming) <- aimed printCtx Morphing header _inside expr ctx
+            (,universe,aiming._locator) <$> embarked aiming universe id (announcement >> started universe aiming) (morph universe emptyState aiming)
       )
   printed sentry deadline _maxMemory $
     [exclude chain >>= include >>= \shown -> printRewrittens printCtx (shown, False) | _sequence]

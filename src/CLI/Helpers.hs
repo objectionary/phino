@@ -29,7 +29,7 @@ import Data.Time (getZonedTime)
 import Data.Tuple (swap)
 import Data.Version (showVersion)
 import qualified Data.Yaml as Yaml
-import Deps (DraftEvalFunc, Evaluation (EvHeader, EvRun), Header (Header), Judgment, SaveEvalFunc, SaveStepFunc, World (World), committed, dontDraftEval, draftEval, draftEvalXml, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, profiling, progressed, resited, saveStep)
+import Deps (DraftEvalFunc, Evaluation (EvHeader, EvRun), Header (Header), Judgment, SaveEvalFunc, SaveStepFunc, State, World (World), committed, dontDraftEval, draftEval, draftEvalXml, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, profiling, progressed, resited, saveStep)
 import Encoding
 import Engine (Engine, fresh, yaml)
 import Files (ensuredFile, overwrite)
@@ -42,12 +42,12 @@ import Lining (LineFormat (COMPACT, SINGLELINE))
 import Locator (LocatorException, locatedExpression, withLocatedExpression)
 import Logger
 import Matcher (Order (..), crowded)
-import Morph (ReduceContext (..), ReduceException, insideUniverse, overseen)
+import Morph (ReduceContext (..), ReduceException (..), emptyState, insideUniverse, lodging, overseen)
 import Parser (Form, parseExpressionThrows, parseExpressionThrows')
 import Paths_phino (version)
 import qualified Printer as P
 import qualified Random as R
-import Rewriter (Rewrittens', stepHeaders)
+import Rewriter (Rewritten, Rewrittens', stepHeaders)
 import Sugar (SugarType (SALTY, SWEET), withoutRho)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, removeFile)
 import System.FilePath (splitExtension, takeDirectory, (</>))
@@ -215,22 +215,34 @@ headerOf args file input expr table lambdas = do
     bindings (ExPhiAgain _ _ inner) = bindings inner
     bindings _ = 0
 
-aimed :: PrintContext -> Judgment -> Header -> Maybe String -> Expression -> ReduceContext -> IO (Expression, ReduceContext)
-aimed printCtx judgment header Nothing expr ctx = do
-  headed ctx._saveEval printCtx judgment ctx._locator (ctx._saveEval . EvHeader header ctx._locator =<< locatedExpression ctx._locator expr)
-  pure (expr, ctx)
-aimed printCtx judgment header (Just src) expr@(ExFormation _) ctx = do
+embarked :: forall answer. ReduceContext -> Expression -> (Expression -> answer) -> IO () -> IO (answer, [Rewritten], State) -> IO (answer, [Rewritten], State)
+embarked ctx universe residual preamble run = try (overseen ctx preamble) >>= either parked (const run)
+  where
+    parked :: ReduceException -> IO (answer, [Rewritten], State)
+    parked (OutOfSteps _) | ctx._partial = (,[(universe, Nothing)],emptyState) . residual <$> locatedExpression ctx._locator universe
+    parked failure = throwIO failure
+
+aimed :: PrintContext -> Judgment -> Header -> Maybe String -> Expression -> ReduceContext -> IO (IO (), Expression, ReduceContext)
+aimed printCtx judgment header Nothing expr ctx =
+  pure (headed ctx._saveEval printCtx judgment ctx._locator (ctx._saveEval . EvHeader header ctx._locator =<< locatedExpression ctx._locator expr), expr, ctx)
+aimed printCtx judgment header (Just src) expr@(ExFormation bds) ctx = do
   target <- parseExpressionThrows src
   logDebug (printf "The option '--inside' is specified, reducing '%s' inside the given universe" (P.printExpression target))
   held <- newIORef []
   let ahead = ctx{_saveEval = \record -> modifyIORef' held (record :)}
   prepared <- try (overseen ahead (insideUniverse target expr ahead))
-  let aiming = either (const ctx) (\(_, aimed', _) -> aimed') prepared
-  headed ctx._saveEval printCtx judgment aiming._locator (ctx._saveEval (EvHeader header aiming._locator target))
-  mapM_ (ctx._saveEval . resited ctx._site aiming._locator) . reverse =<< readIORef held
   case prepared of
-    Left failure -> throwIO (failure :: ReduceException)
-    Right (universe, _, _) -> pure (universe, aiming{_site = aiming._locator, _opened = Just (ctx._nesting, judgment, aiming._locator), _saveEval = ctx._saveEval})
+    Left failure@(OutOfSteps _) | ctx._partial -> do
+      attr <- lodging ctx
+      let aiming = ctx{Morph._locator = ExDispatch ExRoot attr}
+      pure (announcement target held aiming >> throwIO failure, ExFormation (BiTau attr target : bds), aiming)
+    Left failure -> pure (announcement target held ctx >> throwIO failure, expr, ctx)
+    Right (universe, aiming, _) -> pure (announcement target held aiming, universe, aiming{_site = aiming._locator, _opened = Just (ctx._nesting, judgment, aiming._locator), _saveEval = ctx._saveEval})
+  where
+    announcement :: Expression -> IORef [Evaluation] -> ReduceContext -> IO ()
+    announcement target held aiming = do
+      headed ctx._saveEval printCtx judgment aiming._locator (ctx._saveEval (EvHeader header aiming._locator target))
+      mapM_ (ctx._saveEval . resited ctx._site aiming._locator) . reverse =<< readIORef held
 aimed _ _ _ (Just _) expr _ =
   invalidCLIArguments
     (printf "The option --inside requires the input expression to be a formation, but given: %s" (P.printExpression expr))

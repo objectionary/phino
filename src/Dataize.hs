@@ -2,6 +2,7 @@
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 {-# OPTIONS_GHC -Wno-name-shadowing #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
@@ -34,13 +35,12 @@ data Outcome
 
 dataize :: Expression -> State -> ReduceContext -> IO (Outcome, [Rewritten], State)
 dataize universe state ctx@ReduceContext{..} = do
-  expr <- locatedExpression _locator universe
-  result <- try (overseen ctx (vetted Dataization expr ctx >> starting ctx expr >> dataize' (expr, (universe, Nothing) :| []) universe state ctx))
+  result <- try (overseen ctx (locatedExpression _locator universe >>= \expr -> vetted Dataization expr ctx >> starting ctx expr >> dataize' (expr, (universe, Nothing) :| []) universe state ctx))
   case result of
     Right ((bytes, seq), state') -> pure (Dataized bytes, reverse seq, state')
     Left (StuckAt func seq parked) | _partial -> residual seq parked{_stuck = Just func}
     Left (OutOfStepsAt _ seq parked) | _partial -> residual seq parked
-    Left (OutOfSteps _) | _partial -> pure (Residual expr, [(universe, Nothing)], state)
+    Left (OutOfSteps _) | _partial -> (,[(universe, Nothing)],state) . Residual <$> locatedExpression _locator universe
     Left (LoopingAt _ seq parked) | _partial -> residual seq parked
     Left (Undataizable term seq parked) | _partial -> do
       unless (dead `elem` _parked) (_saveEval (EvStuck _nesting dead Dataization term))

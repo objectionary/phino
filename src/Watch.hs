@@ -6,10 +6,11 @@
 module Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, attended, glanced, past, relieved, roomy, swollen, watch, watched) where
 
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread, myThreadId, threadDelay, throwTo)
-import Control.Concurrent.MVar (MVar, modifyMVar_, newMVar, swapMVar)
-import Control.Exception (Exception, bracket, uninterruptibleMask_)
-import Control.Monad (unless, void, when)
+import Control.Concurrent.MVar (MVar, modifyMVar_, newMVar, readMVar, swapMVar)
+import Control.Exception (Exception (..), asyncExceptionFromException, asyncExceptionToException, bracket, catch, uninterruptibleMask_)
+import Control.Monad (forM_, unless, void, when)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.Maybe (listToMaybe)
 import Deps (Duration, Judgment)
 import GHC.Clock (getMonotonicTime)
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats, getRTSStatsEnabled)
@@ -35,7 +36,9 @@ data Gauge = Clock | Heap
 newtype Overrun = Overrun Budget
   deriving stock (Show)
 
-instance Exception Overrun
+instance Exception Overrun where
+  toException = asyncExceptionToException
+  fromException = asyncExceptionFromException
 
 data Watch = Watch (MVar Bool) (IORef Int) (IORef Int)
 
@@ -55,11 +58,12 @@ past (Deadline _ due) = (>= due) <$> getMonotonicTime
 swollen :: Int -> IO Bool
 swollen cap = (> cap) <$> alive
 
-roomy :: Int -> IO Int
-roomy cap = do
-  stale <- swollen cap
+roomy :: Watch -> Int -> IO Int
+roomy (Watch gate _ _) cap = do
+  stale <- swollen (cap `div` 2)
   when stale performMajorGC
-  max cap . (2 *) <$> alive
+  whole <- readMVar gate
+  if whole then pure cap else max cap . (+ cap `div` 4) <$> alive
 
 alive :: IO Int
 alive = do
@@ -68,7 +72,7 @@ alive = do
   fromIntegral . gcdetails_live_bytes . gc <$> getRTSStats
 
 relieved :: Watch -> IO ()
-relieved (Watch gate _ _) = void (swapMVar gate False)
+relieved guard@(Watch gate _ _) = void (swapMVar gate False) `catch` \(Overrun _) -> relieved guard
 
 attended :: Watch -> IO a -> IO a
 attended (Watch gate _ _) = bracket (swapMVar gate True) (void . swapMVar gate) . const
@@ -78,7 +82,8 @@ watched guard@(Watch gate _ _) deadline cap action = do
   stale <- maybe (pure False) swollen cap
   when stale performMajorGC
   caller <- myThreadId
-  attended guard (bracket (forkIOWithUnmask (\unmask -> unmask (seen >>= watching caller))) (uninterruptibleMask_ . killThread) (const action))
+  void (swapMVar gate True)
+  bracket (forkIOWithUnmask (\unmask -> unmask (seen >>= watching caller))) (uninterruptibleMask_ . killThread) (const action)
   where
     seen :: IO (Int, Int)
     seen = (,) <$> readIORef (glances guard Clock) <*> readIORef (glances guard Heap)
@@ -92,9 +97,13 @@ watched guard@(Watch gate _ _) deadline cap action = do
     halted _ _ _ False = pure False
     halted caller before passed True = do
       after <- seen
-      case [budget | (gauge, budget) <- passed, glimpse gauge after == glimpse gauge before] of
-        budget : _ -> False <$ throwTo caller (Overrun budget)
-        [] -> pure True
+      forM_ (listToMaybe [budget | (gauge, budget) <- passed, glimpse gauge after == glimpse gauge before]) $ \budget -> do
+        sure <- confirmed budget
+        when sure (throwTo caller (Overrun budget))
+      pure True
+    confirmed :: Budget -> IO Bool
+    confirmed (Memory limit) = performMajorGC >> swollen limit
+    confirmed _ = pure True
     glimpse :: Gauge -> (Int, Int) -> Int
     glimpse Clock = fst
     glimpse Heap = snd

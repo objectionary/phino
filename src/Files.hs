@@ -7,7 +7,7 @@
 
 module Files (FsException (..), ensuredFile, allPathsIn, overwrite) where
 
-import Control.Exception (Exception, IOException, bracketOnError, catch, throwIO)
+import Control.Exception (Exception, IOException, catch, mask, onException, throwIO)
 import Control.Monad (forM, when)
 import System.Directory (canonicalizePath, copyPermissions, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, pathIsSymbolicLink, removeFile, renameFile)
 import System.FilePath (takeDirectory, takeFileName, (</>))
@@ -39,19 +39,18 @@ overwrite path content = do
   link <- pathIsSymbolicLink path `catch` \(_ :: IOException) -> pure False
   file <- if link then canonicalizePath path else pure path
   createDirectoryIfMissing True (takeDirectory file)
-  bracketOnError
-    (openTempFileWithDefaultPermissions (takeDirectory file) (takeFileName file))
-    (\(temp, handle) -> hClose handle >> removeFile temp)
-    (uncurry (replace file))
+  mask $ \restore -> do
+    (temp, handle) <- openTempFileWithDefaultPermissions (takeDirectory file) (takeFileName file)
+    restore (filled file temp handle) `onException` (hClose handle >> removeFile temp)
+    renameFile temp file `onException` removeFile temp
   where
-    replace :: FilePath -> FilePath -> Handle -> IO ()
-    replace file temp handle = do
+    filled :: FilePath -> FilePath -> Handle -> IO ()
+    filled file temp handle = do
       hSetEncoding handle utf8
       hPutStr handle content
       hClose handle
       exists <- doesFileExist file
       when exists (copyPermissions file temp)
-      renameFile temp file
 
 allPathsIn :: FilePath -> IO [FilePath]
 allPathsIn dir = do
