@@ -1159,40 +1159,55 @@ the garbage collector pass `--max-memory` (`_maxMemory` of `ReduceContext`),
 read by `getRTSStats`, which both the binary and the specs enable with
 `-with-rtsopts=-T` (#2323).
 Work that takes no step is watched too (#2563): `watched` of `Watch.hs` runs
-one thread beside the whole run, and another beside the printing of its result,
-which reads the clock and `getRTSStats` every 50 ms (#2733). It throws `Overrun`
-at the run only once a limit has passed and the run itself has not looked at
-that gauge (`glanced`, told by `clocked` and `roomed`) since the tick before.
-So work made of short steps is still cut by its own checks, never by chance
-(#2196), and a join, a line of an entry, the facts of a cut, a record of a
-protocol or the places of `Chains` is cut wherever it stands. `overseen` of
-`Morph.hs` catches the throw in the innermost frame, writes `timeout` or `blown`
-there, and goes on as `clocked` and `measured` do. The watch throws again every
-tick until `halted` closes it (`relieved`), so a handler that swallows a throw
-cannot switch it off, and one cut still writes one record. Only `salvaged` opens
-it again for its own work (`attended`). `Overrun` is an asynchronous exception,
-and a condition of a rule never takes such one for "not met": `attempted` of
-`Rule.hs` throws it on with `throwTo`, since a plain `throwIO` inside
-`unsafePerformIO` would stay in the thunk forever. Before it throws for the
-memory, the watch collects garbage and looks again. The heap is known only as
-of the last collection, so a run cut by `--max-memory` may stop at another
-place every time. A loop that allocates nothing cannot be stopped.
+one action beside a thread which reads the clock and `getRTSStats` every 50 ms
+(#2733). It throws `Overrun` at the action only once a limit has passed and the
+action itself has not looked at that gauge (`glanced`, told by `clocked` and
+`roomed`) since the tick before. So work made of short steps is still cut by its
+own checks, never by chance (#2196), and a join, a line of an entry, the facts
+of a cut, a record of a protocol or the places of `Chains` is cut wherever it
+stands. `overseen` of `Morph.hs` catches the throw in the innermost frame,
+writes `timeout` or `blown` there, and goes on as `clocked` and `measured` do.
+The watch throws again every tick until `halted` closes it (`relieved`), so a
+handler that swallows a throw cannot switch it off, and one cut still writes one
+record.
+
+A command is watched in stretches, one after another and never one inside
+another: the normalization of `--inside`, the header with the heading, the run,
+the finishing of its residue and the printing. `watched` kills its thread before
+it returns, and `supervised` of `Morph.hs` catches `Overrun` around it, so
+nothing is ever thrown between two stretches, whatever ended the first one. What
+a stretch failed with is turned into a residue only outside of it: `parked`
+answers where the run stood, and `salvaged` finishes the term there in a stretch
+of its own, which writes no record. A limit that cuts the finishing leaves the
+term as it was, with its names spelled back, which no watch looks at: `spelled`
+makes at most one node per distinct part of a term already in memory. An operand
+𝔻 brings down inside a run (`reduction`) starts no stretch and finishes no
+residue, since the run goes on and nobody reads that residue.
+
+`Overrun` is an asynchronous exception, and a condition of a rule never takes
+such one for "not met": `attempted` of `Rule.hs` throws it on with `throwTo`,
+since a plain `throwIO` inside `unsafePerformIO` would stay in the thunk
+forever. Before it throws for the memory, the watch collects garbage and looks
+again. The heap is known only as of the last collection, so a run cut by
+`--max-memory` may stop at another place every time. A loop that allocates
+nothing cannot be stopped.
 A limit may pass even before the first step, in a large program, so `embarked`
 of `CLI/Helpers.hs` runs the header, the heading and `started`, and answers a
-cut there with the site as it was given under `--partial`. `aimed` does the same
-for the term of `--inside`.
+cut there with the site as it was given under `--partial`. A cut in the term of
+`--inside` is thrown there again by `aimed`, which holds its record back and has
+`halted` write it after the heading.
 
 A cut must never leave half a record, so a writer of a protocol is a
 `DraftEvalFunc`: it spells the whole record first, which a cut may stop, and
 answers the action that writes it and keeps the new state, which `committed`
 runs masked, after the drafts of both protocols are ready. In the same way
 `printed` of `CLI/Runners.hs` spells the whole output before it prints any of
-it, so a result cut by a limit prints nothing and fails the command, even under
-`--partial`. It keeps the output as packed chunks and stays within
-`--max-memory`, as the run does. A residue a limit cut under `--partial` is
-printed all the same, since once the deadline has passed no clock limits the
-printing, and since the printing may then take a quarter of `--max-memory` over
-what the run left alive (`roomy`). The process takes more than the limit, since
+it, so a result cut by a limit prints nothing and fails the command. It keeps
+the output as packed chunks and stays within `--max-memory`, as the run does. No
+clock limits the printing of a residue, `Residual` of `dataize` or `Unfinished`
+of `morph`, whatever limit parked it, and it may take a quarter of
+`--max-memory` over what the run left alive (`roomy`). A finished result has
+neither, even under `--partial`. The process takes more than the limit, since
 the limit counts live bytes, while the collector copies them and the program is
 read before the watch starts.
 

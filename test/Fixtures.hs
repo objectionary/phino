@@ -24,6 +24,7 @@ module Fixtures
   , withLambdas
   , withLambdasOf
   , withTemp
+  , yielded
   )
 where
 
@@ -49,7 +50,7 @@ import Evaluate (evaluation)
 import GHC.Clock (getMonotonicTime)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Lining (LineFormat (MULTILINE))
-import Morph (Deadline (..), ReduceContext (..), Steps (..))
+import Morph (Deadline (..), ReduceContext (..), Steps (..), Yield (..))
 import Sides (sides)
 import Sugar (SugarType (SWEET))
 import System.Directory (getTemporaryDirectory, removePathForcibly)
@@ -84,6 +85,10 @@ loopingLambdas = withLambdasOf "- λ: L_loop\n  𝑛: ⟦ λ ⤍ L_loop ⟧\n"
 
 frugal :: Int64 -> IO a -> IO a
 frugal megabytes = bracket_ (setAllocationCounter (megabytes * 1048576) >> enableAllocationLimit) disableAllocationLimit
+
+yielded :: Yield -> Expression
+yielded (Finished term) = term
+yielded (Unfinished term) = term
 
 overdue :: Int -> IO Deadline
 overdue cap = Deadline (Duration (show cap) (fromIntegral cap)) . subtract 1 <$> getMonotonicTime

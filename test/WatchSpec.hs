@@ -4,7 +4,7 @@
 module WatchSpec (spec) where
 
 import Control.Concurrent (threadDelay)
-import Control.Exception (evaluate, handle, try, uninterruptibleMask_)
+import Control.Exception (IOException, evaluate, handle, try, uninterruptibleMask_)
 import Control.Monad (replicateM_, unless)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Map.Strict qualified as Map
@@ -14,7 +14,7 @@ import GHC.Stats (GCDetails (gcdetails_live_bytes), RTSStats (gc), getRTSStats)
 import System.Mem (performMajorGC)
 import System.Timeout (timeout)
 import Test.Hspec
-import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), attended, glanced, relieved, roomy, watch, watched)
+import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), glanced, relieved, roomy, watch, watched)
 
 spec :: Spec
 spec = do
@@ -58,44 +58,35 @@ spec = do
       live <- fromIntegral . gcdetails_live_bytes . gc <$> getRTSStats
       sentry <- watch
       ballast <- newIORef Map.empty
-      watched sentry Nothing (Just (live + 16000000)) $ do
-        relieved sentry
-        writeIORef ballast =<< evaluate (Map.fromList [(key, key) | key <- [1 .. 700000 :: Int]])
-        performMajorGC
-        writeIORef ballast Map.empty
-        attended sentry (threadDelay 200000) `shouldReturn` ()
+      writeIORef ballast =<< evaluate (Map.fromList [(key, key) | key <- [1 .. 700000 :: Int]])
+      performMajorGC
+      writeIORef ballast Map.empty
+      watched sentry Nothing (Just (live + 16000000)) (threadDelay 200000) `shouldReturn` ()
     it "stops nothing after it was relieved" $ do
       deadline <- overdue 53
       sentry <- watch
       watched sentry (Just deadline) (Just 67) (relieved sentry >> threadDelay 300000) `shouldReturn` ()
+    it "stops an action after an earlier one has relieved it" $ do
+      deadline <- overdue 61
+      sentry <- watch
+      watched sentry Nothing Nothing (relieved sentry)
+      timeout 10000000 (watched sentry (Just deadline) Nothing (threadDelay 20000000)) `shouldThrow` (\(Overrun _) -> True)
+    it "stops nothing after the action has failed" $ do
+      deadline <- overdue 67
+      sentry <- watch
+      _ <- try (watched sentry (Just deadline) (Just 83) (ioError (userError "ой"))) :: IO (Either IOException ())
+      threadDelay 300000 `shouldReturn` ()
     it "stops nothing after the action has ended" $ do
       deadline <- overdue 59
       sentry <- watch
       watched sentry (Just deadline) (Just 71) (pure ())
       threadDelay 300000 `shouldReturn` ()
 
-  describe "attended" $ do
-    it "stops an action of a relieved watch" $ do
-      deadline <- overdue 61
-      sentry <- watch
-      timeout 10000000 (watched sentry (Just deadline) Nothing (relieved sentry >> attended sentry (threadDelay 20000000))) `shouldThrow` (\(Overrun _) -> True)
-    it "leaves a relieved watch relieved" $ do
-      deadline <- overdue 67
-      sentry <- watch
-      watched sentry (Just deadline) Nothing (relieved sentry >> attended sentry (pure ()) >> threadDelay 300000) `shouldReturn` ()
-
   describe "roomy" $ do
-    it "keeps the limit of a run nothing has cut" $ do
-      sentry <- watch
-      roomy sentry 73 `shouldReturn` 73
-    it "keeps the limit of a cut run the heap fits in" $ do
-      sentry <- watch
-      relieved sentry
-      roomy sentry 9007199254740993 `shouldReturn` 9007199254740993
-    it "leaves a quarter of the limit over the heap of a cut run" $ do
+    it "keeps the limit the heap fits in" $
+      roomy 9007199254740993 `shouldReturn` 9007199254740993
+    it "leaves a quarter of the limit over the heap" $ do
       performMajorGC
       live <- fromIntegral . gcdetails_live_bytes . gc <$> getRTSStats
-      sentry <- watch
-      relieved sentry
-      room <- roomy sentry live
+      room <- roomy live
       (room, live) `shouldSatisfy` (\(given, held) -> given > held && given < 2 * held)

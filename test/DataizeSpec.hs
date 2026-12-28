@@ -10,6 +10,7 @@
 module DataizeSpec (spec) where
 
 import AST
+import Control.Concurrent (threadDelay)
 import Control.Exception (SomeException)
 import Control.Monad
 import Data.Aeson (FromJSON)
@@ -24,11 +25,12 @@ import Engine (Engine (_normal), building)
 import Evaluate (evaluation)
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, linked, loopingLambdas, overdue, primitives, recorded, withLambdas)
+import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (ReduceContext (..), Steps (..), emptyState, execBuildTerm, timed)
+import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBuildTerm, timed)
 import Parser (Form (MONOFORM), parseBytes, parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
@@ -197,7 +199,13 @@ spec = do
           Residual _ -> pure ()
           Dataized bts -> expectationFailure ("expected a residual, dataized to " ++ show bts)
 
-  describe "stops a dataization by the clock of --max-seconds" $
+  describe "stops a dataization by the clock of --max-seconds" $ do
+    it "leaves alone what follows a dataization --max-steps has parked before the deadline" $ do
+      expr <- parseExpressionThrows "[[ @ -> [[ D> 9C- ]] ]]"
+      due <- (+ 0.2) <$> getMonotonicTime
+      ctx <- defaultReduceContext ExRoot
+      (outcome, _, _) <- dataize expr emptyState ctx{_deadline = Just (Deadline (Duration "41" 41) due), _steps = Steps 0 0, _partial = True} <* threadDelay 500000
+      outcome `shouldBe` Residual expr
     it "leaves a partial dataization as a residual once the deadline has passed" $ do
       expr <- parseExpressionThrows "[[ @ -> [[ D> 7E- ]] ]]"
       deadline <- overdue 29

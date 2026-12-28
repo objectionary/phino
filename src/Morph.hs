@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, fired, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Yield (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, fired, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -49,7 +49,7 @@ import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, spelledBy, told)
 import Text.Printf (printf)
 import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, holders, imprinted, kept, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
-import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, attended, glanced, past, relieved, swollen, watched)
+import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
 
@@ -99,6 +99,11 @@ ended (Answer _ normal) = normal
 ended (Joined normal) = normal
 ended (Fabricated normal) = normal
 ended Raised = ExTermination
+
+data Yield
+  = Finished Expression
+  | Unfinished Expression
+  deriving (Eq, Show)
 
 data Firing = Firing T.Text [Either Int Bytes] [Expression] (Maybe Expression)
   deriving (Eq, Ord)
@@ -272,8 +277,8 @@ overseen ctx = handle (\(Overrun budget) -> halted ctx budget)
 awaited :: ReduceContext -> IO a -> IO a
 awaited ctx action = roomed ctx >> clocked ctx >> overseen ctx action
 
-supervised :: Watch -> Maybe Deadline -> Maybe Int -> IO a -> IO a
-supervised sentry deadline cap = handle (\(Overrun budget) -> throwIO (OutOfSteps budget)) . watched sentry deadline cap
+supervised :: ReduceContext -> IO a -> IO a
+supervised ctx = overseen ctx . watched ctx._watch ctx._deadline ctx._maxMemory
 
 memoized :: Bool -> IO (Maybe Memo)
 memoized True = Just <$> (Memo <$> newIORef Map.empty <*> newIORef (Ledger Map.empty Map.empty) <*> newIORef 0 <*> newIORef 0 <*> (Kin <$> newIORef (Places (Spots Map.empty Map.empty) Map.empty IntMap.empty) <*> newIORef Map.empty <*> newIORef Map.empty <*> newIORef Map.empty))
@@ -1230,30 +1235,34 @@ morph'' owner start univ state entry = go start univ state entry
           ctx._saveEval (EvOpaqued ctx._nesting fresh term)
           pure (Just (In.Answered (Morphing, "opaque") (ExFormation [BiLambda (FnSymbol fresh)]), state))
 
-morph :: Expression -> State -> ReduceContext -> IO (Expression, [Rewritten], State)
-morph universe state caller@ReduceContext{..} = do
-  prepared <- try (overseen caller (locatedExpression _locator universe >>= \expr -> vetted Morphing expr caller >> starting caller expr >> (expr,) <$> (opening Morphing =<< universed universe caller)))
-  case prepared of
-    Left (OutOfSteps _) | _partial -> untouched
-    Left failure -> throwIO (failure :: ReduceException)
-    Right (expr, ctx) -> reduced expr ctx
+morph :: Expression -> State -> ReduceContext -> IO (Yield, [Rewritten], State)
+morph universe state caller@ReduceContext{..} = try (supervised caller reduced) >>= either residue pure
   where
-    untouched :: IO (Expression, [Rewritten], State)
-    untouched = (,[(universe, Nothing)],state) <$> locatedExpression _locator universe
-    reduced :: Expression -> ReduceContext -> IO (Expression, [Rewritten], State)
-    reduced expr ctx = do
-      result <- try (overseen ctx (morph' (expr, (universe, Nothing) :| []) universe state ctx))
-      case result of
-        Right ((morphed, seq), state') -> (,reverse (NE.toList seq),state') <$> overseen ctx (finished ctx morphed)
-        Left (StuckAt func seq parked) | _partial -> residue seq parked{_stuck = Just func}
-        Left (OutOfStepsAt _ seq parked) | _partial -> residue seq parked
-        Left (OutOfSteps _) | _partial -> untouched
-        Left (LoopingAt _ seq parked) -> residue seq parked
-        Left failure -> throwIO (failure :: ReduceException)
-    residue :: NonEmpty Rewritten -> State -> IO (Expression, [Rewritten], State)
-    residue seq parked = do
+    reduced :: IO (Yield, [Rewritten], State)
+    reduced = do
+      expr <- locatedExpression _locator universe
+      vetted Morphing expr caller
+      starting caller expr
+      ctx <- opening Morphing =<< universed universe caller
+      ((morphed, seq), state') <- overseen ctx (morph' (expr, (universe, Nothing) :| []) universe state ctx)
+      (\normal -> (Finished normal, reverse (NE.toList seq), state')) <$> parking ctx seq state' (finished ctx morphed)
+    residue :: ReduceException -> IO (Yield, [Rewritten], State)
+    residue failure = do
+      (seq, state') <- case failure of
+        LoopingAt _ seq state' -> pure (seq, state')
+        _ -> parked universe state caller failure
       expr <- salvaged caller =<< locatedExpression _locator (fst (NE.head seq))
-      pure (expr, reverse (NE.toList seq), parked)
+      pure (Unfinished expr, reverse (NE.toList seq), state')
+
+parked :: Expression -> State -> ReduceContext -> ReduceException -> IO (NonEmpty Rewritten, State)
+parked universe state ctx failure
+  | not ctx._partial = throwIO failure
+  | otherwise = case failure of
+      StuckAt func seq state' -> pure (seq, state'{_stuck = Just func})
+      OutOfStepsAt _ seq state' -> pure (seq, state')
+      OutOfSteps _ -> pure ((universe, Nothing) :| [], state)
+      LoopingAt _ seq state' -> pure (seq, state')
+      _ -> throwIO failure
 
 vetted :: Judgment -> Expression -> ReduceContext -> IO ()
 vetted judgment expr ctx = unless (ctx._engine._normal expr) (throwIO (Abnormal judgment expr))
@@ -1863,7 +1872,7 @@ ripened ctx whole
         goArgument arg@(ArTau attr term') = intact term' arg (ArTau attr) <$> goExpr done term'
 
 salvaged :: ReduceContext -> Expression -> IO Expression
-salvaged ctx whole = overseen quiet (attended ctx._watch (finished quiet whole)) `catch` abandoned
+salvaged ctx whole = supervised quiet (finished quiet whole) `catch` abandoned
   where
     quiet :: ReduceContext
     quiet = silenced dontSaveEval ctx

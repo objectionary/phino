@@ -3,10 +3,10 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, attended, glanced, past, relieved, roomy, swollen, watch, watched) where
+module Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, roomy, swollen, watch, watched) where
 
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread, myThreadId, threadDelay, throwTo)
-import Control.Concurrent.MVar (MVar, modifyMVar_, newMVar, readMVar, swapMVar)
+import Control.Concurrent.MVar (MVar, modifyMVar_, newMVar, swapMVar)
 import Control.Exception (Exception (..), asyncExceptionFromException, asyncExceptionToException, bracket, catch, uninterruptibleMask_)
 import Control.Monad (forM_, unless, void, when)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
@@ -58,12 +58,11 @@ past (Deadline _ due) = (>= due) <$> getMonotonicTime
 swollen :: Int -> IO Bool
 swollen cap = (> cap) <$> alive
 
-roomy :: Watch -> Int -> IO Int
-roomy (Watch gate _ _) cap = do
+roomy :: Int -> IO Int
+roomy cap = do
   stale <- swollen (cap `div` 2)
   when stale performMajorGC
-  whole <- readMVar gate
-  if whole then pure cap else max cap . (+ cap `div` 4) <$> alive
+  max cap . (+ cap `div` 4) <$> alive
 
 alive :: IO Int
 alive = do
@@ -73,9 +72,6 @@ alive = do
 
 relieved :: Watch -> IO ()
 relieved guard@(Watch gate _ _) = void (swapMVar gate False) `catch` \(Overrun _) -> relieved guard
-
-attended :: Watch -> IO a -> IO a
-attended (Watch gate _ _) = bracket (swapMVar gate True) (void . swapMVar gate) . const
 
 watched :: Watch -> Maybe Deadline -> Maybe Int -> IO a -> IO a
 watched guard@(Watch gate _ _) deadline cap action = do

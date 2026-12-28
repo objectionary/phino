@@ -4831,6 +4831,17 @@ spec = do
               (out, result) <- withStdout (try (runCLI ([command, "--locator=Q.x", "--max-seconds=0.2", "--max-memory=500M"] ++ options)) :: IO (Either ExitCode ()))
               (result, lines out) `shouldBe` (Left (ExitFailure 1), ["[ERROR]: Evaluation did not finish before reaching the limit of seconds: --max-seconds=0.2"])
 
+      forM_ [("morph", "Q.y"), ("dataize", "Q.x")] $ \(command, locator) ->
+        it ("prints the residue of " ++ command ++ " whose spelling outlasts --max-seconds") $
+          bounded $
+            withStdin ("⟦ pick(p, q) ↦ ⟦ φ ↦ ξ.q ⟧, pair(v, w) ↦ ⟦ ⟧, g0(x) ↦ ⟦ go ↦ Φ.pick( p ↦ ξ.x, q ↦ ⟦ z ↦ ∅, λ ⤍ L_none ⟧( z ↦ ξ.x ) ) ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go ⟧, " rung (pred rung) | rung <- [1 .. 6 :: Int]] ++ "x ↦ Φ.g6( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go, y ↦ Φ.x.lost ⟧") $ do
+              (out, result) <- withStdout (try (runCLI [command, "--partial", "--locator=" ++ locator, "--max-seconds=0.2", "--max-memory=500M"]) :: IO (Either ExitCode ()))
+              (result, null out) `shouldBe` (Right (), False)
+
+      it "leaves in place what morph came to when --max-nodes stops it from being finished" $
+        withStdin ("⟦ keep(v) ↦ ⟦ φ ↦ ⟦ Δ ⤍ 05- ⟧ ⟧, run ↦ ⟦ p ↦ ⟦ " ++ concat [printf "a%d ↦ ξ.a%d, " idx (succ idx) | idx <- [0 .. 39 :: Int]] ++ "a40 ↦ Φ.o ⟧, go ↦ Φ.keep( v ↦ ξ.p.a0 ) ⟧, y ↦ Φ.run.go ⟧") $
+          testCLISucceeded ["morph", "--cheat", "--partial", "--max-nodes=320", "--locator=Q.y", "--flat", "--sweet"] ["⟦ φ ↦ 05-:Δ, v ↦ ⟦ a0 ↦ a1,"]
+
       forM_ [("morph", ["--locator=Q.x"], "Φ.o"), ("dataize", ["--locator=Q.x"], "Φ.o"), ("morph", ["--inside=⟦ λ ⤍ L_none ⟧"], "⟦ λ ⤍ L_none ⟧")] $ \(command, options, residue) ->
         it (unwords ("prints the residue of a large program" : command : options) ++ " has no time to start on") $
           bounded $

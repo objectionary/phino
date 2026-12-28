@@ -4,6 +4,7 @@
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE ViewPatterns #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
@@ -28,7 +29,7 @@ import Deps (Duration (..), Evaluation (EvHeader, EvJoined, EvRun), Header (Head
 import Encoding (Encoding (UNICODE))
 import Engine qualified
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf)
+import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf, yielded)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
@@ -37,7 +38,7 @@ import Lining (LineFormat (SINGLELINE))
 import Locator (locatedExpression)
 import Margin (defaultMargin)
 import Matcher (substEmpty)
-import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBuildTerm, factual, memoized, morph, supervised, tallied)
+import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBuildTerm, factual, memoized, morph, tallied)
 import Parser (Form (MONOFORM), parseExpressionThrows')
 import Printer (printExpression, printExpression', printExpressionHidingRho')
 import Sugar (SugarType (SWEET))
@@ -86,7 +87,7 @@ testSymbols pth = do
         Just message ->
           morph expr emptyState ctx `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
         Nothing -> do
-          (morphed, _, _) <- morph expr emptyState ctx
+          (yielded -> morphed, _, _) <- morph expr emptyState ctx
           forM_ result $ \res -> do
             expected <- parseExpressionThrows' MONOFORM res
             spelled hidden morphed `shouldBe` spelled False expected
@@ -157,7 +158,7 @@ testReversed pth = do
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     let reduced :: Expression -> IO Expression
-        reduced term = seedTaus term >> fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> morphed) <$> morph term emptyState ctx))
+        reduced term = seedTaus term >> fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> yielded morphed) <$> morph term emptyState ctx))
     case fails of
       Just message -> reduced (reversed expr) `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
       Nothing -> do
@@ -286,7 +287,7 @@ spec = do
           table <- withLambdasOf (T.pack symbolic) readLambdas
           joins <- newIORef Map.empty
           ctx <- contextOf pack loc table (\case EvJoined _ _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides'); _ -> pure ())
-          (morphed, _, _) <- morph expr emptyState ctx
+          (yielded -> morphed, _, _) <- morph expr emptyState ctx
           known' <- readIORef joins
           chosen known' answers morphed `shouldBe` Just expected
       )
@@ -356,7 +357,7 @@ spec = do
       table <- withLambdasOf ("- λ: L_wide\n  morph:\n    𝑛1: $.x\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n      rules:\n" <> T.concat (map (\idx -> "        - name: never" <> T.pack (show idx) <> "\n          pattern: 𝑒1.qz\n          result: 𝑒1\n") [1 .. 2000 :: Int]) <> "  𝑛: 𝑛2\n") readLambdas
       due <- (+ 0.2) <$> getMonotonicTime
       ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "y"))
-      timeout 10000000 (supervised ctx._watch (Just (Deadline (Duration "37" 37) due)) Nothing (morph program emptyState ctx{_deadline = Just (Deadline (Duration "37" 37) due)}))
+      timeout 10000000 (morph program emptyState ctx{_deadline = Just (Deadline (Duration "37" 37) due)})
         `shouldThrow` (\e -> "--max-seconds=37" `isInfixOf` show (e :: SomeException))
 
   describe "fabricates a formation of two sides of different shapes" $
@@ -365,7 +366,7 @@ spec = do
       expr <- parseExpressionThrows' MONOFORM program
       table <- withLambdasOf "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  join:\n    on: 𝛿1\n    left: $.a\n    right: $.b\n    otherwise: L_join\n" readLambdas
       ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "y"))
-      (morphed, _, _) <- morph expr emptyState ctx
+      (yielded -> morphed, _, _) <- morph expr emptyState ctx
       sides morphed `shouldSatisfy` (\found -> length found == 2 && all named' found)
   where
     sides :: Expression -> [Expression]

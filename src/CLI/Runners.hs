@@ -54,7 +54,7 @@ import System.FilePath (takeDirectory, (</>))
 import System.Random (mkStdGen, setStdGen)
 import Tau (seedTaus)
 import Text.Printf (printf)
-import Watch (Overrun (..), Watch, past, roomy, watch, watched)
+import Watch (Overrun (..), roomy, watch, watched)
 import World (barren)
 import XMIR
 import qualified Yaml as Y
@@ -172,11 +172,11 @@ runRewrite OptsRewrite{..} = do
         _meetPrefix
         _outputFormat
 
-printed :: Watch -> Maybe Deadline -> Int -> [IO String] -> IO ()
-printed sentry deadline cap texts = do
-  spent <- maybe (pure False) past deadline
-  room <- roomy sentry cap
-  handle (throwIO . exceeded) (watched sentry (if spent then Nothing else deadline) (Just room) (mapM (>>= spelt . L.pack) texts)) >>= mapM_ L.putStrLn
+printed :: Maybe Deadline -> Int -> Bool -> [IO String] -> IO ()
+printed deadline cap unfinished texts = do
+  sentry <- watch
+  room <- if unfinished then roomy cap else pure cap
+  handle (throwIO . exceeded) (watched sentry (if unfinished then Nothing else deadline) (Just room) (mapM (>>= spelt . L.pack) texts)) >>= mapM_ L.putStrLn
   where
     spelt :: L.Text -> IO L.Text
     spelt text = text <$ evaluate (L.length text)
@@ -219,11 +219,10 @@ runDataize args OptsDataize{..} = do
       printCtx
       ( \record -> do
           let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
-          supervised sentry deadline (Just _maxMemory) . overseen ctx $ do
-            (announcement, universe, aiming) <- aimed printCtx Dataization header _inside expr ctx
-            (,universe,aiming._locator) <$> embarked aiming universe Residual (announcement >> started universe aiming) (dataize universe emptyState aiming)
+          (announcement, universe, aiming) <- aimed printCtx Dataization header _inside expr ctx
+          (,universe,aiming._locator) <$> embarked aiming universe Residual (announcement >> started universe aiming) (dataize universe emptyState aiming)
       )
-  printed sentry deadline _maxMemory $
+  printed deadline _maxMemory (case outcome of Residual _ -> True; Dataized _ -> False) $
     [exclude chain >>= include >>= \shown -> printRewrittens printCtx (shown, False) | _sequence]
       ++ [printOutcome printCtx (resolvedAnswer foc aim universe chain excluded included) outcome | not _quiet]
   where
@@ -306,7 +305,7 @@ runMorph args OptsMorph{..} = do
   facts <- factual _acyclic
   linked <- (if _cheat then cheat else id) <$> engine
   header <- headerOf args _inputFile input expr _symbolic lambdas
-  ((morphed, chain, _), universe, aim) <-
+  ((yielded, chain, _), universe, aim) <-
     withEvalFunc
       _protocol
       _minutes
@@ -315,11 +314,13 @@ runMorph args OptsMorph{..} = do
       printCtx
       ( \record -> do
           let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
-          supervised sentry deadline (Just _maxMemory) . overseen ctx $ do
-            (announcement, universe, aiming) <- aimed printCtx Morphing header _inside expr ctx
-            (,universe,aiming._locator) <$> embarked aiming universe id (announcement >> started universe aiming) (morph universe emptyState aiming)
+          (announcement, universe, aiming) <- aimed printCtx Morphing header _inside expr ctx
+          (,universe,aiming._locator) <$> embarked aiming universe Unfinished (announcement >> started universe aiming) (morph universe emptyState aiming)
       )
-  printed sentry deadline _maxMemory $
+  let (unfinished, morphed) = case yielded of
+        Finished term -> (False, term)
+        Unfinished term -> (True, term)
+  printed deadline _maxMemory unfinished $
     [exclude chain >>= include >>= \shown -> printRewrittens printCtx (shown, False) | _sequence]
       ++ [resolvedAnswer foc aim universe chain excluded included morphed >>= \answer -> validateXmirTopLevel _outputFormat answer >> printAnswer printCtx answer | not _quiet]
   where

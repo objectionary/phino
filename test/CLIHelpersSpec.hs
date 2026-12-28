@@ -1,4 +1,3 @@
-{-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
@@ -7,7 +6,7 @@
 module CLIHelpersSpec (spec) where
 
 import AST (Attribute (AtLabel), Binding (BiLambda, BiTau), Expression (ExDispatch, ExFormation, ExRoot), Function (FnSymbol))
-import CLI.Helpers (embarked, getRules, parseInput, printExpression, readInput, withEvalFunc)
+import CLI.Helpers (aimed, embarked, getRules, parseInput, printExpression, readInput, withEvalFunc)
 import CLI.Types (IOFormat (LATEX, PHI, XMIR), PrintContext (PrintCtx))
 import Control.Concurrent (threadDelay)
 import Control.Exception (SomeException, bracket, throwIO, try)
@@ -17,12 +16,13 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Time (getZonedTime)
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import Deps (Evaluation (EvFed, EvRun), Judgment (Morphing))
+import Deps (Evaluation (EvFed, EvHeader, EvRun, EvTimeout), Header (Header), Judgment (Morphing), World (World))
 import Fixtures (defaultReduceContext, overdue, readProtocol)
 import Lining (LineFormat (MULTILINE))
 import Matcher (Order (Unordered))
-import Morph (ReduceContext (..), emptyState, overseen, supervised)
+import Morph (ReduceContext (..), emptyState, supervised)
 import Parser (Form (MONOFORM, POLYFORM))
 import Sugar (SugarType (SWEET))
 import System.Directory (createDirectoryIfMissing, getTemporaryDirectory, removeDirectoryRecursive)
@@ -96,7 +96,7 @@ spec = do
               wide depth leaf = ExFormation [BiTau (AtLabel "зу") (wide (depth - 1) (2 * leaf)), BiTau (AtLabel "ко") (wide (depth - 1) (2 * leaf + 1))]
           deadline <- overdue 29
           ctx <- defaultReduceContext ExRoot
-          _ <- try (recording' path (testPrintContext PHI) (\record -> supervised ctx._watch (Just deadline) Nothing (overseen ctx{_saveEval = record} (record (EvRun Morphing "Φ") >> record (EvFed 1 77 (wide 16 1)))))) :: IO (Either SomeException ())
+          _ <- try (recording' path (testPrintContext PHI) (\record -> supervised ctx{_saveEval = record, _deadline = Just deadline} (record (EvRun Morphing "Φ") >> record (EvFed 1 77 (wide 16 1))))) :: IO (Either SomeException ())
           (take 500 <$> readProtocol path) `shouldReturn` expected
       )
 
@@ -106,7 +106,7 @@ spec = do
         launched partial adjusted = do
           deadline <- overdue 37
           ctx <- defaultReduceContext (ExDispatch ExRoot (AtLabel "зу"))
-          try (supervised ctx._watch (Just deadline) Nothing (timeout 10000000 ((\(answer, _, _) -> answer) <$> embarked (adjusted ctx{_partial = partial}) term id (threadDelay 20000000) (pure (ExRoot, [], emptyState)))))
+          try (timeout 10000000 ((\(answer, _, _) -> answer) <$> embarked (adjusted ctx{_partial = partial, _deadline = Just deadline}) term id (threadDelay 20000000) (pure (ExRoot, [], emptyState))))
     it "leaves the site in place with --partial when a limit cuts the preamble" $
       launched True id >>= either throwIO (`shouldBe` Just (ExFormation [BiLambda (FnSymbol 83)]))
     it "fails without --partial when a limit cuts the preamble" $
@@ -115,6 +115,21 @@ spec = do
       records <- newIORef (0 :: Int)
       _ <- launched True (\ctx -> ctx{_saveEval = const (modifyIORef' records (+ 1))})
       readIORef records `shouldReturn` 1
+
+  describe "aimed" $
+    forM_ [("a quick", 0), ("a slow", 20000000)] $ \(pace, delay) -> it ("records once the limit that cut the term of --inside, given " ++ pace ++ " header") $ do
+      told <- newIORef []
+      target <- parseInput "Φ.zю" PHI MONOFORM
+      now <- getZonedTime
+      deadline <- overdue 53
+      ctx <- defaultReduceContext ExRoot
+      let record :: Evaluation -> IO ()
+          record EvHeader{} = threadDelay delay
+          record report = modifyIORef' told (report :)
+      (announcement, universe, aiming) <- aimed (testPrintContext PHI) Morphing (Header "7" Nothing now [] (World Nothing 1 2 3 4) Nothing) (Just "⟦ sщ ↦ ⟦ ⟧ ⟧.sщ") (ExFormation [BiTau (AtLabel "zю") target]) ctx{_deadline = Just deadline, _partial = True, _saveEval = record}
+      _ <- timeout 10000000 (embarked aiming universe id announcement (pure (ExRoot, [], emptyState)))
+      records <- readIORef told
+      length [() | EvTimeout{} <- records] `shouldBe` 1
 
   describe "readInput" $ do
     it "strips a leading UTF-8 byte order mark from a file" $ withScratchDir $ \dir -> do

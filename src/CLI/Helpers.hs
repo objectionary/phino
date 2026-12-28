@@ -15,7 +15,7 @@ import CST (EXPRESSION)
 import Canonizer (CanonState, canonize, canonizeExpr, canonizeExpression, emptyCanon, lambdaNames)
 import Compiled (compiled)
 import Control.Exception
-import Control.Monad (mfilter, when, zipWithM, (>=>))
+import Control.Monad (mfilter, unless, when, zipWithM, (>=>))
 import qualified Data.ByteString as BS
 import Data.Char (isDigit)
 import Data.Functor ((<&>))
@@ -29,7 +29,7 @@ import Data.Time (getZonedTime)
 import Data.Tuple (swap)
 import Data.Version (showVersion)
 import qualified Data.Yaml as Yaml
-import Deps (DraftEvalFunc, Evaluation (EvHeader, EvRun), Header (Header), Judgment, SaveEvalFunc, SaveStepFunc, State, World (World), committed, dontDraftEval, draftEval, draftEvalXml, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, profiling, progressed, resited, saveStep)
+import Deps (DraftEvalFunc, Evaluation (EvBlown, EvHeader, EvRun, EvTimeout), Header (Header), Judgment, SaveEvalFunc, SaveStepFunc, State, World (World), committed, dontDraftEval, draftEval, draftEvalXml, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, profiling, progressed, resited, saveStep)
 import Encoding
 import Engine (Engine, fresh, yaml)
 import Files (ensuredFile, overwrite)
@@ -42,7 +42,7 @@ import Lining (LineFormat (COMPACT, SINGLELINE))
 import Locator (LocatorException, locatedExpression, withLocatedExpression)
 import Logger
 import Matcher (Order (..), crowded)
-import Morph (ReduceContext (..), ReduceException (..), emptyState, insideUniverse, lodging, overseen)
+import Morph (ReduceContext (..), ReduceException (..), emptyState, halted, insideUniverse, lodging, supervised)
 import Parser (Form, parseExpressionThrows, parseExpressionThrows')
 import Paths_phino (version)
 import qualified Printer as P
@@ -216,7 +216,7 @@ headerOf args file input expr table lambdas = do
     bindings _ = 0
 
 embarked :: forall answer. ReduceContext -> Expression -> (Expression -> answer) -> IO () -> IO (answer, [Rewritten], State) -> IO (answer, [Rewritten], State)
-embarked ctx universe residual preamble run = try (overseen ctx preamble) >>= either parked (const run)
+embarked ctx universe residual preamble run = try (supervised ctx preamble) >>= either parked (const run)
   where
     parked :: ReduceException -> IO (answer, [Rewritten], State)
     parked (OutOfSteps _) | ctx._partial = (,[(universe, Nothing)],emptyState) . residual <$> locatedExpression ctx._locator universe
@@ -229,16 +229,22 @@ aimed printCtx judgment header (Just src) expr@(ExFormation bds) ctx = do
   target <- parseExpressionThrows src
   logDebug (printf "The option '--inside' is specified, reducing '%s' inside the given universe" (P.printExpression target))
   held <- newIORef []
-  let ahead = ctx{_saveEval = \record -> modifyIORef' held (record :)}
-  prepared <- try (overseen ahead (insideUniverse target expr ahead))
+  let ahead = ctx{_saveEval = \record -> unless (stopping record) (modifyIORef' held (record :))}
+  prepared <- try (supervised ahead (insideUniverse target expr ahead))
   case prepared of
-    Left failure@(OutOfSteps _) | ctx._partial -> do
+    Left (OutOfSteps budget) | ctx._partial -> do
       attr <- lodging ctx
-      let aiming = ctx{Morph._locator = ExDispatch ExRoot attr}
-      pure (announcement target held aiming >> throwIO failure, ExFormation (BiTau attr target : bds), aiming)
+      let site = ExDispatch ExRoot attr
+          aiming = ctx{Morph._locator = site, _site = site}
+      pure (announcement target held aiming >> halted aiming budget, ExFormation (BiTau attr target : bds), aiming)
+    Left (OutOfSteps budget) -> pure (announcement target held ctx >> halted ctx budget, expr, ctx)
     Left failure -> pure (announcement target held ctx >> throwIO failure, expr, ctx)
     Right (universe, aiming, _) -> pure (announcement target held aiming, universe, aiming{_site = aiming._locator, _opened = Just (ctx._nesting, judgment, aiming._locator), _saveEval = ctx._saveEval})
   where
+    stopping :: Evaluation -> Bool
+    stopping EvTimeout{} = True
+    stopping EvBlown{} = True
+    stopping _ = False
     announcement :: Expression -> IORef [Evaluation] -> ReduceContext -> IO ()
     announcement target held aiming = do
       headed ctx._saveEval printCtx judgment aiming._locator (ctx._saveEval (EvHeader header aiming._locator target))

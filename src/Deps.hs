@@ -22,7 +22,7 @@ import Data.Char (isAlphaNum)
 import Data.Either (lefts, rights)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
 import qualified Data.IntMap.Strict as IntMap
-import Data.List (intercalate, intersperse, sort, sortOn)
+import Data.List (intercalate, sort, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, listToMaybe, mapMaybe, maybeToList)
 import qualified Data.Text as T
@@ -469,7 +469,7 @@ draftEval :: Handle -> IORef Protocol -> (Expression -> IO String) -> (Expressio
 draftEval handle cursor printed printed' profile report = do
   (protocol, made) <- fmap (first (forgotten report) . headed) . written (tier report) report . beside (tier report) report . outer (tier report) =<< readIORef cursor
   silent <- protocol `seq` evaluate (null made)
-  text <- encoded (intersperse ending (map B.stringUtf8 made))
+  text <- L.intercalate (B.toLazyByteString ending) <$> mapM (encoded . pure . B.stringUtf8) made
   pure $ do
     writeIORef cursor protocol
     unless silent (saved text . maybe "" (printf "  # %s") =<< timed protocol)
