@@ -797,11 +797,18 @@ it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
 of every formation, so a ⊥ of the program gets the mark of no name wherever it
 stands, as in `l ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ )`. It must get the mark before
 `ξ.d` is known, since the call may then equal one that holds the ⊥ of a void
-(#2719). The ⊥ of the normalized world are marked once, by `imprinted`:
+(#2719). `universed` files every ⊥ of the program before it normalizes the
+world, since `revived` marks nothing while the store is empty.
+The ⊥ of the normalized world are marked once, by `imprinted`:
 `revived` takes the shadow of every part of the world from there, and
 `vacated` and `unprinted`, which lists the `holders` of a shadow outside the
 world, never enter such a part, since the store holds it bare from the start.
 Without that, every normalization would walk every ⊥ of the world.
+They remember the parts met during the run too, since every step hands them the
+whole shadow again: `unprinted` those it has told of (`_filed`), and `vacated`
+those it left as they were (`_settled`). The two tables are apart, and
+`vacated` reads its own only where no void was read, since a part told of
+before may still hold the redex of a later step.
 Under `--cheat` the shadow has to follow the term where `postponing` gives an
 argument a name, or the two become different terms and the store learns nothing
 of the ⊥ beside that argument. So `shading` first runs a step over the shadow,
@@ -810,7 +817,8 @@ argument, and `dubbed` of `Voids.hs` puts the name into the shadow, only where
 the argument there is the very term that got the name. Where a name is opened,
 in place of the head of a call or a dispatch or by `spelledBy` in `finished`,
 the shadow takes the shadow of the term it stands for, by `revealed`, and never
-the bare term (#2719).
+the bare term (#2719). It does so even where it holds no ⊥ any more, or it
+stays on the name for good and no later step fits it.
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name

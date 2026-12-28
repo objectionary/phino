@@ -49,6 +49,23 @@ spec = do
       store <- voids
       (made, _) <- vacated store [] (taken (ExApplication (ExMeta "n·⊥6") (ArTau AtRho ExRoot)))
       made `shouldBe` taken (ExMeta "n·⊥6")
+    it "tells what was read in a part it met before the read" $ do
+      store <- voids
+      let part :: Expression
+          part = ExApplication (taken (ExDispatch hollow (AtLabel "уж"))) (ArTau (AtLabel "ы") (ExMeta "n·⊥5"))
+      _ <- vacated store [] part
+      (_, found) <- vacated store [ExDispatch hollow (AtLabel "уж")] part
+      map snd found `shouldBe` [ExDispatch hollow (AtLabel "уж")]
+  describe "unprinted" $ do
+    it "tells of no part it told of before" $ do
+      store <- voids
+      _ <- unprinted store (taken (ExMeta "n·⊥4"))
+      unprinted store (taken (ExMeta "n·⊥4")) >>= (`shouldBe` [])
+    it "tells of a new part around one it told of before" $ do
+      store <- voids
+      _ <- unprinted store (taken (ExMeta "n·⊥7"))
+      unprinted store (ExApplication (taken (ExMeta "n·⊥7")) (ArTau (AtLabel "ъ") (ExMeta "n·⊥3")))
+        >>= (`shouldBe` [(ExApplication (taken ExTermination) (ArTau (AtLabel "ъ") ExTermination), ExApplication (taken ExTermination) (ArTau (AtLabel "ъ") (ExMeta "n·⊥3")))])
   describe "bottomed" $
     it "puts the terminator back where a name stands" $ do
       store <- voids

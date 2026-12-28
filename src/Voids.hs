@@ -26,6 +26,8 @@ data Store = Store
   , _sources :: !Table
   , _literals :: !Table
   , _prints :: !Table
+  , _filed :: !Table
+  , _settled :: !Table
   }
 
 newtype Voids = Voids (IORef Store)
@@ -35,6 +37,7 @@ data Vacating = Vacating
   , _next :: !Int
   , _reads :: ![(Expression, Expression)]
   , _minted :: !Table
+  , _steady :: ![Expression]
   }
 
 type Overlay = IntMap.IntMap [(([Expression], Expression), Expression)]
@@ -45,7 +48,7 @@ anonymous :: Expression
 anonymous = ExMeta "n·⊥"
 
 voids :: IO Voids
-voids = Voids <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty)
+voids = Voids <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty)
 
 seek :: Expression -> Table -> Maybe Expression
 seek term = lookup term . IntMap.findWithDefault [] (hashExpression term)
@@ -97,8 +100,8 @@ meet holder left right
 
 vacated :: Voids -> [Expression] -> Expression -> IO (Expression, [(Expression, Expression)])
 vacated (Voids store) redexes whole = atomicModifyIORef' store $ \known ->
-  let (made, Vacating _ next found _) = runState (go whole) (Vacating known._prints known._count [] known._sources)
-   in (known{_count = next, _sources = foldr (\(name, source) -> put source name) known._sources found}, (made, reverse found))
+  let (made, Vacating _ next found _ steady) = runState (go whole) (Vacating (if null redexes then known._settled else known._prints) known._count [] known._sources [])
+   in (known{_count = next, _sources = foldr (\(name, source) -> put source name) known._sources found, _settled = foldr (\term -> put term term) known._settled steady}, (made, reverse found))
   where
     go :: Expression -> State Vacating Expression
     go term
@@ -107,7 +110,7 @@ vacated (Voids store) redexes whole = atomicModifyIORef' store $ \known ->
     changed :: Expression -> State Vacating Expression
     changed term = do
       made <- maybe (inside term) named (chain term)
-      made <$ modify' (\state -> state{_done = put term made state._done})
+      made <$ modify' (\state -> state{_done = put term made state._done, _steady = [term | null redexes, made == term] ++ state._steady})
     named :: Chain -> State Vacating Expression
     named (Chain redex args rest _) = do
       source <- foldl ExApplication redex <$> mapM argument (reverse args)
@@ -160,13 +163,15 @@ bottomed whole = case whole of
       | otherwise = Nothing
 
 holders :: Expression -> [(Expression, Expression)]
-holders = lodged IntMap.empty
+holders = snd . lodged IntMap.empty
 
 unprinted :: Voids -> Expression -> IO [(Expression, Expression)]
-unprinted (Voids store) shadow = (\known -> lodged known._prints shadow) <$> readIORef store
+unprinted (Voids store) shadow = atomicModifyIORef' store $ \known ->
+  let (filed, found) = lodged known._filed shadow
+   in (known{_filed = filed}, found)
 
-lodged :: Table -> Expression -> [(Expression, Expression)]
-lodged prints shadow = concat (IntMap.elems (snd (execState (go shadow) (prints, IntMap.empty))))
+lodged :: Table -> Expression -> (Table, [(Expression, Expression)])
+lodged filed shadow = second (concat . IntMap.elems) (execState (go shadow) (filed, IntMap.empty))
   where
     go :: Expression -> State (Table, Table) ()
     go term
@@ -203,7 +208,7 @@ revealed store naming term
 
 revived :: Voids -> (Expression -> Expression) -> Expression -> IO (Maybe Expression)
 revived (Voids store) naming whole = do
-  Store table _ _ literals _ <- readIORef store
+  Store table _ _ literals _ _ _ <- readIORef store
   let made = evalState (go table whole) literals
   pure (if IntMap.null table || made == whole then Nothing else Just made)
   where
@@ -238,7 +243,8 @@ revived (Voids store) naming whole = do
 imprinted :: Voids -> Expression -> IO ()
 imprinted (Voids store) whole = atomicModifyIORef' store $ \known ->
   let literals = execState (go whole) IntMap.empty
-   in (known{_literals = literals, _prints = foldr (\(_, shadow) -> put shadow shadow) IntMap.empty (concat (IntMap.elems literals))}, ())
+      prints = foldr (\(_, shadow) -> put shadow shadow) IntMap.empty (concat (IntMap.elems literals))
+   in (known{_literals = literals, _prints = prints, _filed = prints, _settled = prints}, ())
   where
     go :: Expression -> State Table Expression
     go ExTermination = pure anonymous
