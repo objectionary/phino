@@ -66,7 +66,7 @@ protocol: |
     𝑛·0·12 ≔ 𝑛·0·10( v ↦ 𝑛·0·2 )
     𝑛·0·13 ≔ ⟦ w ↦ ∅, λ ⤍ L_keep, d ↦ 𝜎1:λ, v ↦ 𝑛·0·2 ⟧
     remembered 𝑛·0·13 ≡ 𝑛·0·11( v ↦ 𝑛·0·2 )
-    𝑛·0·14 ≔ 𝑛·1·2( d ↦ 𝜎1:λ, w ↦ ⊥ )
+    𝑛·0·14 ≔ 𝑛·0·12( w ↦ ⊥ )
     𝑛·0·15 ≔ ⟦ λ ⤍ L_keep, d ↦ 𝜎1:λ, v ↦ 𝑛·0·2, w ↦ ⊥ ⟧
     remembered 𝑛·0·15 ≡ 𝑛·0·13( w ↦ ⊥ )
     morphed 𝑛·0·16 ≔ 𝑛·0·15
@@ -128,10 +128,9 @@ markup: |
     <formed meta="𝑛·0·13" of="Φ.keep"><symbol attr="d">𝜎1</symbol><meta attr="v">𝑛·0·2</meta></formed>
     <applied meta="𝑒·0·7" of="𝑛·0·11"><meta attr="v">𝑛·0·2</meta></applied>
     <remembered of="𝑛·0·13" as="𝑒·0·7"/>
-    <applied meta="𝑒·0·8" of="𝑛·1·2"><symbol attr="d">𝜎1</symbol></applied>
-    <applied meta="𝑛·0·14" by="morph" at="Φ.app" of="𝑒·0·8"><bottom attr="w"/></applied>
+    <applied meta="𝑛·0·14" by="morph" at="Φ.app" of="𝑛·0·12"><bottom attr="w"/></applied>
     <formed meta="𝑛·0·15" of="Φ.keep"><symbol attr="d">𝜎1</symbol><meta attr="v">𝑛·0·2</meta><bottom attr="w"/></formed>
-    <applied meta="𝑒·0·9" of="𝑛·0·13"><bottom attr="w"/></applied>
-    <remembered of="𝑛·0·15" as="𝑒·0·9"/>
+    <applied meta="𝑒·0·8" of="𝑛·0·13"><bottom attr="w"/></applied>
+    <remembered of="𝑛·0·15" as="𝑒·0·8"/>
     <morphed meta="𝑛·0·16">𝑛·0·15</morphed>
   </morph>

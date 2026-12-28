@@ -670,7 +670,12 @@ answers the term it made and the pairs of redex and result it replaced, and
 `Morph.hs` writes a line for an application that became a formation other than
 its head, which of the built-in rules only `copy` does, other than one filling
 ρ, which a dispatch makes, with the judgment and the site, spelling the call as
-the head, named by `nameIn` of `Builder.hs`, applied to its argument; the
+the head, named by `nameIn` of `Builder.hs`, applied to its argument. Where
+the facts hold one source for the head and following them back spells the
+same call with its arguments in another order, the order they were applied
+in, that spelling is the head instead, since `pathOf` rebuilds a copy in
+the order of the bindings of the object it copies and a call no line made
+holds its ⊥ bare (`calling` and `permuted` of `Morph.hs`, #2710); the
 `rewrite` command saves nothing (`dontSaveMade`). One normalization copies one
 call once: `normalized` keeps every copy it made by the call, and a place
 holding the same call again writes `recalled 𝑛·0·1 ⇒ 𝑛·0·2` (`EvRecalled`), the
@@ -741,17 +746,37 @@ A line of `symbolize`, a line of `cast`, a line of `rewrite` and a join make
 a new term, which holds no name either. For `symbolize`, `cast` and a join,
 `overlaid` of `Voids.hs` walks it beside the terms it was made of (for a cast,
 the term whose shape it took) and gives every ⊥ the name they hold at the same
-place, and none where they disagree (#2695, #2698). A rule may move a ⊥,
-so a place says nothing after a `rewrite` line: `rewriting` of `Morph.hs`
-runs its rules again over the shadow and reads the names off what they make,
-and a ⊥ the rules wrote stays bare. It does so only where no rule can tell a
-name from a ⊥, so the second run takes the same steps and makes the same term:
-no rule spells ⊥ or a meta twice in its pattern, or has `when`, `having` or
-`where`, which may fail on a name or spend a number of `random-tau`. Otherwise,
-or where the two terms differ, no ⊥ of the new term gets a name, and every
-part the store knows keeps its own. Both walks start only where `novel` finds
-a ⊥ in a part none of those terms holds at the same place, since most terms
-these lines make hold none.
+place, and none where they disagree (#2695, #2698). Both walks start
+only where `novel` finds a ⊥ in a part none of those terms holds at the same
+place, since most terms these lines make hold none. A rule may move a ⊥ into
+the place of another and make a term equal to the one it read, so neither a
+place nor an equal term says anything after a `rewrite` line (#2709).
+`rewritten` of `Lambdas.hs` hands back with the term a `Trace` of every part a
+rule fired at, an equal result too, or none where no rule fired, which keeps
+every name. Where the new term holds a ⊥, `retracing` of `Morph.hs` takes the
+shadow of the term read and `retraced` walks it beside the term down to every
+part a rule fired at, keeping the shadow of every part nothing fired in. There
+a rule that cannot tell a name from a ⊥ runs again over the shadow: it spells
+no ⊥ and no meta twice in its pattern and has no `when`, `having` or `where`,
+which may fail on a name or spend a number of `random-tau`. The second run
+matches a copy of the shadow listing the bindings of every formation in the
+order of the term (`goOrdered`), since a meta such as `𝜏1` would pick another
+binding in another order, and takes only its first match, and only where that
+match picks the same attributes the first run did, since searching further
+costs some n^k matches over n bindings and k such metas. Any other rule, or
+one whose first match picks other attributes or makes another term, is built
+again with every meta its
+pattern binds bound to the shadow of its value, where the redex, the part the
+rule matched, holds that value only with one shadow, and to the bare value
+otherwise. The walk and the redex pair the bindings of a formation with those
+of its shadow by attribute, never by place. A meta a `where` function
+computes, such as one `contextualize` binds to ⊥, takes nothing out of the
+redex and goes in bare too. So a ⊥ the rule wrote stays bare and so do two ⊥
+it swapped. The store then takes the names of the whole new shadow. A `stay`
+line, which only drops a ρ, runs `stayed` again over the shadow where `novel`
+finds a new part (`rewriting` of `Morph.hs`), and where that makes another term
+than the line made, the term joins the store as a term made with no shadow
+does.
 The call `argued` works out for a loop cut or a `defer` line is a new term too,
 since an argument such as `f` may differ from every call the run made:
 `vouched` of `Morph.hs` gives an argument that came to ⊥ the name the formation
@@ -762,14 +787,13 @@ voids, so it only ever weakens what it knows of a term (#2706): a second
 shape of the same term keeps the names both agree on and leaves bare every ⊥
 they name apart (`meet` of `Voids.hs`), and the writers then drop every line
 naming a term that holds it. A term made with no shadow, such as the answer
-of an entry, the term of a `stay` line or of a rule with a condition, a kept
-answer a firing recalls or renames, or a ⊥ written in the program, joins the
-store holding bare every ⊥ outside the terms it was made of (`faceless`,
-`doubtful` and `seeded`), so an equal term never takes names it does not
-hold. One void, the same attribute of an equal object, keeps one name for
-the whole run, and the first line that prints it writes its `emptied`
-record. A rule with a condition that swaps two ⊥ in one formation makes a
-term equal to the one it read, which keeps the names it had (#2709).
+of an entry, a kept answer a firing recalls or renames, or a ⊥ written in
+the program, joins the store holding bare every ⊥ outside the terms it was
+made of (`faceless`, `doubtful` and `seeded`), so an equal term never takes
+names it does not hold. One void, the same attribute of an equal object,
+keeps one name for the whole run, and the first line that prints it writes
+its `emptied` record. So a rule that swaps two ⊥ into a term equal to the one
+it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name
