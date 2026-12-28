@@ -203,27 +203,27 @@ spec = do
     it "build formation with duplicates" $
       buildExpression (ExMeta "e") (substSingle "e" (MvExpression (ExFormation [BiVoid AtRho, BiVoid AtRho]))) `shouldSatisfy` isLeft
 
-  describe "buildExpression" $
-    it "keeps an application of the global object as it is" $
-      buildExpression
-        (ExApplication ExRoot (ArTau AtRho (ExFormation [BiVoid AtRho])))
-        substEmpty
-        `shouldBe` Right (ExApplication ExRoot (ArTau AtRho (ExFormation [BiVoid AtRho])))
+  describe "buildExpression"
+    $ it "keeps an application of the global object as it is"
+    $ buildExpression
+      (ExApplication ExRoot (ArTau AtRho (ExFormation [BiVoid AtRho])))
+      substEmpty
+      `shouldBe` Right (ExApplication ExRoot (ArTau AtRho (ExFormation [BiVoid AtRho])))
 
-  describe "pathOf" $
-    it "names the world itself as Φ" $
-      pathOf
-        (ExFormation [BiTau (AtLabel "qwv") (ExFormation [BiVoid AtRho]), BiLambda (Function "Kzr")])
-        (ExFormation [BiTau (AtLabel "qwv") (ExFormation [BiVoid AtRho]), BiLambda (Function "Kzr")])
-        `shouldBe` ExRoot
+  describe "pathOf"
+    $ it "names the world itself as Φ"
+    $ pathOf
+      (ExFormation [BiTau (AtLabel "qwv") (ExFormation [BiVoid AtRho]), BiLambda (Function "Kzr")])
+      (ExFormation [BiTau (AtLabel "qwv") (ExFormation [BiVoid AtRho]), BiLambda (Function "Kzr")])
+      `shouldBe` ExRoot
   describe "formed" $ do
     it "builds the formation of the bindings" $
       formed [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")] `shouldBe` ExFormation [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")]
     it "refuses bindings carrying one attribute twice" $
       print (formed [BiVoid (AtLabel "ee"), BiTau (AtLabel "ee") ExXi]) `shouldThrow` anyException
-  describe "validated" $
-    it "refuses a formation carrying one attribute twice" $
-      evaluate (validated (ExFormation [BiVoid (AtLabel "pq"), BiTau (AtLabel "pq") ExRoot])) `shouldThrow` anyException
+  describe "validated"
+    $ it "refuses a formation carrying one attribute twice"
+    $ evaluate (validated (ExFormation [BiVoid (AtLabel "pq"), BiTau (AtLabel "pq") ExRoot])) `shouldThrow` anyException
   describe "nameIn" $ do
     it "leaves a formation as it is where no world is known" $
       nameIn Nothing (ExFormation [BiVoid (AtLabel "vy")]) `shouldBe` ExFormation [BiVoid (AtLabel "vy")]

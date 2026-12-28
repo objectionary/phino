@@ -9,6 +9,6 @@ import Test.Hspec
 
 spec :: Spec
 spec =
-  describe "--max-memory" $
-    it "limits the heap to four gigabytes unless given" $
-      getParseResult (execParserPure defaultPrefs (info optMaxMemory mempty) []) `shouldBe` Just (4 * 1024 * 1024 * 1024)
+  describe "--max-memory"
+    $ it "limits the heap to four gigabytes unless given"
+    $ getParseResult (execParserPure defaultPrefs (info optMaxMemory mempty) []) `shouldBe` Just (4 * 1024 * 1024 * 1024)
