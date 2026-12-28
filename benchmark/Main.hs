@@ -30,6 +30,7 @@ import Sides (Sides, sides)
 import Sugar (SugarType (SALTY, SWEET))
 import Tau (seedTaus)
 import Text.Printf (printf)
+import Watch (Watch, watch)
 import World (barren)
 import XMIR (parseXMIRThrows, xmirToPhi)
 import Yaml (normalizationRules)
@@ -62,8 +63,8 @@ rewriteCtx engine =
     dontSaveStep
     dontSaveMade
 
-symbolicCtx :: Engine -> Int -> Maybe Memo -> Maybe Facts -> IORef Int -> Sides -> Lambdas -> Expression -> ReduceContext
-symbolicCtx engine loops memo facts minted named lambdas locator =
+symbolicCtx :: Engine -> Int -> Maybe Memo -> Maybe Facts -> IORef Int -> Sides -> Watch -> Lambdas -> Expression -> ReduceContext
+symbolicCtx engine loops memo facts minted named sentry lambdas locator =
   ReduceContext
     locator
     locator
@@ -78,6 +79,7 @@ symbolicCtx engine loops memo facts minted named lambdas locator =
     minted
     named
     Nothing
+    sentry
     memo
     1
     Nothing
@@ -241,5 +243,6 @@ main = do
       facts <- Just <$> factual True
       minted <- newIORef 0
       named <- sides
-      let ctx = symbolicCtx engine loops memo facts minted named lambdas locator
+      sentry <- watch
+      let ctx = symbolicCtx engine loops memo facts minted named sentry lambdas locator
       ctx <$ started universe ctx

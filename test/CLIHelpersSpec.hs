@@ -1,3 +1,4 @@
+{-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
@@ -5,8 +6,8 @@
 
 module CLIHelpersSpec (spec) where
 
-import AST (Attribute (AtLabel), Binding (BiTau), Expression (ExFormation, ExRoot))
-import CLI.Helpers (getRules, parseInput, printExpression, readInput)
+import AST (Attribute (AtLabel), Binding (BiLambda, BiTau), Expression (ExFormation, ExRoot), Function (FnSymbol))
+import CLI.Helpers (getRules, parseInput, printExpression, readInput, withEvalFunc)
 import CLI.Types (IOFormat (LATEX, PHI, XMIR), PrintContext (PrintCtx))
 import Control.Exception (SomeException, bracket, try)
 import Control.Monad (forM_)
@@ -14,8 +15,11 @@ import Data.ByteString qualified as BS
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Clock.POSIX (getPOSIXTime)
+import Deps (Evaluation (EvFed, EvRun), Judgment (Morphing))
+import Fixtures (defaultReduceContext, overdue, readProtocol)
 import Lining (LineFormat (MULTILINE))
 import Matcher (Order (Unordered))
+import Morph (ReduceContext (..), overseen, supervised)
 import Parser (Form (MONOFORM, POLYFORM))
 import Sugar (SugarType (SWEET))
 import System.Directory (createDirectoryIfMissing, getTemporaryDirectory, removeDirectoryRecursive)
@@ -74,6 +78,23 @@ spec = do
     it "deduplicates the same --rule file listed twice" $ do
       rules <- getRules Unordered False False ["test-resources/cli/rules/simple.yaml", "test-resources/cli/rules/simple.yaml"]
       length rules `shouldBe` 1
+
+  describe "withEvalFunc" $
+    forM_
+      [ ("leaves the text whole when a record is cut in the middle", \path -> withEvalFunc Nothing (Just path) False False, "𝕄(Φ):\n  timeout 29\n")
+      , ("leaves the terse text whole when a record is cut in the middle", \path -> withEvalFunc Nothing (Just path) False True, "")
+      , ("leaves the markup whole when a record is cut in the middle", \path -> withEvalFunc (Just path) Nothing False False, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<morph at=\"Φ\">\n  <timeout limit=\"29\" by=\"morph\" at=\"Φ\"/>\n</morph>\n")
+      ]
+      ( \(desc, recording', expected) -> it desc $ withScratchDir $ \dir -> do
+          let path = dir </> "cut.txt"
+              wide :: Int -> Int -> Expression
+              wide 0 leaf = ExFormation [BiLambda (FnSymbol leaf)]
+              wide depth leaf = ExFormation [BiTau (AtLabel "зу") (wide (depth - 1) (2 * leaf)), BiTau (AtLabel "ко") (wide (depth - 1) (2 * leaf + 1))]
+          deadline <- overdue 29
+          ctx <- defaultReduceContext ExRoot
+          _ <- try (recording' path (testPrintContext PHI) (\record -> supervised ctx._watch (Just deadline) Nothing (overseen ctx{_saveEval = record} (record (EvRun Morphing "Φ") >> record (EvFed 1 77 (wide 16 1)))))) :: IO (Either SomeException ())
+          (take 500 <$> readProtocol path) `shouldReturn` expected
+      )
 
   describe "readInput" $ do
     it "strips a leading UTF-8 byte order mark from a file" $ withScratchDir $ \dir -> do

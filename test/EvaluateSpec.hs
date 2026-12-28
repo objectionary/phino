@@ -37,7 +37,7 @@ import Lining (LineFormat (SINGLELINE))
 import Locator (locatedExpression)
 import Margin (defaultMargin)
 import Matcher (substEmpty)
-import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBuildTerm, factual, memoized, morph, tallied)
+import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBuildTerm, factual, memoized, morph, supervised, tallied)
 import Parser (Form (MONOFORM), parseExpressionThrows')
 import Printer (printExpression, printExpression', printExpressionHidingRho')
 import Sugar (SugarType (SWEET))
@@ -356,7 +356,7 @@ spec = do
       table <- withLambdasOf ("- λ: L_wide\n  morph:\n    𝑛1: $.x\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n      rules:\n" <> T.concat (map (\idx -> "        - name: never" <> T.pack (show idx) <> "\n          pattern: 𝑒1.qz\n          result: 𝑒1\n") [1 .. 2000 :: Int]) <> "  𝑛: 𝑛2\n") readLambdas
       due <- (+ 0.2) <$> getMonotonicTime
       ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "y"))
-      timeout 10000000 (morph program emptyState ctx{_deadline = Just (Deadline (Duration "37" 37) due)})
+      timeout 10000000 (supervised ctx._watch (Just (Deadline (Duration "37" 37) due)) Nothing (morph program emptyState ctx{_deadline = Just (Deadline (Duration "37" 37) due)}))
         `shouldThrow` (\e -> "--max-seconds=37" `isInfixOf` show (e :: SomeException))
 
   describe "fabricates a formation of two sides of different shapes" $

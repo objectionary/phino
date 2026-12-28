@@ -36,6 +36,7 @@ import Sides (sides)
 import System.FilePath (makeRelative)
 import Tau (seedTaus)
 import Test.Hspec
+import Watch (watch)
 import World (barren)
 import Yaml qualified
 
@@ -181,7 +182,8 @@ spec = do
         expr <- parseExpressionThrows "⟦ @ ↦ ⟦ λ ⤍ L_loop ⟧ ⟧"
         minted <- newIORef 0
         named <- sides
-        dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+        sentry <- watch
+        dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
           `shouldThrow` (\e -> "--max-steps=40" `isInfixOf` show (e :: SomeException))
 
     it "parks the step limit as a residual with --partial" $
@@ -189,7 +191,8 @@ spec = do
         expr <- parseExpressionThrows "⟦ @ ↦ ⟦ λ ⤍ L_loop ⟧ ⟧"
         minted <- newIORef 0
         named <- sides
-        (outcome, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing Nothing 1 Nothing False True True False 0 Dataization [] [] [] Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+        sentry <- watch
+        (outcome, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True True False 0 Dataization [] [] [] Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
         case outcome of
           Residual _ -> pure ()
           Dataized bts -> expectationFailure ("expected a residual, dataized to " ++ show bts)
@@ -319,32 +322,34 @@ spec = do
     forM_
       [
         ( "--max-cycles"
-        , \minted named -> ReduceContext ExRoot ExRoot Nothing barren 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing True True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
+        , \minted named sentry -> ReduceContext ExRoot ExRoot Nothing barren 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing True True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
         , "--max-cycles=0"
         )
       ,
         ( "--max-depth"
-        , \minted named -> ReduceContext ExRoot ExRoot Nothing barren 0 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing True True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
+        , \minted named sentry -> ReduceContext ExRoot ExRoot Nothing barren 0 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing True True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
         , "--max-depth=0"
         )
       ]
       ( \(flag, reducing, message) ->
           it ("throws once " ++ flag ++ " is exhausted with --depth-sensitive") $ do
             expr <- parseExpressionThrows "[[ @ -> $.f(y -> [[ ]]), f -> [[ D> 00-, y -> ? ]] ]]"
-            ctx <- reducing <$> newIORef 0 <*> sides
+            ctx <- reducing <$> newIORef 0 <*> sides <*> watch
             dataize expr emptyState ctx `shouldThrow` (\e -> message `isInfixOf` show (e :: SomeException))
       )
     it "does not throw without --depth-sensitive even once --max-depth is exhausted" $ do
       expr <- parseExpressionThrows wrapped
       minted <- newIORef 0
       named <- sides
-      (value, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 1 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+      sentry <- watch
+      (value, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 1 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
       value `shouldBe` Dataized (BtOne "00")
     it "throws once --max-cycles is exhausted even without --depth-sensitive" $ do
       expr <- parseExpressionThrows wrapped
       minted <- newIORef 0
       named <- sides
-      dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+      sentry <- watch
+      dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
         `shouldThrow` (\e -> "--max-cycles=0" `isInfixOf` show (e :: SomeException))
 
   describe "labels every step with a defined rule or operation" $ do

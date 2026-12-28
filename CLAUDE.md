@@ -173,7 +173,7 @@ a pattern of the same kind (#2567).
 Every comparison pairs bindings by attribute and not by place: `==`,
 `compare` and `hashExpression` of `Expression`, `alike`
 and `bijection` of `AST.hs`, `pathOf` of `Builder.hs`, `joined` of
-`Forks.hs` and `copied` of `saveEvalXml`. `aligned` of `AST.hs` keeps two
+`Forks.hs` and `copied` of `draftEvalXml`. `aligned` of `AST.hs` keeps two
 lists as they are where they spell the same attributes in the same order and
 sorts both by attribute (`arranged`) otherwise, so the common case costs
 nothing. Equality ignores order under `--preserve-order` too, so a rule that
@@ -620,7 +620,7 @@ it was reduced from. A comment naming a meta of an entry alone, such as `𝑛`,
 `stay(𝑛1)` or `𝔼(𝑛3)`, writes after it the λ name of the firing it belongs to,
 as `𝔼(𝑛3 of L_fork)` (`_lambdas` of `Protocol`, #2402), since the heading of
 that firing may stand far above. The option picks the format, whatever the
-file is named: `--protocol` gets markup (`Nesting` and `saveEvalXml`) and
+file is named: `--protocol` gets markup (`Nesting` and `draftEvalXml`) and
 `--minutes` the indented text, and one run given both writes both files
 (`withEvalFunc'` of `CLI/Helpers.hs`, #2335). Both carry the same facts and
 both stream, so a run that fails still leaves a complete file; the markup
@@ -632,8 +632,8 @@ MB`: the time since the record above and since the start, the depth of the
 record, the firings so far, and the live heap and peak memory of `getRTSStats`
 (`Profile` and `stamped` of `Deps.hs`, issue #2434).
 
-Given `--terse`, which needs `--minutes` and refuses `--profile`, `saveTerse` of
-`Terse.hs` writes the text instead (#2648): no header, no totals and one line
+Given `--terse`, which needs `--minutes` and refuses `--profile`, `draftTerse`
+of `Terse.hs` writes the text instead (#2648): no header, no totals and one line
 per symbol a record introduces (`EvMinted`, `EvSymbolized`, `EvJoined`,
 `EvLooped` with an answer, `EvDeferred`, `EvFed` and `EvOpaqued`), as
 `𝜎4 ≔ L_times(𝜎2, 𝜎3)`. A fresh symbol only the pairs of an `EvRenamed` hold,
@@ -690,7 +690,7 @@ abridged as any formation is, each by a name of its own counted with `built` and
 record prunes by its depth (`tier`), and from then on `lettered` writes each
 by its name wherever a later line holds it whole (#2165). The markup writes the
 object as a `<formed>` record with that name right after the `<applied>` one
-(`made` of `saveEvalXml`), so both formats count the same names.
+(`made` of `draftEvalXml`), so both formats count the same names.
 Either line goes through `letteredInside`, which names the head and each
 argument of a call, or each binding of an object, and never the term as a
 whole, so an application made again is spelled out again, and so is the object
@@ -700,7 +700,7 @@ holds λ or Δ, so the box step after a firing writes `boxed 𝑛·0·2 ≔ 𝑛
 with the meta of the answer rather than the whole answer again (#2151, #2158).
 The markup writes the head in `of` and the argument by name in an element named
 after the kind of its value, `<symbol>`, `<datum>`, `<meta>`, `<ref>` for a
-path or an empty `<bottom>` for ⊥ (`attributed` of `saveEvalXml`), and so does
+path or an empty `<bottom>` for ⊥ (`attributed` of `draftEvalXml`), and so does
 every binding of `<formed>` and `<with>` (#1961). Under `--inside` the
 universe is normalized before the heading, so `aimed` of `CLI/Helpers.hs`
 holds those records back and writes them after it. Before the heading, `aimed`
@@ -711,7 +711,7 @@ the markup as elements of `<protocol>`, leaving the term out (#2163).
 
 The markup is read by programs and never writes a term (#1924): every value is
 a symbol, a datum, a meta, a path off `Φ`, `ξ`, `ρ` or a meta, a name, or `⊥`.
-`leaf` of `saveEvalXml` names any other term before the record that holds it
+`leaf` of `draftEvalXml` names any other term before the record that holds it
 and by that name from then on: an application by an `<applied>` record with no
 `by` and `at`, a formation by a `<formed>` one, and anything else by an
 expression meta, `𝑒1`, which nothing defines. The first two are named
@@ -1155,12 +1155,28 @@ in memory again every time it appears, so `blown …` (`EvBlown`) is written by
 the garbage collector pass `--max-memory` (`_maxMemory` of `ReduceContext`),
 read by `getRTSStats`, which both the binary and the specs enable with
 `-with-rtsopts=-T` (#2323).
-Work that takes no step is watched too: around what `awaited` of `Morph.hs`
-wraps, a thread reads `getRTSStats` every 50 ms and, once the live bytes pass
-the limit, makes the run write `blown` and stop there, so a join (`joined`
-and `forked`, which `merged` of `Evaluate.hs` runs under `awaited`), a
-`stay`, `symbolize` or `rewrite` line, or a comparison of the cut never takes
-gigabytes between two checks (#2563).
+Work that takes no step is watched too (#2563): `watched` of `Watch.hs` runs
+one thread beside the whole run, and another beside the printing of its result,
+which reads the clock and `getRTSStats` every 50 ms (#2733). It throws `Overrun`
+at the run only once a limit has passed and the run itself has not looked at
+that gauge (`glanced`, told by `clocked` and `roomed`) since the tick before.
+So work made of short steps is still cut by its own checks, never by chance
+(#2196), and a join, a line of an entry, the facts of a cut, a record of a
+protocol or the places of `Chains` is cut wherever it stands. `overseen` of
+`Morph.hs` catches the throw in the innermost frame, writes `timeout` or `blown`
+there, and goes on as `clocked` and `measured` do. The watch throws once and
+`halted` closes it, so one cut writes one record; only `salvaged` opens it again
+for its own work (`attended`). A loop that allocates nothing cannot be stopped.
+
+A cut must never leave half a record, so a writer of a protocol is a
+`DraftEvalFunc`: it spells the whole record first, which a cut may stop, and
+answers the action that writes it and keeps the new state, which `committed`
+runs masked, after the drafts of both protocols are ready. In the same way
+`printed` of `CLI/Runners.hs` spells the whole output before it prints any of
+it, so a result cut by a limit prints nothing and fails the command. A residue
+a limit cut under `--partial` is printed all the same, since once the deadline
+has passed no clock limits the printing, and since the printing may take twice
+what the run left alive even where that is over the limit (`roomy`).
 
 `--max-steps` bounds the depth of one branch, so a recursion that widens the
 term instead of nesting it fires forever inside it. `--max-firings` bounds the
@@ -1176,12 +1192,11 @@ that fire nothing (#1619), by `normalized` at every step of normalization
 it copies, since renaming one kept answer may adopt thousands of firings
 and walk a wide graph of shared sides (#2622), and by `enter` while it
 looks for a repeat, so a
-timer cuts that search where it stands (#1622). The same timer
-(`awaited` of `Morph.hs`) cuts the walk of a `rewrite` line, which takes no
-step either (#2196), and the search of the facts `severed` makes to name a
-cut, which may outlast the run on a wide copy (#2349). It wraps no work that
-steps or writes a record, so the clock of the steps keeps the place of the
-timeout. The first step, firing, comparison or walk after the deadline writes
+timer cuts that search where it stands (#1622). The thread of `Watch.hs` cuts
+any longer work that looks at no clock, such as the walk of a `rewrite` line
+(#2196), the search of the facts `severed` makes to name a cut (#2349), or a
+record (#2733). The first step, firing, comparison or walk after the deadline
+writes
 `timeout …` (`EvTimeout`) and throws `OutOfSteps (Seconds …)`, so the run
 fails, or under `--partial` prints the residue the way it does for the other
 limits (#2355), and a caller that cannot wait gets a closed protocol ending in

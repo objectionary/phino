@@ -56,6 +56,7 @@ import System.Directory (getTemporaryDirectory, removePathForcibly)
 import System.FilePath (takeExtension)
 import System.IO (Handle, IOMode (ReadMode), hClose, hGetContents, hSetEncoding, openBinaryTempFile, utf8, withFile)
 import System.Mem (disableAllocationLimit, enableAllocationLimit, setAllocationCounter)
+import Watch (watch)
 import World (barren)
 import XMIR (defaultXmirContext)
 
@@ -63,7 +64,8 @@ defaultReduceContext :: Expression -> IO ReduceContext
 defaultReduceContext loc = do
   minted <- newIORef 0
   named <- sides
-  pure (ReduceContext loc loc Nothing barren 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False False 0 Morphing [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+  sentry <- watch
+  pure (ReduceContext loc loc Nothing barren 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Morphing [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
 
 linked :: Engine
 linked = fromMaybe yaml compiled

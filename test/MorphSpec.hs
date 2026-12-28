@@ -36,7 +36,7 @@ import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Coin (..), Deadline (..), Firing (..), ReduceContext (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, shared, spell, struck, voided)
+import Morph (Answer (..), Coin (..), Deadline (..), Firing (..), ReduceContext (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, shared, spell, starting, struck, supervised, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
@@ -340,8 +340,20 @@ spec = do
       performMajorGC
       live <- gcdetails_live_bytes . gc <$> getRTSStats
       ctx <- defaultReduceContext ExRoot
-      timeout 20000000 (awaited ctx{_maxMemory = Just (fromIntegral live + 64000000)} (evaluate (Map.size (Map.fromList [(key, show key) | key <- [1 .. 1500000 :: Int]]))))
+      let cap = Just (fromIntegral live + 64000000)
+      timeout 20000000 (supervised ctx._watch Nothing cap (awaited ctx{_maxMemory = cap} (evaluate (Map.size (Map.fromList [(key, show key) | key <- [1 .. 1500000 :: Int]])))))
         `shouldThrow` (\e -> "limit of memory" `isInfixOf` show (e :: SomeException))
+
+  describe "stops the bookkeeping of the places of copies" $
+    it "ends a walk that takes no step once the deadline has passed" $ do
+      deadline <- overdue 31
+      facts <- factual True
+      ctx <- defaultReduceContext ExRoot
+      let grown :: Int -> Int -> Expression
+          grown 0 leaf = ExDispatch ExRoot (AtLabel (T.pack ("nu" <> show leaf)))
+          grown depth leaf = ExApplication (grown (depth - 1) (2 * leaf)) (ArTau (AtLabel "om") (grown (depth - 1) (2 * leaf + 1)))
+      supervised ctx._watch (Just deadline) Nothing (starting ctx{_facts = Just facts} (grown 18 1))
+        `shouldThrow` (\e -> "--max-seconds=31" `isInfixOf` show (e :: SomeException))
 
   describe "looks for kindred firings with a shared operand" $ do
     it "does not abstract the entire operand for each call" $ do

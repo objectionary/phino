@@ -4824,6 +4824,24 @@ spec = do
             document <- X.readFile X.def path
             X.nameLocalName (X.elementName (X.documentRoot document)) `shouldBe` T.pack "protocol"
 
+      forM_ [("morph", 6 :: Int, "⟦ z ↦ ∅ ⟧", []), ("dataize", 5, "⟦ z ↦ ∅, Δ ⤍ 01- ⟧", ["--sequence"])] $ \(command, height, holder, options) ->
+        it ("prints nothing of a result " ++ command ++ " cannot spell within --max-seconds") $
+          bounded $
+            withStdin ("⟦ pick(p, q) ↦ ⟦ φ ↦ ξ.q ⟧, pair(v, w) ↦ ⟦ ⟧, g0(x) ↦ ⟦ go ↦ Φ.pick( p ↦ ξ.x, q ↦ " ++ holder ++ "( z ↦ ξ.x ) ) ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go ⟧, " rung (pred rung) | rung <- [1 .. height]] ++ printf "x ↦ Φ.g%d( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go ⟧" height) $ do
+              (out, result) <- withStdout (try (runCLI ([command, "--locator=Q.x", "--max-seconds=0.2"] ++ options)) :: IO (Either ExitCode ()))
+              (result, lines out) `shouldBe` (Left (ExitFailure 1), ["[ERROR]: Evaluation did not finish before reaching the limit of seconds: --max-seconds=0.2"])
+
+      forM_ ["--minutes", "--protocol"] $ \option ->
+        it ("records with " ++ option ++ " the limit that cut the normalization of --inside") $
+          withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+            hClose stream
+            withStdin rungs $
+              testCLIFailed
+                ["morph", "--inside=⟦ y ↦ ⟦ z ↦ ∅ ⟧( z ↦ Φ.x ) ⟧", "--max-seconds=0.000001", option ++ "=" ++ path]
+                ["--max-seconds=0.000001"]
+            records <- readProtocol path
+            length (filter (isInfixOf "timeout") (lines records)) `shouldBe` 1
+
     it "parks the spent budget as a residual with --partial" $
       withStdin "⟦ φ ↦ 5.gt(b ↦ Φ.nan) ⟧" $
         testCLISucceeded

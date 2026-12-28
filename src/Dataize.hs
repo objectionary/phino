@@ -20,7 +20,7 @@ import Deps (Evaluation (..), Judgment (..), State (..), resited)
 import Engine (Engine (..))
 import qualified Inference as In
 import Locator (locatedExpression)
-import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, parking, primed, salvaged, severing, starting, universed, vetted)
+import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, overseen, parking, primed, salvaged, severing, starting, universed, vetted)
 import Rewriter (Rewritten)
 
 type Dataized = (Bytes, [Rewritten])
@@ -35,9 +35,7 @@ data Outcome
 dataize :: Expression -> State -> ReduceContext -> IO (Outcome, [Rewritten], State)
 dataize universe state ctx@ReduceContext{..} = do
   expr <- locatedExpression _locator universe
-  vetted Dataization expr ctx
-  starting ctx expr
-  result <- try (dataize' (expr, (universe, Nothing) :| []) universe state ctx)
+  result <- try (overseen ctx (vetted Dataization expr ctx >> starting ctx expr >> dataize' (expr, (universe, Nothing) :| []) universe state ctx))
   case result of
     Right ((bytes, seq), state') -> pure (Dataized bytes, reverse seq, state')
     Left (StuckAt func seq parked) | _partial -> residual seq parked{_stuck = Just func}
@@ -59,10 +57,10 @@ dataize universe state ctx@ReduceContext{..} = do
 dataize' :: Dataizable -> Expression -> State -> ReduceContext -> IO (Dataized, State)
 dataize' (given, seq) univ held caller = do
   let (state, aware) = carried held caller
-  start <- parking seq state (primed given caller)
-  (expr, entered) <- severing start univ state =<< parking seq state (universed univ aware{_judgment = Dataization})
+  start <- parking caller seq state (primed given caller)
+  (expr, entered) <- severing start univ state =<< parking aware seq state (universed univ aware{_judgment = Dataization})
   ctx <- opening Dataization =<< deeper entered
-  parking seq state $ case unknown expr of
+  parking ctx seq state $ case unknown expr of
     Just idx -> manufactured idx state ctx
     Nothing -> do
       reached <- inferred expr univ state ctx ctx._engine._dataization
