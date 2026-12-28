@@ -18,7 +18,7 @@ import Data.List (isInfixOf)
 import Data.Yaml qualified as Y
 import Engine (Engine (_normal))
 import Files (allPathsIn)
-import Fixtures (linked)
+import Fixtures (frugal, linked)
 import Functions (buildTerm)
 import GHC.Generics
 import Grown (Grown (..))
@@ -136,6 +136,15 @@ spec = do
     forM_ [("the rules of YAML", normal), ("the engine linked", _normal linked)] $ \(name, test) ->
       it ("by " ++ name) $
         timeout 10000000 (evaluate (test (chain 40))) `shouldReturn` Just False
+
+  describe "tells a normal form of a term holding the level below it twice in little memory" $ do
+    let doubled :: Expression -> Expression
+        doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "oz")) (ArTau (AtLabel "hu") inner)) (ArTau (AtLabel "yb") inner)
+        deep :: Expression
+        deep = iterate doubled (ExApplication (ExFormation [BiVoid (AtLabel "ce")]) (ArTau (AtLabel "ce") (ExDispatch ExXi (AtLabel "wu")))) !! 60
+    forM_ [("the rules of YAML", normal), ("the engine linked", _normal linked)] $ \(name, test) ->
+      it ("by " ++ name) $
+        timeout 10000000 (frugal 100 (evaluate (test deep))) `shouldReturn` Just True
 
   describe "matchExpressionWithRule via a 'where' extension or a φ-marker meta" $ do
     let ctx :: RuleContext

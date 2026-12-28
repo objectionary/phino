@@ -16,6 +16,7 @@ import Control.Monad
 import Data.Aeson (FromJSON)
 import Data.Either (isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Int (Int64)
 import Data.List (find, isInfixOf, nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
@@ -25,8 +26,9 @@ import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
 import Deps (Duration (..), Evaluation (EvDispatched, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvParented, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
 import Engine (Engine (_normal))
+import Engine qualified
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives, withLambdasOf)
+import Fixtures (defaultReduceContext, fixtureLambdas, frugal, linked, overdue, primitives, withLambdasOf)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import GHC.Stats (GCDetails (gcdetails_live_bytes), RTSStats (gc), getRTSStats)
@@ -60,6 +62,8 @@ data MorphPack = MorphPack
   , model :: Maybe Bool
   , symbolic :: Maybe Bool
   , partial :: Maybe Bool
+  , cheat :: Maybe Bool
+  , megabytes :: Maybe Int64
   , result :: Maybe String
   , fails :: Maybe String
   }
@@ -76,8 +80,9 @@ testMorph turn check known pth = do
         base
           { _partial = partial == Just True
           , _symbolic = if symbolic == Just True then known else emptyLambdas
+          , _engine = if cheat == Just True then Engine.cheat base._engine else base._engine
           }
-  case (result, fails) of
+  maybe id frugal megabytes $ case (result, fails) of
     (Just res, Nothing) -> do
       expected <- parseExpressionThrows' MONOFORM res
       (morphed, _, _) <- morph expr emptyState ctx

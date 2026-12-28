@@ -7,6 +7,7 @@ module Fixtures
   ( defaultReduceContext
   , explainPack
   , fixtureLambdas
+  , frugal
   , lambdasFile
   , linked
   , loopingLambdas
@@ -30,11 +31,12 @@ import AST (Expression (ExRoot))
 import CLI.Helpers (withEvalFunc)
 import CLI.Types (IOFormat (PHI), PrintContext (PrintCtx))
 import Compiled (compiled)
-import Control.Exception (bracket, evaluate)
+import Control.Exception (bracket, bracket_, evaluate)
 import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
 import Data.ByteString qualified as BS
 import Data.Char (toLower)
 import Data.IORef (newIORef)
+import Data.Int (Int64)
 import Data.List (isPrefixOf, stripPrefix)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
@@ -53,6 +55,7 @@ import Sugar (SugarType (SWEET))
 import System.Directory (getTemporaryDirectory, removePathForcibly)
 import System.FilePath (takeExtension)
 import System.IO (Handle, IOMode (ReadMode), hClose, hGetContents, hSetEncoding, openBinaryTempFile, utf8, withFile)
+import System.Mem (disableAllocationLimit, enableAllocationLimit, setAllocationCounter)
 import World (barren)
 import XMIR (defaultXmirContext)
 
@@ -76,6 +79,9 @@ fixtureLambdas = readLambdas lambdasFile
 
 loopingLambdas :: (FilePath -> IO a) -> IO a
 loopingLambdas = withLambdasOf "- λ: L_loop\n  𝑛: ⟦ λ ⤍ L_loop ⟧\n"
+
+frugal :: Int64 -> IO a -> IO a
+frugal megabytes = bracket_ (setAllocationCounter (megabytes * 1048576) >> enableAllocationLimit) disableAllocationLimit
 
 overdue :: Int -> IO Deadline
 overdue cap = Deadline (Duration (show cap) (fromIntegral cap)) . subtract 1 <$> getMonotonicTime

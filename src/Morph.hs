@@ -1823,19 +1823,22 @@ normalized expr seq ctx@ReduceContext{..} = do
     worldly universe target = ExRoot <$ guard (Just target == universe)
 
 postponing :: ReduceContext -> Expression -> IO Expression
-postponing ctx = go
+postponing ctx whole = newIORef Map.empty >>= \walked -> go walked whole
   where
-    go :: Expression -> IO Expression
-    go term@(ExApplication inner arg) = intact (inner, arg) term (uncurry ExApplication) <$> ((,) <$> go inner <*> goArgument (callee inner) arg)
-    go term@(ExDispatch inner attr) = intact inner term (`ExDispatch` attr) <$> go inner
-    go term = pure term
-    goArgument :: Maybe [Binding] -> Argument -> IO Argument
-    goArgument _ arg@(ArTau AtRho _) = pure arg
-    goArgument called' arg@(ArTau attr term)
-      | reducible term && maybe False (unread attr) called' && not (ctx._engine._normal term) = do
-          name <- postponed ctx._sides term
-          ArTau attr name <$ announced ctx name term
-      | otherwise = intact term arg (ArTau attr) <$> go term
+    go :: IORef (Store (Maybe Expression)) -> Expression -> IO Expression
+    go walked term = fromMaybe term <$> once walked (\part -> (\made -> made <$ guard (made /= part)) <$> nested part) term
+      where
+        nested :: Expression -> IO Expression
+        nested part@(ExApplication inner arg) = intact (inner, arg) part (uncurry ExApplication) <$> ((,) <$> go walked inner <*> goArgument (callee inner) arg)
+        nested part@(ExDispatch inner attr) = intact inner part (`ExDispatch` attr) <$> go walked inner
+        nested part = pure part
+        goArgument :: Maybe [Binding] -> Argument -> IO Argument
+        goArgument _ arg@(ArTau AtRho _) = pure arg
+        goArgument called' arg@(ArTau attr body)
+          | reducible body && maybe False (unread attr) called' && not (ctx._engine._normal body) = do
+              name <- postponed ctx._sides body
+              ArTau attr name <$ announced ctx name body
+          | otherwise = intact body arg (ArTau attr) <$> go walked body
     callee :: Expression -> Maybe [Binding]
     callee (ExApplication inner _) = callee inner
     callee (ExFormation bds) = Just bds
