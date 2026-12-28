@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The arguments nobody asked for are normalized once the run is over, where the call of 'f2'
+# holds '07-' in place of a name, and the ⊥ of 'cant' in it keeps its name (#2719).
+cheat: true
+symbolic: |
+  - λ: L_two
+    morph:
+      𝑛1: $.v
+      𝑛2: $.w
+    𝑛: ⟦ z ↦ Φ.pair( v ↦ 𝑛1, w ↦ 𝑛2 ) ⟧
+location: Q.app
+input: |-
+  ⟦
+    f2(p, q) ↦ ⟦ φ ↦ ξ.q ⟧,
+    one(z) ↦ ⟦ go ↦ Φ.f2( p ↦ ⟦ y ↦ ∅, m ↦ ⟦ r ↦ ∅, s ↦ ξ.r ⟧( r ↦ ξ.y ) ⟧( y ↦ ξ.z ).m, q ↦ ⊥ ) ⟧,
+    pick(x) ↦ ⟦ d ↦ ⟦ Δ ⤍ 07- ⟧, go ↦ Φ.one( z ↦ Φ.f2( p ↦ ξ.d, q ↦ ξ.x ) ).go ⟧,
+    door(cant) ↦ ⟦ go ↦ Φ.pick( x ↦ ξ.cant ).go ⟧,
+    app ↦ Φ.door.go
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.pick( x ↦ cant ).go ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    normalized 𝑛·0·3 ≔ Φ.pick( x ↦ 𝑛·0·2 ).go  # 𝑛·0·1.go
+    normalized 𝑛·0·4 ≔ ⟦ x ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.one( z ↦ Φ.f2( p ↦ d, q ↦ x ) ).go ⟧  # Φ.pick
+    𝑛·0·5 ≔ Φ.pick( x ↦ 𝑛·0·2 )
+    𝑛·0·6 ≔ ⟦ d ↦ 07-:Δ, go ↦ Φ.one( z ↦ Φ.f2( p ↦ d, q ↦ x ) ).go, x ↦ 𝑛·0·2 ⟧
+    shared 𝑛·1 ≔ ⟦ d ↦ 07-:Δ, x ↦ 𝑛·0·2 ⟧.d
+    normalized 𝑛·0·7 ≔ Φ.one( z ↦ Φ.f2( p ↦ 𝑛·1, q ↦ 𝑛·0·2 ) ).go  # 𝑛·0·6.go
+    normalized 𝑛·0·8 ≔ ⟦ z ↦ ∅, go ↦ Φ.f2( p ↦ ⟦ y ↦ ∅, m ↦ ⟦ r ↦ ∅, s ↦ r ⟧( r ↦ y ) ⟧( y ↦ z ).m, q ↦ ⊥ ) ⟧  # Φ.one
+    shared 𝑛·2 ≔ Φ.f2( p ↦ 𝑛·1, q ↦ 𝑛·0·2 )
+    𝑛·0·9 ≔ Φ.one( z ↦ 𝑛·2 )
+    𝑛·0·10 ≔ ⟦ go ↦ Φ.f2( p ↦ ⟦ y ↦ ∅, m ↦ ⟦ r ↦ ∅, s ↦ r ⟧( r ↦ y ) ⟧( y ↦ z ).m, q ↦ ⊥ ), z ↦ 𝑛·2 ⟧
+    shared 𝑛·3 ≔ ⟦ m ↦ ⟦ r ↦ ∅, s ↦ r ⟧( r ↦ y ), y ↦ 𝑛·2 ⟧.m
+    𝑛·0·11 ≔ ⟦ y ↦ ∅, m ↦ ⟦ r ↦ ∅, s ↦ r ⟧( r ↦ y ) ⟧( y ↦ 𝑛·2 )
+    𝑛·0·12 ≔ ⟦ m ↦ ⟦ r ↦ ∅, s ↦ r ⟧( r ↦ y ), y ↦ 𝑛·2 ⟧
+    normalized 𝑛·0·13 ≔ Φ.f2( p ↦ 𝑛·3, q ↦ ⊥ )  # 𝑛·0·10.go
+    remembered 𝑛·0·14 ≡ Φ.f2  # ⟦ p ↦ ∅, q ↦ ∅, φ ↦ q ⟧
+    𝑛·0·15 ≔ Φ.f2( p ↦ 𝑛·3 )
+    𝑛·0·16 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·3 ⟧
+    remembered 𝑛·0·16 ≡ 𝑛·0·14( p ↦ 𝑛·3 )
+    𝑛·0·17 ≔ 𝑛·0·16( q ↦ ⊥ )
+    𝑛·0·18 ≔ ⟦ φ ↦ q, p ↦ 𝑛·3, q ↦ ⊥ ⟧
+    remembered 𝑛·0·18 ≡ 𝑛·0·17
+    morphed 𝑛·0·19 ≔ 𝑛·0·18
+    𝑛·0·20 ≔ ⟦ r ↦ ∅, s ↦ r ⟧( r ↦ Φ.f2( p ↦ 07-:Δ, q ↦ 𝑛·0·2 ) )
+    𝑛·0·21 ≔ ⟦ s ↦ r, r ↦ Φ.f2( p ↦ 07-:Δ, q ↦ 𝑛·0·2 ) ⟧

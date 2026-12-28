@@ -793,6 +793,43 @@ names it does not hold. One void, the same attribute of an equal object,
 keeps one name for the whole run, and the first line that prints it writes
 its `emptied` record. So a rule that swaps two ⊥ into a term equal to the one
 it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
+`revived` finds the shadow of a term by walking it down through the bindings
+of every formation, so a ⊥ of the program gets the mark of no name wherever it
+stands, as in `l ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ )`. It must get the mark before
+`ξ.d` is known, since the call may then equal one that holds the ⊥ of a void
+(#2719). `universed` files every ⊥ of the program before it normalizes the
+world, since `revived` marks nothing while the store is empty.
+The ⊥ of the normalized world are marked once, by `imprinted`:
+`revived` takes the shadow of every part of the world from there, and
+`vacated` and `unprinted`, which lists the `holders` of a shadow outside the
+world, never enter such a part, since the store holds it bare from the start.
+Without that, every normalization would walk every ⊥ of the world.
+They remember the parts met during the run too, since every step hands them the
+whole shadow again: `unprinted` those it has told of (`_filed`), and `vacated`
+those it left as they were (`_settled`). The two tables are apart, and
+`vacated` reads its own only where no void was read, since a part told of
+before may still hold the redex of a later step.
+A part is filed only once the writers know all the store knows of it, but some
+work drops its records and still uses the store: the reduction a `defer` line
+makes and `salvaged`. Such work gets its context from `silenced` of `Morph.hs`,
+the one way to drop records during a run, which hands it the store as `silent`.
+Once `kept` learned anything there, `_stale` tells the next `unprinted` that is
+not silent to forget `_filed`. A name first read in silence stays in `_veiled`,
+since the writers have no `emptied` for it and ignore any call holding it, and
+`_filed` is forgotten again once the run reads that void itself. Restoring
+`_filed` after the silent work is not enough, since that work may also take a
+name away from a term told of before. The table `_settled` needs none of this,
+since what it keeps depends on the term alone.
+Under `--cheat` the shadow has to follow the term where `postponing` gives an
+argument a name, or the two become different terms and the store learns nothing
+of the ⊥ beside that argument. So `shading` first runs a step over the shadow,
+which files every ⊥ held inside the argument, and only then `lazily` names the
+argument, and `dubbed` of `Voids.hs` puts the name into the shadow, only where
+the argument there is the very term that got the name. Where a name is opened,
+in place of the head of a call or a dispatch or by `spelledBy` in `finished`,
+the shadow takes the shadow of the term it stands for, by `revealed`, and never
+the bare term (#2719). It does so even where it holds no ⊥ any more, or it
+stays on the name for good and no later step fits it.
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name

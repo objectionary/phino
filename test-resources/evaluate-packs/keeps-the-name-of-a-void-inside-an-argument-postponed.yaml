@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The 'x' of 'mid' is the ⊥ of 'cant'. It goes into the argument '--cheat' postpones, and
+# is still known there once '.m' asks for that argument (#2719).
+cheat: true
+symbolic: |
+  - λ: L_two
+    morph:
+      𝑛1: $.v
+      𝑛2: $.w
+    𝑛: ⟦ z ↦ Φ.pair( v ↦ 𝑛1, w ↦ 𝑛2 ) ⟧
+location: Q.app
+input: |-
+  ⟦
+    f2(p, q) ↦ ⟦ φ ↦ ξ.q ⟧,
+    pair(v, w) ↦ ⟦ t ↦ ξ.c ⟧,
+    mid(x) ↦ ⟦ e ↦ ⟦ ρ ↦ ∅, m ↦ Φ.pair( v ↦ ξ.ρ.x, w ↦ ⊥ ) ⟧, go ↦ Φ.f2( q ↦ ⊥, p ↦ ξ.e ).p.m ⟧,
+    door(cant) ↦ ⟦ go ↦ Φ.mid( x ↦ ξ.cant ).go ⟧,
+    app ↦ Φ.door.go
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.mid( x ↦ cant ).go ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    normalized 𝑛·0·3 ≔ Φ.mid( x ↦ 𝑛·0·2 ).go  # 𝑛·0·1.go
+    normalized 𝑛·0·4 ≔ ⟦ x ↦ ∅, e ↦ Φ.pair( v ↦ ρ.x, w ↦ ⊥ ):m, go ↦ Φ.f2( q ↦ ⊥, p ↦ e ).p.m ⟧  # Φ.mid
+    𝑛·0·5 ≔ Φ.mid( x ↦ 𝑛·0·2 )
+    𝑛·0·6 ≔ ⟦ e ↦ Φ.pair( v ↦ ρ.x, w ↦ ⊥ ):m, go ↦ Φ.f2( q ↦ ⊥, p ↦ e ).p.m, x ↦ 𝑛·0·2 ⟧
+    shared 𝑛·1 ≔ ⟦ e ↦ Φ.pair( v ↦ ρ.x, w ↦ ⊥ ):m, x ↦ 𝑛·0·2 ⟧.e
+    normalized 𝑛·0·7 ≔ Φ.f2( q ↦ ⊥, p ↦ 𝑛·1 ).p.m  # 𝑛·0·6.go
+    remembered 𝑛·0·8 ≡ Φ.f2  # ⟦ p ↦ ∅, q ↦ ∅, φ ↦ q ⟧
+    𝑛·0·9 ≔ Φ.f2( q ↦ ⊥ )
+    𝑛·0·10 ≔ ⟦ p ↦ ∅, φ ↦ q, q ↦ ⊥ ⟧
+    remembered 𝑛·0·10 ≡ 𝑛·0·8( q ↦ ⊥ )
+    𝑛·0·11 ≔ 𝑛·0·9( p ↦ 𝑛·1 )
+    𝑛·0·12 ≔ ⟦ φ ↦ q, q ↦ ⊥, p ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·12 ≡ 𝑛·0·10( p ↦ 𝑛·1 )
+    normalized 𝑛·0·13 ≔ Φ.pair( v ↦ ρ.x, w ↦ ⊥ ):m  # 𝑛·0·12.p
+    normalized 𝑛·0·14 ≔ Φ.pair( v ↦ 𝑛·0·2, w ↦ ⊥ )  # 𝑛·0·13.m
+    normalized 𝑛·0·15 ≔ ⟦ v ↦ ∅, w ↦ ∅, t ↦ c ⟧  # Φ.pair
+    𝑛·0·16 ≔ Φ.pair( v ↦ 𝑛·0·2 )
+    𝑛·0·17 ≔ ⟦ w ↦ ∅, t ↦ c, v ↦ 𝑛·0·2 ⟧
+    𝑛·0·18 ≔ 𝑛·0·16( w ↦ ⊥ )
+    𝑛·0·19 ≔ ⟦ t ↦ c, v ↦ 𝑛·0·2, w ↦ ⊥ ⟧
+    morphed 𝑛·0·20 ≔ 𝑛·0·19
