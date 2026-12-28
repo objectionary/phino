@@ -809,6 +809,17 @@ whole shadow again: `unprinted` those it has told of (`_filed`), and `vacated`
 those it left as they were (`_settled`). The two tables are apart, and
 `vacated` reads its own only where no void was read, since a part told of
 before may still hold the redex of a later step.
+A part is filed only once the writers know all the store knows of it, but some
+work drops its records and still uses the store: the reduction a `defer` line
+makes and `salvaged`. Such work gets its context from `silenced` of `Morph.hs`,
+the one way to drop records during a run, which hands it the store as `silent`.
+Once `kept` learned anything there, `_stale` tells the next `unprinted` that is
+not silent to forget `_filed`. A name first read in silence stays in `_veiled`,
+since the writers have no `emptied` for it and ignore any call holding it, and
+`_filed` is forgotten again once the run reads that void itself. Restoring
+`_filed` after the silent work is not enough, since that work may also take a
+name away from a term told of before. The table `_settled` needs none of this,
+since what it keeps depends on the term alone.
 Under `--cheat` the shadow has to follow the term where `postponing` gives an
 argument a name, or the two become different terms and the store learns nothing
 of the ⊥ beside that argument. So `shading` first runs a step over the shadow,
