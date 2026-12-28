@@ -56,7 +56,7 @@ matchesAnyNormalizationRule expr ctx = matchesAnyNormalizationRule' expr normali
     matchesAnyNormalizationRule' :: Expression -> [Y.Rule] -> RuleContext -> Bool
     matchesAnyNormalizationRule' _ [] _ = False
     matchesAnyNormalizationRule' expr (rule : rules) ctx =
-      let matched = unsafePerformIO (admitted (deep Unordered rule) [substEmpty] expr rule ctx)
+      let matched = unsafePerformIO (admitted (matchedOnce rule) [substEmpty] expr rule ctx)
        in not (null matched) || matchesAnyNormalizationRule' expr rules ctx
 
 isNF :: Expression -> RuleContext -> Bool
@@ -364,12 +364,12 @@ matchExpressionInOrder :: Order -> Expression -> Y.Rule -> RuleContext -> IO [Su
 matchExpressionInOrder order expr rule = matchExpressionBy (deep order rule) [substEmpty] expr rule
 
 matchRedexes :: Expression -> Y.Rule -> RuleContext -> IO [Subst]
-matchRedexes expr rule = matchExpressionBy once [substEmpty] expr rule
-  where
-    once :: MatchExpressionFunc
-    once ptn tgt
-      | reachable' (redex rule) ptn tgt = matchExpressionOnce (redex rule) ptn tgt
-      | otherwise = []
+matchRedexes expr rule = matchExpressionBy (matchedOnce rule) [substEmpty] expr rule
+
+matchedOnce :: Y.Rule -> MatchExpressionFunc
+matchedOnce rule ptn tgt
+  | reachable' (redex rule) ptn tgt = matchExpressionOnce (redex rule) ptn tgt
+  | otherwise = []
 
 deep :: Order -> Y.Rule -> MatchExpressionFunc
 deep order rule ptn tgt

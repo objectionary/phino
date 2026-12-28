@@ -263,6 +263,10 @@ rule takes the test as an argument, the steps and `matching` hand it `nf`, and
 normalization asks for a normal form under `not` and every 𝑛 or 𝑘 meta binds a
 proper part of the term the rule matches; `nested` of `CompiledSpec.hs` compares
 the test with the one asking every meta the whole test again.
+The interpreted test matches every distinct part once, as an interpreted step
+does (`matchedOnce` of `Rule.hs`), since both `finished` and a rule asking it of
+a meta may hand it a term with its names spelled back, which may hold one part
+three times per level (#2726).
 
 A rule of 𝕄 or 𝔻 is an `Inference` of `Inference.hs`: matched against a term
 and a universe it answers the `Premises` it runs beside its spine, in order —
@@ -903,6 +907,9 @@ normalized at once, as the rules say: postponing it too made the lowering of
 EO fire some 10% more, since the memo met terms spelled by other names. An
 argument already dotted is left alone, since the facts of its copy are kept
 for one normalization only. The world is never postponed (`eager`).
+One call of `postponing` walks every distinct part once, so a value a call uses
+twice at every level costs its parts and not its tree, and it hands back a part
+it changed nothing under as the very term it was (#2726).
 
 An application of `Φ` or `ξ`, such as `Φ(ρ ↦ 𝑒)`, is a term like any other:
 the parser and the XMIR reader accept it and the builder keeps it
@@ -1427,6 +1434,9 @@ Most spec files load test cases from `test-resources/*-packs/*.yaml` at
 runtime via `runIO`. Each pack defines `input`/`output`/`rules`/`skip`, and a
 pack of `rewriter-packs` may say `preserve-order: true` to match as
 `--preserve-order` does, or `cheat: true` to rewrite as `--cheat` does. A
+pack of `morph-packs` may say `cheat: true` too, and `megabytes: 400` to fail
+once the run allocates more, so a walk that costs a tree fails at once (`frugal`
+of `Fixtures.hs`, #2726). A
 pack of `evaluate-packs` may hold under `markup` the whole XML protocol it
 expects beside the text one under `protocol`, since
 some records, such as `<minted>`, have no line in the text (#2520), and under
