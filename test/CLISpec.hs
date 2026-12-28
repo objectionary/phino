@@ -4461,6 +4461,36 @@ spec = do
           ["[ERROR]: Normalization did not finish before reaching the limit of cycles: --max-cycles=1"]
 
   describe "morph" $ do
+    it "keeps step numbers aligned when two calls reach the same world object" $
+      withTempFile "minutesXXXXXX.txt" $ \(minutes, one) ->
+        withTempFile "protocolXXXXXX.xml" $ \(xml, two) -> do
+          mapM_ hClose [one, two]
+          withLambdasOf (T.pack "- λ: L_out\n  morph:\n    𝑛1: $.x\n    𝑛2: $.y\n  𝑛: ⟦ o ↦ 𝑛1, p ↦ 𝑛2 ⟧\n") $ \file ->
+            withStdin "⟦ gate ↦ ⟦ a ↦ ⟦ hard ↦ ∅ ⟧.go ⟧, pick ↦ ⟦ λ ⤍ L_pick, l ↦ Φ.raise( m ↦ ⊥ ) ⟧, out(x, y) ↦ ⟦ λ ⤍ L_out ⟧, door ↦ ⟦ g1 ↦ Φ.pick( on ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), g2 ↦ Φ.pick( on ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ⟧, app ↦ Φ.out( x ↦ Φ.door.g1.φ, y ↦ Φ.door.g2.φ ).o ⟧" $
+              testCLISucceeded ["morph", "--partial", "--quiet", "--locator=Q.app", "--symbolic=" ++ file, "--minutes=" ++ minutes, "--protocol=" ++ xml] []
+          text <- readProtocol minutes
+          protocol <- readProtocol xml
+          text `shouldContain` "remembered 𝑛·1·3 ≡ Φ.pick"
+          text `shouldContain` "normalized 𝑛·1·8 ≔ ⊥"
+          protocol `shouldContain` "<remembered meta=\"𝑛·1·3\" as=\"Φ.pick\"/>"
+          protocol `shouldNotContain` ">Φ.pick</normalized>"
+          protocol `shouldContain` "<normalized meta=\"𝑛·1·8\" of=\"𝑒·1·5\">⊥</normalized>"
+          protocol `shouldContain` "<evaluated meta=\"𝑛·1·14\" of=\"𝑛·0·5\">𝑛·1·13</evaluated>"
+
+    it "keeps step numbers aligned when a dispatch returns a named bare symbol" $
+      withTempFile "minutesXXXXXX.txt" $ \(minutes, one) ->
+        withTempFile "protocolXXXXXX.xml" $ \(xml, two) -> do
+          mapM_ hClose [one, two]
+          withLambdasOf (T.pack "- λ: L_wrap\n  morph:\n    𝑛1: $.x\n  𝑛: ⟦ φ ↦ 𝑛1 ⟧\n") $ \file ->
+            withStdin "⟦ wrap(x) ↦ ⟦ λ ⤍ L_wrap ⟧, app ↦ Φ.wrap( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).φ ⟧" $
+              testCLISucceeded ["morph", "--partial", "--quiet", "--locator=Q.app", "--symbolic=" ++ file, "--minutes=" ++ minutes, "--protocol=" ++ xml] []
+          text <- readProtocol minutes
+          protocol <- readProtocol xml
+          text `shouldContain` "morphed 𝑛·0·4 ≔ 𝑛1·1"
+          protocol `shouldContain` "<bound meta=\"𝑛1·1\">𝜎1</bound>"
+          protocol `shouldNotContain` "<normalized "
+          protocol `shouldContain` "<morphed meta=\"𝑛·0·4\">𝜎1</morphed>"
+
     let chained = "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], @ -> 5.plus(x -> 6).plus(x -> 7) ]]"
     it "prints help" $
       testCLISucceeded ["morph", "--help"] ["Morph the 𝜑-expression"]
