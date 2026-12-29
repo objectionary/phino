@@ -743,8 +743,14 @@ When a fact first gives a step number to an object already spelled out as
 an expression, `testified` writes the new number in `meta` and the expression
 name in `of`. Later records and recalls use the number. A fact takes no new
 number for a step, for `Φ` or for a plain formation already named by a
-binding. The markup remembers that first binding by expression name for
-facts alone, as the text does in `inscribed` (#2746).
+binding (#2746). For this the markup keeps in `_inscribed` the first name a
+line gave to a plain formation or to a term ending in a symbol. It keeps the
+name by the term, so a formation equal to an object of the world has one too.
+Only a fact about a plain formation writes that name, and any other record
+writes the `𝑒` name or the path, as before. But `echoed` takes every term kept
+there for an old one and writes no `<normalized>` for it, as the text writes no
+line, or the numbers of the two would part (#2748). An `EvHeld` record drops
+such a name together with those of `_objects`.
 
 A ⊥ a void came to is named too (#2686). Where `null` fires, `shading` of
 `normalized` writes `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )  # ⊥`
