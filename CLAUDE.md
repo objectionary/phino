@@ -827,7 +827,11 @@ it (`apart`): the term started with this very dispatch off it, or a step made
 it, other than by handing on what a door left. If its void has a name by then,
 as of a whole object or of a shortened one, either object may hold the void, so
 the read stays bare. If it has none, the void gets the name of the wider object,
-which may be wrong (#2759). A read that two different doors fit stays bare too.
+which may be wrong (#2759). A read that two different doors fit stays bare too,
+and the store keeps the objects behind both doors with no name, so a later read
+takes their voids for known. The term may start with an `r` whose inside is
+still to be reduced, so any object with the attributes of `r` that isn't `inert`
+counts as `r` (`becoming`).
 A read with no door, as of an argument `--cheat` postponed or of a ξ handed
 over, takes the name kept by the shortened object (`_aliases`), and stays bare
 where two whole objects shorten to it. A read through a door never takes such a
