@@ -99,12 +99,7 @@ testSymbols pth = do
 
 testMarkup :: FilePath -> Expectation
 testMarkup pth = do
-  pack <- Decode.decodeFileThrow pth
-  written <- markupOf pack
-  written `shouldBe` fromMaybe "" (markup pack)
-
-markupOf :: SymbolPack -> IO String
-markupOf pack@SymbolPack{..} = do
+  pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
   seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
@@ -115,7 +110,7 @@ markupOf pack@SymbolPack{..} = do
       record (EvRun Morphing (T.pack (printExpression loc)))
       started expr ctx
       morph expr emptyState ctx
-    pure written
+    written `shouldBe` fromMaybe "" markup
 
 tersely :: FilePath -> IO (SymbolPack, Expression, String)
 tersely pth = do
@@ -287,21 +282,6 @@ spec = do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources >>= filterM (fmap (isJust . markup) . Decode.decodeFileThrow))
     forM_ packs (\pth -> it (makeRelative resources pth) (testMarkup pth))
-
-  it "keeps the boxed dispatch apart from the fork it fires and recalls" $ do
-    written <- markupOf =<< Decode.decodeFileThrow "test-resources/evaluate-packs/keeps-a-fork-in-an-argument-an-atom-stands-before.yaml"
-    written `shouldContain` "<boxed meta=\"𝑛·4·11\">𝑛·6·2.φ</boxed>"
-    written `shouldContain` "<normalized meta=\"𝑛·4·12\" of=\"𝑛·4·11\">𝑛·6·2.φ</normalized>"
-    written `shouldContain` "<memoized meta=\"𝑛·7·16\" as=\""
-    written `shouldContain` "<evaluated meta=\"𝑛·7·17\" of=\"𝑛·7·16\">"
-    written `shouldContain` "<boxed meta=\"𝑛·4·13\">𝑛·7·17.φ</boxed>"
-    written `shouldContain` "<normalized meta=\"𝑛·4·14\" of=\"𝑛·4·13\">𝑛·7·17.φ</normalized>"
-    written `shouldContain` "<memoized meta=\"𝑛·8·4\" as=\"𝜎4\"/>"
-    written `shouldContain` "<evaluated meta=\"𝑛·8·5\" of=\"𝑛·8·4\">𝜎4</evaluated>"
-    written `shouldContain` "<recalled of=\"𝑛·7·16\" as=\""
-    written `shouldContain` "<evaluated meta=\"𝑛·12·2\" of=\"𝑛·7·16\">𝑛·12·1</evaluated>"
-    written `shouldContain` "<recalled of=\"𝑛·8·4\" as=\"𝜎4\"/>"
-    written `shouldContain` "<evaluated meta=\"𝑛·13·2\" of=\"𝑛·8·4\">𝜎4</evaluated>"
 
   describe "evaluate with the λ functions of '--symbolic' into the terse minutes" $ do
     let resources = "test-resources/evaluate-packs"

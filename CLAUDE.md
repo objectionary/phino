@@ -1114,14 +1114,11 @@ meta of its own, `boxed 𝑛·1·2 ≔ 𝑛·1·1.φ` (`EvBoxed`, #2134), counte
 metas of the firing, and the rest of that 𝔻 is sited at that term (`resited` in
 `dataize'`, #2144): the morphing that follows is named after the meta, as
 `𝕄(𝑛·1·2):`, and opens a block of its own, and a firing or a cut the 𝔻 makes
-there names the meta in its comment, as `# 𝔻(𝑛·1·2)`.
-When a formation matches the value at a path exactly, `coined` spells the
-path from the name of its receiver. The dispatch itself may have a step
-number from `boxed`. Its value gets a separate number when a fact names it
-(#2749).
-The text writer names the world `EvWorld` hands it `Φ`, as the markup does.
-The morphing of an answer is named after the answer (`resited`), as
-`𝕄(𝑛·1·5):`. The datum `delta` finds
+there names the meta in its comment, as `# 𝔻(𝑛·1·2)`. The markup names the
+formation such a step leads to by the path from its receiver, as `𝑛·1·1.φ`, and
+never by the number of the step (#2749). The text writer names
+the world `EvWorld` hands it `Φ`, as the markup does. The morphing of an answer
+is named after the answer (`resited`), as `𝕄(𝑛·1·5):`. The datum `delta` finds
 closes a `𝔻` block as `𝛿·1·1 ≔ …` (`EvDelta`), commented with the double
 eight bytes hold (`ieee`, the `number` of `<dataized>` in the markup), and the
 operand line right after names it. The symbol a `𝔻` comes down to closes the
