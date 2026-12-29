@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The formation bound to '𝑛1·1' ends in a symbol but holds a λ of its own, so the
+# text never names it by that line. The fact about it later takes the number
+# '𝑛·0·4' in both protocols (#2748).
+partial: true
+acyclic: true
+symbolic: |
+  - λ: L_out
+    morph:
+      𝑛1: $.x
+    𝑛: ⟦ o ↦ 𝑛1 ⟧
+location: Q.app
+input: |-
+  ⟦
+    out(x) ↦ ⟦ λ ⤍ L_out ⟧,
+    app ↦ Φ.out( x ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧, a ↦ ⟦⟧, λ ⤍ L_none ⟧ ).o.a
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.out  # ⟦ x ↦ ∅, λ ⤍ L_out ⟧
+    𝑛·0·2 ≔ Φ.out( x ↦ ⟦ φ ↦ 𝜎1:λ, a ↦ ⟦⟧, λ ⤍ L_none ⟧ )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_out, x ↦ ⟦ φ ↦ 𝜎1:λ, a ↦ ⟦⟧, λ ⤍ L_none ⟧ ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ ⟦ φ ↦ 𝜎1:λ, a ↦ ⟦⟧, λ ⤍ L_none ⟧ )
+    𝔼(L_out):
+      𝕄(ξ.x):
+        morphed 𝑛·1·1 ≔ ⟦ φ ↦ 𝜎1:λ, a ↦ ⟦⟧, λ ⤍ L_none ⟧
+      𝑛1·1 ≔ 𝑛·1·1  # 𝕄(ξ.x)
+      𝑛·1·2 ≔ ⟦ φ ↦ 𝜎1:λ, a ↦ ⟦⟧, λ ⤍ L_none ⟧:o  # 𝑛 of L_out
+      𝕄(𝑛·1·2):
+        morphed 𝑛·1·3 ≔ ⟦ φ ↦ 𝜎1:λ, a ↦ ⟦⟧, λ ⤍ L_none ⟧:o
+      𝑛·1·4 ≔ 𝑛·1·3  # 𝕄(𝑛·1·2)
+      remembered 𝑛·1·4 ≡ 𝑛·0·3
+      memoized 𝑛·0·3 ⇛ 𝑛·1·4
+      evaluated 𝑛·1·5 ≔ 𝑛·1·4  # 𝑛·0·3
+    remembered 𝑛·0·4 ≡ 𝑛·1·5.o  # ⟦ φ ↦ 𝜎1:λ, a ↦ ⟦⟧, λ ⤍ L_none ⟧
+    normalized 𝑛·0·5 ≔ ⟦⟧  # 𝑛·0·4.a
+    morphed 𝑛·0·6 ≔ 𝑛·0·5
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.out"/>
+    <formed meta="𝑒·0·1"/>
+    <formed meta="𝑒·0·2" λ="L_none"><symbol attr="φ">𝜎1</symbol><meta attr="a">𝑒·0·1</meta></formed>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.out"><meta attr="x">𝑒·0·2</meta></applied>
+    <formed meta="𝑛·0·3" of="Φ.out"><meta attr="x">𝑒·0·2</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·1"><meta attr="x">𝑒·0·2</meta></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·3"/>
+    <evaluate λ="L_out" by="morph" at="Φ.app">
+      <morph at="ξ.x">
+        <morphed meta="𝑛·1·1">𝑒·0·2</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑒·0·2</bound>
+      <formed meta="𝑒·1·1"><meta attr="o">𝑒·0·2</meta></formed>
+      <built meta="𝑛·1·2">𝑒·1·1</built>
+      <morph at="𝑛·1·2">
+        <morphed meta="𝑛·1·3">𝑒·1·1</morphed>
+      </morph>
+      <answered meta="𝑛·1·4">𝑛·1·3</answered>
+      <remembered of="𝑛·1·4" as="𝑛·0·3"/>
+      <memoized of="𝑛·0·3" as="𝑛·1·4"/>
+      <evaluated meta="𝑛·1·5" of="𝑛·0·3">𝑛·1·4</evaluated>
+    </evaluate>
+    <remembered meta="𝑛·0·4" of="𝑒·0·2" as="𝑛·1·5.o"/>
+    <normalized meta="𝑛·0·5" of="𝑛·0·4.a">𝑒·0·1</normalized>
+    <morphed meta="𝑛·0·6">𝑛·0·5</morphed>
+  </morph>
