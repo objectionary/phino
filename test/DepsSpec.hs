@@ -690,10 +690,18 @@ spec = do
       lines written `shouldContain` ["  <remembered meta=\"𝑛·0·2\" as=\"Φ.one\"/>"]
       filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·3\" of=\"Φ\">Φ.two</normalized>"]
       lines written `shouldContain` ["  <recalled of=\"𝑛·0·2\" as=\"Φ.one\"/>"]
+    it "numbers an expression once and recalls the step while keeping the root and a world path distinct" $ do
+      let inner = ExFormation [BiLambda (Function "L_inner")]
+          outer = ExFormation [BiLambda (Function "L_outer")]
+          world = ExFormation [BiTau (AtLabel "outer") outer]
+          path = ExDispatch ExRoot (AtLabel "outer")
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld world, EvBuilt 1 inner, EvRemembered 1 inner world, EvMemoized 1 inner world, EvRecalled 1 inner world, EvRemembered 1 world path, EvBuilt 1 outer, EvRemembered 1 outer path])
+      filter (isInfixOf "<remembered ") (lines written) `shouldBe` ["  <remembered meta=\"𝑛·0·2\" of=\"𝑒·0·1\" as=\"Φ\"/>", "  <remembered of=\"Φ\" as=\"Φ.outer\"/>", "  <remembered meta=\"𝑛·0·4\" as=\"Φ.outer\"/>"]
+      lines written `shouldContain` ["  <memoized of=\"𝑛·0·2\" as=\"Φ\"/>", "  <recalled of=\"𝑛·0·2\" as=\"Φ\"/>"]
     it "reuses the first binding of a plain formation when remembering its expression" $ do
       let term = ExFormation [BiTau (AtLabel "x") ExRoot]
-      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_f" Morphing ExRoot, EvTerm 2 "𝑛1" Morphing ExXi term, EvTerm 2 "𝑛2" Morphing ExXi term, EvRemembered 2 term (ExDispatch ExRoot (AtLabel "x")), EvRecalled 2 term (ExDispatch ExRoot (AtLabel "x")), EvBuilt 2 term])
-      lines written `shouldContain` ["    <remembered of=\"𝑛1·1\" as=\"Φ.x\"/>", "    <recalled of=\"𝑛1·1\" as=\"Φ.x\"/>", "    <built meta=\"𝑛·1·1\">𝑒·1·1</built>"]
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_f" Morphing ExRoot, EvTerm 2 "𝑛1" Morphing ExXi term, EvTerm 2 "𝑛2" Morphing ExXi term, EvRemembered 2 term ExRoot, EvRecalled 2 term ExRoot, EvBuilt 2 term])
+      lines written `shouldContain` ["    <remembered of=\"𝑛1·1\" as=\"Φ\"/>", "    <recalled of=\"𝑛1·1\" as=\"Φ\"/>", "    <built meta=\"𝑛·1·1\">𝑒·1·1</built>"]
     it "writes a morphing that came to a termination as an element holding it" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvMorphed 1 ExTermination])
       lines written `shouldContain` ["  <morphed meta=\"𝑛·0·1\">⊥</morphed>"]

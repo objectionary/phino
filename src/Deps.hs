@@ -1234,7 +1234,7 @@ draftEvalXml handle cursor printed report = do
       case namedLookup object nesting._objects of
         Just ExDispatch{} -> fresh origin ""
         Just (ExMeta name) | Just binding <- Map.lookup name nesting._bindings -> knownAs origin (T.unpack binding)
-        Just previous@(ExMeta name) | promoted, "e" `T.isPrefixOf` name -> do
+        Just previous@(ExMeta name) | "e" `T.isPrefixOf` name -> do
           former <- lift (spelled previous)
           fresh origin (printf " of=\"%s\"" (escapeXML former))
         Just _ -> leaf depth object >>= knownAs origin
@@ -1244,10 +1244,6 @@ draftEvalXml handle cursor printed report = do
         knownAs origin kept = do
           modify (first (\nesting' -> nesting'{_attested = stated object source kept origin nesting'._attested}))
           pure (printf "of=\"%s\" as=\"%s\"" (escapeXML kept) (escapeXML origin))
-        promoted = case report of
-          EvMemoized{} -> True
-          EvRemembered _ _ ExDispatch{} -> True
-          _ -> False
         fresh :: String -> String -> Naming String
         fresh origin link = do
           (naming, aliased) <- counted

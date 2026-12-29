@@ -727,6 +727,12 @@ copy of it and is spelled out in full with no `of`, even one a line such as
 `symbolize` made of a real copy (#2679). The world is the normalized universe,
 which `universed` of `Morph.hs` hands to the writers as `EvWorld` and the text
 writer ignores.
+When a fact first gives a step number to an object already spelled out as
+an expression, `testified` writes the new number in `meta` and the expression
+name in `of`. Later records and recalls use the number. A fact takes no new
+number for a step, for `Φ` or for a plain formation already named by a
+binding. The markup remembers that first binding by expression name for
+facts alone, as the text does in `inscribed` (#2746).
 
 A ⊥ a void came to is named too (#2686). Where `null` fires, `shading` of
 `normalized` writes `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )  # ⊥`
