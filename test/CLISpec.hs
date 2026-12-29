@@ -1794,6 +1794,22 @@ spec = do
                        , "  𝛿·0·1 ≔ 𝔻(𝜎1:λ)"
                        ]
 
+      it "remembers a fact a defer line met in silence before recalling it at the cut" $
+        withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_two\n  morph: {𝑛1: $.v}\n  defer: {𝑛2: 𝑛1}\n  𝑛: ⟦ z ↦ Φ.fun( x ↦ ⟦ ⟧ ) ⟧\n") $ \file ->
+            withStdin "⟦ box(a) ↦ ⟦ φ ↦ ξ.a ⟧, two(v, w) ↦ ⟦ λ ⤍ L_two ⟧, fun(x) ↦ ⟦ φ ↦ Φ.fun( x ↦ ξ.x ), g ↦ ⟦ ⟧ ⟧, app ↦ Φ.two( v ↦ Φ.box( a ↦ Φ.fun( x ↦ ⟦ ⟧ ) ), w ↦ ⟦ ⟧ ).z ⟧" $
+              testCLISucceeded
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--minutes=" ++ path, "--sweet", "--hide-rho", "--quiet"]
+                []
+          records <- readProtocol path
+          filter (\line -> any (`isPrefixOf` line) ["remembered 𝑛·0·7", "remembered 𝑛·0·9", "recalled"]) (map (dropWhile (== ' ')) (lines records))
+            `shouldBe` [ "remembered 𝑛·0·7 ≡ Φ.fun  # ⟦ x ↦ ∅, φ ↦ Φ.fun( x ↦ x ), g ↦ ⟦⟧ ⟧"
+                       , "remembered 𝑛·0·9 ≡ 𝑛·0·7( x ↦ ⟦⟧ )"
+                       , "recalled 𝑛·0·9 ⇒ 𝑛·0·7( x ↦ ⟦⟧ )"
+                       , "recalled 𝑛·0·7 ⇒ Φ.fun"
+                       ]
+
       it "writes the cut to the XML protocol with the formation in an element of its own" $
         withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
           hClose stream

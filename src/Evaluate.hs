@@ -406,7 +406,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         resolved bd@(BiTau attr body)
           | attr /= AtPhi && attr /= AtRho && reducible body = do
               placed <- ctx._engine._contextualize body (ExFormation (filter (not . named attr) bds))
-              outcome <- try (settled placed univ state' reading)
+              quiet <- unstated reading
+              outcome <- try (settled placed univ state' quiet)
               case outcome of
                 Right (sole@(ExFormation [BiLambda (FnSymbol _)]), _) -> pure (BiTau attr sole)
                 Left failure | Just budget <- fatal failure -> halted ctx budget
