@@ -165,7 +165,7 @@ vacated (Voids store quiet) trail redexes whole = atomicModifyIORef' store $ \kn
     titled spelled source = gets (\state -> find (told state._borrowed) state._reads) >>= maybe (gets (\state -> titling source state._minted <|> (if source == spelled then seek spelled state._borrowed else Nothing)) >>= maybe (fresh spelled source) (reused spelled source)) (\(name, _, _) -> pure name)
       where
         told :: Table -> (Expression, Expression, Expression) -> Bool
-        told borrowed (name, source', spelled') = source' == source && (spelled == source || spelled' /= source || seek source borrowed /= Just name)
+        told borrowed (name, source', spelled') = source' == source && (spelled' /= source || seek source borrowed /= Just name)
     reused :: Expression -> Expression -> Expression -> State Vacating Expression
     reused spelled source name = name <$ unless (name == anonymous) (modify' (\state -> state{_reads = (name, source, spelled) : state._reads}))
     fresh :: Expression -> Expression -> State Vacating Expression
