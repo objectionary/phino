@@ -250,6 +250,9 @@ Five options stop a run that goes on for too long:
 
 `--partial` leaves a site in place when it runs out of steps, firings,
 seconds, nodes or memory.
+A finished result that cannot be printed within `--max-seconds` and
+`--max-memory` fails the run, even with `--partial`.
+`--max-seconds` does not limit the printing of what `--partial` left.
 
 ## Morph
 

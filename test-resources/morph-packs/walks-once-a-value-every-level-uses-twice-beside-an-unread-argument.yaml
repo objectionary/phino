@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# Every level uses its argument three times, once where nothing reads it, so
+# --cheat postpones it. Spelled back at the end, the term is small as a graph
+# and huge as a tree, and asking whether it is a normal form may not walk the
+# tree (#2726).
+location: Φ.app
+cheat: true
+megabytes: 400
+input: |
+  ⟦
+    pick(p, q) ↦ ⟦ φ ↦ ξ.q ⟧,
+    pair(v, w) ↦ ⟦⟧,
+    g0(x, un) ↦ ⟦ go ↦ Φ.pick( p ↦ ξ.un, q ↦ ⟦ Δ ⤍ 5E- ⟧ ) ⟧,
+    g1(x) ↦ ⟦
+      go ↦ Φ.g0( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g2(x) ↦ ⟦
+      go ↦ Φ.g1( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g3(x) ↦ ⟦
+      go ↦ Φ.g2( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g4(x) ↦ ⟦
+      go ↦ Φ.g3( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g5(x) ↦ ⟦
+      go ↦ Φ.g4( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g6(x) ↦ ⟦
+      go ↦ Φ.g5( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g7(x) ↦ ⟦
+      go ↦ Φ.g6( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g8(x) ↦ ⟦
+      go ↦ Φ.g7( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g9(x) ↦ ⟦
+      go ↦ Φ.g8( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g10(x) ↦ ⟦
+      go ↦ Φ.g9( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g11(x) ↦ ⟦
+      go ↦ Φ.g10( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g12(x) ↦ ⟦
+      go ↦ Φ.g11( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g13(x) ↦ ⟦
+      go ↦ Φ.g12( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g14(x) ↦ ⟦
+      go ↦ Φ.g13( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g15(x) ↦ ⟦
+      go ↦ Φ.g14( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g16(x) ↦ ⟦
+      go ↦ Φ.g15( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g17(x) ↦ ⟦
+      go ↦ Φ.g16( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g18(x) ↦ ⟦
+      go ↦ Φ.g17( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g19(x) ↦ ⟦
+      go ↦ Φ.g18( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    g20(x) ↦ ⟦
+      go ↦ Φ.g19( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go
+    ⟧,
+    app ↦ Φ.g20( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go
+  ⟧
+result: ⟦ φ ↦ ξ.q, p ↦ ⊥, q ↦ ⟦ Δ ⤍ 5E- ⟧ ⟧

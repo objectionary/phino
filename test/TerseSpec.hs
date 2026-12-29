@@ -12,11 +12,11 @@ import Data.IORef (newIORef)
 import Data.Text qualified as T
 import Data.Time (utc, utcToZonedTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import Deps (Evaluation (..), Header (Header), Judgment (Morphing), World (World), standing)
+import Deps (Evaluation (..), Header (Header), Judgment (Morphing), World (World), committed, standing)
 import Fixtures (recordedTerse, withTemp)
 import System.IO (IOMode (WriteMode), withFile)
 import System.Timeout (timeout)
-import Terse (Dialect (..), emptyTerse, endTerse, saveTerse)
+import Terse (Dialect (..), draftTerse, emptyTerse, endTerse)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
 
 spec :: Spec
@@ -70,6 +70,6 @@ spec =
       done <- timeout 10000000 $
         withTemp "phino-terse-.txt" BS.empty $ \path ->
           withFile path WriteMode $ \handle -> do
-            saveTerse handle cursor dialect (EvFed 2 77 deep)
+            committed (draftTerse handle cursor dialect) (EvFed 2 77 deep)
             endTerse handle cursor dialect
       done `shouldBe` Just ()

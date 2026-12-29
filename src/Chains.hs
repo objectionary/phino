@@ -57,20 +57,25 @@ woven :: Place -> Bool
 woven = T.isPrefixOf "*"
 
 seed :: Chains -> Bool -> Place -> Maybe Expression -> Expression -> Expression -> IO ()
-seed chains fresh spot maker = go spot
+seed chains fresh spot maker template whole = newIORef Set.empty >>= \seen -> go seen spot template whole
   where
-    go :: Place -> Expression -> Expression -> IO ()
-    go place (ExApplication inner (ArTau attr arg)) term@(ExApplication inner' (ArTau _ arg')) = do
+    go :: IORef (Set.Set (Int, Int)) -> Place -> Expression -> Expression -> IO ()
+    go seen place form@(ExApplication inner (ArTau attr arg)) term@(ExApplication inner' (ArTau _ arg')) = do
       put place term
-      go (place <> "^") inner inner'
-      go (place <> "/" <> named attr) arg arg'
-    go place (ExDispatch inner _) term@(ExDispatch inner' _) = do
+      once seen form term $ do
+        go seen (place <> "^") inner inner'
+        go seen (place <> "/" <> named attr) arg arg'
+    go seen place form@(ExDispatch inner _) term@(ExDispatch inner' _) = do
       put place term
-      go (place <> "<") inner inner'
-    go place (ExFormation _) term@(ExFormation _) = do
+      once seen form term (go seen (place <> "<") inner inner')
+    go _ place (ExFormation _) term@(ExFormation _) = do
       put place term
       define chains term (Code place Set.empty term)
-    go _ _ _ = pure ()
+    go _ _ _ _ = pure ()
+    once :: IORef (Set.Set (Int, Int)) -> Expression -> Expression -> IO () -> IO ()
+    once seen form term action = do
+      met <- Set.member (hashExpression form, hashExpression term) <$> readIORef seen
+      unless met (modifyIORef' seen (Set.insert (hashExpression form, hashExpression term)) >> action)
     put :: Place -> Expression -> IO ()
     put place term = do
       held <- if fresh then pure Set.empty else origins chains term
