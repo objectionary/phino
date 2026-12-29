@@ -1114,7 +1114,9 @@ meta of its own, `boxed 𝑛·1·2 ≔ 𝑛·1·1.φ` (`EvBoxed`, #2134), counte
 metas of the firing, and the rest of that 𝔻 is sited at that term (`resited` in
 `dataize'`, #2144): the morphing that follows is named after the meta, as
 `𝕄(𝑛·1·2):`, and opens a block of its own, and a firing or a cut the 𝔻 makes
-there names the meta in its comment, as `# 𝔻(𝑛·1·2)`. The text writer names
+there names the meta in its comment, as `# 𝔻(𝑛·1·2)`. The markup names the
+formation such a step leads to by the path from its receiver, as `𝑛·1·1.φ`, and
+never by the number of the step (#2749). The text writer names
 the world `EvWorld` hands it `Φ`, as the markup does. The morphing of an answer
 is named after the answer (`resited`), as `𝕄(𝑛·1·5):`. The datum `delta` finds
 closes a `𝔻` block as `𝛿·1·1 ≔ …` (`EvDelta`), commented with the double
