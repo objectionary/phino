@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, version, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, voids) where
+module Voids (Voids, Trail (..), version, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, voids) where
 
 import AST
 import Control.Applicative ((<|>))
@@ -20,6 +20,7 @@ import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
 import qualified Data.Set as Set
 import qualified Data.Text as T
 import Deps (substituted)
+import Matcher (spot)
 
 type Table = IntMap.IntMap [(Expression, Expression)]
 
@@ -45,6 +46,11 @@ data Vacating = Vacating
   , _minted :: !Table
   , _borrowed :: !Table
   , _steady :: ![Expression]
+  }
+
+data Trail = Trail
+  { _moves :: ![[(Expression, Expression)]]
+  , _origins :: ![Expression]
   }
 
 type Overlay = IntMap.IntMap [(([Expression], Expression), Expression)]
@@ -111,8 +117,8 @@ meet holder left right
   | left == right = left
   | otherwise = holder
 
-vacated :: Voids -> [[(Expression, Attribute)]] -> [Expression] -> Expression -> IO (Expression, [(Expression, Expression)])
-vacated (Voids store quiet) doors redexes whole = atomicModifyIORef' store $ \known ->
+vacated :: Voids -> Trail -> [Expression] -> Expression -> IO (Expression, [(Expression, Expression)])
+vacated (Voids store quiet) trail redexes whole = atomicModifyIORef' store $ \known ->
   let (made, Vacating _ next found _ _ steady) = runState (go whole) (Vacating (if null redexes then known._settled else known._prints) known._count [] known._sources known._aliases [])
       veiled = foldr hidden known._veiled found
       (sources, aliases) = foldr filed (known._sources, known._aliases) found
@@ -150,10 +156,13 @@ vacated (Voids store quiet) doors redexes whole = atomicModifyIORef' store $ \kn
       spelled <- foldl ExApplication redex <$> mapM argument (reverse args)
       mapM_ argument rest
       if emptying redex || (unfilled redex && redex /= anonymous && not (null args))
-        then gets (\state -> unpeeled state._minted doors spelled) >>= maybe (pure anonymous) (titled spelled)
+        then gets (\state -> unpeeled (\term -> isJust (seek term state._minted <|> seek term state._borrowed)) trail spelled) >>= maybe (pure anonymous) (titled spelled)
         else pure (if unfilled redex then redex else anonymous)
     titled :: Expression -> Expression -> State Vacating Expression
-    titled spelled source = gets (find (\(_, source', _) -> source' == source) . _reads) >>= maybe (gets (\state -> seek source state._minted <|> (if source == spelled then seek spelled state._borrowed else Nothing)) >>= maybe (fresh spelled source) (reused spelled source)) (\(name, _, _) -> pure name)
+    titled spelled source = gets (\state -> find (told state._borrowed) state._reads) >>= maybe (gets (\state -> seek source state._minted <|> (if source == spelled then seek spelled state._borrowed else Nothing)) >>= maybe (fresh spelled source) (reused spelled source)) (\(name, _, _) -> pure name)
+      where
+        told :: Table -> (Expression, Expression, Expression) -> Bool
+        told borrowed (name, source', spelled') = source' == source && (spelled == source || spelled' /= source || seek source borrowed /= Just name)
     reused :: Expression -> Expression -> Expression -> State Vacating Expression
     reused spelled source name = name <$ unless (name == anonymous) (modify' (\state -> state{_reads = (name, source, spelled) : state._reads}))
     fresh :: Expression -> Expression -> State Vacating Expression
@@ -184,18 +193,25 @@ vacated (Voids store quiet) doors redexes whole = atomicModifyIORef' store $ \kn
     argument :: Argument -> State Vacating Argument
     argument arg@(ArTau attr body) = intact body arg (ArTau attr) <$> go body
 
-unpeeled :: Table -> [[(Expression, Attribute)]] -> Expression -> Maybe Expression
-unpeeled known doors = go id
+unpeeled :: (Expression -> Bool) -> Trail -> Expression -> Maybe Expression
+unpeeled known (Trail moves origins) = go id
   where
     go :: (Expression -> Expression) -> Expression -> Maybe Expression
     go around (ExApplication inner arg) = go (around . (`ExApplication` arg)) inner
-    go around (ExDispatch target attr) = around . (`ExDispatch` attr) <$> whole (around . (`ExDispatch` attr)) False doors target
+    go around (ExDispatch target attr) = around . (`ExDispatch` attr) <$> whole (around . (`ExDispatch` attr)) attr moves target
     go around term = Just (around term)
-    whole :: (Expression -> Expression) -> Bool -> [[(Expression, Attribute)]] -> Expression -> Maybe Expression
-    whole around opened steps target = case nubBy ((==) `on` fst) [(door, older) | (step, older) <- zip steps (drop 1 (tails steps)), door <- step, uncurry (shortened (bottomed target)) door] of
+    whole :: (Expression -> Expression) -> Attribute -> [[(Expression, Expression)]] -> Expression -> Maybe Expression
+    whole around attr pending target = case nubBy ((==) `on` fst) [((door, taken), older) | (step, older) <- zip pending (drop 1 (tails pending)), (ExDispatch door taken, _) <- step, shortened (bottomed target) door taken] of
       [] -> Just target
-      [((door, attr), older)] | not (opened && isJust (seek (around target) known)) -> whole around True older (widened target door attr)
+      [((door, taken), older)] | not (known (around target) && apart (bottomed target) attr) -> whole around taken older (widened target door taken)
       _ -> Nothing
+    apart :: Expression -> Attribute -> Bool
+    apart target attr = or [object == target && not (passing redex) && redex `notElem` passed | (redex, object) <- concat moves] || any (isJust . spot False (ExDispatch target attr)) origins
+    passed :: [Expression]
+    passed = [object | (redex, object) <- concat moves, passing redex]
+    passing :: Expression -> Bool
+    passing (ExDispatch (ExFormation bds) attr) = or [not (xiFree body) | BiTau attr' body <- bds, attr' == attr]
+    passing _ = False
     widened :: Expression -> Expression -> Attribute -> Expression
     widened target@(ExFormation bds) door@(ExFormation bds') attr
       | bottomed target == target = door
@@ -204,7 +220,7 @@ unpeeled known doors = go id
            in ExFormation (take (length before) bds ++ take 1 rest ++ drop (length before) bds)
     widened _ door _ = door
     shortened :: Expression -> Expression -> Attribute -> Bool
-    shortened (ExFormation bds) (ExFormation bds') attr = length bds' == length bds + 1 && ExFormation [bd | bd <- bds', attributeFromBinding bd /= Just attr] == ExFormation bds
+    shortened (ExFormation bds) door@(ExFormation bds') attr = length bds' == length bds + 1 && passing (ExDispatch door attr) && ExFormation [bd | bd <- bds', attributeFromBinding bd /= Just attr] == ExFormation bds
     shortened _ _ _ = False
 
 bottomed :: Expression -> Expression
