@@ -1,7 +1,7 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" type="text/css" href="style.css" /><script type="text/javascript" src="highlight.js"></script></head><body><pre><span class="hs-pragma">{-# LANGUAGE DerivingStrategies #-}</span><span>
 </span><span id="line-2"></span><span class="hs-pragma">{-# LANGUAGE OverloadedRecordDot #-}</span><span>
 </span><span id="line-3"></span><span class="hs-pragma">{-# LANGUAGE OverloadedStrings #-}</span><span>
-</span><span id="line-4"></span><span class="hs-pragma">{-# LANGUAGE RecordWildCards #-}</span><span>
+</span><span id="line-4"></span><span class="hs-pragma">{-# LANGUAGE TupleSections #-}</span><span>
 </span><span id="line-5"></span><span class="hs-pragma">{-# OPTIONS_GHC -Wno-name-shadowing #-}</span><span>
 </span><span id="line-6"></span><span>
 </span><span id="line-7"></span><span class="hs-comment">-- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com</span><span>
@@ -20,7 +20,7 @@
 </span><span id="line-20"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="Engine.html"><span class="hs-identifier">Engine</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Engine.html#Engine"><span class="hs-identifier">Engine</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
 </span><span id="line-21"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="Inference.html"><span class="hs-identifier">Inference</span></a></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">In</span></span><span>
 </span><span id="line-22"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="Locator.html"><span class="hs-identifier">Locator</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Locator.html#locatedExpression"><span class="hs-identifier">locatedExpression</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-23"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="Morph.html"><span class="hs-identifier">Morph</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Morph.html#Morphed"><span class="hs-identifier">Morphed</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier">ReduceContext</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#ReduceException"><span class="hs-identifier">ReduceException</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#ReductionFunc"><span class="hs-identifier">ReductionFunc</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#carried"><span class="hs-identifier">carried</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#deeper"><span class="hs-identifier">deeper</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#inferred"><span class="hs-identifier">inferred</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#insideUniverse"><span class="hs-identifier">insideUniverse</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#leadsTo"><span class="hs-identifier">leadsTo</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#lending"><span class="hs-identifier">lending</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#onward"><span class="hs-identifier">onward</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#opening"><span class="hs-identifier">opening</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#parking"><span class="hs-identifier">parking</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#primed"><span class="hs-identifier">primed</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#salvaged"><span class="hs-identifier">salvaged</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#severing"><span class="hs-identifier">severing</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#starting"><span class="hs-identifier">starting</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#universed"><span class="hs-identifier">universed</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#vetted"><span class="hs-identifier">vetted</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-23"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="Morph.html"><span class="hs-identifier">Morph</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Morph.html#Morphed"><span class="hs-identifier">Morphed</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier">ReduceContext</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#ReduceException"><span class="hs-identifier">ReduceException</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#ReductionFunc"><span class="hs-identifier">ReductionFunc</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#carried"><span class="hs-identifier">carried</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#deeper"><span class="hs-identifier">deeper</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#inferred"><span class="hs-identifier">inferred</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#insideUniverse"><span class="hs-identifier">insideUniverse</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#leadsTo"><span class="hs-identifier">leadsTo</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#lending"><span class="hs-identifier">lending</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#onward"><span class="hs-identifier">onward</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#opening"><span class="hs-identifier">opening</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#overseen"><span class="hs-identifier">overseen</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#parked"><span class="hs-identifier">parked</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#parking"><span class="hs-identifier">parking</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#primed"><span class="hs-identifier">primed</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#salvaged"><span class="hs-identifier">salvaged</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#severing"><span class="hs-identifier">severing</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#starting"><span class="hs-identifier">starting</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#supervised"><span class="hs-identifier">supervised</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#universed"><span class="hs-identifier">universed</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Morph.html#vetted"><span class="hs-identifier">vetted</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-24"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="Rewriter.html"><span class="hs-identifier">Rewriter</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Rewriter.html#Rewritten"><span class="hs-identifier">Rewritten</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-25"></span><span>
 </span><span id="line-26"></span><span class="hs-keyword">type</span><span> </span><span id="Dataized"><span class="annot"><a href="Dataize.html#Dataized"><span class="hs-identifier hs-var">Dataized</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#Bytes"><span class="hs-identifier hs-type">Bytes</span></a></span><span class="hs-special">,</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="Rewriter.html#Rewritten"><span class="hs-identifier hs-type">Rewritten</span></a></span><span class="hs-special">]</span><span class="hs-special">)</span><span>
@@ -30,7 +30,7 @@
 </span><span id="line-30"></span><span class="hs-keyword">data</span><span> </span><span id="Outcome"><span class="annot"><a href="Dataize.html#Outcome"><span class="hs-identifier hs-var">Outcome</span></a></span></span><span>
 </span><span id="line-31"></span><span>  </span><span class="hs-glyph">=</span><span> </span><span id="Dataized"><span class="annot"><a href="Dataize.html#Dataized"><span class="hs-identifier hs-var">Dataized</span></a></span></span><span> </span><span class="annot"><a href="AST.html#Bytes"><span class="hs-identifier hs-type">Bytes</span></a></span><span>
 </span><span id="line-32"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="Residual"><span class="annot"><a href="Dataize.html#Residual"><span class="hs-identifier hs-var">Residual</span></a></span></span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span>
-</span><span id="line-33"></span><span>  </span><span class="hs-keyword">deriving</span><span> </span><span class="annot"><span class="hs-keyword">stock</span></span><span> </span><span class="hs-special">(</span><span id="local-6989586621679771751"><span id="local-6989586621679771757"><span class="annot"><span class="annottext">Outcome -&gt; Outcome -&gt; Bool
+</span><span id="line-33"></span><span>  </span><span class="hs-keyword">deriving</span><span> </span><span class="annot"><span class="hs-keyword">stock</span></span><span> </span><span class="hs-special">(</span><span id="local-6989586621679774569"><span id="local-6989586621679774575"><span class="annot"><span class="annottext">Outcome -&gt; Outcome -&gt; Bool
 (Outcome -&gt; Outcome -&gt; Bool)
 -&gt; (Outcome -&gt; Outcome -&gt; Bool) -&gt; Eq Outcome
 forall a. (a -&gt; a -&gt; Bool) -&gt; (a -&gt; a -&gt; Bool) -&gt; Eq a
@@ -38,7 +38,7 @@ $c== :: Outcome -&gt; Outcome -&gt; Bool
 == :: Outcome -&gt; Outcome -&gt; Bool
 $c/= :: Outcome -&gt; Outcome -&gt; Bool
 /= :: Outcome -&gt; Outcome -&gt; Bool
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#Eq"><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></a></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771762"><span id="local-6989586621679771771"><span id="local-6989586621679771775"><span class="annot"><span class="annottext">Int -&gt; Outcome -&gt; ShowS
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#Eq"><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></a></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774580"><span id="local-6989586621679774589"><span id="local-6989586621679774593"><span class="annot"><span class="annottext">Int -&gt; Outcome -&gt; ShowS
 [Outcome] -&gt; ShowS
 Outcome -&gt; String
 (Int -&gt; Outcome -&gt; ShowS)
@@ -56,326 +56,271 @@ showList :: [Outcome] -&gt; ShowS
 </span><span id="line-35"></span><span class="annot"><a href="Dataize.html#dataize"><span class="hs-identifier hs-type">dataize</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Outcome"><span class="hs-identifier hs-type">Outcome</span></a></span><span class="hs-special">,</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="Rewriter.html#Rewritten"><span class="hs-identifier hs-type">Rewritten</span></a></span><span class="hs-special">]</span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-36"></span><span id="dataize"><span class="annot"><span class="annottext">dataize :: Expression
 -&gt; State -&gt; ReduceContext -&gt; IO (Outcome, [Rewritten], State)
-</span><a href="Dataize.html#dataize"><span class="hs-identifier hs-var hs-var">dataize</span></a></span></span><span> </span><span id="local-6989586621679771778"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771778"><span class="hs-identifier hs-var">universe</span></a></span></span><span> </span><span id="local-6989586621679771779"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771779"><span class="hs-identifier hs-var">state</span></a></span></span><span> </span><span id="local-6989586621679771780"><span class="annot"><span class="annottext">ctx :: ReduceContext
-</span><a href="#local-6989586621679771780"><span class="hs-identifier hs-var">ctx</span></a></span></span><span class="hs-glyph">@</span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span class="hs-special">{</span><span id="local-6989586621679771782"><span id="local-6989586621679771783"><span id="local-6989586621679771784"><span id="local-6989586621679771785"><span id="local-6989586621679771786"><span id="local-6989586621679771787"><span id="local-6989586621679771788"><span id="local-6989586621679771789"><span id="local-6989586621679771790"><span id="local-6989586621679771791"><span id="local-6989586621679771792"><span id="local-6989586621679771793"><span id="local-6989586621679771794"><span id="local-6989586621679771795"><span id="local-6989586621679771796"><span id="local-6989586621679771797"><span id="local-6989586621679771798"><span id="local-6989586621679771799"><span id="local-6989586621679771800"><span id="local-6989586621679771801"><span id="local-6989586621679771802"><span id="local-6989586621679771803"><span id="local-6989586621679771804"><span id="local-6989586621679771805"><span id="local-6989586621679771806"><span id="local-6989586621679771807"><span id="local-6989586621679771808"><span id="local-6989586621679771809"><span id="local-6989586621679771810"><span id="local-6989586621679771811"><span id="local-6989586621679771812"><span id="local-6989586621679771813"><span id="local-6989586621679771814"><span id="local-6989586621679771815"><span id="local-6989586621679771816"><span id="local-6989586621679771817"><span class="annot"><span class="annottext">Bool
-Int
-[Text]
-[Expression]
-Maybe Int
-Maybe (Int, Judgment, Expression)
-Maybe Expression
-Maybe Facts
-Maybe Memo
-Maybe Deadline
-Maybe Tally
-IORef Int
-Expression
-Sides
-World
-Judgment
-Lambdas
-Engine
-Steps
-BuildTermFunc
-SaveStepFunc
-ReductionFunc
-Evaluation -&gt; IO ()
-EvaluationFunc
-_locator :: Expression
-_site :: Expression
-_universe :: Maybe Expression
-_world :: World
-_maxDepth :: Int
-_maxCycles :: Int
-_maxNodes :: Maybe Int
-_maxMemory :: Maybe Int
-_steps :: Steps
-_tally :: Maybe Tally
-_minted :: IORef Int
-_sides :: Sides
-_deadline :: Maybe Deadline
-_memo :: Maybe Memo
-_nesting :: Int
-_opened :: Maybe (Int, Judgment, Expression)
-_depthSensitive :: Bool
-_shuffle :: Bool
-_partial :: Bool
-_acyclic :: Bool
-_maxLoops :: Int
-_judgment :: Judgment
-_parked :: [Text]
-_entered :: [Expression]
-_lent :: [Expression]
-_facts :: Maybe Facts
-_symbolic :: Lambdas
-_raising :: [Text]
-_reckoning :: Bool
-_working :: Maybe Expression
-_buildTerm :: BuildTermFunc
-_reduce :: ReductionFunc
-_evaluate :: EvaluationFunc
-_saveStep :: SaveStepFunc
-_saveEval :: Evaluation -&gt; IO ()
-_engine :: Engine
-$sel:_locator:ReduceContext :: ReduceContext -&gt; Expression
-$sel:_site:ReduceContext :: ReduceContext -&gt; Expression
-$sel:_universe:ReduceContext :: ReduceContext -&gt; Maybe Expression
-$sel:_world:ReduceContext :: ReduceContext -&gt; World
-$sel:_maxDepth:ReduceContext :: ReduceContext -&gt; Int
-$sel:_maxCycles:ReduceContext :: ReduceContext -&gt; Int
-$sel:_maxNodes:ReduceContext :: ReduceContext -&gt; Maybe Int
-$sel:_maxMemory:ReduceContext :: ReduceContext -&gt; Maybe Int
-$sel:_steps:ReduceContext :: ReduceContext -&gt; Steps
-$sel:_tally:ReduceContext :: ReduceContext -&gt; Maybe Tally
-$sel:_minted:ReduceContext :: ReduceContext -&gt; IORef Int
-$sel:_sides:ReduceContext :: ReduceContext -&gt; Sides
-$sel:_deadline:ReduceContext :: ReduceContext -&gt; Maybe Deadline
-$sel:_memo:ReduceContext :: ReduceContext -&gt; Maybe Memo
-$sel:_nesting:ReduceContext :: ReduceContext -&gt; Int
-$sel:_opened:ReduceContext :: ReduceContext -&gt; Maybe (Int, Judgment, Expression)
-$sel:_depthSensitive:ReduceContext :: ReduceContext -&gt; Bool
-$sel:_shuffle:ReduceContext :: ReduceContext -&gt; Bool
-$sel:_partial:ReduceContext :: ReduceContext -&gt; Bool
-$sel:_acyclic:ReduceContext :: ReduceContext -&gt; Bool
-$sel:_maxLoops:ReduceContext :: ReduceContext -&gt; Int
-$sel:_judgment:ReduceContext :: ReduceContext -&gt; Judgment
-$sel:_parked:ReduceContext :: ReduceContext -&gt; [Text]
-$sel:_entered:ReduceContext :: ReduceContext -&gt; [Expression]
-$sel:_lent:ReduceContext :: ReduceContext -&gt; [Expression]
-$sel:_facts:ReduceContext :: ReduceContext -&gt; Maybe Facts
-$sel:_symbolic:ReduceContext :: ReduceContext -&gt; Lambdas
-$sel:_raising:ReduceContext :: ReduceContext -&gt; [Text]
-$sel:_reckoning:ReduceContext :: ReduceContext -&gt; Bool
-$sel:_working:ReduceContext :: ReduceContext -&gt; Maybe Expression
-$sel:_buildTerm:ReduceContext :: ReduceContext -&gt; BuildTermFunc
-$sel:_reduce:ReduceContext :: ReduceContext -&gt; ReductionFunc
-$sel:_evaluate:ReduceContext :: ReduceContext -&gt; EvaluationFunc
-$sel:_saveStep:ReduceContext :: ReduceContext -&gt; SaveStepFunc
-$sel:_saveEval:ReduceContext :: ReduceContext -&gt; Evaluation -&gt; IO ()
-$sel:_engine:ReduceContext :: ReduceContext -&gt; Engine
-</span><a href="#local-6989586621679771782"><span class="hs-glyph hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">..</span></a></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span><span class="hs-special">}</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-37"></span><span>  </span><span id="local-6989586621679771854"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771854"><span class="hs-identifier hs-var">expr</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; IO Expression
-</span><a href="Locator.html#locatedExpression"><span class="hs-identifier hs-var">locatedExpression</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771782"><span class="hs-identifier hs-var">_locator</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771778"><span class="hs-identifier hs-var">universe</span></a></span><span>
-</span><span id="line-38"></span><span>  </span><span class="annot"><span class="annottext">Judgment -&gt; Expression -&gt; ReduceContext -&gt; IO ()
+</span><a href="Dataize.html#dataize"><span class="hs-identifier hs-var hs-var">dataize</span></a></span></span><span> </span><span id="local-6989586621679774596"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774596"><span class="hs-identifier hs-var">universe</span></a></span></span><span> </span><span id="local-6989586621679774597"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774597"><span class="hs-identifier hs-var">state</span></a></span></span><span> </span><span id="local-6989586621679774598"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774598"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO (Dataized, State)
+-&gt; IO (Either ReduceException (Dataized, State))
+forall e a. Exception e =&gt; IO a -&gt; IO (Either e a)
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Control.Exception.Base.html#try"><span class="hs-identifier hs-var">try</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">ReduceContext -&gt; IO (Dataized, State) -&gt; IO (Dataized, State)
+forall a. ReduceContext -&gt; IO a -&gt; IO a
+</span><a href="Morph.html#supervised"><span class="hs-identifier hs-var">supervised</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774598"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
+</span><a href="Dataize.html#reduced"><span class="hs-identifier hs-var">reduced</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774596"><span class="hs-identifier hs-var">universe</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774597"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774598"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">IO (Either ReduceException (Dataized, State))
+-&gt; (Either ReduceException (Dataized, State)
+    -&gt; IO (Outcome, [Rewritten], State))
+-&gt; IO (Outcome, [Rewritten], State)
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3E%3E%3D"><span class="hs-operator hs-var">&gt;&gt;=</span></a></span><span> </span><span class="annot"><span class="annottext">(ReduceException -&gt; IO (Outcome, [Rewritten], State))
+-&gt; ((Dataized, State) -&gt; IO (Outcome, [Rewritten], State))
+-&gt; Either ReduceException (Dataized, State)
+-&gt; IO (Outcome, [Rewritten], State)
+forall a c b. (a -&gt; c) -&gt; (b -&gt; c) -&gt; Either a b -&gt; c
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#either"><span class="hs-identifier hs-var">either</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceException -&gt; IO (Outcome, [Rewritten], State)
+</span><a href="#local-6989586621679774601"><span class="hs-identifier hs-var">residual</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="hs-special">(</span><span id="local-6989586621679774602"><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679774602"><span class="hs-identifier hs-var">bytes</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774603"><span class="annot"><span class="annottext">[Rewritten]
+</span><a href="#local-6989586621679774603"><span class="hs-identifier hs-var">seq</span></a></span></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774604"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774604"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(Outcome, [Rewritten], State) -&gt; IO (Outcome, [Rewritten], State)
+forall a. a -&gt; IO a
+forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Bytes -&gt; Outcome
+</span><a href="Dataize.html#Dataized"><span class="hs-identifier hs-var">Dataized</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679774602"><span class="hs-identifier hs-var">bytes</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">[Rewritten] -&gt; [Rewritten]
+forall a. [a] -&gt; [a]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.List.html#reverse"><span class="hs-identifier hs-var">reverse</span></a></span><span> </span><span class="annot"><span class="annottext">[Rewritten]
+</span><a href="#local-6989586621679774603"><span class="hs-identifier hs-var">seq</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774604"><span class="hs-identifier hs-var">state'</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-37"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-38"></span><span>    </span><span class="annot"><a href="#local-6989586621679774601"><span class="hs-identifier hs-type">residual</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Morph.html#ReduceException"><span class="hs-identifier hs-type">ReduceException</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Outcome"><span class="hs-identifier hs-type">Outcome</span></a></span><span class="hs-special">,</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="Rewriter.html#Rewritten"><span class="hs-identifier hs-type">Rewritten</span></a></span><span class="hs-special">]</span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-39"></span><span>    </span><span id="local-6989586621679774601"><span class="annot"><span class="annottext">residual :: ReduceException -&gt; IO (Outcome, [Rewritten], State)
+</span><a href="#local-6989586621679774601"><span class="hs-identifier hs-var hs-var">residual</span></a></span></span><span> </span><span id="local-6989586621679774606"><span class="annot"><span class="annottext">ReduceException
+</span><a href="#local-6989586621679774606"><span class="hs-identifier hs-var">failure</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-40"></span><span>      </span><span class="hs-special">(</span><span id="local-6989586621679774607"><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774607"><span class="hs-identifier hs-var">seq</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774608"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774608"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
+-&gt; State
+-&gt; ReduceContext
+-&gt; ReduceException
+-&gt; IO (NonEmpty Rewritten, State)
+</span><a href="Morph.html#parked"><span class="hs-identifier hs-var">parked</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774596"><span class="hs-identifier hs-var">universe</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774597"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774598"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceException
+</span><a href="#local-6989586621679774606"><span class="hs-identifier hs-var">failure</span></a></span><span>
+</span><span id="line-41"></span><span>      </span><span id="local-6989586621679774609"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774609"><span class="hs-identifier hs-var">residue</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ReduceContext -&gt; Expression -&gt; IO Expression
+</span><a href="Morph.html#salvaged"><span class="hs-identifier hs-var">salvaged</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774598"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">(Expression -&gt; IO Expression) -&gt; IO Expression -&gt; IO Expression
+forall (m :: * -&gt; *) a b. Monad m =&gt; (a -&gt; m b) -&gt; m a -&gt; m b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3D%3C%3C"><span class="hs-operator hs-var">=&lt;&lt;</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; IO Expression
+</span><a href="Locator.html#locatedExpression"><span class="hs-identifier hs-var">locatedExpression</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774598"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_locator</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Rewritten -&gt; Expression
+forall a b. (a, b) -&gt; a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Tuple.html#fst"><span class="hs-identifier hs-var">fst</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; Rewritten
+forall a. NonEmpty a -&gt; a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.List.NonEmpty.html#head"><span class="hs-identifier hs-var">NE.head</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774607"><span class="hs-identifier hs-var">seq</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-42"></span><span>      </span><span class="annot"><span class="annottext">(Outcome, [Rewritten], State) -&gt; IO (Outcome, [Rewritten], State)
+forall a. a -&gt; IO a
+forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Outcome
+</span><a href="Dataize.html#Residual"><span class="hs-identifier hs-var">Residual</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774609"><span class="hs-identifier hs-var">residue</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">[Rewritten] -&gt; [Rewritten]
+forall a. [a] -&gt; [a]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.List.html#reverse"><span class="hs-identifier hs-var">reverse</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; [Rewritten]
+forall a. NonEmpty a -&gt; [a]
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.List.NonEmpty.html#toList"><span class="hs-identifier hs-var">NE.toList</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774607"><span class="hs-identifier hs-var">seq</span></a></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774608"><span class="hs-identifier hs-var">state'</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-43"></span><span>
+</span><span id="line-44"></span><span class="annot"><a href="Dataize.html#reduced"><span class="hs-identifier hs-type">reduced</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Dataized"><span class="hs-identifier hs-type">Dataized</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-45"></span><span id="reduced"><span class="annot"><span class="annottext">reduced :: Expression -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
+</span><a href="Dataize.html#reduced"><span class="hs-identifier hs-var hs-var">reduced</span></a></span></span><span> </span><span id="local-6989586621679774614"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774614"><span class="hs-identifier hs-var">universe</span></a></span></span><span> </span><span id="local-6989586621679774615"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774615"><span class="hs-identifier hs-var">state</span></a></span></span><span> </span><span id="local-6989586621679774616"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-46"></span><span>  </span><span id="local-6989586621679774617"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774617"><span class="hs-identifier hs-var">expr</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; IO Expression
+</span><a href="Locator.html#locatedExpression"><span class="hs-identifier hs-var">locatedExpression</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_locator</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774614"><span class="hs-identifier hs-var">universe</span></a></span><span>
+</span><span id="line-47"></span><span>  </span><span class="annot"><span class="annottext">Judgment -&gt; Expression -&gt; ReduceContext -&gt; IO ()
 </span><a href="Morph.html#vetted"><span class="hs-identifier hs-var">vetted</span></a></span><span> </span><span class="annot"><span class="annottext">Judgment
 </span><a href="Deps.html#Dataization"><span class="hs-identifier hs-var">Dataization</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771854"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771780"><span class="hs-identifier hs-var">ctx</span></a></span><span>
-</span><span id="line-39"></span><span>  </span><span class="annot"><span class="annottext">ReduceContext -&gt; SaveStepFunc
+</span><a href="#local-6989586621679774617"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span><span>
+</span><span id="line-48"></span><span>  </span><span class="annot"><span class="annottext">ReduceContext -&gt; Expression -&gt; IO ()
 </span><a href="Morph.html#starting"><span class="hs-identifier hs-var">starting</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771780"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771854"><span class="hs-identifier hs-var">expr</span></a></span><span>
-</span><span id="line-40"></span><span>  </span><span id="local-6989586621679771856"><span class="annot"><span class="annottext">Either ReduceException (Dataized, State)
-</span><a href="#local-6989586621679771856"><span class="hs-identifier hs-var">result</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">IO (Dataized, State)
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774617"><span class="hs-identifier hs-var">expr</span></a></span><span>
+</span><span id="line-49"></span><span>  </span><span class="annot"><span class="annottext">IO (Dataized, State)
 -&gt; IO (Either ReduceException (Dataized, State))
 forall e a. Exception e =&gt; IO a -&gt; IO (Either e a)
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Control.Exception.Base.html#try"><span class="hs-identifier hs-var">try</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Dataizable
 -&gt; Expression -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
 </span><a href="Dataize.html#dataize%27"><span class="hs-identifier hs-var">dataize'</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771854"><span class="hs-identifier hs-var">expr</span></a></span><span class="hs-special">,</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771778"><span class="hs-identifier hs-var">universe</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Maybe (Judgment, String)
+</span><a href="#local-6989586621679774617"><span class="hs-identifier hs-var">expr</span></a></span><span class="hs-special">,</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774614"><span class="hs-identifier hs-var">universe</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Maybe (Judgment, String)
 forall a. Maybe a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-var">Nothing</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Rewritten -&gt; [Rewritten] -&gt; NonEmpty Rewritten
 forall a. a -&gt; [a] -&gt; NonEmpty a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3A%7C"><span class="hs-operator hs-var">:|</span></a></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771778"><span class="hs-identifier hs-var">universe</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771779"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771780"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-41"></span><span>  </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Either ReduceException (Dataized, State)
-</span><a href="#local-6989586621679771856"><span class="hs-identifier hs-var">result</span></a></span><span> </span><span class="hs-keyword">of</span><span>
-</span><span id="line-42"></span><span>    </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Right"><span class="hs-identifier hs-type">Right</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-special">(</span><span id="local-6989586621679771858"><span class="annot"><span class="annottext">Bytes
-</span><a href="#local-6989586621679771858"><span class="hs-identifier hs-var">bytes</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771859"><span class="annot"><span class="annottext">[Rewritten]
-</span><a href="#local-6989586621679771859"><span class="hs-identifier hs-var">seq</span></a></span></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771860"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771860"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(Outcome, [Rewritten], State) -&gt; IO (Outcome, [Rewritten], State)
+</span><a href="#local-6989586621679774614"><span class="hs-identifier hs-var">universe</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774615"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">IO (Either ReduceException (Dataized, State))
+-&gt; (Either ReduceException (Dataized, State)
+    -&gt; IO (Dataized, State))
+-&gt; IO (Dataized, State)
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3E%3E%3D"><span class="hs-operator hs-var">&gt;&gt;=</span></a></span><span> </span><span class="annot"><span class="annottext">(ReduceException -&gt; IO (Dataized, State))
+-&gt; ((Dataized, State) -&gt; IO (Dataized, State))
+-&gt; Either ReduceException (Dataized, State)
+-&gt; IO (Dataized, State)
+forall a c b. (a -&gt; c) -&gt; (b -&gt; c) -&gt; Either a b -&gt; c
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#either"><span class="hs-identifier hs-var">either</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceException -&gt; IO (Dataized, State)
+</span><a href="#local-6989586621679774620"><span class="hs-identifier hs-var">stranded</span></a></span><span> </span><span class="annot"><span class="annottext">(Dataized, State) -&gt; IO (Dataized, State)
 forall a. a -&gt; IO a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Bytes -&gt; Outcome
-</span><a href="Dataize.html#Dataized"><span class="hs-identifier hs-var">Dataized</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
-</span><a href="#local-6989586621679771858"><span class="hs-identifier hs-var">bytes</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">[Rewritten] -&gt; [Rewritten]
-forall a. [a] -&gt; [a]
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.List.html#reverse"><span class="hs-identifier hs-var">reverse</span></a></span><span> </span><span class="annot"><span class="annottext">[Rewritten]
-</span><a href="#local-6989586621679771859"><span class="hs-identifier hs-var">seq</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771860"><span class="hs-identifier hs-var">state'</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-43"></span><span>    </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-type">Left</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Morph.html#StuckAt"><span class="hs-identifier hs-type">StuckAt</span></a></span><span> </span><span id="local-6989586621679771863"><span class="annot"><span class="annottext">Text
-</span><a href="#local-6989586621679771863"><span class="hs-identifier hs-var">func</span></a></span></span><span> </span><span id="local-6989586621679771864"><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771864"><span class="hs-identifier hs-var">seq</span></a></span></span><span> </span><span id="local-6989586621679771865"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771865"><span class="hs-identifier hs-var">parked</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679771800"><span class="hs-identifier hs-var">_partial</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; State -&gt; IO (Outcome, [Rewritten], State)
-</span><a href="#local-6989586621679771866"><span class="hs-identifier hs-var">residual</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771864"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771865"><span class="hs-identifier hs-var">parked</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Deps.html#_stuck"><span class="hs-identifier hs-var">_stuck</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679771863"><span class="hs-identifier hs-type">func</span></a></span><span class="hs-special">}</span><span>
-</span><span id="line-44"></span><span>    </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-type">Left</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Morph.html#OutOfStepsAt"><span class="hs-identifier hs-type">OutOfStepsAt</span></a></span><span> </span><span class="annot"><span class="annottext">Budget
-</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679771869"><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771869"><span class="hs-identifier hs-var">seq</span></a></span></span><span> </span><span id="local-6989586621679771870"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771870"><span class="hs-identifier hs-var">parked</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679771800"><span class="hs-identifier hs-var">_partial</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; State -&gt; IO (Outcome, [Rewritten], State)
-</span><a href="#local-6989586621679771866"><span class="hs-identifier hs-var">residual</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771869"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771870"><span class="hs-identifier hs-var">parked</span></a></span><span>
-</span><span id="line-45"></span><span>    </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-type">Left</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Morph.html#OutOfSteps"><span class="hs-identifier hs-type">OutOfSteps</span></a></span><span> </span><span class="annot"><span class="annottext">Budget
-</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679771800"><span class="hs-identifier hs-var">_partial</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(Outcome, [Rewritten], State) -&gt; IO (Outcome, [Rewritten], State)
-forall a. a -&gt; IO a
-forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Outcome
-</span><a href="Dataize.html#Residual"><span class="hs-identifier hs-var">Residual</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771854"><span class="hs-identifier hs-var">expr</span></a></span><span class="hs-special">,</span><span> </span><span class="hs-special">[</span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771778"><span class="hs-identifier hs-var">universe</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Maybe (Judgment, String)
-forall a. Maybe a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-var">Nothing</span></a></span><span class="hs-special">)</span><span class="hs-special">]</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771779"><span class="hs-identifier hs-var">state</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-46"></span><span>    </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-type">Left</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Morph.html#LoopingAt"><span class="hs-identifier hs-type">LoopingAt</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><span class="hs-identifier">_</span></span><span> </span><span id="local-6989586621679771873"><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771873"><span class="hs-identifier hs-var">seq</span></a></span></span><span> </span><span id="local-6989586621679771874"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771874"><span class="hs-identifier hs-var">parked</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679771800"><span class="hs-identifier hs-var">_partial</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; State -&gt; IO (Outcome, [Rewritten], State)
-</span><a href="#local-6989586621679771866"><span class="hs-identifier hs-var">residual</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771873"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771874"><span class="hs-identifier hs-var">parked</span></a></span><span>
-</span><span id="line-47"></span><span>    </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-type">Left</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Morph.html#Undataizable"><span class="hs-identifier hs-type">Undataizable</span></a></span><span> </span><span id="local-6989586621679771876"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771876"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679771877"><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771877"><span class="hs-identifier hs-var">seq</span></a></span></span><span> </span><span id="local-6989586621679771878"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771878"><span class="hs-identifier hs-var">parked</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679771800"><span class="hs-identifier hs-var">_partial</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-48"></span><span>      </span><span class="annot"><span class="annottext">Bool -&gt; IO () -&gt; IO ()
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span>
+</span><span id="line-50"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-51"></span><span>    </span><span class="annot"><a href="#local-6989586621679774621"><span class="hs-identifier hs-type">dead</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.Internal.html#Text"><span class="hs-identifier hs-type">T.Text</span></a></span><span>
+</span><span id="line-52"></span><span>    </span><span id="local-6989586621679774621"><span class="annot"><span class="annottext">dead :: Text
+</span><a href="#local-6989586621679774621"><span class="hs-identifier hs-var hs-var">dead</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Text
+</span><span class="hs-string">&quot;&#8869;&quot;</span></span><span>
+</span><span id="line-53"></span><span>    </span><span class="annot"><a href="#local-6989586621679774620"><span class="hs-identifier hs-type">stranded</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Morph.html#ReduceException"><span class="hs-identifier hs-type">ReduceException</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Dataized"><span class="hs-identifier hs-type">Dataized</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-54"></span><span>    </span><span id="local-6989586621679774620"><span class="annot"><span class="annottext">stranded :: ReduceException -&gt; IO (Dataized, State)
+</span><a href="#local-6989586621679774620"><span class="hs-identifier hs-var hs-var">stranded</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Morph.html#Undataizable"><span class="hs-identifier hs-type">Undataizable</span></a></span><span> </span><span id="local-6989586621679774623"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774623"><span class="hs-identifier hs-var">term</span></a></span></span><span> </span><span id="local-6989586621679774624"><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774624"><span class="hs-identifier hs-var">seq</span></a></span></span><span> </span><span id="local-6989586621679774625"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774625"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_partial</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-55"></span><span>      </span><span class="annot"><span class="annottext">Bool -&gt; IO () -&gt; IO ()
 forall (f :: * -&gt; *). Applicative f =&gt; Bool -&gt; f () -&gt; f ()
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Control.Monad.html#unless"><span class="hs-identifier hs-var">unless</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Text
-</span><a href="#local-6989586621679771879"><span class="hs-identifier hs-var">dead</span></a></span><span> </span><span class="annot"><span class="annottext">Text -&gt; [Text] -&gt; Bool
+</span><a href="#local-6989586621679774621"><span class="hs-identifier hs-var">dead</span></a></span><span> </span><span class="annot"><span class="annottext">Text -&gt; [Text] -&gt; Bool
 forall a. Eq a =&gt; a -&gt; [a] -&gt; Bool
 forall (t :: * -&gt; *) a. (Foldable t, Eq a) =&gt; a -&gt; t a -&gt; Bool
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#elem"><span class="hs-operator hs-var">`elem`</span></a></span><span> </span><span class="annot"><span class="annottext">[Text]
-</span><a href="#local-6989586621679771804"><span class="hs-identifier hs-var">_parked</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Evaluation -&gt; IO ()
-</span><a href="#local-6989586621679771816"><span class="hs-identifier hs-var">_saveEval</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Text -&gt; Judgment -&gt; Expression -&gt; Evaluation
-</span><a href="Deps.html#EvStuck"><span class="hs-identifier hs-var">EvStuck</span></a></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679771796"><span class="hs-identifier hs-var">_nesting</span></a></span><span> </span><span class="annot"><span class="annottext">Text
-</span><a href="#local-6989586621679771879"><span class="hs-identifier hs-var">dead</span></a></span><span> </span><span class="annot"><span class="annottext">Judgment
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Foldable.html#elem"><span class="hs-operator hs-var">`elem`</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_parked</span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">ReduceContext -&gt; NonEmpty Rewritten -&gt; State -&gt; IO () -&gt; IO ()
+forall a.
+ReduceContext -&gt; NonEmpty Rewritten -&gt; State -&gt; IO a -&gt; IO a
+</span><a href="Morph.html#parking"><span class="hs-identifier hs-var">parking</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774624"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774625"><span class="hs-identifier hs-var">state'</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_saveEval</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Text -&gt; Judgment -&gt; Expression -&gt; Evaluation
+</span><a href="Deps.html#EvStuck"><span class="hs-identifier hs-var">EvStuck</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774616"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_nesting</span><span> </span><span class="annot"><span class="annottext">Text
+</span><a href="#local-6989586621679774621"><span class="hs-identifier hs-var">dead</span></a></span><span> </span><span class="annot"><span class="annottext">Judgment
 </span><a href="Deps.html#Dataization"><span class="hs-identifier hs-var">Dataization</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771876"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-49"></span><span>      </span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; State -&gt; IO (Outcome, [Rewritten], State)
-</span><a href="#local-6989586621679771866"><span class="hs-identifier hs-var">residual</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771877"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771878"><span class="hs-identifier hs-var">parked</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Deps.html#_stuck"><span class="hs-identifier hs-var">_stuck</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679771879"><span class="hs-identifier hs-type">dead</span></a></span><span class="hs-special">}</span><span>
-</span><span id="line-50"></span><span>    </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#Left"><span class="hs-identifier hs-type">Left</span></a></span><span> </span><span id="local-6989586621679771882"><span class="annot"><span class="annottext">ReduceException
-</span><a href="#local-6989586621679771882"><span class="hs-identifier hs-var">failure</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">ReduceException -&gt; IO (Outcome, [Rewritten], State)
+</span><a href="#local-6989586621679774623"><span class="hs-identifier hs-var">term</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-56"></span><span>      </span><span class="annot"><span class="annottext">ReduceException -&gt; IO (Dataized, State)
 forall e a. Exception e =&gt; e -&gt; IO a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.html#throwIO"><span class="hs-identifier hs-var">throwIO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">ReduceException
-</span><a href="#local-6989586621679771882"><span class="hs-identifier hs-var">failure</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Morph.html#ReduceException"><span class="hs-identifier hs-type">ReduceException</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-51"></span><span>  </span><span class="hs-keyword">where</span><span>
-</span><span id="line-52"></span><span>    </span><span class="annot"><a href="#local-6989586621679771879"><span class="hs-identifier hs-type">dead</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/text-2.0.2/src/Data.Text.Internal.html#Text"><span class="hs-identifier hs-type">T.Text</span></a></span><span>
-</span><span id="line-53"></span><span>    </span><span id="local-6989586621679771879"><span class="annot"><span class="annottext">dead :: Text
-</span><a href="#local-6989586621679771879"><span class="hs-identifier hs-var hs-var">dead</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Text
-</span><span class="hs-string">&quot;&#8869;&quot;</span></span><span>
-</span><span id="line-54"></span><span>    </span><span class="annot"><a href="#local-6989586621679771866"><span class="hs-identifier hs-type">residual</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#NonEmpty"><span class="hs-identifier hs-type">NonEmpty</span></a></span><span> </span><span class="annot"><a href="Rewriter.html#Rewritten"><span class="hs-identifier hs-type">Rewritten</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Outcome"><span class="hs-identifier hs-type">Outcome</span></a></span><span class="hs-special">,</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="Rewriter.html#Rewritten"><span class="hs-identifier hs-type">Rewritten</span></a></span><span class="hs-special">]</span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-55"></span><span>    </span><span id="local-6989586621679771866"><span class="annot"><span class="annottext">residual :: NonEmpty Rewritten -&gt; State -&gt; IO (Outcome, [Rewritten], State)
-</span><a href="#local-6989586621679771866"><span class="hs-identifier hs-var hs-var">residual</span></a></span></span><span> </span><span id="local-6989586621679771883"><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771883"><span class="hs-identifier hs-var">seq</span></a></span></span><span> </span><span id="local-6989586621679771884"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771884"><span class="hs-identifier hs-var">parked</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-56"></span><span>      </span><span id="local-6989586621679771885"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771885"><span class="hs-identifier hs-var">residue</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ReduceContext -&gt; Expression -&gt; IO Expression
-</span><a href="Morph.html#salvaged"><span class="hs-identifier hs-var">salvaged</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771780"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">(Expression -&gt; IO Expression) -&gt; IO Expression -&gt; IO Expression
-forall (m :: * -&gt; *) a b. Monad m =&gt; (a -&gt; m b) -&gt; m a -&gt; m b
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3D%3C%3C"><span class="hs-operator hs-var">=&lt;&lt;</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Expression -&gt; IO Expression
-</span><a href="Locator.html#locatedExpression"><span class="hs-identifier hs-var">locatedExpression</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771782"><span class="hs-identifier hs-var">_locator</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Rewritten -&gt; Expression
-forall a b. (a, b) -&gt; a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Tuple.html#fst"><span class="hs-identifier hs-var">fst</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; Rewritten
-forall a. NonEmpty a -&gt; a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.List.NonEmpty.html#head"><span class="hs-identifier hs-var">NE.head</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771883"><span class="hs-identifier hs-var">seq</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-57"></span><span>      </span><span class="annot"><span class="annottext">(Outcome, [Rewritten], State) -&gt; IO (Outcome, [Rewritten], State)
-forall a. a -&gt; IO a
-forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; Outcome
-</span><a href="Dataize.html#Residual"><span class="hs-identifier hs-var">Residual</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771885"><span class="hs-identifier hs-var">residue</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">[Rewritten] -&gt; [Rewritten]
-forall a. [a] -&gt; [a]
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.List.html#reverse"><span class="hs-identifier hs-var">reverse</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; [Rewritten]
-forall a. NonEmpty a -&gt; [a]
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.List.NonEmpty.html#toList"><span class="hs-identifier hs-var">NE.toList</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771883"><span class="hs-identifier hs-var">seq</span></a></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771884"><span class="hs-identifier hs-var">parked</span></a></span><span class="hs-special">)</span><span>
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.html#throwIO"><span class="hs-identifier hs-var">throwIO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Text -&gt; NonEmpty Rewritten -&gt; State -&gt; ReduceException
+</span><a href="Morph.html#StuckAt"><span class="hs-identifier hs-var">StuckAt</span></a></span><span> </span><span class="annot"><span class="annottext">Text
+</span><a href="#local-6989586621679774621"><span class="hs-identifier hs-var">dead</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774624"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774625"><span class="hs-identifier hs-var">state'</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-57"></span><span>    </span><span class="annot"><a href="#local-6989586621679774620"><span class="hs-identifier hs-var">stranded</span></a></span><span> </span><span id="local-6989586621679774629"><span class="annot"><span class="annottext">ReduceException
+</span><a href="#local-6989586621679774629"><span class="hs-identifier hs-var">failure</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ReduceException -&gt; IO (Dataized, State)
+forall e a. Exception e =&gt; e -&gt; IO a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.html#throwIO"><span class="hs-identifier hs-var">throwIO</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceException
+</span><a href="#local-6989586621679774629"><span class="hs-identifier hs-var">failure</span></a></span><span>
 </span><span id="line-58"></span><span>
 </span><span id="line-59"></span><span class="annot"><a href="Dataize.html#dataize%27"><span class="hs-identifier hs-type">dataize'</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Dataize.html#Dataizable"><span class="hs-identifier hs-type">Dataizable</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Dataized"><span class="hs-identifier hs-type">Dataized</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-60"></span><span id="dataize%27"><span class="annot"><span class="annottext">dataize' :: Dataizable
 -&gt; Expression -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
-</span><a href="Dataize.html#dataize%27"><span class="hs-identifier hs-var hs-var">dataize'</span></a></span></span><span> </span><span class="hs-special">(</span><span id="local-6989586621679771890"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771890"><span class="hs-identifier hs-var">given</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771891"><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771891"><span class="hs-identifier hs-var">seq</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679771892"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771892"><span class="hs-identifier hs-var">univ</span></a></span></span><span> </span><span id="local-6989586621679771893"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771893"><span class="hs-identifier hs-var">held</span></a></span></span><span> </span><span id="local-6989586621679771894"><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771894"><span class="hs-identifier hs-var">caller</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-61"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679771895"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771895"><span class="hs-identifier hs-var">state</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771896"><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771896"><span class="hs-identifier hs-var">aware</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">State -&gt; ReduceContext -&gt; (State, ReduceContext)
+</span><a href="Dataize.html#dataize%27"><span class="hs-identifier hs-var hs-var">dataize'</span></a></span></span><span> </span><span class="hs-special">(</span><span id="local-6989586621679774630"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774630"><span class="hs-identifier hs-var">given</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774631"><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774631"><span class="hs-identifier hs-var">seq</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679774632"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774632"><span class="hs-identifier hs-var">univ</span></a></span></span><span> </span><span id="local-6989586621679774633"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774633"><span class="hs-identifier hs-var">held</span></a></span></span><span> </span><span id="local-6989586621679774634"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774634"><span class="hs-identifier hs-var">caller</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-61"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679774635"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774635"><span class="hs-identifier hs-var">state</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774636"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774636"><span class="hs-identifier hs-var">aware</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">State -&gt; ReduceContext -&gt; (State, ReduceContext)
 </span><a href="Morph.html#carried"><span class="hs-identifier hs-var">carried</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771893"><span class="hs-identifier hs-var">held</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771894"><span class="hs-identifier hs-var">caller</span></a></span><span>
-</span><span id="line-62"></span><span>  </span><span id="local-6989586621679771897"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771897"><span class="hs-identifier hs-var">start</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; State -&gt; IO Expression -&gt; IO Expression
-forall a. NonEmpty Rewritten -&gt; State -&gt; IO a -&gt; IO a
-</span><a href="Morph.html#parking"><span class="hs-identifier hs-var">parking</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771891"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771895"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; ReduceContext -&gt; IO Expression
+</span><a href="#local-6989586621679774633"><span class="hs-identifier hs-var">held</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774634"><span class="hs-identifier hs-var">caller</span></a></span><span>
+</span><span id="line-62"></span><span>  </span><span id="local-6989586621679774637"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774637"><span class="hs-identifier hs-var">start</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ReduceContext
+-&gt; NonEmpty Rewritten -&gt; State -&gt; IO Expression -&gt; IO Expression
+forall a.
+ReduceContext -&gt; NonEmpty Rewritten -&gt; State -&gt; IO a -&gt; IO a
+</span><a href="Morph.html#parking"><span class="hs-identifier hs-var">parking</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774634"><span class="hs-identifier hs-var">caller</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774631"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774635"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; ReduceContext -&gt; IO Expression
 </span><a href="Morph.html#primed"><span class="hs-identifier hs-var">primed</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771890"><span class="hs-identifier hs-var">given</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771894"><span class="hs-identifier hs-var">caller</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-63"></span><span>  </span><span class="hs-special">(</span><span id="local-6989586621679771898"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771898"><span class="hs-identifier hs-var">expr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771899"><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771899"><span class="hs-identifier hs-var">entered</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774630"><span class="hs-identifier hs-var">given</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774634"><span class="hs-identifier hs-var">caller</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-63"></span><span>  </span><span class="hs-special">(</span><span id="local-6989586621679774638"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774638"><span class="hs-identifier hs-var">expr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774639"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774639"><span class="hs-identifier hs-var">entered</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
 -&gt; Expression
 -&gt; State
 -&gt; ReduceContext
 -&gt; IO (Expression, ReduceContext)
 </span><a href="Morph.html#severing"><span class="hs-identifier hs-var">severing</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771897"><span class="hs-identifier hs-var">start</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771892"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771895"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">(ReduceContext -&gt; IO (Expression, ReduceContext))
+</span><a href="#local-6989586621679774637"><span class="hs-identifier hs-var">start</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774632"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774635"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">(ReduceContext -&gt; IO (Expression, ReduceContext))
 -&gt; IO ReduceContext -&gt; IO (Expression, ReduceContext)
 forall (m :: * -&gt; *) a b. Monad m =&gt; (a -&gt; m b) -&gt; m a -&gt; m b
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3D%3C%3C"><span class="hs-operator hs-var">=&lt;&lt;</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; State -&gt; IO ReduceContext -&gt; IO ReduceContext
-forall a. NonEmpty Rewritten -&gt; State -&gt; IO a -&gt; IO a
-</span><a href="Morph.html#parking"><span class="hs-identifier hs-var">parking</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771891"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771895"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; ReduceContext -&gt; IO ReduceContext
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3D%3C%3C"><span class="hs-operator hs-var">=&lt;&lt;</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+-&gt; NonEmpty Rewritten
+-&gt; State
+-&gt; IO ReduceContext
+-&gt; IO ReduceContext
+forall a.
+ReduceContext -&gt; NonEmpty Rewritten -&gt; State -&gt; IO a -&gt; IO a
+</span><a href="Morph.html#parking"><span class="hs-identifier hs-var">parking</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774636"><span class="hs-identifier hs-var">aware</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774631"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774635"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; ReduceContext -&gt; IO ReduceContext
 </span><a href="Morph.html#universed"><span class="hs-identifier hs-var">universed</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771892"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771896"><span class="hs-identifier hs-var">aware</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Morph.html#%24sel%3A_judgment%3AReduceContext"><span class="hs-identifier hs-var">_judgment</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="Deps.html#Dataization"><span class="hs-identifier hs-type">Dataization</span></a></span><span class="hs-special">}</span><span class="hs-special">)</span><span>
-</span><span id="line-64"></span><span>  </span><span id="local-6989586621679771900"><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771900"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Judgment -&gt; ReduceContext -&gt; IO ReduceContext
+</span><a href="#local-6989586621679774632"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774636"><span class="hs-identifier hs-var">aware</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Morph.html#%24sel%3A_judgment%3AReduceContext"><span class="hs-identifier hs-var">_judgment</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="Deps.html#Dataization"><span class="hs-identifier hs-type">Dataization</span></a></span><span class="hs-special">}</span><span class="hs-special">)</span><span>
+</span><span id="line-64"></span><span>  </span><span id="local-6989586621679774641"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774641"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Judgment -&gt; ReduceContext -&gt; IO ReduceContext
 </span><a href="Morph.html#opening"><span class="hs-identifier hs-var">opening</span></a></span><span> </span><span class="annot"><span class="annottext">Judgment
 </span><a href="Deps.html#Dataization"><span class="hs-identifier hs-var">Dataization</span></a></span><span> </span><span class="annot"><span class="annottext">(ReduceContext -&gt; IO ReduceContext)
 -&gt; IO ReduceContext -&gt; IO ReduceContext
 forall (m :: * -&gt; *) a b. Monad m =&gt; (a -&gt; m b) -&gt; m a -&gt; m b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3D%3C%3C"><span class="hs-operator hs-var">=&lt;&lt;</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext -&gt; IO ReduceContext
 </span><a href="Morph.html#deeper"><span class="hs-identifier hs-var">deeper</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771899"><span class="hs-identifier hs-var">entered</span></a></span><span>
-</span><span id="line-65"></span><span>  </span><span class="annot"><span class="annottext">NonEmpty Rewritten
--&gt; State -&gt; IO (Dataized, State) -&gt; IO (Dataized, State)
-forall a. NonEmpty Rewritten -&gt; State -&gt; IO a -&gt; IO a
-</span><a href="Morph.html#parking"><span class="hs-identifier hs-var">parking</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771891"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771895"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">(IO (Dataized, State) -&gt; IO (Dataized, State))
+</span><a href="#local-6989586621679774639"><span class="hs-identifier hs-var">entered</span></a></span><span>
+</span><span id="line-65"></span><span>  </span><span class="annot"><span class="annottext">ReduceContext
+-&gt; NonEmpty Rewritten
+-&gt; State
+-&gt; IO (Dataized, State)
+-&gt; IO (Dataized, State)
+forall a.
+ReduceContext -&gt; NonEmpty Rewritten -&gt; State -&gt; IO a -&gt; IO a
+</span><a href="Morph.html#parking"><span class="hs-identifier hs-var">parking</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774641"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774631"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774635"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">(IO (Dataized, State) -&gt; IO (Dataized, State))
 -&gt; IO (Dataized, State) -&gt; IO (Dataized, State)
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%24"><span class="hs-operator hs-var">$</span></a></span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Expression -&gt; Maybe Int
-</span><a href="#local-6989586621679771901"><span class="hs-identifier hs-var">unknown</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771898"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="hs-keyword">of</span><span>
-</span><span id="line-66"></span><span>    </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span id="local-6989586621679771902"><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679771902"><span class="hs-identifier hs-var">idx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Int -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
-</span><a href="#local-6989586621679771903"><span class="hs-identifier hs-var">manufactured</span></a></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679771902"><span class="hs-identifier hs-var">idx</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771895"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771900"><span class="hs-identifier hs-var">ctx</span></a></span><span>
+</span><a href="#local-6989586621679774642"><span class="hs-identifier hs-var">unknown</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774638"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-66"></span><span>    </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span id="local-6989586621679774643"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679774643"><span class="hs-identifier hs-var">idx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Int -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
+</span><a href="#local-6989586621679774644"><span class="hs-identifier hs-var">manufactured</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679774643"><span class="hs-identifier hs-var">idx</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774635"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774641"><span class="hs-identifier hs-var">ctx</span></a></span><span>
 </span><span id="line-67"></span><span>    </span><span class="annot"><span class="annottext">Maybe Int
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-var">Nothing</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-68"></span><span>      </span><span id="local-6989586621679771904"><span class="annot"><span class="annottext">Maybe (Conclusion Bytes, State)
-</span><a href="#local-6989586621679771904"><span class="hs-identifier hs-var">reached</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><span id="line-68"></span><span>      </span><span id="local-6989586621679774645"><span class="annot"><span class="annottext">Maybe (Conclusion Bytes, State)
+</span><a href="#local-6989586621679774645"><span class="hs-identifier hs-var">reached</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
 -&gt; Expression
 -&gt; State
 -&gt; ReduceContext
@@ -389,64 +334,64 @@ Expression
 -&gt; [Inference value]
 -&gt; IO (Maybe (Conclusion value, State))
 </span><a href="Morph.html#inferred"><span class="hs-identifier hs-var">inferred</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771898"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771892"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771895"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771900"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771900"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_engine</span><span class="hs-operator">.</span><span class="hs-identifier">_dataization</span><span>
+</span><a href="#local-6989586621679774638"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774632"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774635"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774641"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774641"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_engine</span><span class="hs-operator">.</span><span class="hs-identifier">_dataization</span><span>
 </span><span id="line-69"></span><span>      </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Maybe (Conclusion Bytes, State)
-</span><a href="#local-6989586621679771904"><span class="hs-identifier hs-var">reached</span></a></span><span> </span><span class="hs-keyword">of</span><span>
-</span><span id="line-70"></span><span>        </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Inference.html#Answered"><span class="hs-identifier hs-type">In.Answered</span></a></span><span> </span><span id="local-6989586621679771906"><span class="annot"><span class="annottext">(Judgment, String)
-</span><a href="#local-6989586621679771906"><span class="hs-identifier hs-var">step</span></a></span></span><span> </span><span id="local-6989586621679771907"><span class="annot"><span class="annottext">Bytes
-</span><a href="#local-6989586621679771907"><span class="hs-identifier hs-var">bts</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771908"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771908"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><a href="#local-6989586621679774645"><span class="hs-identifier hs-var">reached</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-70"></span><span>        </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Inference.html#Answered"><span class="hs-identifier hs-type">In.Answered</span></a></span><span> </span><span id="local-6989586621679774647"><span class="annot"><span class="annottext">(Judgment, String)
+</span><a href="#local-6989586621679774647"><span class="hs-identifier hs-var">step</span></a></span></span><span> </span><span id="local-6989586621679774648"><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679774648"><span class="hs-identifier hs-var">bts</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774649"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774649"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
 </span><span id="line-71"></span><span>          </span><span class="annot"><span class="annottext">Bool -&gt; IO () -&gt; IO ()
 forall (f :: * -&gt; *). Applicative f =&gt; Bool -&gt; f () -&gt; f ()
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#when"><span class="hs-identifier hs-var">when</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(Judgment, String)
-</span><a href="#local-6989586621679771906"><span class="hs-identifier hs-var">step</span></a></span><span> </span><span class="annot"><span class="annottext">(Judgment, String) -&gt; (Judgment, String) -&gt; Bool
+</span><a href="#local-6989586621679774647"><span class="hs-identifier hs-var">step</span></a></span><span> </span><span class="annot"><span class="annottext">(Judgment, String) -&gt; (Judgment, String) -&gt; Bool
 forall a. Eq a =&gt; a -&gt; a -&gt; Bool
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#%3D%3D"><span class="hs-operator hs-var">==</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Judgment
 </span><a href="Deps.html#Dataization"><span class="hs-identifier hs-var">Dataization</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">String
 </span><span class="hs-string">&quot;delta&quot;</span></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771900"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_saveEval</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Bytes -&gt; Evaluation
+</span><a href="#local-6989586621679774641"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_saveEval</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Bytes -&gt; Evaluation
 </span><a href="Deps.html#EvDelta"><span class="hs-identifier hs-var">EvDelta</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771900"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_nesting</span><span> </span><span class="annot"><span class="annottext">Bytes
-</span><a href="#local-6989586621679771907"><span class="hs-identifier hs-var">bts</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-72"></span><span>          </span><span id="local-6989586621679771910"><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771910"><span class="hs-identifier hs-var">seq'</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774641"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_nesting</span><span> </span><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679774648"><span class="hs-identifier hs-var">bts</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-72"></span><span>          </span><span id="local-6989586621679774651"><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774651"><span class="hs-identifier hs-var">seq'</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
 -&gt; (Judgment, String)
 -&gt; Expression
 -&gt; ReduceContext
 -&gt; IO (NonEmpty Rewritten)
 </span><a href="Morph.html#leadsTo"><span class="hs-identifier hs-var">leadsTo</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771891"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">(Judgment, String)
-</span><a href="#local-6989586621679771906"><span class="hs-identifier hs-var">step</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Bytes -&gt; Expression
+</span><a href="#local-6989586621679774631"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">(Judgment, String)
+</span><a href="#local-6989586621679774647"><span class="hs-identifier hs-var">step</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Bytes -&gt; Expression
 </span><a href="AST.html#ExBytes"><span class="hs-identifier hs-var">ExBytes</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
-</span><a href="#local-6989586621679771907"><span class="hs-identifier hs-var">bts</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771900"><span class="hs-identifier hs-var">ctx</span></a></span><span>
+</span><a href="#local-6989586621679774648"><span class="hs-identifier hs-var">bts</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774641"><span class="hs-identifier hs-var">ctx</span></a></span><span>
 </span><span id="line-73"></span><span>          </span><span class="annot"><span class="annottext">(Dataized, State) -&gt; IO (Dataized, State)
 forall a. a -&gt; IO a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-special">(</span><span class="annot"><span class="annottext">Bytes
-</span><a href="#local-6989586621679771907"><span class="hs-identifier hs-var">bts</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; [Rewritten]
+</span><a href="#local-6989586621679774648"><span class="hs-identifier hs-var">bts</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; [Rewritten]
 forall a. NonEmpty a -&gt; [a]
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.List.NonEmpty.html#toList"><span class="hs-identifier hs-var">NE.toList</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771910"><span class="hs-identifier hs-var">seq'</span></a></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771908"><span class="hs-identifier hs-var">state'</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Deps.html#_manufactured"><span class="hs-identifier hs-var">_manufactured</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-type">Nothing</span></a></span><span class="hs-special">}</span><span class="hs-special">)</span><span>
-</span><span id="line-74"></span><span>        </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Inference.html#Onward"><span class="hs-identifier hs-type">In.Onward</span></a></span><span> </span><span id="local-6989586621679771914"><span class="annot"><span class="annottext">Way
-</span><a href="#local-6989586621679771914"><span class="hs-identifier hs-var">way</span></a></span></span><span> </span><span id="local-6989586621679771915"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771915"><span class="hs-identifier hs-var">built</span></a></span></span><span> </span><span id="local-6989586621679771916"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771916"><span class="hs-identifier hs-var">world</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771917"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771917"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-75"></span><span>          </span><span id="local-6989586621679771918"><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771918"><span class="hs-identifier hs-var">ctx'</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Way -&gt; Expression -&gt; ReduceContext -&gt; IO ReduceContext
-</span><a href="#local-6989586621679771919"><span class="hs-identifier hs-var">boxing</span></a></span><span> </span><span class="annot"><span class="annottext">Way
-</span><a href="#local-6989586621679771914"><span class="hs-identifier hs-var">way</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771915"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771900"><span class="hs-identifier hs-var">ctx</span></a></span><span>
-</span><span id="line-76"></span><span>          </span><span class="hs-special">(</span><span id="local-6989586621679771920"><span class="annot"><span class="annottext">Dataizable
-</span><a href="#local-6989586621679771920"><span class="hs-identifier hs-var">dataizable</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771921"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771921"><span class="hs-identifier hs-var">state''</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774651"><span class="hs-identifier hs-var">seq'</span></a></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774649"><span class="hs-identifier hs-var">state'</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Deps.html#_manufactured"><span class="hs-identifier hs-var">_manufactured</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-type">Nothing</span></a></span><span class="hs-special">}</span><span class="hs-special">)</span><span>
+</span><span id="line-74"></span><span>        </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Inference.html#Onward"><span class="hs-identifier hs-type">In.Onward</span></a></span><span> </span><span id="local-6989586621679774655"><span class="annot"><span class="annottext">Way
+</span><a href="#local-6989586621679774655"><span class="hs-identifier hs-var">way</span></a></span></span><span> </span><span id="local-6989586621679774656"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774656"><span class="hs-identifier hs-var">built</span></a></span></span><span> </span><span id="local-6989586621679774657"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774657"><span class="hs-identifier hs-var">world</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774658"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774658"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-75"></span><span>          </span><span id="local-6989586621679774659"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774659"><span class="hs-identifier hs-var">ctx'</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Way -&gt; Expression -&gt; ReduceContext -&gt; IO ReduceContext
+</span><a href="#local-6989586621679774660"><span class="hs-identifier hs-var">boxing</span></a></span><span> </span><span class="annot"><span class="annottext">Way
+</span><a href="#local-6989586621679774655"><span class="hs-identifier hs-var">way</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774656"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774641"><span class="hs-identifier hs-var">ctx</span></a></span><span>
+</span><span id="line-76"></span><span>          </span><span class="hs-special">(</span><span id="local-6989586621679774661"><span class="annot"><span class="annottext">Dataizable
+</span><a href="#local-6989586621679774661"><span class="hs-identifier hs-var">dataizable</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774662"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774662"><span class="hs-identifier hs-var">state''</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
 -&gt; State
 -&gt; Way
 -&gt; Expression
@@ -454,94 +399,94 @@ forall a. NonEmpty a -&gt; [a]
 -&gt; ReduceContext
 -&gt; IO (Dataizable, State)
 </span><a href="Morph.html#onward"><span class="hs-identifier hs-var">onward</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771891"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771917"><span class="hs-identifier hs-var">state'</span></a></span><span> </span><span class="annot"><span class="annottext">Way
-</span><a href="#local-6989586621679771914"><span class="hs-identifier hs-var">way</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771892"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771915"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771918"><span class="hs-identifier hs-var">ctx'</span></a></span><span>
+</span><a href="#local-6989586621679774631"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774658"><span class="hs-identifier hs-var">state'</span></a></span><span> </span><span class="annot"><span class="annottext">Way
+</span><a href="#local-6989586621679774655"><span class="hs-identifier hs-var">way</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774632"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774656"><span class="hs-identifier hs-var">built</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774659"><span class="hs-identifier hs-var">ctx'</span></a></span><span>
 </span><span id="line-77"></span><span>          </span><span class="annot"><span class="annottext">Dataizable
 -&gt; Expression -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
 </span><a href="Dataize.html#dataize%27"><span class="hs-identifier hs-var">dataize'</span></a></span><span> </span><span class="annot"><span class="annottext">Dataizable
-</span><a href="#local-6989586621679771920"><span class="hs-identifier hs-var">dataizable</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771916"><span class="hs-identifier hs-var">world</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771921"><span class="hs-identifier hs-var">state''</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771918"><span class="hs-identifier hs-var">ctx'</span></a></span><span>
+</span><a href="#local-6989586621679774661"><span class="hs-identifier hs-var">dataizable</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774657"><span class="hs-identifier hs-var">world</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774662"><span class="hs-identifier hs-var">state''</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774659"><span class="hs-identifier hs-var">ctx'</span></a></span><span>
 </span><span id="line-78"></span><span>        </span><span class="annot"><span class="annottext">Maybe (Conclusion Bytes, State)
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-var">Nothing</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">ReduceException -&gt; IO (Dataized, State)
 forall e a. Exception e =&gt; e -&gt; IO a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.html#throwIO"><span class="hs-identifier hs-var">throwIO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; NonEmpty Rewritten -&gt; State -&gt; ReduceException
 </span><a href="Morph.html#Undataizable"><span class="hs-identifier hs-var">Undataizable</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771898"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771891"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771895"><span class="hs-identifier hs-var">state</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679774638"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774631"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774635"><span class="hs-identifier hs-var">state</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-79"></span><span>  </span><span class="hs-keyword">where</span><span>
-</span><span id="line-80"></span><span>    </span><span class="annot"><a href="#local-6989586621679771919"><span class="hs-identifier hs-type">boxing</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Inference.html#Way"><span class="hs-identifier hs-type">In.Way</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span>
-</span><span id="line-81"></span><span>    </span><span id="local-6989586621679771919"><span class="annot"><span class="annottext">boxing :: Way -&gt; Expression -&gt; ReduceContext -&gt; IO ReduceContext
-</span><a href="#local-6989586621679771919"><span class="hs-identifier hs-var hs-var">boxing</span></a></span></span><span> </span><span id="local-6989586621679771922"><span class="annot"><span class="annottext">Way
-</span><a href="#local-6989586621679771922"><span class="hs-identifier hs-var">way</span></a></span></span><span> </span><span id="local-6989586621679771923"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771923"><span class="hs-identifier hs-var">built</span></a></span></span><span> </span><span id="local-6989586621679771924"><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771924"><span class="hs-identifier hs-var">ctx</span></a></span></span><span>
+</span><span id="line-80"></span><span>    </span><span class="annot"><a href="#local-6989586621679774660"><span class="hs-identifier hs-type">boxing</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Inference.html#Way"><span class="hs-identifier hs-type">In.Way</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span>
+</span><span id="line-81"></span><span>    </span><span id="local-6989586621679774660"><span class="annot"><span class="annottext">boxing :: Way -&gt; Expression -&gt; ReduceContext -&gt; IO ReduceContext
+</span><a href="#local-6989586621679774660"><span class="hs-identifier hs-var hs-var">boxing</span></a></span></span><span> </span><span id="local-6989586621679774663"><span class="annot"><span class="annottext">Way
+</span><a href="#local-6989586621679774663"><span class="hs-identifier hs-var">way</span></a></span></span><span> </span><span id="local-6989586621679774664"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774664"><span class="hs-identifier hs-var">built</span></a></span></span><span> </span><span id="local-6989586621679774665"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774665"><span class="hs-identifier hs-var">ctx</span></a></span></span><span>
 </span><span id="line-82"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Way
-</span><a href="#local-6989586621679771922"><span class="hs-identifier hs-var">way</span></a></span><span> </span><span class="annot"><span class="annottext">Way -&gt; Way -&gt; Bool
+</span><a href="#local-6989586621679774663"><span class="hs-identifier hs-var">way</span></a></span><span> </span><span class="annot"><span class="annottext">Way -&gt; Way -&gt; Bool
 forall a. Eq a =&gt; a -&gt; a -&gt; Bool
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#%3D%3D"><span class="hs-operator hs-var">==</span></a></span><span> </span><span class="annot"><span class="annottext">(Judgment, String) -&gt; Way
 </span><a href="Inference.html#Normalized"><span class="hs-identifier hs-var">In.Normalized</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Judgment
 </span><a href="Deps.html#Dataization"><span class="hs-identifier hs-var">Dataization</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">String
 </span><span class="hs-string">&quot;box&quot;</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
 </span><span id="line-83"></span><span>          </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771924"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_saveEval</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Expression -&gt; Evaluation
+</span><a href="#local-6989586621679774665"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_saveEval</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Expression -&gt; Evaluation
 </span><a href="Deps.html#EvBoxed"><span class="hs-identifier hs-var">EvBoxed</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771924"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_nesting</span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771923"><span class="hs-identifier hs-var">built</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679774665"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_nesting</span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774664"><span class="hs-identifier hs-var">built</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-84"></span><span>          </span><span class="annot"><span class="annottext">ReduceContext -&gt; IO ReduceContext
 forall a. a -&gt; IO a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771924"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Morph.html#%24sel%3A_saveEval%3AReduceContext"><span class="hs-identifier hs-var">_saveEval</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="hs-identifier">ctx</span></span><span class="hs-operator">.</span><span class="hs-identifier">_saveEval</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#."><span class="hs-operator hs-type">.</span></a></span><span> </span><span class="annot"><a href="Deps.html#resited"><span class="hs-identifier hs-type">resited</span></a></span><span> </span><span class="annot"><span class="hs-identifier">ctx</span></span><span class="hs-operator">.</span><span class="hs-identifier">_site</span><span> </span><span class="annot"><a href="#local-6989586621679771923"><span class="hs-identifier hs-type">built</span></a></span><span class="hs-special">}</span><span>
+</span><a href="#local-6989586621679774665"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Morph.html#%24sel%3A_saveEval%3AReduceContext"><span class="hs-identifier hs-var">_saveEval</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="hs-identifier">ctx</span></span><span class="hs-operator">.</span><span class="hs-identifier">_saveEval</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#."><span class="hs-operator hs-type">.</span></a></span><span> </span><span class="annot"><a href="Deps.html#resited"><span class="hs-identifier hs-type">resited</span></a></span><span> </span><span class="annot"><span class="hs-identifier">ctx</span></span><span class="hs-operator">.</span><span class="hs-identifier">_site</span><span> </span><span class="annot"><a href="#local-6989586621679774664"><span class="hs-identifier hs-type">built</span></a></span><span class="hs-special">}</span><span>
 </span><span id="line-85"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#otherwise"><span class="hs-identifier hs-var">otherwise</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ReduceContext -&gt; IO ReduceContext
 forall a. a -&gt; IO a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771924"><span class="hs-identifier hs-var">ctx</span></a></span><span>
-</span><span id="line-86"></span><span>    </span><span class="annot"><a href="#local-6989586621679771901"><span class="hs-identifier hs-type">unknown</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Maybe"><span class="hs-identifier hs-type">Maybe</span></a></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span>
-</span><span id="line-87"></span><span>    </span><span id="local-6989586621679771901"><span class="annot"><span class="annottext">unknown :: Expression -&gt; Maybe Int
-</span><a href="#local-6989586621679771901"><span class="hs-identifier hs-var hs-var">unknown</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExFormation"><span class="hs-identifier hs-type">ExFormation</span></a></span><span> </span><span id="local-6989586621679771929"><span class="annot"><span class="annottext">[Binding]
-</span><a href="#local-6989586621679771929"><span class="hs-identifier hs-var">bds</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[Int] -&gt; Maybe Int
+</span><a href="#local-6989586621679774665"><span class="hs-identifier hs-var">ctx</span></a></span><span>
+</span><span id="line-86"></span><span>    </span><span class="annot"><a href="#local-6989586621679774642"><span class="hs-identifier hs-type">unknown</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Expression"><span class="hs-identifier hs-type">Expression</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Maybe"><span class="hs-identifier hs-type">Maybe</span></a></span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span>
+</span><span id="line-87"></span><span>    </span><span id="local-6989586621679774642"><span class="annot"><span class="annottext">unknown :: Expression -&gt; Maybe Int
+</span><a href="#local-6989586621679774642"><span class="hs-identifier hs-var hs-var">unknown</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#ExFormation"><span class="hs-identifier hs-type">ExFormation</span></a></span><span> </span><span id="local-6989586621679774671"><span class="annot"><span class="annottext">[Binding]
+</span><a href="#local-6989586621679774671"><span class="hs-identifier hs-var">bds</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[Int] -&gt; Maybe Int
 forall a. [a] -&gt; Maybe a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Maybe.html#listToMaybe"><span class="hs-identifier hs-var">listToMaybe</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679771930"><span class="hs-identifier hs-var">idx</span></a></span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><a href="AST.html#BiLambda"><span class="hs-identifier hs-type">BiLambda</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#FnSymbol"><span class="hs-identifier hs-type">FnSymbol</span></a></span><span> </span><span id="local-6989586621679771930"><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679771930"><span class="hs-identifier hs-var">idx</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">[Binding]
-</span><a href="#local-6989586621679771929"><span class="hs-identifier hs-var">bds</span></a></span><span class="hs-special">]</span><span>
-</span><span id="line-88"></span><span>    </span><span class="annot"><a href="#local-6989586621679771901"><span class="hs-identifier hs-var">unknown</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774672"><span class="hs-identifier hs-var">idx</span></a></span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><a href="AST.html#BiLambda"><span class="hs-identifier hs-type">BiLambda</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="AST.html#FnSymbol"><span class="hs-identifier hs-type">FnSymbol</span></a></span><span> </span><span id="local-6989586621679774672"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679774672"><span class="hs-identifier hs-var">idx</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">[Binding]
+</span><a href="#local-6989586621679774671"><span class="hs-identifier hs-var">bds</span></a></span><span class="hs-special">]</span><span>
+</span><span id="line-88"></span><span>    </span><span class="annot"><a href="#local-6989586621679774642"><span class="hs-identifier hs-var">unknown</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
 </span><span class="hs-identifier">_</span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Maybe Int
 forall a. Maybe a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-var">Nothing</span></a></span><span>
-</span><span id="line-89"></span><span>    </span><span class="annot"><a href="#local-6989586621679771903"><span class="hs-identifier hs-type">manufactured</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Dataized"><span class="hs-identifier hs-type">Dataized</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-90"></span><span>    </span><span id="local-6989586621679771903"><span class="annot"><span class="annottext">manufactured :: Int -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
-</span><a href="#local-6989586621679771903"><span class="hs-identifier hs-var hs-var">manufactured</span></a></span></span><span> </span><span id="local-6989586621679771933"><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679771933"><span class="hs-identifier hs-var">idx</span></a></span></span><span> </span><span id="local-6989586621679771934"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771934"><span class="hs-identifier hs-var">state</span></a></span></span><span> </span><span id="local-6989586621679771935"><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771935"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-89"></span><span>    </span><span class="annot"><a href="#local-6989586621679774644"><span class="hs-identifier hs-type">manufactured</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#Int"><span class="hs-identifier hs-type">Int</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="Morph.html#ReduceContext"><span class="hs-identifier hs-type">ReduceContext</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Types.html#IO"><span class="hs-identifier hs-type">IO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Dataized"><span class="hs-identifier hs-type">Dataized</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="Deps.html#State"><span class="hs-identifier hs-type">State</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-90"></span><span>    </span><span id="local-6989586621679774644"><span class="annot"><span class="annottext">manufactured :: Int -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
+</span><a href="#local-6989586621679774644"><span class="hs-identifier hs-var hs-var">manufactured</span></a></span></span><span> </span><span id="local-6989586621679774675"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679774675"><span class="hs-identifier hs-var">idx</span></a></span></span><span> </span><span id="local-6989586621679774676"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774676"><span class="hs-identifier hs-var">state</span></a></span></span><span> </span><span id="local-6989586621679774677"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774677"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
 </span><span id="line-91"></span><span>      </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771935"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_saveEval</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Evaluation
+</span><a href="#local-6989586621679774677"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_saveEval</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Evaluation
 </span><a href="Deps.html#EvManufactured"><span class="hs-identifier hs-var">EvManufactured</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771935"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_nesting</span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679771933"><span class="hs-identifier hs-var">idx</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-92"></span><span>      </span><span id="local-6989586621679771937"><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771937"><span class="hs-identifier hs-var">seq'</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774677"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-operator">.</span><span class="hs-identifier">_nesting</span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679774675"><span class="hs-identifier hs-var">idx</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-92"></span><span>      </span><span id="local-6989586621679774679"><span class="annot"><span class="annottext">NonEmpty Rewritten
+</span><a href="#local-6989586621679774679"><span class="hs-identifier hs-var">seq'</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
 -&gt; (Judgment, String)
 -&gt; Expression
 -&gt; ReduceContext
 -&gt; IO (NonEmpty Rewritten)
 </span><a href="Morph.html#leadsTo"><span class="hs-identifier hs-var">leadsTo</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771891"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Judgment
+</span><a href="#local-6989586621679774631"><span class="hs-identifier hs-var">seq</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Judgment
 </span><a href="Deps.html#Dataization"><span class="hs-identifier hs-var">Dataization</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">String
 </span><span class="hs-string">&quot;symbol&quot;</span></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Bytes -&gt; Expression
 </span><a href="AST.html#ExBytes"><span class="hs-identifier hs-var">ExBytes</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
 </span><a href="Dataize.html#datum"><span class="hs-identifier hs-var">datum</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771935"><span class="hs-identifier hs-var">ctx</span></a></span><span>
+</span><a href="#local-6989586621679774677"><span class="hs-identifier hs-var">ctx</span></a></span><span>
 </span><span id="line-93"></span><span>      </span><span class="annot"><span class="annottext">(Dataized, State) -&gt; IO (Dataized, State)
 forall a. a -&gt; IO a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
@@ -549,60 +494,94 @@ forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
 </span><a href="Dataize.html#datum"><span class="hs-identifier hs-var">datum</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten -&gt; [Rewritten]
 forall a. NonEmpty a -&gt; [a]
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.List.NonEmpty.html#toList"><span class="hs-identifier hs-var">NE.toList</span></a></span><span> </span><span class="annot"><span class="annottext">NonEmpty Rewritten
-</span><a href="#local-6989586621679771937"><span class="hs-identifier hs-var">seq'</span></a></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771934"><span class="hs-identifier hs-var">state</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Deps.html#_manufactured"><span class="hs-identifier hs-var">_manufactured</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679771933"><span class="hs-identifier hs-type">idx</span></a></span><span class="hs-special">}</span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679774679"><span class="hs-identifier hs-var">seq'</span></a></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774676"><span class="hs-identifier hs-var">state</span></a></span><span class="hs-special">{</span><span class="annot"><a href="Deps.html#_manufactured"><span class="hs-identifier hs-var">_manufactured</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679774675"><span class="hs-identifier hs-type">idx</span></a></span><span class="hs-special">}</span><span class="hs-special">)</span><span>
 </span><span id="line-94"></span><span>
 </span><span id="line-95"></span><span class="annot"><a href="Dataize.html#reduction"><span class="hs-identifier hs-type">reduction</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Morph.html#ReductionFunc"><span class="hs-identifier hs-type">ReductionFunc</span></a></span><span>
 </span><span id="line-96"></span><span id="reduction"><span class="annot"><span class="annottext">reduction :: ReductionFunc
-</span><a href="Dataize.html#reduction"><span class="hs-identifier hs-var hs-var">reduction</span></a></span></span><span> </span><span id="local-6989586621679771939"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771939"><span class="hs-identifier hs-var">univ</span></a></span></span><span> </span><span id="local-6989586621679771940"><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771940"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679771941"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771941"><span class="hs-identifier hs-var">expr</span></a></span></span><span> </span><span id="local-6989586621679771942"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771942"><span class="hs-identifier hs-var">state</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-97"></span><span>  </span><span class="hs-special">(</span><span id="local-6989586621679771943"><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771943"><span class="hs-identifier hs-var">universe</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771944"><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771944"><span class="hs-identifier hs-var">aiming</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
--&gt; Expression -&gt; ReduceContext -&gt; IO (Expression, ReduceContext)
+</span><a href="Dataize.html#reduction"><span class="hs-identifier hs-var hs-var">reduction</span></a></span></span><span> </span><span id="local-6989586621679774681"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774681"><span class="hs-identifier hs-var">univ</span></a></span></span><span> </span><span id="local-6989586621679774682"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774682"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679774683"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774683"><span class="hs-identifier hs-var">expr</span></a></span></span><span> </span><span id="local-6989586621679774684"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774684"><span class="hs-identifier hs-var">state</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-97"></span><span>  </span><span class="hs-special">(</span><span id="local-6989586621679774685"><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774685"><span class="hs-identifier hs-var">universe</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774686"><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774686"><span class="hs-identifier hs-var">aiming</span></a></span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Maybe Expression
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
+-&gt; Expression
+-&gt; ReduceContext
+-&gt; IO (Expression, ReduceContext, Maybe Expression)
 </span><a href="Morph.html#insideUniverse"><span class="hs-identifier hs-var">insideUniverse</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771941"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771939"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">(ReduceContext -&gt; IO (Expression, ReduceContext))
--&gt; IO ReduceContext -&gt; IO (Expression, ReduceContext)
+</span><a href="#local-6989586621679774683"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774681"><span class="hs-identifier hs-var">univ</span></a></span><span> </span><span class="annot"><span class="annottext">(ReduceContext -&gt; IO (Expression, ReduceContext, Maybe Expression))
+-&gt; IO ReduceContext
+-&gt; IO (Expression, ReduceContext, Maybe Expression)
 forall (m :: * -&gt; *) a b. Monad m =&gt; (a -&gt; m b) -&gt; m a -&gt; m b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3D%3C%3C"><span class="hs-operator hs-var">=&lt;&lt;</span></a></span><span> </span><span class="annot"><span class="annottext">Expression -&gt; ReduceContext -&gt; IO ReduceContext
 </span><a href="Morph.html#lending"><span class="hs-identifier hs-var">lending</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771941"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771940"><span class="hs-identifier hs-var">ctx</span></a></span><span>
-</span><span id="line-98"></span><span>  </span><span class="hs-special">(</span><span id="local-6989586621679771945"><span class="annot"><span class="annottext">Outcome
-</span><a href="#local-6989586621679771945"><span class="hs-identifier hs-var">outcome</span></a></span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">[Rewritten]
-</span><span class="hs-identifier">_</span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679771946"><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771946"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Expression
--&gt; State -&gt; ReduceContext -&gt; IO (Outcome, [Rewritten], State)
-</span><a href="Dataize.html#dataize"><span class="hs-identifier hs-var">dataize</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><a href="#local-6989586621679771943"><span class="hs-identifier hs-var">universe</span></a></span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771942"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
-</span><a href="#local-6989586621679771944"><span class="hs-identifier hs-var">aiming</span></a></span><span>
-</span><span id="line-99"></span><span>  </span><span class="annot"><span class="annottext">(Maybe Bytes, State) -&gt; IO (Maybe Bytes, State)
+</span><a href="#local-6989586621679774683"><span class="hs-identifier hs-var">expr</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774682"><span class="hs-identifier hs-var">ctx</span></a></span><span>
+</span><span id="line-98"></span><span>  </span><span class="annot"><span class="annottext">IO (Dataized, State)
+-&gt; IO (Either ReduceException (Dataized, State))
+forall e a. Exception e =&gt; IO a -&gt; IO (Either e a)
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Control.Exception.Base.html#try"><span class="hs-identifier hs-var">try</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">ReduceContext -&gt; IO (Dataized, State) -&gt; IO (Dataized, State)
+forall a. ReduceContext -&gt; IO a -&gt; IO a
+</span><a href="Morph.html#overseen"><span class="hs-identifier hs-var">overseen</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774686"><span class="hs-identifier hs-var">aiming</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Expression -&gt; State -&gt; ReduceContext -&gt; IO (Dataized, State)
+</span><a href="Dataize.html#reduced"><span class="hs-identifier hs-var">reduced</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774685"><span class="hs-identifier hs-var">universe</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774684"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774686"><span class="hs-identifier hs-var">aiming</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">IO (Either ReduceException (Dataized, State))
+-&gt; (Either ReduceException (Dataized, State)
+    -&gt; IO (Maybe Bytes, State))
+-&gt; IO (Maybe Bytes, State)
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3E%3E%3D"><span class="hs-operator hs-var">&gt;&gt;=</span></a></span><span> </span><span class="annot"><span class="annottext">(ReduceException -&gt; IO (Maybe Bytes, State))
+-&gt; ((Dataized, State) -&gt; IO (Maybe Bytes, State))
+-&gt; Either ReduceException (Dataized, State)
+-&gt; IO (Maybe Bytes, State)
+forall a c b. (a -&gt; c) -&gt; (b -&gt; c) -&gt; Either a b -&gt; c
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Either.html#either"><span class="hs-identifier hs-var">either</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">((NonEmpty Rewritten, State) -&gt; (Maybe Bytes, State))
+-&gt; IO (NonEmpty Rewritten, State) -&gt; IO (Maybe Bytes, State)
+forall a b. (a -&gt; b) -&gt; IO a -&gt; IO b
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#fmap"><span class="hs-identifier hs-var">fmap</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-special">(</span><span class="annot"><span class="annottext">Maybe Bytes
+forall a. Maybe a
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-var">Nothing</span></a></span><span class="hs-special">,</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">(State -&gt; (Maybe Bytes, State))
+-&gt; ((NonEmpty Rewritten, State) -&gt; State)
+-&gt; (NonEmpty Rewritten, State)
+-&gt; (Maybe Bytes, State)
+forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#."><span class="hs-operator hs-var">.</span></a></span><span> </span><span class="annot"><span class="annottext">(NonEmpty Rewritten, State) -&gt; State
+forall a b. (a, b) -&gt; b
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Tuple.html#snd"><span class="hs-identifier hs-var">snd</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">(IO (NonEmpty Rewritten, State) -&gt; IO (Maybe Bytes, State))
+-&gt; (ReduceException -&gt; IO (NonEmpty Rewritten, State))
+-&gt; ReduceException
+-&gt; IO (Maybe Bytes, State)
+forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#."><span class="hs-operator hs-var">.</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+-&gt; State
+-&gt; ReduceContext
+-&gt; ReduceException
+-&gt; IO (NonEmpty Rewritten, State)
+</span><a href="Morph.html#parked"><span class="hs-identifier hs-var">parked</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
+</span><a href="#local-6989586621679774685"><span class="hs-identifier hs-var">universe</span></a></span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774684"><span class="hs-identifier hs-var">state</span></a></span><span> </span><span class="annot"><span class="annottext">ReduceContext
+</span><a href="#local-6989586621679774686"><span class="hs-identifier hs-var">aiming</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="hs-special">(</span><span id="local-6989586621679774688"><span class="annot"><span class="annottext">Bytes
+</span><a href="#local-6989586621679774688"><span class="hs-identifier hs-var">bytes</span></a></span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">[Rewritten]
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span id="local-6989586621679774689"><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774689"><span class="hs-identifier hs-var">state'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(Maybe Bytes, State) -&gt; IO (Maybe Bytes, State)
 forall a. a -&gt; IO a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Outcome -&gt; Maybe Bytes
-</span><a href="#local-6989586621679771947"><span class="hs-identifier hs-var">reached</span></a></span><span> </span><span class="annot"><span class="annottext">Outcome
-</span><a href="#local-6989586621679771945"><span class="hs-identifier hs-var">outcome</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
-</span><a href="#local-6989586621679771946"><span class="hs-identifier hs-var">state'</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-100"></span><span>  </span><span class="hs-keyword">where</span><span>
-</span><span id="line-101"></span><span>    </span><span class="annot"><a href="#local-6989586621679771947"><span class="hs-identifier hs-type">reached</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Dataize.html#Outcome"><span class="hs-identifier hs-type">Outcome</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Maybe"><span class="hs-identifier hs-type">Maybe</span></a></span><span> </span><span class="annot"><a href="AST.html#Bytes"><span class="hs-identifier hs-type">Bytes</span></a></span><span>
-</span><span id="line-102"></span><span>    </span><span id="local-6989586621679771947"><span class="annot"><span class="annottext">reached :: Outcome -&gt; Maybe Bytes
-</span><a href="#local-6989586621679771947"><span class="hs-identifier hs-var hs-var">reached</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Dataized"><span class="hs-identifier hs-type">Dataized</span></a></span><span> </span><span id="local-6989586621679771948"><span class="annot"><span class="annottext">Bytes
-</span><a href="#local-6989586621679771948"><span class="hs-identifier hs-var">bytes</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bytes -&gt; Maybe Bytes
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Bytes -&gt; Maybe Bytes
 forall a. a -&gt; Maybe a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-var">Just</span></a></span><span> </span><span class="annot"><span class="annottext">Bytes
-</span><a href="#local-6989586621679771948"><span class="hs-identifier hs-var">bytes</span></a></span><span>
-</span><span id="line-103"></span><span>    </span><span class="annot"><a href="#local-6989586621679771947"><span class="hs-identifier hs-var">reached</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Dataize.html#Residual"><span class="hs-identifier hs-type">Residual</span></a></span><span> </span><span class="annot"><span class="annottext">Expression
-</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Maybe Bytes
-forall a. Maybe a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Nothing"><span class="hs-identifier hs-var">Nothing</span></a></span><span>
-</span><span id="line-104"></span><span>
-</span><span id="line-105"></span><span class="annot"><a href="Dataize.html#datum"><span class="hs-identifier hs-type">datum</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Bytes"><span class="hs-identifier hs-type">Bytes</span></a></span><span>
-</span><span id="line-106"></span><span id="datum"><span class="annot"><span class="annottext">datum :: Bytes
+</span><a href="#local-6989586621679774688"><span class="hs-identifier hs-var">bytes</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">State
+</span><a href="#local-6989586621679774689"><span class="hs-identifier hs-var">state'</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-99"></span><span>
+</span><span id="line-100"></span><span class="annot"><a href="Dataize.html#datum"><span class="hs-identifier hs-type">datum</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="AST.html#Bytes"><span class="hs-identifier hs-type">Bytes</span></a></span><span>
+</span><span id="line-101"></span><span id="datum"><span class="annot"><span class="annottext">datum :: Bytes
 </span><a href="Dataize.html#datum"><span class="hs-identifier hs-var hs-var">datum</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[String] -&gt; Bytes
 </span><a href="AST.html#BtMany"><span class="hs-identifier hs-var">BtMany</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">String
 </span><span class="hs-string">&quot;40&quot;</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">String
@@ -613,4 +592,4 @@ forall a. Maybe a
 </span><span class="hs-string">&quot;00&quot;</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">String
 </span><span class="hs-string">&quot;00&quot;</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">String
 </span><span class="hs-string">&quot;00&quot;</span></span><span class="hs-special">]</span><span>
-</span><span id="line-107"></span></pre></body></html>
+</span><span id="line-102"></span></pre></body></html>
