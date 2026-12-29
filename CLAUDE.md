@@ -533,6 +533,17 @@ wrote, such as `𝑛3·1 ≔ ⟦ … ⟧  # symbolize(𝑛1)`, is named by that 
 both places, even read through a meta no line writes (`inscribed`, #2364).
 The entry of `L_join` reads `on: $.on🌵`, so the copy it fires decides by
 that condition.
+A join compares the terms names stand for and not the names (#2752).
+Where two names of arguments differ, `joined'` of `Forks.hs` looks through them,
+and `compared` of `Evaluate.hs` forces those still late, but only once nothing
+else keeps the sides apart. A name whose term has no normal form (`barren`)
+stays a name, so the run ends as it did, with an `exceeded` line for the
+attempt. Names of sides, which a join fabricated, stay closed, and so do names
+beside a symbol in a side facing ⊥, since a new term there would miss the memo.
+`veiled` of `Sides.hs` names the parts the join made of named terms again, so
+an answer never doubles per level. A fabricated formation keeps the names, while
+`shaped` reads the voids of the terms behind them, without a record and without
+keeping what a late one came to.
 Any other two sides make the firing write `diverged … vs …` (`EvDiverged`),
 naming each side by the line that bound it. Its comment tells the two steps
 apart (#2043, #2204): `cannot join:` says what each side binds where they
@@ -911,7 +922,8 @@ Such a name is `late`: it stands for a term that is no normal form yet.
 `forced` normalizes that term once, where 𝕄 opens the name or something is
 dispatched off it, and keeps what it came to (`ripe`). `primed` forces every
 late name a formation holding a λ holds, and `morphing` those of an operand,
-so the memo, the cut and the joins compare the terms they always did.
+so the memo and the cut compare the terms they always did, and a join opens the
+late names inside its sides on its own.
 `finished` normalizes what is printed. An argument the φ does read is
 normalized at once, as the rules say: postponing it too made the lowering of
 EO fire some 10% more, since the memo met terms spelled by other names. An

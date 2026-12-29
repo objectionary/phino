@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Yield (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, fired, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Yield (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -1544,8 +1544,7 @@ inherited ctx (Just before) (Just after) answer answer'
 inherited ctx _ after _ answer' = effacing ctx (maybeToList after) (ended answer')
 
 merging :: ReduceContext -> [Expression] -> Expression -> IO ()
-merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
-  novel empties sources made >>= (`when` spreading ctx empties sources made)
+merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> unless (bottomless made) (spreading ctx empties sources made)
 
 rewriting :: ReduceContext -> (Expression -> IO Expression) -> Expression -> Expression -> IO ()
 rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
@@ -1583,7 +1582,7 @@ culprit ctx left right = case ctx._facts of
       evaluate (blamed one two)
     veiled :: Voids -> (Expression, Maybe Expression) -> IO Expression
     veiled _ (ExTermination, raiser) = pure (fromMaybe ExTermination raiser)
-    veiled empties (side, _) = revealed empties (nameIn ctx._universe) side
+    veiled empties (side, _) = revealed empties (nameIn ctx._universe) side >>= spelledBy (revealed empties (nameIn ctx._universe)) ctx._sides
 
 vouched :: ReduceContext -> Expression -> Expression -> IO ()
 vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do

@@ -13,7 +13,7 @@ module Evaluate (evaluation) where
 import AST
 import Builder (buildExpressionThrows)
 import Chains (follow, unfired)
-import Control.Exception (Exception, catch, evaluate, throwIO, try)
+import Control.Exception (Exception, Handler (..), catch, catches, evaluate, throwIO, try)
 import Control.Monad (foldM, forM_, unless, when)
 import Data.Bool (bool)
 import Data.Either (fromRight)
@@ -25,11 +25,12 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
-import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
+import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined')
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, ended, fired, followed, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, retained, retracing, rewriting, settled, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, retained, retracing, rewriting, settled, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
+import Rewriter (RewriteException)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
 import Text.Printf (printf)
@@ -461,10 +462,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           stopped side
             | Just side == raised = ExTermination
             | otherwise = side
-      joint <- awaited ctx (evaluate (sealed (joined (stopped one) (stopped two) spent)))
+      joint <- compared ctx (stopped one) (stopped two) spent
       case joint of
-        Right (term, made, bottom, spent') -> do
+        Right ((spelt, made, bottom, spent'), shown) -> do
           writeIORef ctx._minted spent'
+          (term, names) <- Sides.veiled ctx._sides shown spelt
+          mapM_ (effacing ctx [] . snd) names
           merging ctx [stopped one, stopped two] term
           let guarding = [side | null made, term /= ExTermination, (side, ExTermination) <- [(Lefthand, stopped one), (Righthand, stopped two)]]
           blame <- case raised of
@@ -474,6 +477,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
               | otherwise -> pure Nothing
           mapM_ (\(fresh, pair) -> ctx._saveEval (EvJoined ctx._nesting (either (Left . _spelling) Right on) condition fresh pair bottom blame)) made
           struck ctx._memo [(fresh, Joint (fromRight (ExFormation [either (BiLambda . FnSymbol) BiDelta condition]) on) condition pair bottom blame) | (fresh, pair) <- made]
+          mapM_ (uncurry (announced ctx)) names
           mapM_ (\side -> ctx._saveEval (if side == Lefthand then EvAssumed ctx._nesting (left, one) (right, two) else EvAssumed ctx._nesting (right, two) (left, one))) (bared (stopped one) (stopped two))
           mapM_ (\side -> ctx._saveEval (EvGuarded ctx._nesting (either (Left . _spelling) Right on) (left, one) (right, two) side blame)) guarding
           ctx._saveEval (EvTaken ctx._nesting term)
@@ -481,7 +485,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         Left path -> do
           leftName <- Sides.named ctx._sides one
           rightName <- Sides.named ctx._sides two
-          fabric <- awaited ctx (evaluate (fabricated (maybe (Left Unnamed) (\names -> forked names (sited' form) condition (leftName, one) (rightName, two)) fallback)))
+          fabric <- case fallback of
+            Nothing -> pure (Left Unnamed)
+            Just names -> do
+              lefty <- shaped ctx one
+              righty <- shaped ctx two
+              awaited ctx (evaluate (fabricated (forked names (sited' form) condition (leftName, lefty) (rightName, righty))))
           case fabric of
             Right term -> do
               announced ctx leftName one
@@ -494,11 +503,40 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             Left refusal -> do
               ctx._saveEval (EvDiverged ctx._nesting (left, one) (right, two) path refusal)
               throwIO (Diverged func)
+    compared :: ReduceContext -> Expression -> Expression -> Int -> IO (Either [Attribute] ((Expression, [(Int, (Int, Int))], Maybe Int, Int), [Expression]))
+    compared ctx one two spent = go ctx._maxCycles
+      where
+        go :: Int -> IO (Either [Attribute] ((Expression, [(Int, (Int, Int))], Maybe Int, Int), [Expression]))
+        go rest = do
+          worth <- Sides.worths ctx._engine._normal ctx._sides
+          joint <- awaited ctx (evaluate (joined' worth one two spent))
+          case joint of
+            Right (_, waiting@(_ : _), _) -> mapM_ (if rest > 0 then ripening else Sides.barren ctx._sides) waiting >> go (rest - 1)
+            Right (made, [], shown) -> Right (made, shown) <$ awaited ctx (evaluate (sealed made))
+            Left path -> Left path <$ evaluate (length path)
+        ripening :: T.Text -> IO ()
+        ripening name = attempted (throwIO . OutOfSteps) (forced ctx (ExMeta name)) >>= maybe (Sides.barren ctx._sides name) (const (pure ()))
+    shaped :: ReduceContext -> Expression -> IO Expression
+    shaped ctx side@(ExFormation bds) = do
+      worth <- Sides.worths ctx._engine._normal ctx._sides
+      quiet <- unstated (silenced dontSaveEval ctx)
+      intact bds side ExFormation <$> mapM (binding worth quiet{_engine = quiet._engine{_cheats = False}, _locator = ExRoot, _saveStep = dontSaveStep}) bds
+      where
+        binding :: (T.Text -> Maybe Sides.Worth) -> ReduceContext -> Binding -> IO Binding
+        binding worth quiet bd@(BiTau attr name@(ExMeta meta)) = case worth meta of
+          Just (Sides.Known term) -> pure (BiTau attr term)
+          Just Sides.Waiting -> do
+            raw <- Sides.opened ctx._sides name
+            maybe bd (\(term, _, _) -> BiTau attr term) <$> attempted (halted ctx) (normalized raw ((raw, Nothing) :| []) quiet)
+          Nothing -> pure bd
+        binding _ _ bd = pure bd
+    shaped _ side = pure side
+    attempted :: (Budget -> IO (Maybe result)) -> IO result -> IO (Maybe result)
+    attempted cut work = (Just <$> work) `catches` [Handler (maybe (pure Nothing) cut . fatal), Handler (\failure -> Nothing <$ evaluate (failure :: RewriteException))]
     culpable :: [Side] -> [(Int, (Int, Int))] -> Maybe Int -> Bool
     culpable guarding made bottom = not (null guarding) || or [Just idx == bottom | (_, (lhs, rhs)) <- made, idx <- [lhs, rhs]]
-    sealed :: Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int) -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
-    sealed result@(Right (term, made, _, _)) = built term `seq` length made `seq` result
-    sealed result@(Left path) = length path `seq` result
+    sealed :: (Expression, [(Int, (Int, Int))], Maybe Int, Int) -> Int
+    sealed (term, made, _, _) = built term `seq` length made
     fabricated :: Either Refusal Expression -> Either Refusal Expression
     fabricated result@(Right term) = built term `seq` result
     fabricated result = result
