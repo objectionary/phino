@@ -44,10 +44,10 @@ instance WithMargin EXPRESSION where
   withMargin' cfg@(extra, margin) ex@EX_APPLICATION{tab = tab@(TAB indt), ..} =
     let single = toSingleLine ex
         main = withMargin' cfg expr
-        singleMain = toSingleLine main
+        singleMain = toSingleLine expr
         extra' = lastLineWidthAtMost margin main + 4
         arg' = withMargin' (2 * indt, margin) argument
-        singleArg = toSingleLine arg'
+        singleArg = toSingleLine argument
      in if
           | fits extra margin single -> single
           | fits (extra + 1) margin singleMain -> EX_APPLICATION singleMain space EOL tab arg' EOL tab' indent

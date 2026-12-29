@@ -184,6 +184,5 @@ markup: |
       <remembered of="𝑛·1·16" as="𝑛·0·8"/>
       <evaluated meta="𝑛·1·17" of="𝑛·0·8">𝑛·1·16</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·9" of="𝑛·1·17.o">𝜎4</normalized>
-    <morphed meta="𝑛·0·10">𝜎4</morphed>
+    <morphed meta="𝑛·0·9">𝜎4</morphed>
   </morph>

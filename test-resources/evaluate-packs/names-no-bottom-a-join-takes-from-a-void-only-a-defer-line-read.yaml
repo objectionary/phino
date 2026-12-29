@@ -82,11 +82,13 @@ protocol: |
         𝑛·1·9 ≔ Φ.mk( x ↦ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ )
         𝑛·1·10 ≔ ⟦ s ↦ Φ.sel( l ↦ x.go, r ↦ 𝑛·2·1 ).l, t ↦ x.go, x(cant) ↦ ⟦ d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ⟧
         normalized 𝑛·1·11 ≔ Φ.sel( l ↦ 𝑛·2, r ↦ 𝑛·2·1 ).l  # 𝑛·1·10.s
-        normalized 𝑛·1·12 ≔ ⟦ l ↦ ∅, r ↦ ∅, φ ↦ r ⟧  # Φ.sel
+        remembered 𝑛·1·12 ≡ Φ.sel  # ⟦ l ↦ ∅, r ↦ ∅, φ ↦ r ⟧
         𝑛·1·13 ≔ Φ.sel( l ↦ 𝑛·2 )
         𝑛·1·14 ≔ ⟦ r ↦ ∅, φ ↦ r, l ↦ 𝑛·2 ⟧
+        remembered 𝑛·1·14 ≡ 𝑛·1·12( l ↦ 𝑛·2 )
         𝑛·1·15 ≔ 𝑛·1·14( r ↦ 𝑛·2·1 )
         𝑛·1·16 ≔ ⟦ φ ↦ r, l ↦ 𝑛·2, r ↦ 𝑛·2·1 ⟧
+        remembered 𝑛·1·16 ≡ 𝑛·1·15
         normalized 𝑛·1·17 ≔ Φ.pair( v ↦ 07-:Δ, w ↦ ⊥ )  # 𝑛·1·16.l
         normalized 𝑛·1·18 ≔ ⟦ v ↦ ∅, w ↦ ∅, t ↦ c ⟧  # Φ.pair
         𝑛·1·19 ≔ Φ.pair( v ↦ 07-:Δ )
@@ -174,13 +176,16 @@ markup: |
         <formed meta="𝑛·1·10" of="Φ.mk"><meta attr="x">𝑒·2·3</meta></formed>
         <applied meta="𝑒·1·4" of="Φ.sel"><meta attr="l">𝑛·2</meta><meta attr="r">𝑛·2·1</meta></applied>
         <normalized meta="𝑛·1·11" of="𝑛·1·10.s">𝑒·1·4.l</normalized>
-        <normalized meta="𝑛·1·12" of="Φ.sel">Φ.sel</normalized>
+        <remembered meta="𝑛·1·12" as="Φ.sel"/>
         <applied meta="𝑛·1·13" by="morph" at="ξ.l" of="Φ.sel"><meta attr="l">𝑛·2</meta></applied>
         <formed meta="𝑛·1·14" of="Φ.sel"><meta attr="l">𝑛·2</meta></formed>
+        <applied meta="𝑒·1·5" of="𝑛·1·12"><meta attr="l">𝑛·2</meta></applied>
+        <remembered of="𝑛·1·14" as="𝑒·1·5"/>
         <applied meta="𝑛·1·15" by="morph" at="ξ.l" of="𝑛·1·14"><meta attr="r">𝑛·2·1</meta></applied>
         <formed meta="𝑛·1·16" of="Φ.sel"><meta attr="l">𝑛·2</meta><meta attr="r">𝑛·2·1</meta></formed>
-        <applied meta="𝑒·1·5" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/><meta attr="ρ">𝑛·1·16</meta></applied>
-        <normalized meta="𝑛·1·17" of="𝑛·1·16.l">𝑒·1·5</normalized>
+        <remembered of="𝑛·1·16" as="𝑛·1·15"/>
+        <applied meta="𝑒·1·6" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/><meta attr="ρ">𝑛·1·16</meta></applied>
+        <normalized meta="𝑛·1·17" of="𝑛·1·16.l">𝑒·1·6</normalized>
         <normalized meta="𝑛·1·18" of="Φ.pair">Φ.pair</normalized>
         <applied meta="𝑛·1·19" by="morph" at="ξ.l" of="Φ.pair"><datum attr="v">07-</datum></applied>
         <formed meta="𝑛·1·20" of="Φ.pair"><datum attr="v">07-</datum></formed>
@@ -198,8 +203,8 @@ markup: |
       </morph>
       <bound meta="𝑛2·1">𝑛·1·28</bound>
       <joined symbol="𝜎4" on="𝛿1·1" left="𝜎3" right="𝜎2" terminator="𝜎3"/>
-      <formed meta="𝑒·1·6" of="Φ.pair"><datum attr="v">07-</datum><symbol attr="w">𝜎4</symbol></formed>
-      <answered meta="𝑛·1·29">𝑒·1·6</answered>
+      <formed meta="𝑒·1·7" of="Φ.pair"><datum attr="v">07-</datum><symbol attr="w">𝜎4</symbol></formed>
+      <answered meta="𝑛·1·29">𝑒·1·7</answered>
       <remembered of="𝑛·1·29" as="𝑛·0·5"/>
       <evaluated meta="𝑛·1·30" of="𝑛·0·5">𝑛·1·29</evaluated>
     </evaluate>

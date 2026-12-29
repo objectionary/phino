@@ -52,9 +52,10 @@ protocol: |
       recalled 𝑛·1·6 ⇒ 𝑛·1·4( tup ↦ Φ.items.tail )
       recalled 𝑛·1·4 ⇒ Φ.step
       𝕄(𝑛1.f):
-        normalized 𝑛·1·14 ≔ ⟦ w ↦ ∅, φ ↦ w ⟧  # Φ.wrap
+        remembered 𝑛·1·14 ≡ Φ.wrap  # ⟦ w ↦ ∅, φ ↦ w ⟧
         𝑛·1·15 ≔ Φ.wrap( w ↦ ⟦⟧ )
         𝑛·1·16 ≔ ⟦ φ ↦ w, w ↦ ⟦⟧ ⟧
+        remembered 𝑛·1·16 ≡ 𝑛·1·14( w ↦ ⟦⟧ )
         morphed 𝑛·1·17 ≔ 𝑛·1·16
       𝕄(𝑛1.f.φ):
         morphed 𝑛·1·18 ≔ ⟦⟧
@@ -107,9 +108,11 @@ markup: |
       <recalled of="𝑛·1·6" as="𝑒·1·4"/>
       <recalled of="𝑛·1·4" as="Φ.step"/>
       <morph at="𝑛1.f">
-        <normalized meta="𝑛·1·14" of="Φ.wrap">Φ.wrap</normalized>
+        <remembered meta="𝑛·1·14" as="Φ.wrap"/>
         <applied meta="𝑛·1·15" by="morph" at="𝑛1.f" of="Φ.wrap"><meta attr="w">𝑒·1·1</meta></applied>
         <formed meta="𝑛·1·16" of="Φ.wrap"><meta attr="w">𝑒·1·1</meta></formed>
+        <applied meta="𝑒·1·8" of="𝑛·1·14"><meta attr="w">𝑒·1·1</meta></applied>
+        <remembered of="𝑛·1·16" as="𝑒·1·8"/>
         <morphed meta="𝑛·1·17">𝑛·1·16</morphed>
       </morph>
       <morph at="𝑛1.f.φ">
@@ -122,14 +125,14 @@ markup: |
         <morphed meta="𝑛·1·20">⊥</morphed>
       </morph>
       <deferred symbol="𝜎2" by="morph" at="𝑛1.φ" of="Φ.step"><with><symbol attr="tup">𝜎1</symbol><meta attr="f">𝑛·1·18</meta><bottom attr="g"/><meta attr="h">𝑛·1·2</meta></with></deferred>
-      <formed meta="𝑒·1·8"><symbol attr="φ">𝜎2</symbol></formed>
-      <built meta="𝑛·1·21">𝑒·1·8</built>
+      <formed meta="𝑒·1·9"><symbol attr="φ">𝜎2</symbol></formed>
+      <built meta="𝑛·1·21">𝑒·1·9</built>
       <morph at="𝑛·1·21">
-        <morphed meta="𝑛·1·22">𝑒·1·8</morphed>
+        <morphed meta="𝑛·1·22">𝑒·1·9</morphed>
       </morph>
       <answered meta="𝑛·1·23">𝑛·1·22</answered>
-      <formed meta="𝑒·1·9" λ="L_hold"><ref attr="b">Φ.door.φ</ref></formed>
-      <evaluated meta="𝑛·1·24" of="𝑒·1·9">𝑛·1·23</evaluated>
+      <formed meta="𝑒·1·10" λ="L_hold"><ref attr="b">Φ.door.φ</ref></formed>
+      <evaluated meta="𝑛·1·24" of="𝑒·1·10">𝑛·1·23</evaluated>
     </evaluate>
     <normalized meta="𝑛·0·1" of="𝑛·1·24.φ">𝜎2</normalized>
     <morphed meta="𝑛·0·2">𝜎2</morphed>
