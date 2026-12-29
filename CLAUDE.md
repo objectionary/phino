@@ -1200,13 +1200,14 @@ clock, which starts before the first of them is read (#2745). `bounded` of
 `--symbolic`, the program, from a file or stdin, in either format, and the term
 of `--inside`. There is no term to print yet, so a cut there fails the command
 even under `--partial`, and the program is read before a protocol is opened, so
-the cut leaves the files of `--minutes` and `--protocol` as they were.
-`loaded` works out the `Facts` of the program before its stretch ends, since a
-parser hands back thunks, and keeps the source packed, as the parser reads a
-`Text`, since a `String` takes some 24 bytes a character. Nothing that reads an input may catch `SomeException`:
-it would take the throw of the watch for a broken input. The other options, such
-as `--locator`, are parsed with no watch, since the system bounds their length.
-On Windows a run waiting for stdin may be cut only once some input arrives.
+the cut leaves the files of `--minutes` and `--protocol` as they were. `loaded`
+works out the `Facts` of the program before its stretch ends, since a parser
+hands back thunks, and keeps the source packed, as the parser reads a `Text`,
+since a `String` takes some 24 bytes a character. Nothing that reads an input
+may catch `SomeException`: it would take the throw of the watch for a broken
+input. The other options, such as `--locator`, are parsed with no watch, since
+the system bounds their length. On Windows a run waiting for stdin may be cut
+only once some input arrives.
 
 A limit may pass even before the first step, in a large program, so `embarked`
 of `CLI/Helpers.hs` runs the header, the heading and `started`, and answers a
