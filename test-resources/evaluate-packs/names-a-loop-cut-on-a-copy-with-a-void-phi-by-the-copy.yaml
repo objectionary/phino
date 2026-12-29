@@ -6,8 +6,8 @@
 # 'L_a' answers one more copy holding 'L_a' and a fresh symbol every time, and
 # the dispatch off its second answer is cut as a repeat of the first one. The
 # cut is named after the copy it answered, with the attribute on top, as
-# '𝑛·2·7.q' in the text and '𝑛·2·6.q' in the markup, so the protocol says
-# what '𝜎3' stands for (#2528).
+# '𝑛·2·7.q' in both the text and the markup, so the protocol says what
+# '𝜎3' stands for (#2528, #2746).
 symbolic: |
   - λ: L_a
     𝑛: Φ.num( φ ↦ ⟦ λ ⤍ L_a, s ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧ )
@@ -65,10 +65,10 @@ markup: |
         <morphed meta="𝑛·1·4">𝑛·1·3</morphed>
       </morph>
       <answered meta="𝑛·1·5">𝑛·1·4</answered>
-      <memoized of="𝑒·0·2" as="𝑛·1·5"/>
-      <evaluated meta="𝑛·1·6" of="𝑒·0·2">𝑛·1·5</evaluated>
+      <memoized meta="𝑛·1·6" of="𝑒·0·2" as="𝑛·1·5"/>
+      <evaluated meta="𝑛·1·7" of="𝑛·1·6">𝑛·1·5</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·5" of="𝑛·1·6.φ.q">𝑒·1·1.q</normalized>
+    <normalized meta="𝑛·0·5" of="𝑛·1·7.φ.q">𝑒·1·1.q</normalized>
     <evaluate λ="L_a" by="morph" at="Φ.app">
       <minted symbol="𝜎2"/>
       <formed meta="𝑒·2·1" λ="L_a"><symbol attr="s">𝜎2</symbol></formed>
@@ -80,9 +80,9 @@ markup: |
         <morphed meta="𝑛·2·4">𝑛·2·3</morphed>
       </morph>
       <answered meta="𝑛·2·5">𝑛·2·4</answered>
-      <memoized of="𝑒·1·1" as="𝑛·2·5"/>
-      <evaluated meta="𝑛·2·6" of="𝑒·1·1">𝑛·2·5</evaluated>
+      <memoized meta="𝑛·2·6" of="𝑒·1·1" as="𝑛·2·5"/>
+      <evaluated meta="𝑛·2·7" of="𝑛·2·6">𝑛·2·5</evaluated>
     </evaluate>
-    <looped symbol="𝜎3" by="morph" at="Φ.app" of="𝑛·1·6" object="𝑛·2·6.q"/>
+    <looped symbol="𝜎3" by="morph" at="Φ.app" of="𝑛·1·7" object="𝑛·2·7.q"/>
     <morphed meta="𝑛·0·6">𝜎3</morphed>
   </morph>

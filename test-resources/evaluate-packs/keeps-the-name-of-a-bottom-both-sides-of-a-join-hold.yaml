@@ -140,9 +140,9 @@ markup: |
       <joined symbol="𝜎4" on="𝛿1·1" left="𝜎2" right="𝜎3"/>
       <formed meta="𝑒·1·5" of="Φ.keep"><symbol attr="d">𝜎4</symbol><meta attr="v">𝑛·0·2</meta><bottom attr="w"/></formed>
       <answered meta="𝑛·1·16">𝑒·1·5</answered>
-      <remembered of="𝑒·1·5" as="𝑛·0·11"/>
-      <evaluated meta="𝑛·1·17" of="𝑛·0·11">𝑒·1·5</evaluated>
+      <remembered meta="𝑛·1·17" of="𝑒·1·5" as="𝑛·0·11"/>
+      <evaluated meta="𝑛·1·18" of="𝑛·0·11">𝑛·1·17</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·12" of="𝑒·1·5.d">𝜎4</normalized>
+    <normalized meta="𝑛·0·12" of="𝑛·1·17.d">𝜎4</normalized>
     <morphed meta="𝑛·0·13">𝜎4</morphed>
   </morph>

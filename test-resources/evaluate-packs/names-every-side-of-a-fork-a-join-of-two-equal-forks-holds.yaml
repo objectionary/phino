@@ -223,10 +223,10 @@ markup: |
         <formed meta="𝑒·2·3" of="Φ.choose"><ref attr="left🌵">ρ.left🌵.y</ref><symbol attr="on🌵">𝜎1</symbol><ref attr="right🌵">ρ.right🌵.y</ref><datum attr="site🌵">A1-</datum></formed>
         <formed meta="𝑒·2·4"><meta attr="left🌵">𝑛·2·1</meta><meta attr="right🌵">𝑛·2·2</meta><meta attr="ok">𝑒·2·1</meta><meta attr="x">𝑒·2·2</meta><meta attr="y">𝑒·2·3</meta></formed>
         <fabricated meta="𝑛·2·3" left="𝑛·2·1" right="𝑛·2·2">𝑒·2·4</fabricated>
-        <remembered meta="𝑛·2·4" as="𝑛·1·9"/>
-        <evaluated meta="𝑛·2·5" of="𝑛·1·9">𝑛·2·4</evaluated>
+        <remembered of="𝑛·2·3" as="𝑛·1·9"/>
+        <evaluated meta="𝑛·2·4" of="𝑛·1·9">𝑛·2·3</evaluated>
       </evaluate>
-      <bound meta="𝑛3·1">𝑛·2·5</bound>
+      <bound meta="𝑛3·1">𝑛·2·4</bound>
       <recalled of="𝑛·1·19" as="𝑒·1·12"/>
       <recalled of="𝑛·1·17" as="𝑒·1·11"/>
       <recalled of="𝑛·1·15" as="𝑒·1·10"/>
@@ -250,10 +250,10 @@ markup: |
         <formed meta="𝑒·3·3" of="Φ.choose"><ref attr="left🌵">ρ.left🌵.y</ref><symbol attr="on🌵">𝜎4</symbol><ref attr="right🌵">ρ.right🌵.y</ref><datum attr="site🌵">A1-</datum></formed>
         <formed meta="𝑒·3·4"><meta attr="left🌵">𝑛·3·1</meta><meta attr="right🌵">𝑛·3·2</meta><meta attr="ok">𝑒·3·1</meta><meta attr="x">𝑒·3·2</meta><meta attr="y">𝑒·3·3</meta></formed>
         <fabricated meta="𝑛·3·3" left="𝑛·3·1" right="𝑛·3·2">𝑒·3·4</fabricated>
-        <remembered meta="𝑛·3·4" as="𝑛·1·19"/>
-        <evaluated meta="𝑛·3·5" of="𝑛·1·19">𝑛·3·4</evaluated>
+        <remembered of="𝑛·3·3" as="𝑛·1·19"/>
+        <evaluated meta="𝑛·3·4" of="𝑛·1·19">𝑛·3·3</evaluated>
       </evaluate>
-      <bound meta="𝑛4·1">𝑛·3·5</bound>
+      <bound meta="𝑛4·1">𝑛·3·4</bound>
       <joined symbol="𝜎8" on="𝛿1·1" left="𝜎1" right="𝜎4"/>
       <formed meta="𝑒·1·13" of="Φ.choose"><ref attr="left🌵">ρ.left🌵.ok</ref><symbol attr="on🌵">𝜎8</symbol><ref attr="right🌵">ρ.right🌵.ok</ref><datum attr="site🌵">A1-</datum></formed>
       <formed meta="𝑒·1·14" of="Φ.choose"><ref attr="left🌵">ρ.left🌵.x</ref><symbol attr="on🌵">𝜎8</symbol><ref attr="right🌵">ρ.right🌵.x</ref><datum attr="site🌵">A1-</datum></formed>

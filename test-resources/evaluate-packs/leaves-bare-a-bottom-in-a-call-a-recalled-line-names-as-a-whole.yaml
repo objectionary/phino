@@ -1,0 +1,135 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The remembered line spells the call of 'step' by its name alone, 𝑛·1·3, and
+# that call holds the ⊥ of 'cant'. The recalled line works on the copy that got
+# its ⊥ from 'wont', so it spells the call out with a bare ⊥ (#2713).
+symbolic: |
+  - λ: L_hold
+    morph:
+      𝑛1: $.b
+      𝑛3: $.k
+    defer:
+      𝑛2: 𝑛3
+    𝑛: ⟦ φ ↦ 𝑛2, k ↦ 𝑛1 ⟧
+location: Q.y
+input: |-
+  ⟦
+    done ↦ ⟦⟧,
+    desk ↦ ⟦ step(g, tup) ↦ ⟦ φ ↦ Φ.done ⟧ ⟧,
+    items ↦ ⟦ tail ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧,
+    pass(z, u) ↦ ⟦
+      b ↦ Φ.desk.step( g ↦ ξ.z, tup ↦ Φ.items.tail ),
+      k ↦ Φ.desk.step( g ↦ ξ.u, tup ↦ Φ.items.tail ),
+      λ ⤍ L_hold
+    ⟧,
+    door(cant, wont) ↦ ⟦ go ↦ Φ.pass( z ↦ ξ.cant, u ↦ ξ.wont ) ⟧,
+    y ↦ Φ.door.go.φ
+  ⟧
+result: '𝜎2:λ'
+protocol: |
+  𝕄(Φ.y):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, wont ↦ ∅, go ↦ Φ.pass( z ↦ cant, u ↦ wont ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    emptied 𝑛·0·3 ≔ 𝑛·0·1.wont  # ⊥
+    normalized 𝑛·0·4 ≔ Φ.pass( z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 )  # 𝑛·0·1.go
+    remembered 𝑛·0·5 ≡ Φ.pass  # ⟦ z ↦ ∅, u ↦ ∅, b ↦ Φ.desk.step( g ↦ z, tup ↦ Φ.items.tail ), k ↦ Φ.desk.step( g ↦ u, tup ↦ Φ.items.tail ), λ ⤍ L_hold ⟧
+    𝑛·0·6 ≔ Φ.pass( z ↦ 𝑛·0·2 )
+    𝑛·0·7 ≔ ⟦ u ↦ ∅, b ↦ Φ.desk.step( g ↦ z, tup ↦ Φ.items.tail ), k ↦ Φ.desk.step( g ↦ u, tup ↦ Φ.items.tail ), λ ⤍ L_hold, z ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·7 ≡ 𝑛·0·5( z ↦ 𝑛·0·2 )
+    𝑛·0·8 ≔ 𝑛·0·6( u ↦ 𝑛·0·3 )
+    𝑛·0·9 ≔ ⟦ b ↦ Φ.desk.step( g ↦ z, tup ↦ Φ.items.tail ), k ↦ Φ.desk.step( g ↦ u, tup ↦ Φ.items.tail ), λ ⤍ L_hold, z ↦ 𝑛·0·2, u ↦ 𝑛·0·3 ⟧
+    remembered 𝑛·0·9 ≡ 𝑛·0·7( u ↦ 𝑛·0·3 )
+    𝔼(L_hold):
+      𝕄(ξ.b):
+        normalized 𝑛·1·1 ≔ ⟦ step(g, tup) ↦ Φ.done:φ ⟧  # Φ.desk
+        remembered 𝑛·1·2 ≡ Φ.desk.step  # ⟦ g ↦ ∅, tup ↦ ∅, φ ↦ Φ.done ⟧
+        𝑛·1·3 ≔ 𝑛·1·2( g ↦ 𝑛·0·2 )
+        𝑛·1·4 ≔ ⟦ tup ↦ ∅, φ ↦ Φ.done, g ↦ 𝑛·0·2 ⟧
+        remembered 𝑛·1·4 ≡ 𝑛·1·3
+        𝑛·1·5 ≔ 𝑛·1·4( tup ↦ Φ.items.tail )
+        𝑛·1·6 ≔ ⟦ φ ↦ Φ.done, g ↦ 𝑛·0·2, tup ↦ Φ.items.tail ⟧
+        remembered 𝑛·1·6 ≡ 𝑛·1·5
+        morphed 𝑛·1·7 ≔ 𝑛·1·6
+      𝑛1·1 ≔ 𝑛·1·7  # 𝕄(ξ.b)
+      𝕄(ξ.k):
+        𝑛·1·8 ≔ 𝑛·1·2( g ↦ ⊥ )
+        𝑛·1·9 ≔ ⟦ tup ↦ ∅, φ ↦ Φ.done, g ↦ ⊥ ⟧
+        𝑛·1·10 ≔ 𝑛·1·9( tup ↦ Φ.items.tail )
+        𝑛·1·11 ≔ ⟦ φ ↦ Φ.done, g ↦ ⊥, tup ↦ Φ.items.tail ⟧
+        morphed 𝑛·1·12 ≔ 𝑛·1·11
+      𝑛3·1 ≔ 𝑛·1·12  # 𝕄(ξ.k)
+      recalled 𝑛·1·6 ⇒ 𝑛·1·4( tup ↦ Φ.items.tail )
+      recalled 𝑛·1·4 ⇒ 𝑛·1·2( g ↦ ⊥ )
+      recalled 𝑛·1·2 ⇒ Φ.desk.step
+      𝕄(𝑛3.g):
+        morphed 𝑛·1·13 ≔ ⊥
+      deferred 𝜎2 ≔ Φ.desk.step( g ↦ ⊥, tup ↦ 𝜎1:λ )  # 𝕄(𝑛3.φ)
+      𝑛·1·14 ≔ ⟦ φ ↦ 𝜎2:λ, k ↦ 𝑛·1·12 ⟧  # 𝑛 of L_hold
+      𝕄(𝑛·1·14):
+        morphed 𝑛·1·15 ≔ ⟦ φ ↦ 𝜎2:λ, k ↦ 𝑛·1·12 ⟧
+      𝑛·1·16 ≔ 𝑛·1·15  # 𝕄(𝑛·1·14)
+      remembered 𝑛·1·16 ≡ 𝑛·0·9
+      evaluated 𝑛·1·17 ≔ 𝑛·1·16  # 𝑛·0·9
+    normalized 𝑛·0·10 ≔ 𝜎2:λ  # 𝑛·1·17.φ
+    morphed 𝑛·0·11 ≔ 𝑛·0·10
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.y">
+    <normalized meta="𝑛·0·1" of="Φ.door">Φ.door</normalized>
+    <emptied meta="𝑛·0·2" of="𝑛·0·1" attr="cant"/>
+    <emptied meta="𝑛·0·3" of="𝑛·0·1" attr="wont"/>
+    <applied meta="𝑒·0·1" of="Φ.pass"><meta attr="z">𝑛·0·2</meta><meta attr="u">𝑛·0·3</meta><ref attr="ρ">Φ.door</ref></applied>
+    <normalized meta="𝑛·0·4" of="𝑛·0·1.go">𝑒·0·1</normalized>
+    <remembered meta="𝑛·0·5" as="Φ.pass"/>
+    <applied meta="𝑛·0·6" by="morph" at="Φ.y" of="Φ.pass"><meta attr="z">𝑛·0·2</meta></applied>
+    <formed meta="𝑛·0·7" of="Φ.pass"><meta attr="z">𝑛·0·2</meta></formed>
+    <applied meta="𝑒·0·2" of="𝑛·0·5"><meta attr="z">𝑛·0·2</meta></applied>
+    <remembered of="𝑛·0·7" as="𝑒·0·2"/>
+    <applied meta="𝑛·0·8" by="morph" at="Φ.y" of="𝑛·0·6"><meta attr="u">𝑛·0·3</meta></applied>
+    <formed meta="𝑛·0·9" of="Φ.pass"><meta attr="u">𝑛·0·3</meta><meta attr="z">𝑛·0·2</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·7"><meta attr="u">𝑛·0·3</meta></applied>
+    <remembered of="𝑛·0·9" as="𝑒·0·3"/>
+    <evaluate λ="L_hold" by="morph" at="Φ.y">
+      <morph at="ξ.b">
+        <normalized meta="𝑛·1·1" of="Φ.desk">Φ.desk</normalized>
+        <remembered meta="𝑛·1·2" as="Φ.desk.step"/>
+        <applied meta="𝑛·1·3" by="morph" at="ξ.b" of="𝑛·1·2"><meta attr="g">𝑛·0·2</meta></applied>
+        <formed meta="𝑛·1·4" of="Φ.desk.step"><meta attr="g">𝑛·0·2</meta></formed>
+        <remembered of="𝑛·1·4" as="𝑛·1·3"/>
+        <applied meta="𝑛·1·5" by="morph" at="ξ.b" of="𝑛·1·4"><ref attr="tup">Φ.items.tail</ref></applied>
+        <formed meta="𝑛·1·6" of="Φ.desk.step"><meta attr="g">𝑛·0·2</meta><ref attr="tup">Φ.items.tail</ref></formed>
+        <remembered of="𝑛·1·6" as="𝑛·1·5"/>
+        <morphed meta="𝑛·1·7">𝑛·1·6</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑛·1·7</bound>
+      <morph at="ξ.k">
+        <applied meta="𝑛·1·8" by="morph" at="ξ.k" of="𝑛·1·2"><bottom attr="g"/></applied>
+        <formed meta="𝑛·1·9" of="Φ.desk.step"><bottom attr="g"/></formed>
+        <applied meta="𝑛·1·10" by="morph" at="ξ.k" of="𝑛·1·9"><ref attr="tup">Φ.items.tail</ref></applied>
+        <formed meta="𝑛·1·11" of="Φ.desk.step"><bottom attr="g"/><ref attr="tup">Φ.items.tail</ref></formed>
+        <morphed meta="𝑛·1·12">𝑛·1·11</morphed>
+      </morph>
+      <bound meta="𝑛3·1">𝑛·1·12</bound>
+      <applied meta="𝑒·1·1" of="𝑛·1·4"><ref attr="tup">Φ.items.tail</ref></applied>
+      <recalled of="𝑛·1·6" as="𝑒·1·1"/>
+      <applied meta="𝑒·1·2" of="𝑛·1·2"><bottom attr="g"/></applied>
+      <recalled of="𝑛·1·4" as="𝑒·1·2"/>
+      <recalled of="𝑛·1·2" as="Φ.desk.step"/>
+      <morph at="𝑛3.g">
+        <morphed meta="𝑛·1·13">⊥</morphed>
+      </morph>
+      <deferred symbol="𝜎2" by="morph" at="𝑛3.φ" of="Φ.desk.step"><with><bottom attr="g"/><symbol attr="tup">𝜎1</symbol></with></deferred>
+      <formed meta="𝑒·1·3"><symbol attr="φ">𝜎2</symbol><meta attr="k">𝑛·1·12</meta></formed>
+      <built meta="𝑛·1·14">𝑒·1·3</built>
+      <morph at="𝑛·1·14">
+        <morphed meta="𝑛·1·15">𝑒·1·3</morphed>
+      </morph>
+      <answered meta="𝑛·1·16">𝑛·1·15</answered>
+      <remembered of="𝑛·1·16" as="𝑛·0·9"/>
+      <evaluated meta="𝑛·1·17" of="𝑛·0·9">𝑛·1·16</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·10" of="𝑛·1·17.φ">𝜎2</normalized>
+    <morphed meta="𝑛·0·11">𝜎2</morphed>
+  </morph>

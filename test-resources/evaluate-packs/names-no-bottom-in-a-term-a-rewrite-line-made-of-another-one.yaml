@@ -160,10 +160,10 @@ markup: |
             <morphed meta="𝑛·2·8">𝑒·2·4</morphed>
           </morph>
           <answered meta="𝑛·2·9">𝑒·2·4</answered>
-          <remembered of="𝑒·2·4" as="𝑛·1·8"/>
-          <evaluated meta="𝑛·2·10" of="𝑛·1·8">𝑒·2·4</evaluated>
+          <remembered meta="𝑛·2·10" of="𝑒·2·4" as="𝑛·1·8"/>
+          <evaluated meta="𝑛·2·11" of="𝑛·1·8">𝑛·2·10</evaluated>
         </evaluate>
-        <normalized meta="𝑛·1·9" of="𝑒·2·4.k">𝑒·2·3</normalized>
+        <normalized meta="𝑛·1·9" of="𝑛·2·10.k">𝑒·2·3</normalized>
         <morphed meta="𝑛·1·10">𝑛·1·9</morphed>
       </morph>
       <bound meta="𝑛1·1">𝑛·1·10</bound>
@@ -195,8 +195,8 @@ markup: |
             <morphed meta="𝑛·3·7">𝑒·3·2</morphed>
           </morph>
           <answered meta="𝑛·3·8">𝑒·3·2</answered>
-          <remembered of="𝑒·3·2" as="𝑛·1·16"/>
-          <evaluated meta="𝑛·3·9" of="𝑛·1·16">𝑒·3·2</evaluated>
+          <remembered meta="𝑛·3·9" of="𝑒·3·2" as="𝑛·1·16"/>
+          <evaluated meta="𝑛·3·10" of="𝑛·1·16">𝑛·3·9</evaluated>
         </evaluate>
         <morphed meta="𝑛·1·17">𝑛·1·10</morphed>
       </morph>
