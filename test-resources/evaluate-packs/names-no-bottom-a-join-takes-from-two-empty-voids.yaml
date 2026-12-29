@@ -127,9 +127,9 @@ markup: |
       <joined symbol="𝜎6" on="𝛿1·1" left="𝜎4" right="𝜎3" terminator="𝜎4"/>
       <formed meta="𝑒·1·5" of="Φ.keep"><symbol attr="v">𝜎5</symbol><symbol attr="w">𝜎6</symbol></formed>
       <answered meta="𝑛·1·12">𝑒·1·5</answered>
-      <remembered of="𝑒·1·5" as="𝑛·0·11"/>
-      <evaluated meta="𝑛·1·13" of="𝑛·0·11">𝑒·1·5</evaluated>
+      <remembered meta="𝑛·1·13" of="𝑒·1·5" as="𝑛·0·11"/>
+      <evaluated meta="𝑛·1·14" of="𝑛·0·11">𝑛·1·13</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·12" of="𝑒·1·5.v">𝜎5</normalized>
+    <normalized meta="𝑛·0·12" of="𝑛·1·13.v">𝜎5</normalized>
     <morphed meta="𝑛·0·13">𝜎5</morphed>
   </morph>

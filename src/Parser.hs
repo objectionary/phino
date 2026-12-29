@@ -48,7 +48,7 @@ data Script = Ascii | Unicode
 
 data Style = Free | Open | Fixed Script String SourcePos
 
-type Parser = StateT Style (Parsec Void String)
+type Parser = StateT Style (Parsec Void T.Text)
 
 data ParserException
   = CouldNotParseExpression {message :: String}
@@ -57,16 +57,16 @@ data ParserException
   deriving (Exception)
 
 data PhiParser = PhiParser
-  { _attribute :: Parsec Void String Attribute
-  , _binding :: Parsec Void String Binding
-  , _expression :: Parsec Void String Expression
-  , _string :: Parsec Void String String
+  { _attribute :: Parsec Void T.Text Attribute
+  , _binding :: Parsec Void T.Text Binding
+  , _expression :: Parsec Void T.Text Expression
+  , _string :: Parsec Void T.Text String
   }
 
 phiParser :: PhiParser
 phiParser = PhiParser (free attribute) (free binding) (free expression) (free quotedStr)
   where
-    free :: Parser a -> Parsec Void String a
+    free :: Parser a -> Parsec Void T.Text a
     free parser = evalStateT parser Free
 
 instance Show ParserException where
@@ -81,7 +81,7 @@ lexeme :: Parser a -> Parser a
 lexeme = L.lexeme whiteSpace
 
 symbol :: String -> Parser String
-symbol = L.symbol whiteSpace
+symbol = fmap T.unpack . L.symbol whiteSpace . T.pack
 
 twofold :: Parser String -> Parser String -> Parser String
 twofold ascii' unicode' = get >>= spelled
@@ -165,7 +165,7 @@ metaSuffix = lexeme (many (choice [try (char '-' <* notFollowedBy (char '>')), o
 metaVar :: Char -> String -> Parser (Either Slot T.Text)
 metaVar ch uni = do
   offset <- getOffset
-  suf <- twofold (['!', ch] <$ (char '!' >> char ch)) (string uni) >> metaSuffix
+  suf <- twofold (['!', ch] <$ (char '!' >> char ch)) (T.unpack <$> string (T.pack uni)) >> metaSuffix
   when
     (suf == "0")
     (fail (printf "the meta variable '!%c0' is indexed with zero, while indexes start with one" ch))
@@ -279,7 +279,7 @@ quotedStr = char '"' >> manyTill (choice [escapedChar, noneOf ['\\', '"']]) (cha
         [(n, "")] ->
           if n >= 0xD800 && n <= 0xDBFF
             then do
-              _ <- string "\\u"
+              _ <- string (T.pack "\\u")
               lowHexDigits <- count 4 hexDigitChar
               case readHex lowHexDigits of
                 [(low, "")] ->
@@ -514,7 +514,7 @@ parse' name parser input = do
               Free
           )
           name
-          input
+          (T.pack input)
   case parsed of
     Right parsed' -> Right parsed'
     Left err -> Left (errorBundlePretty err)

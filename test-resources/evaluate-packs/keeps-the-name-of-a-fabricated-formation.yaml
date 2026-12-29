@@ -1,0 +1,97 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The join names the formation before the firing remembers it. Both
+# protocols must use that name and leave the next one for the answer (#2747).
+symbolic: |
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on
+    morph:
+      𝑛1: $.left
+      𝑛2: $.right
+    join:
+      'on': 𝛿1
+      left: 𝑛1
+      right: 𝑛2
+      otherwise:
+        λ: L_fork
+        'on': on🌵
+        left: left🌵
+        right: right🌵
+location: Q.app
+partial: true
+input: >
+  ⟦
+    fork(left, right) ↦ ⟦ λ ⤍ L_fork, on ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧,
+    app ↦ Φ.fork( left ↦ ⟦ a ↦ ⟦⟧ ⟧, right ↦ ⟦ b ↦ ⟦⟧ ⟧ ).a
+  ⟧
+result: >
+  ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.a, right🌵 ↦ ρ.right🌵.a ⟧
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.fork  # ⟦ left ↦ ∅, right ↦ ∅, λ ⤍ L_fork, on ↦ 𝜎1:λ ⟧
+    𝑛·0·2 ≔ Φ.fork( left ↦ ⟦⟧:a )
+    𝑛·0·3 ≔ ⟦ right ↦ ∅, λ ⤍ L_fork, on ↦ 𝜎1:λ, left ↦ ⟦⟧:a ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( left ↦ ⟦⟧:a )
+    𝑛·0·4 ≔ 𝑛·0·2( right ↦ ⟦⟧:b )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_fork, on ↦ 𝜎1:λ, left ↦ ⟦⟧:a, right ↦ ⟦⟧:b ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( right ↦ ⟦⟧:b )
+    𝔼(L_fork):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        morphed 𝑛·1·1 ≔ ⟦⟧:a
+      𝑛1·1 ≔ 𝑛·1·1  # 𝕄(ξ.left)
+      𝕄(ξ.right):
+        morphed 𝑛·1·2 ≔ ⟦⟧:b
+      𝑛2·1 ≔ 𝑛·1·2  # 𝕄(ξ.right)
+      shared 𝑛·1 ≔ ⟦⟧:a
+      shared 𝑛·2 ≔ ⟦⟧:b
+      fabricated 𝑛·1·3 ≔ 𝑛1·1 and 𝑛2·1  # ⟦ left🌵 ↦ 𝑛·1·1, right🌵 ↦ 𝑛·1·2, a ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.a, right🌵 ↦ ρ.right🌵.a ⟧, b ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.b, right🌵 ↦ ρ.right🌵.b ⟧ ⟧
+      remembered 𝑛·1·3 ≡ 𝑛·0·5
+      evaluated 𝑛·1·4 ≔ 𝑛·1·3  # 𝑛·0·5
+    remembered 𝑛·0·6 ≡ 𝑛·1·4.a  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.a, right🌵 ↦ ρ.right🌵.a ⟧
+    morphed 𝑛·0·7 ≔ 𝑛·0·6
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.fork"/>
+    <formed meta="𝑒·0·1"/>
+    <formed meta="𝑒·0·2"><meta attr="a">𝑒·0·1</meta></formed>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.fork"><meta attr="left">𝑒·0·2</meta></applied>
+    <formed meta="𝑛·0·3" of="Φ.fork"><meta attr="left">𝑒·0·2</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·1"><meta attr="left">𝑒·0·2</meta></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·3"/>
+    <formed meta="𝑒·0·4"><meta attr="b">𝑒·0·1</meta></formed>
+    <applied meta="𝑛·0·4" by="morph" at="Φ.app" of="𝑛·0·2"><meta attr="right">𝑒·0·4</meta></applied>
+    <formed meta="𝑛·0·5" of="Φ.fork"><meta attr="left">𝑒·0·2</meta><meta attr="right">𝑒·0·4</meta></formed>
+    <applied meta="𝑒·0·5" of="𝑛·0·3"><meta attr="right">𝑒·0·4</meta></applied>
+    <remembered of="𝑛·0·5" as="𝑒·0·5"/>
+    <evaluate λ="L_fork" by="morph" at="Φ.app">
+      <dataize at="ξ.on">
+        <manufactured meta="𝛿·1·1">𝜎1</manufactured>
+      </dataize>
+      <bound meta="𝛿1·1">𝛿·1·1</bound>
+      <morph at="ξ.left">
+        <morphed meta="𝑛·1·1">𝑒·0·2</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑛·1·1</bound>
+      <morph at="ξ.right">
+        <morphed meta="𝑛·1·2">𝑒·0·4</morphed>
+      </morph>
+      <bound meta="𝑛2·1">𝑛·1·2</bound>
+      <shared meta="𝑛·1">𝑛·1·1</shared>
+      <shared meta="𝑛·2">𝑛·1·2</shared>
+      <formed meta="𝑒·1·1" λ="L_fork"><void attr="ρ"/><symbol attr="on🌵">𝜎1</symbol><ref attr="left🌵">ρ.left🌵.a</ref><ref attr="right🌵">ρ.right🌵.a</ref></formed>
+      <formed meta="𝑒·1·2" λ="L_fork"><void attr="ρ"/><symbol attr="on🌵">𝜎1</symbol><ref attr="left🌵">ρ.left🌵.b</ref><ref attr="right🌵">ρ.right🌵.b</ref></formed>
+      <formed meta="𝑒·1·3"><meta attr="left🌵">𝑛·1·1</meta><meta attr="right🌵">𝑛·1·2</meta><meta attr="a">𝑒·1·1</meta><meta attr="b">𝑒·1·2</meta></formed>
+      <fabricated meta="𝑛·1·3" left="𝑛1·1" right="𝑛2·1">𝑒·1·3</fabricated>
+      <remembered of="𝑛·1·3" as="𝑛·0·5"/>
+      <evaluated meta="𝑛·1·4" of="𝑛·0·5">𝑛·1·3</evaluated>
+    </evaluate>
+    <remembered meta="𝑛·0·6" as="𝑛·1·4.a"/>
+    <morphed meta="𝑛·0·7">𝑛·0·6</morphed>
+  </morph>
