@@ -54,7 +54,7 @@ import System.FilePath (splitExtension, takeDirectory, (</>))
 import System.IO (Handle, IOMode (WriteMode), getContents', hClose, hSetEncoding, openFile, utf8)
 import Terse (Dialect, draftTerse, emptyTerse, endTerse, plainly)
 import Text.Printf (printf)
-import Watch (Overrun)
+import Watch (Deadline, Overrun (..), watch, watched)
 import XMIR (Atoms, expressionToXMIR, gitRevision, parseXMIRThrows, printXMIR, renameAtoms, xmirAtoms, xmirToPhi)
 import Yaml (normalizationRules)
 import qualified Yaml as Y
@@ -147,9 +147,9 @@ withEvalFunc' xml text profile terse ctx action =
       logDebug (printf "The option '--minutes' is specified, every firing will be recorded in '%s' as text" file)
       cursor <- newIORef emptyProtocol
       began <- getMonotonicTime
-      watch <- if profile then Just <$> profiling else pure Nothing
+      stamps <- if profile then Just <$> profiling else pure Nothing
       bracket (opened file) (\protocol -> endEval protocol cursor began `finally` hClose protocol) $ \protocol ->
-        go (draftEval protocol cursor (flattened ctx) (salted ctx) watch)
+        go (draftEval protocol cursor (flattened ctx) (salted ctx) stamps)
     dialect :: Dialect
     dialect
       | ctx._outputFormat == LATEX = tersely (shaped compact) (printCtxToLatexCtx compact)
@@ -191,7 +191,7 @@ shaped ctx@PrintCtx{..} sugar = maybe id (abridged _abridgedData) _abridged . hi
 salted :: PrintContext -> Expression -> IO String
 salted ctx = flattened ctx{_sugar = SALTY}
 
-headerOf :: [String] -> Maybe FilePath -> String -> Expression -> Maybe FilePath -> Lambdas -> IO Header
+headerOf :: [String] -> Maybe FilePath -> T.Text -> Expression -> Maybe FilePath -> Lambdas -> IO Header
 headerOf args file input expr table lambdas = do
   now <- getZonedTime
   pure
@@ -200,7 +200,7 @@ headerOf args file input expr table lambdas = do
         (mfilter (/= "UNKNOWN") (Just gitRevision))
         now
         args
-        (World file (length (lines input)) (BS.length (encodeUtf8 (T.pack input))) (tops expr) (bindings expr))
+        (World file (length (T.lines input)) (BS.length (encodeUtf8 input)) (tops expr) (bindings expr))
         ((,sized lambdas) <$> table)
     )
   where
@@ -226,7 +226,7 @@ aimed :: PrintContext -> Judgment -> Header -> Maybe String -> Expression -> Red
 aimed printCtx judgment header Nothing expr ctx =
   pure (headed ctx._saveEval printCtx judgment ctx._locator (ctx._saveEval . EvHeader header ctx._locator =<< locatedExpression ctx._locator expr), expr, ctx)
 aimed printCtx judgment header (Just src) expr@(ExFormation bds) ctx = do
-  target <- parseExpressionThrows src
+  target <- bounded ctx._deadline ctx._maxMemory (parseExpressionThrows src >>= \term -> term <$ evaluate (countNodes term))
   logDebug (printf "The option '--inside' is specified, reducing '%s' inside the given universe" (P.printExpression target))
   held <- newIORef []
   let ahead = ctx{_saveEval = \record -> unless (stopping record) (modifyIORef' held (record :))}
@@ -267,7 +267,7 @@ readInput inputFile' =
       readFile =<< ensuredFile pth
     Nothing -> do
       logDebug "Reading from stdin"
-      getContents' `catch` (\(e :: SomeException) -> throwIO (CouldNotReadFromStdin (show e)))
+      getContents' `catch` (\(e :: IOException) -> throwIO (CouldNotReadFromStdin (show e)))
 
 withoutBOM :: String -> String
 withoutBOM ('\xFEFF' : rest) = rest
@@ -277,6 +277,17 @@ parseInput :: String -> IOFormat -> Form -> IO Expression
 parseInput phi PHI form = parseExpressionThrows' form phi
 parseInput xmir XMIR _ = parseXMIRThrows xmir >>= xmirToPhi
 parseInput _ LATEX _ = invalidCLIArguments "LaTeX cannot be used as input format"
+
+loaded :: Maybe FilePath -> IOFormat -> Form -> IO (T.Text, Expression, Atoms)
+loaded file format form = do
+  input <- evaluate . T.pack =<< readInput file
+  (expr, atoms) <- parseInputWithAtoms (T.unpack input) format form
+  (input, expr, atoms) <$ evaluate (countNodes expr)
+
+bounded :: Maybe Deadline -> Maybe Int -> IO a -> IO a
+bounded deadline cap action = do
+  sentry <- watch
+  handle (\(Overrun budget) -> throwIO (OutOfSteps budget)) (watched sentry deadline cap action)
 
 parseInputWithAtoms :: String -> IOFormat -> Form -> IO (Expression, Atoms)
 parseInputWithAtoms xmir XMIR _ = do

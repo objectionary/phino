@@ -1794,6 +1794,22 @@ spec = do
                        , "  𝛿·0·1 ≔ 𝔻(𝜎1:λ)"
                        ]
 
+      it "remembers a fact a defer line met in silence before recalling it at the cut" $
+        withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_two\n  morph: {𝑛1: $.v}\n  defer: {𝑛2: 𝑛1}\n  𝑛: ⟦ z ↦ Φ.fun( x ↦ ⟦ ⟧ ) ⟧\n") $ \file ->
+            withStdin "⟦ box(a) ↦ ⟦ φ ↦ ξ.a ⟧, two(v, w) ↦ ⟦ λ ⤍ L_two ⟧, fun(x) ↦ ⟦ φ ↦ Φ.fun( x ↦ ξ.x ), g ↦ ⟦ ⟧ ⟧, app ↦ Φ.two( v ↦ Φ.box( a ↦ Φ.fun( x ↦ ⟦ ⟧ ) ), w ↦ ⟦ ⟧ ).z ⟧" $
+              testCLISucceeded
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--minutes=" ++ path, "--sweet", "--hide-rho", "--quiet"]
+                []
+          records <- readProtocol path
+          filter (\line -> any (`isPrefixOf` line) ["remembered 𝑛·0·7", "remembered 𝑛·0·9", "recalled"]) (map (dropWhile (== ' ')) (lines records))
+            `shouldBe` [ "remembered 𝑛·0·7 ≡ Φ.fun  # ⟦ x ↦ ∅, φ ↦ Φ.fun( x ↦ x ), g ↦ ⟦⟧ ⟧"
+                       , "remembered 𝑛·0·9 ≡ 𝑛·0·7( x ↦ ⟦⟧ )"
+                       , "recalled 𝑛·0·9 ⇒ 𝑛·0·7( x ↦ ⟦⟧ )"
+                       , "recalled 𝑛·0·7 ⇒ Φ.fun"
+                       ]
+
       it "writes the cut to the XML protocol with the formation in an element of its own" $
         withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
           hClose stream
@@ -4721,6 +4737,9 @@ spec = do
           rungs = "⟦ " ++ intercalate ", " [printf "l%d ↦ ⟦ λ ⤍ L_split, n ↦ Φ.l%d ⟧" rung (rung + 1) | rung <- [0 .. 23 :: Int]] ++ ", l24 ↦ ⟦⟧, x ↦ Φ.l0.foo ⟧"
           bounded :: Expectation -> Expectation
           bounded check = timeout 60000000 check >>= (`shouldBe` Just ())
+          large :: String -> String
+          large "xmir" = "<object><o><o name=\"x\" base=\"Φ.o\"/><o name=\"o\"/><o name=\"big\">" ++ concat [printf "<o name=\"q%d\"><o name=\"c\" base=\"Φ.o.k%d\"/></o>" idx idx | idx <- [0 .. 29999 :: Int]] ++ "</o></o></object>"
+          large _ = "⟦ x ↦ Φ.o, o ↦ ⟦ ⟧, big ↦ ⟦ " ++ intercalate ", " [printf "q%d ↦ ⟦ c ↦ Φ.o.k%d ⟧" idx idx | idx <- [0 .. 39999 :: Int]] ++ " ⟧ ⟧"
       it "fails with non-positive --max-seconds" $
         withStdin rungs $
           testCLIFailed ["morph", "--max-seconds=0"] ["--max-seconds must be positive"]
@@ -4842,12 +4861,24 @@ spec = do
         withStdin ("⟦ keep(v) ↦ ⟦ φ ↦ ⟦ Δ ⤍ 05- ⟧ ⟧, run ↦ ⟦ p ↦ ⟦ " ++ concat [printf "a%d ↦ ξ.a%d, " idx (succ idx) | idx <- [0 .. 39 :: Int]] ++ "a40 ↦ Φ.o ⟧, go ↦ Φ.keep( v ↦ ξ.p.a0 ) ⟧, y ↦ Φ.run.go ⟧") $
           testCLISucceeded ["morph", "--cheat", "--partial", "--max-nodes=320", "--locator=Q.y", "--flat", "--sweet"] ["⟦ φ ↦ 05-:Δ, v ↦ ⟦ a0 ↦ a1,"]
 
-      forM_ [("morph", ["--locator=Q.x"], "Φ.o"), ("dataize", ["--locator=Q.x"], "Φ.o"), ("morph", ["--inside=⟦ λ ⤍ L_none ⟧"], "⟦ λ ⤍ L_none ⟧")] $ \(command, options, residue) ->
-        it (unwords ("prints the residue of a large program" : command : options) ++ " has no time to start on") $
-          bounded $
-            withStdin ("⟦ x ↦ Φ.o, o ↦ ⟦ ⟧, big ↦ ⟦ " ++ intercalate ", " [printf "q%d ↦ ⟦ c ↦ Φ.o.k%d ⟧" idx idx | idx <- [0 .. 39999 :: Int]] ++ " ⟧ ⟧") $ do
-              (out, result) <- withStdout (try (runCLI ([command, "--partial", "--max-seconds=0.01", "--max-memory=1G", "--flat"] ++ options)) :: IO (Either ExitCode ()))
-              (result, lines out) `shouldBe` (Right (), [residue])
+      forM_ [("morph", "phi"), ("dataize", "phi"), ("morph", "xmir"), ("dataize", "xmir")] $ \(command, format) ->
+        forM_ [("--max-seconds=0.01", "seconds"), ("--max-memory=1K", "memory")] $ \(limit, gauge) ->
+          it (printf "fails %s of a large %s program that %s cuts before it is read" command format limit) $
+            withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+              hPutStr stream "untouched"
+              hClose stream
+              bounded $
+                withStdin (large format) $ do
+                  (out, result) <- withStdout (try (runCLI [command, "--partial", "--locator=Q.x", "--input=" ++ format, limit, "--minutes=" ++ path]) :: IO (Either ExitCode ()))
+                  records <- readProtocol path
+                  (result, lines out, records) `shouldBe` (Left (ExitFailure 1), [printf "[ERROR]: Evaluation did not finish before reaching the limit of %s: %s" gauge limit], "untouched")
+
+      forM_ ["morph", "dataize"] $ \command ->
+        it ("fails " ++ command ++ " that --max-seconds cuts before the table of --symbolic is read") $
+          withLambdasOf (T.pack (concat [printf "- λ: L_a%d\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" idx | idx <- [1 .. 3000 :: Int]])) $ \table ->
+            bounded $
+              withStdin "⟦ x ↦ ⟦ λ ⤍ L_a7 ⟧ ⟧" $
+                testCLIFailed [command, "--partial", "--locator=Q.x", "--symbolic=" ++ table, "--max-seconds=0.01"] ["limit of seconds: --max-seconds=0.01"]
 
       it "writes no answer of a rule whose condition --max-seconds cut" $
         withLambdasOf (T.pack "- λ: L_pick\n  morph:\n    𝑛1: $.x\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n      rules:\n        - name: mark\n          pattern: ⟦ v ↦ 𝑒1, 𝐵1 ⟧\n          when:\n            and:\n              - not:\n                  part-of:\n                    - Φ.nope\n                    - 𝐵1\n              - formation: 𝑒1\n          result: ⟦ marked ↦ ⟦⟧ ⟧\n  𝑛: ⟦ φ ↦ 𝑛2 ⟧\n") $ \table ->

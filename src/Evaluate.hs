@@ -406,7 +406,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         resolved bd@(BiTau attr body)
           | attr /= AtPhi && attr /= AtRho && reducible body = do
               placed <- ctx._engine._contextualize body (ExFormation (filter (not . named attr) bds))
-              outcome <- try (settled placed univ state' reading)
+              quiet <- unstated reading
+              outcome <- try (settled placed univ state' quiet)
               case outcome of
                 Right (sole@(ExFormation [BiLambda (FnSymbol _)]), _) -> pure (BiTau attr sole)
                 Left failure | Just budget <- fatal failure -> halted ctx budget
@@ -420,6 +421,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         reading = silenced sharing ctx{_symbolic = emptyLambdas, _memo = Nothing, _tally = Nothing, _acyclic = False, _saveStep = dontSaveStep}
         sharing :: Evaluation -> IO ()
         sharing (EvShared _ name value) = ctx._saveEval (EvShared ctx._nesting name value)
+        sharing record@EvHeld{} = ctx._saveEval record
         sharing _ = pure ()
         postponed :: [Binding] -> IO Expression
         postponed known = do

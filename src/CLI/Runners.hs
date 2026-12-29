@@ -189,14 +189,13 @@ runDataize args OptsDataize{..} = do
   validateOpts
   deadline <- timed _maxSeconds
   sentry <- watch
-  lambdas <- lambdasOf _symbolic
+  lambdas <- bounded deadline (Just _maxMemory) (lambdasOf _symbolic)
   excluded <- validatedDispatches "hide" _hide
   included <- validatedDispatches "show" _show
   [loc] <- validatedDispatches "locator" [_locator]
   [foc] <- validatedDispatches "focus" [_focus]
   validateNoOverlap "show" included "hide" excluded
-  input <- readInput _inputFile
-  (expr, atoms) <- parseInputWithAtoms input _inputFormat _monoform
+  (input, expr, atoms) <- bounded deadline (Just _maxMemory) (loaded _inputFile _inputFormat _monoform)
   setStdGen (mkStdGen _seed)
   seedTaus expr
   let printCtx = toPrintCtx atoms foc
@@ -284,14 +283,13 @@ runMorph args OptsMorph{..} = do
   validateOpts
   deadline <- timed _maxSeconds
   sentry <- watch
-  lambdas <- lambdasOf _symbolic
+  lambdas <- bounded deadline (Just _maxMemory) (lambdasOf _symbolic)
   excluded <- validatedDispatches "hide" _hide
   included <- validatedDispatches "show" _show
   [loc] <- validatedDispatches "locator" [_locator]
   [foc] <- validatedDispatches "focus" [_focus]
   validateNoOverlap "show" included "hide" excluded
-  input <- readInput _inputFile
-  (expr, atoms) <- parseInputWithAtoms input _inputFormat _monoform
+  (input, expr, atoms) <- bounded deadline (Just _maxMemory) (loaded _inputFile _inputFormat _monoform)
   setStdGen (mkStdGen _seed)
   seedTaus expr
   let printCtx = toPrintCtx atoms foc
