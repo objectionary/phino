@@ -539,12 +539,12 @@ and `compared` of `Evaluate.hs` forces those still late, but only once nothing
 else keeps the sides apart. A name whose term has no normal form (`barren`)
 stays a name, so the run ends as it did, with an `exceeded` line for the
 attempt, and so does a name still late after `--max-cycles` such rounds, each
-opening one level of names. Names of sides, which a join fabricated, stay closed, and so do names
-beside a symbol in a side facing ⊥, since a new term there would miss the memo.
-`veiled` of `Sides.hs` names the parts the join made of named terms again, so
-an answer never doubles per level. A fabricated formation keeps the names, while
-`shaped` reads the voids of the terms behind them, without a record and without
-keeping what a late one came to.
+opening one level of names. Names of sides, which a join fabricated, stay
+closed, and so do names beside a symbol in a side facing ⊥, since a new term
+there would miss the memo. `veiled` of `Sides.hs` names the parts the join made
+of named terms again, so an answer never doubles per level. A fabricated
+formation keeps the names, while `shaped` reads the voids of the terms behind
+them, without a record and without keeping what a late one came to.
 Any other two sides make the firing write `diverged … vs …` (`EvDiverged`),
 naming each side by the line that bound it. Its comment tells the two steps
 apart (#2043, #2204): `cannot join:` says what each side binds where they
