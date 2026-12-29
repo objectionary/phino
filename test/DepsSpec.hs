@@ -690,6 +690,10 @@ spec = do
       lines written `shouldContain` ["  <remembered meta=\"𝑛·0·2\" as=\"Φ.one\"/>"]
       filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·3\" of=\"Φ\">Φ.two</normalized>"]
       lines written `shouldContain` ["  <recalled of=\"𝑛·0·2\" as=\"Φ.one\"/>"]
+    it "reuses the first binding of a plain formation when remembering its expression" $ do
+      let term = ExFormation [BiTau (AtLabel "x") ExRoot]
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_f" Morphing ExRoot, EvTerm 2 "𝑛1" Morphing ExXi term, EvTerm 2 "𝑛2" Morphing ExXi term, EvRemembered 2 term (ExDispatch ExRoot (AtLabel "x")), EvRecalled 2 term (ExDispatch ExRoot (AtLabel "x")), EvBuilt 2 term])
+      lines written `shouldContain` ["    <remembered of=\"𝑛1·1\" as=\"Φ.x\"/>", "    <recalled of=\"𝑛1·1\" as=\"Φ.x\"/>", "    <built meta=\"𝑛·1·1\">𝑒·1·1</built>"]
     it "writes a morphing that came to a termination as an element holding it" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvMorphed 1 ExTermination])
       lines written `shouldContain` ["  <morphed meta=\"𝑛·0·1\">⊥</morphed>"]

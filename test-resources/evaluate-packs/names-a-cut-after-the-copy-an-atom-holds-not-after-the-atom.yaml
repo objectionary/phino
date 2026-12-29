@@ -176,9 +176,8 @@ markup: |
             <memoized of="𝑛·1·15" as="𝑛·2·6"/>
             <evaluated meta="𝑛·2·7" of="𝑛·1·15">𝑛·2·6</evaluated>
           </evaluate>
-          <remembered of="𝑒·2·1" as="𝑛·2·7.v🌵fork"/>
-          <normalized meta="𝑛·1·16" of="𝑛·2·7.if">𝑒·2·1</normalized>
-          <applied meta="𝑛·1·17" by="morph" at="𝑛·1·9" of="𝑒·2·1"><meta attr="v🌵left">𝑛·1·11</meta></applied>
+          <remembered meta="𝑛·1·16" of="𝑒·2·1" as="𝑛·2·7.v🌵fork"/>
+          <applied meta="𝑛·1·17" by="morph" at="𝑛·1·9" of="𝑛·1·16"><meta attr="v🌵left">𝑛·1·11</meta></applied>
           <formed meta="𝑛·1·18" λ="L_fork"><void attr="v🌵right"/><void attr="site🌵"/><symbol attr="on🌵">𝜎1</symbol><ref attr="left🌵">v🌵left</ref><ref attr="right🌵">v🌵right</ref><meta attr="v🌵left">𝑛·1·11</meta></formed>
           <remembered of="𝑛·1·18" as="𝑛·1·17"/>
           <applied meta="𝑛·1·19" by="morph" at="𝑛·1·9" of="𝑛·1·18"><datum attr="v🌵right">00-</datum></applied>

@@ -139,7 +139,7 @@ markup: |
         <dataized meta="𝛿·2·1">01-</dataized>
       </dataize>
       <bound meta="𝛿1·2">𝛿·2·1</bound>
-      <remembered of="𝑒·1·6" as="𝑛·1·5.left🌵"/>
+      <remembered of="𝑛11·1" as="𝑛·1·5.left🌵"/>
       <morph at="ξ.left🌵">
         <remembered meta="𝑛·2·1" as="Φ.f"/>
         <applied meta="𝑛·2·2" by="morph" at="ξ.left🌵" of="Φ.f"><meta attr="x">𝑒·1·4</meta></applied>
