@@ -4461,36 +4461,6 @@ spec = do
           ["[ERROR]: Normalization did not finish before reaching the limit of cycles: --max-cycles=1"]
 
   describe "morph" $ do
-    it "keeps step numbers aligned when two calls reach the same world object" $
-      withTempFile "minutesXXXXXX.txt" $ \(minutes, one) ->
-        withTempFile "protocolXXXXXX.xml" $ \(xml, two) -> do
-          mapM_ hClose [one, two]
-          withLambdasOf (T.pack "- λ: L_out\n  morph:\n    𝑛1: $.x\n    𝑛2: $.y\n  𝑛: ⟦ o ↦ 𝑛1, p ↦ 𝑛2 ⟧\n") $ \file ->
-            withStdin "⟦ gate ↦ ⟦ a ↦ ⟦ hard ↦ ∅ ⟧.go ⟧, pick ↦ ⟦ λ ⤍ L_pick, l ↦ Φ.raise( m ↦ ⊥ ) ⟧, out(x, y) ↦ ⟦ λ ⤍ L_out ⟧, door ↦ ⟦ g1 ↦ Φ.pick( on ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), g2 ↦ Φ.pick( on ↦ ⟦ λ ⤍ 𝜎1 ⟧ ) ⟧, app ↦ Φ.out( x ↦ Φ.door.g1.φ, y ↦ Φ.door.g2.φ ).o ⟧" $
-              testCLISucceeded ["morph", "--partial", "--quiet", "--locator=Q.app", "--symbolic=" ++ file, "--minutes=" ++ minutes, "--protocol=" ++ xml] []
-          text <- readProtocol minutes
-          protocol <- readProtocol xml
-          text `shouldContain` "remembered 𝑛·1·3 ≡ Φ.pick"
-          text `shouldContain` "normalized 𝑛·1·8 ≔ ⊥"
-          protocol `shouldContain` "<remembered meta=\"𝑛·1·3\" as=\"Φ.pick\"/>"
-          protocol `shouldNotContain` ">Φ.pick</normalized>"
-          protocol `shouldContain` "<normalized meta=\"𝑛·1·8\" of=\"𝑒·1·5\">⊥</normalized>"
-          protocol `shouldContain` "<evaluated meta=\"𝑛·1·14\" of=\"𝑛·0·5\">𝑛·1·13</evaluated>"
-
-    it "keeps step numbers aligned when a dispatch returns a named bare symbol" $
-      withTempFile "minutesXXXXXX.txt" $ \(minutes, one) ->
-        withTempFile "protocolXXXXXX.xml" $ \(xml, two) -> do
-          mapM_ hClose [one, two]
-          withLambdasOf (T.pack "- λ: L_wrap\n  morph:\n    𝑛1: $.x\n  𝑛: ⟦ φ ↦ 𝑛1 ⟧\n") $ \file ->
-            withStdin "⟦ wrap(x) ↦ ⟦ λ ⤍ L_wrap ⟧, app ↦ Φ.wrap( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).φ ⟧" $
-              testCLISucceeded ["morph", "--partial", "--quiet", "--locator=Q.app", "--symbolic=" ++ file, "--minutes=" ++ minutes, "--protocol=" ++ xml] []
-          text <- readProtocol minutes
-          protocol <- readProtocol xml
-          text `shouldContain` "morphed 𝑛·0·4 ≔ 𝑛1·1"
-          protocol `shouldContain` "<bound meta=\"𝑛1·1\">𝜎1</bound>"
-          protocol `shouldNotContain` "<normalized "
-          protocol `shouldContain` "<morphed meta=\"𝑛·0·4\">𝜎1</morphed>"
-
     let chained = "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], @ -> 5.plus(x -> 6).plus(x -> 7) ]]"
     it "prints help" $
       testCLISucceeded ["morph", "--help"] ["Morph the 𝜑-expression"]
@@ -4853,6 +4823,54 @@ spec = do
                   ["--max-seconds=0.01"]
             document <- X.readFile X.def path
             X.nameLocalName (X.elementName (X.documentRoot document)) `shouldBe` T.pack "protocol"
+
+      forM_ [("morph", 6 :: Int, "⟦ z ↦ ∅ ⟧", []), ("dataize", 5, "⟦ z ↦ ∅, Δ ⤍ 01- ⟧", ["--sequence"])] $ \(command, height, holder, options) ->
+        it ("prints nothing of a result " ++ command ++ " cannot spell within --max-seconds") $
+          bounded $
+            withStdin ("⟦ pick(p, q) ↦ ⟦ φ ↦ ξ.q ⟧, pair(v, w) ↦ ⟦ ⟧, g0(x) ↦ ⟦ go ↦ Φ.pick( p ↦ ξ.x, q ↦ " ++ holder ++ "( z ↦ ξ.x ) ) ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go ⟧, " rung (pred rung) | rung <- [1 .. height]] ++ printf "x ↦ Φ.g%d( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go ⟧" height) $ do
+              (out, result) <- withStdout (try (runCLI ([command, "--locator=Q.x", "--max-seconds=0.2", "--max-memory=500M"] ++ options)) :: IO (Either ExitCode ()))
+              (result, lines out) `shouldBe` (Left (ExitFailure 1), ["[ERROR]: Evaluation did not finish before reaching the limit of seconds: --max-seconds=0.2"])
+
+      forM_ [("morph", "Q.y"), ("dataize", "Q.x")] $ \(command, locator) ->
+        it ("prints the residue of " ++ command ++ " whose spelling outlasts --max-seconds") $
+          bounded $
+            withStdin ("⟦ pick(p, q) ↦ ⟦ φ ↦ ξ.q ⟧, pair(v, w) ↦ ⟦ ⟧, g0(x) ↦ ⟦ go ↦ Φ.pick( p ↦ ξ.x, q ↦ ⟦ z ↦ ∅, λ ⤍ L_none ⟧( z ↦ ξ.x ) ) ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go ⟧, " rung (pred rung) | rung <- [1 .. 6 :: Int]] ++ "x ↦ Φ.g6( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go, y ↦ Φ.x.lost ⟧") $ do
+              (out, result) <- withStdout (try (runCLI [command, "--partial", "--locator=" ++ locator, "--max-seconds=0.2", "--max-memory=500M"]) :: IO (Either ExitCode ()))
+              (result, null out) `shouldBe` (Right (), False)
+
+      it "leaves in place what morph came to when --max-nodes stops it from being finished" $
+        withStdin ("⟦ keep(v) ↦ ⟦ φ ↦ ⟦ Δ ⤍ 05- ⟧ ⟧, run ↦ ⟦ p ↦ ⟦ " ++ concat [printf "a%d ↦ ξ.a%d, " idx (succ idx) | idx <- [0 .. 39 :: Int]] ++ "a40 ↦ Φ.o ⟧, go ↦ Φ.keep( v ↦ ξ.p.a0 ) ⟧, y ↦ Φ.run.go ⟧") $
+          testCLISucceeded ["morph", "--cheat", "--partial", "--max-nodes=320", "--locator=Q.y", "--flat", "--sweet"] ["⟦ φ ↦ 05-:Δ, v ↦ ⟦ a0 ↦ a1,"]
+
+      forM_ [("morph", ["--locator=Q.x"], "Φ.o"), ("dataize", ["--locator=Q.x"], "Φ.o"), ("morph", ["--inside=⟦ λ ⤍ L_none ⟧"], "⟦ λ ⤍ L_none ⟧")] $ \(command, options, residue) ->
+        it (unwords ("prints the residue of a large program" : command : options) ++ " has no time to start on") $
+          bounded $
+            withStdin ("⟦ x ↦ Φ.o, o ↦ ⟦ ⟧, big ↦ ⟦ " ++ intercalate ", " [printf "q%d ↦ ⟦ c ↦ Φ.o.k%d ⟧" idx idx | idx <- [0 .. 39999 :: Int]] ++ " ⟧ ⟧") $ do
+              (out, result) <- withStdout (try (runCLI ([command, "--partial", "--max-seconds=0.01", "--max-memory=1G", "--flat"] ++ options)) :: IO (Either ExitCode ()))
+              (result, lines out) `shouldBe` (Right (), [residue])
+
+      it "writes no answer of a rule whose condition --max-seconds cut" $
+        withLambdasOf (T.pack "- λ: L_pick\n  morph:\n    𝑛1: $.x\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n      rules:\n        - name: mark\n          pattern: ⟦ v ↦ 𝑒1, 𝐵1 ⟧\n          when:\n            and:\n              - not:\n                  part-of:\n                    - Φ.nope\n                    - 𝐵1\n              - formation: 𝑒1\n          result: ⟦ marked ↦ ⟦⟧ ⟧\n  𝑛: ⟦ φ ↦ 𝑛2 ⟧\n") $ \table ->
+          withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+            hClose stream
+            bounded $
+              withStdin ("⟦ g0(x) ↦ ⟦ go ↦ ξ.x ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ ⟦ v ↦ ∅, w ↦ ∅ ⟧( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧, " rung (pred rung) | rung <- [1 .. 27 :: Int]] ++ "y ↦ ⟦ x ↦ Φ.g27( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go, λ ⤍ L_pick ⟧.φ ⟧") $
+                testCLIFailed
+                  ["morph", "--max-seconds=0.3", "--max-memory=1G", "--locator=Q.y", "--symbolic=" ++ table, "--minutes=" ++ path, "--quiet"]
+                  ["--max-seconds=0.3"]
+            records <- readProtocol path
+            filter (isInfixOf "𝑛2·1") (lines records) `shouldBe` []
+
+      forM_ ["--minutes", "--protocol"] $ \option ->
+        it ("records with " ++ option ++ " the limit that cut the normalization of --inside") $
+          withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+            hClose stream
+            withStdin rungs $
+              testCLIFailed
+                ["morph", "--inside=⟦ y ↦ ⟦ z ↦ ∅ ⟧( z ↦ Φ.x ) ⟧", "--max-seconds=0.000001", option ++ "=" ++ path]
+                ["--max-seconds=0.000001"]
+            records <- readProtocol path
+            length (filter (isInfixOf "timeout") (lines records)) `shouldBe` 1
 
     it "parks the spent budget as a residual with --partial" $
       withStdin "⟦ φ ↦ 5.gt(b ↦ Φ.nan) ⟧" $

@@ -5,21 +5,29 @@
 
 module CLIHelpersSpec (spec) where
 
-import AST (Attribute (AtLabel), Binding (BiTau), Expression (ExFormation, ExRoot))
-import CLI.Helpers (getRules, parseInput, printExpression, readInput)
+import AST (Attribute (AtLabel), Binding (BiLambda, BiTau), Expression (ExDispatch, ExFormation, ExRoot), Function (FnSymbol))
+import CLI.Helpers (aimed, embarked, getRules, parseInput, printExpression, readInput, withEvalFunc)
 import CLI.Types (IOFormat (LATEX, PHI, XMIR), PrintContext (PrintCtx))
-import Control.Exception (SomeException, bracket, try)
+import Control.Concurrent (threadDelay)
+import Control.Exception (SomeException, bracket, throwIO, try)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
+import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.List (isInfixOf)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Time (getZonedTime)
 import Data.Time.Clock.POSIX (getPOSIXTime)
+import Deps (Evaluation (EvFed, EvHeader, EvRun, EvTimeout), Header (Header), Judgment (Morphing), World (World))
+import Fixtures (defaultReduceContext, overdue, readProtocol)
 import Lining (LineFormat (MULTILINE))
 import Matcher (Order (Unordered))
+import Morph (ReduceContext (..), emptyState, supervised)
 import Parser (Form (MONOFORM, POLYFORM))
 import Sugar (SugarType (SWEET))
 import System.Directory (createDirectoryIfMissing, getTemporaryDirectory, removeDirectoryRecursive)
 import System.FilePath ((</>))
+import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy)
 import XMIR (defaultXmirContext)
 
@@ -74,6 +82,54 @@ spec = do
     it "deduplicates the same --rule file listed twice" $ do
       rules <- getRules Unordered False False ["test-resources/cli/rules/simple.yaml", "test-resources/cli/rules/simple.yaml"]
       length rules `shouldBe` 1
+
+  describe "withEvalFunc" $
+    forM_
+      [ ("leaves the text whole when a record is cut in the middle", \path -> withEvalFunc Nothing (Just path) False False, "𝕄(Φ):\n  timeout 29\n")
+      , ("leaves the terse text whole when a record is cut in the middle", \path -> withEvalFunc Nothing (Just path) False True, "")
+      , ("leaves the markup whole when a record is cut in the middle", \path -> withEvalFunc (Just path) Nothing False False, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<morph at=\"Φ\">\n  <timeout limit=\"29\" by=\"morph\" at=\"Φ\"/>\n</morph>\n")
+      ]
+      ( \(desc, recording', expected) -> it desc $ withScratchDir $ \dir -> do
+          let path = dir </> "cut.txt"
+              wide :: Int -> Int -> Expression
+              wide 0 leaf = ExFormation [BiLambda (FnSymbol leaf)]
+              wide depth leaf = ExFormation [BiTau (AtLabel "зу") (wide (depth - 1) (2 * leaf)), BiTau (AtLabel "ко") (wide (depth - 1) (2 * leaf + 1))]
+          deadline <- overdue 29
+          ctx <- defaultReduceContext ExRoot
+          _ <- try (recording' path (testPrintContext PHI) (\record -> supervised ctx{_saveEval = record, _deadline = Just deadline} (record (EvRun Morphing "Φ") >> record (EvFed 1 77 (wide 16 1))))) :: IO (Either SomeException ())
+          (take 500 <$> readProtocol path) `shouldReturn` expected
+      )
+
+  describe "embarked" $ do
+    let term = ExFormation [BiTau (AtLabel "зу") (ExFormation [BiLambda (FnSymbol 83)])]
+        launched :: Bool -> (ReduceContext -> ReduceContext) -> IO (Either SomeException (Maybe Expression))
+        launched partial adjusted = do
+          deadline <- overdue 37
+          ctx <- defaultReduceContext (ExDispatch ExRoot (AtLabel "зу"))
+          try (timeout 10000000 ((\(answer, _, _) -> answer) <$> embarked (adjusted ctx{_partial = partial, _deadline = Just deadline}) term id (threadDelay 20000000) (pure (ExRoot, [], emptyState))))
+    it "leaves the site in place with --partial when a limit cuts the preamble" $
+      launched True id >>= either throwIO (`shouldBe` Just (ExFormation [BiLambda (FnSymbol 83)]))
+    it "fails without --partial when a limit cuts the preamble" $
+      launched False id >>= (`shouldSatisfy` either (isInfixOf "--max-seconds=37" . show) (const False))
+    it "records the limit that cut the preamble once" $ do
+      records <- newIORef (0 :: Int)
+      _ <- launched True (\ctx -> ctx{_saveEval = const (modifyIORef' records (+ 1))})
+      readIORef records `shouldReturn` 1
+
+  describe "aimed" $
+    forM_ [("a quick", 0), ("a slow", 20000000)] $ \(pace, delay) -> it ("records once the limit that cut the term of --inside, given " ++ pace ++ " header") $ do
+      told <- newIORef []
+      target <- parseInput "Φ.zю" PHI MONOFORM
+      now <- getZonedTime
+      deadline <- overdue 53
+      ctx <- defaultReduceContext ExRoot
+      let record :: Evaluation -> IO ()
+          record EvHeader{} = threadDelay delay
+          record report = modifyIORef' told (report :)
+      (announcement, universe, aiming) <- aimed (testPrintContext PHI) Morphing (Header "7" Nothing now [] (World Nothing 1 2 3 4) Nothing) (Just "⟦ sщ ↦ ⟦ ⟧ ⟧.sщ") (ExFormation [BiTau (AtLabel "zю") target]) ctx{_deadline = Just deadline, _partial = True, _saveEval = record}
+      _ <- timeout 10000000 (embarked aiming universe id announcement (pure (ExRoot, [], emptyState)))
+      records <- readIORef told
+      length [() | EvTimeout{} <- records] `shouldBe` 1
 
   describe "readInput" $ do
     it "strips a leading UTF-8 byte order mark from a file" $ withScratchDir $ \dir -> do

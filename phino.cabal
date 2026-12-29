@@ -98,6 +98,7 @@ library
     Tau
     Terse
     Voids
+    Watch
     World
     XMIR
     Yaml
@@ -218,6 +219,7 @@ test-suite spec
     TauSpec
     TerseSpec
     VoidsSpec
+    WatchSpec
     WorldSpec
     XMIRSpec
     YamlSpec

@@ -7,10 +7,12 @@ module PrinterSpec where
 
 import AST
 import Bytes (numToBts)
+import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Encoding (Encoding (..))
+import Fixtures (frugal)
 import Grown (Grown (..))
 import Lining (LineFormat (..))
 import Margin (defaultMargin)
@@ -18,7 +20,7 @@ import Matcher (Meta (Named), MetaValue (..), Subst (Subst))
 import Parser (parseExpression)
 import Printer
 import Sugar (SugarType (..))
-import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldContain, shouldNotContain, shouldSatisfy)
+import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldContain, shouldNotContain, shouldReturn, shouldSatisfy)
 import Test.Hspec.QuickCheck (prop)
 import Test.QuickCheck (chooseInt, forAll)
 import Yaml (ExtraArgument (..))
@@ -69,6 +71,22 @@ spec = do
       (ExFormation [BiTau (AtLabel "x") (ExFormation voids)])
       (SWEET, ASCII, SINGLELINE, defaultMargin)
       `shouldContain` "a50000"
+
+  describe "printExpression spells a term as it is read" $ do
+    let given :: Expression -> Expression -> Expression
+        given call part = ExApplication (ExApplication call (ArTau (AtLabel "зу") part)) (ArTau (AtLabel "ко") part)
+        held :: Expression -> Expression
+        held part = ExFormation [BiTau (AtLabel "зу") part, BiTau (AtLabel "ко") part]
+    forM_
+      [ ("a formation in a single line", held, SWEET, SINGLELINE)
+      , ("a formation in many lines", held, SWEET, MULTILINE)
+      , ("a sweet call in many lines", given (ExDispatch ExRoot (AtLabel "пар")), SWEET, MULTILINE)
+      , ("a salty call in many lines", given (ExDispatch ExRoot (AtLabel "пар")), SALTY, MULTILINE)
+      ]
+      ( \(desc, grown, sugar, line) ->
+          it ("starts " ++ desc ++ " that is never spelled to its end") $
+            frugal 200 (evaluate (length (take 60 (printExpression' (iterate grown (ExFormation []) !! 60) (sugar, UNICODE, line, defaultMargin))))) `shouldReturn` 60
+      )
 
   describe "printExpression with ASCII reads a bytes meta back" $
     forM_

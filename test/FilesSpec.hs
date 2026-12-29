@@ -3,14 +3,16 @@
 
 module FilesSpec where
 
-import Control.Exception (ErrorCall, bracket, try)
-import Control.Monad (forM_, void)
+import Control.Concurrent (forkIOWithUnmask, getNumCapabilities, killThread, myThreadId, setNumCapabilities, throwTo)
+import Control.Exception (ErrorCall (ErrorCall), SomeException, bracket, try, uninterruptibleMask_)
+import Control.Monad (forM, forM_, void, when)
 import Data.ByteString qualified as BS
 import Data.List (sort)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Files (FsException (..), allPathsIn, ensuredFile, overwrite)
+import GHC.Clock (getMonotonicTime)
 import System.Directory
   ( createDirectoryIfMissing
   , createDirectoryLink
@@ -77,6 +79,16 @@ spec = do
       BS.writeFile (dir </> "lonely.phi") BS.empty
       void (try (overwrite (dir </> "lonely.phi") (replicate 100000 'ω' ++ error "broken tail")) :: IO (Either ErrorCall ()))
       listDirectory dir `shouldReturn` ["lonely.phi"]
+    it "answers a cut at any moment with nothing but the cut" $ withScratchDir $ \dir ->
+      bracket (getNumCapabilities <* setNumCapabilities 2) setNumCapabilities $ \_ -> do
+        caller <- myThreadId
+        let spinning :: Double -> IO ()
+            spinning due = getMonotonicTime >>= (`when` spinning due) . (< due)
+            cutting :: Int -> IO ()
+            cutting delay = getMonotonicTime >>= spinning . (+ fromIntegral delay / 1000000) >> throwTo caller (ErrorCall "cut")
+        outcomes <- forM [0 .. 1999 :: Int] $ \turn ->
+          try (bracket (forkIOWithUnmask (\unmask -> unmask (cutting (turn `mod` 400)))) (uninterruptibleMask_ . killThread) (const (overwrite (dir </> "ξut.phi") (replicate 200 'ж')))) :: IO (Either SomeException ())
+        filter (/= "cut") [show failure | Left failure <- outcomes] `shouldBe` []
     it "writes through a symbolic link and keeps the link" $ withScratchDir $ \dir -> do
       let real = dir </> "real.phi"
           link = dir </> "link.phi"

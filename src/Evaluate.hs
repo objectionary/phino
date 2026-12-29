@@ -28,7 +28,7 @@ import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, retracing, rewriting, settled, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, ended, fired, followed, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, retained, retracing, rewriting, settled, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
@@ -97,7 +97,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       exhausted <- starved caller._memo
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       let ctx = caller{_nesting = caller._nesting + 1, _raising = terminators caller._symbolic}
-      outcome <- try $ raised ctx $ do
+      outcome <- try $ overseen ctx $ raised ctx $ do
         (bound, dataized, conditions) <- foldM (down ctx) (substEmpty, state{_raisers = Map.empty}, []) entry._dataized
         (bound', morphed, normals) <- foldM (through ctx (joining entry._ending) "morph" (still pure)) (bound, dataized, []) entry._morphed
         (bound'', undressed, normals') <- foldM (through ctx (joining entry._ending) "undress" (peeled ctx)) (bound', morphed, normals) entry._undressed
@@ -380,8 +380,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
               outcome <- try (settled (ExDispatch (ExFormation bds) AtPhi) univ state' quiet)
               case outcome of
                 Right (body, _) | atomic body -> isJust <$> echoed body ctx{_maxLoops = 0}
-                Left (OutOfSteps (Seconds cap)) -> expired ctx cap
-                Left (OutOfStepsAt (Seconds cap) _ _) -> expired ctx cap
+                Left failure | Just budget <- fatal failure -> halted ctx budget
                 _ -> pure False
           | otherwise = pure False
         atomic :: Expression -> Bool
@@ -410,8 +409,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
               outcome <- try (settled placed univ state' reading)
               case outcome of
                 Right (sole@(ExFormation [BiLambda (FnSymbol _)]), _) -> pure (BiTau attr sole)
-                Left (OutOfSteps (Seconds cap)) -> expired ctx cap
-                Left (OutOfStepsAt (Seconds cap) _ _) -> expired ctx cap
+                Left failure | Just budget <- fatal failure -> halted ctx budget
                 _ -> pure bd
         resolved bd = pure bd
         reducible :: Expression -> Bool
@@ -562,6 +560,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       Nothing ->
         throwIO
           (userError (printf "The meta '%s' of λ function '%s' clashes with an existing binding" (T.unpack meta._spelling) (T.unpack func)))
+
+fatal :: ReduceException -> Maybe Budget
+fatal (OutOfSteps budget@(Seconds _)) = Just budget
+fatal (OutOfSteps budget@(Memory _)) = Just budget
+fatal (OutOfStepsAt budget _ _) = fatal (OutOfSteps budget)
+fatal _ = Nothing
 
 built :: Expression -> Expression
 built term = hashExpression term `seq` term

@@ -4,6 +4,7 @@
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE ViewPatterns #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
@@ -28,7 +29,7 @@ import Deps (Duration (..), Evaluation (EvHeader, EvJoined, EvRun), Header (Head
 import Encoding (Encoding (UNICODE))
 import Engine qualified
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf)
+import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf, yielded)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
@@ -86,7 +87,7 @@ testSymbols pth = do
         Just message ->
           morph expr emptyState ctx `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
         Nothing -> do
-          (morphed, _, _) <- morph expr emptyState ctx
+          (yielded -> morphed, _, _) <- morph expr emptyState ctx
           forM_ result $ \res -> do
             expected <- parseExpressionThrows' MONOFORM res
             spelled hidden morphed `shouldBe` spelled False expected
@@ -157,7 +158,7 @@ testReversed pth = do
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     let reduced :: Expression -> IO Expression
-        reduced term = seedTaus term >> fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> morphed) <$> morph term emptyState ctx))
+        reduced term = seedTaus term >> fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> yielded morphed) <$> morph term emptyState ctx))
     case fails of
       Just message -> reduced (reversed expr) `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
       Nothing -> do
@@ -286,7 +287,7 @@ spec = do
           table <- withLambdasOf (T.pack symbolic) readLambdas
           joins <- newIORef Map.empty
           ctx <- contextOf pack loc table (\case EvJoined _ _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides'); _ -> pure ())
-          (morphed, _, _) <- morph expr emptyState ctx
+          (yielded -> morphed, _, _) <- morph expr emptyState ctx
           known' <- readIORef joins
           chosen known' answers morphed `shouldBe` Just expected
       )
@@ -365,7 +366,7 @@ spec = do
       expr <- parseExpressionThrows' MONOFORM program
       table <- withLambdasOf "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  join:\n    on: 𝛿1\n    left: $.a\n    right: $.b\n    otherwise: L_join\n" readLambdas
       ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "y"))
-      (morphed, _, _) <- morph expr emptyState ctx
+      (yielded -> morphed, _, _) <- morph expr emptyState ctx
       sides morphed `shouldSatisfy` (\found -> length found == 2 && all named' found)
   where
     sides :: Expression -> [Expression]
