@@ -1868,7 +1868,7 @@ spec = do
                 ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--protocol=" ++ path, "--sweet", "--hide-rho", "--quiet"]
                 []
           records <- readProtocol path
-          lines records `shouldContain` ["  <looped symbol=\"𝜎3\" by=\"dataize\" at=\"𝑛·0·7\" of=\"𝑛·1·6\" object=\"𝑛·2·6\"/>"]
+          lines records `shouldContain` ["  <looped symbol=\"𝜎3\" by=\"dataize\" at=\"𝑛·0·7\" of=\"𝑛·1·7\" object=\"𝑛·2·7\"/>"]
 
       it "refuses a value given to the flag" $
         withStdin "⟦ t ↦ ⟦ Δ ⤍ 01-02 ⟧ ⟧" $

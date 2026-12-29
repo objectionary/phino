@@ -156,11 +156,11 @@ markup: |
           <joined symbol="𝜎5" on="𝛿1·2" left="𝜎4" right="𝜎2" terminator="𝜎4" raised="𝑛·1·2"/>
           <formed meta="𝑒·2·3" of="Φ.keep"><symbol attr="v">𝜎5</symbol></formed>
           <answered meta="𝑛·2·8">𝑒·2·3</answered>
-          <remembered of="𝑒·2·3" as="𝑛·1·8"/>
-          <memoized of="𝑛·1·8" as="𝑒·2·3"/>
-          <evaluated meta="𝑛·2·9" of="𝑛·1·8">𝑒·2·3</evaluated>
+          <remembered meta="𝑛·2·9" of="𝑒·2·3" as="𝑛·1·8"/>
+          <memoized of="𝑛·1·8" as="𝑛·2·9"/>
+          <evaluated meta="𝑛·2·10" of="𝑛·1·8">𝑛·2·9</evaluated>
         </evaluate>
-        <normalized meta="𝑛·1·9" of="𝑒·2·3.v">𝜎5</normalized>
+        <normalized meta="𝑛·1·9" of="𝑛·2·9.v">𝜎5</normalized>
         <morphed meta="𝑛·1·10">𝜎5</morphed>
       </morph>
       <bound meta="𝑛1·1">𝜎5</bound>

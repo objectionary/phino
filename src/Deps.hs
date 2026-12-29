@@ -335,9 +335,13 @@ onlyName :: T.Text -> Bool
 onlyName spelling = not (fragment `T.isPrefixOf` spelling) && T.all (\char -> not (isSpace char || char `elem` ("()⟦⟧,↦" :: String))) spelling
 
 namedFormation :: Expression -> a -> Named a -> Named a
-namedFormation term@(ExFormation bds) naming names
-  | all ((`notElem` [Just AtLambda, Just AtDelta]) . attributeFromBinding) bds = namedInsert term naming names
-namedFormation _ _ names = names
+namedFormation term naming names
+  | nameable term = namedInsert term naming names
+  | otherwise = names
+
+nameable :: Expression -> Bool
+nameable (ExFormation bds) = all ((`notElem` [Just AtLambda, Just AtDelta]) . attributeFromBinding) bds
+nameable _ = False
 
 type Shortening = Strict.State (IntMap.IntMap [(Expression, Expression)])
 
@@ -436,6 +440,7 @@ data Nesting = Nesting
   , _openedAt :: [(Int, Int)]
   , _closing :: [(Int, String)]
   , _objects :: Named Expression
+  , _bindings :: Map.Map T.Text T.Text
   , _symbols :: IntSet.IntSet
   , _numbered :: Map.Map Int Int
   , _parts :: Map.Map Int Int
@@ -475,7 +480,7 @@ tallied _ statistics = statistics
 type Naming = StateT (Nesting, [String]) IO
 
 emptyNesting :: Nesting
-emptyNesting = Nesting 0 [] [] Map.empty IntSet.empty Map.empty Map.empty Map.empty Nothing [] [] [] Map.empty Map.empty 0 Map.empty Map.empty emptyStatistics Map.empty
+emptyNesting = Nesting 0 [] [] Map.empty Map.empty IntSet.empty Map.empty Map.empty Map.empty Nothing [] [] [] Map.empty Map.empty 0 Map.empty Map.empty emptyStatistics Map.empty
 
 stated :: Expression -> Expression -> String -> String -> Maybe String -> Stated -> Stated
 stated object source left right stem facts = packed `seq` namedInsert object ((source, packed) : fromMaybe [] (namedLookup object facts)) facts
@@ -1112,7 +1117,7 @@ draftEvalXml handle cursor printed report = do
       placed at nesting $ do
         one <- spoken depth nesting source
         two <- spoken depth nesting model
-        printf "<cast meta=\"%s\" of=\"%s\" up-to=\"%s\">%s</cast>" (escapeXML (labelled nesting spelling)) (escapeXML one) (escapeXML two) . escapeXMLText <$> namedLeaf depth term
+        printf "<cast meta=\"%s\" of=\"%s\" up-to=\"%s\">%s</cast>" (escapeXML (labelled nesting spelling)) (escapeXML one) (escapeXML two) . escapeXMLText <$> inscribed depth nesting spelling term
     elements at (EvMinted _ symbol operands) nesting = do
       spelledOperands <- mapM spelled' operands
       placed at nesting (pure (minted spelledOperands))
@@ -1274,18 +1279,23 @@ draftEvalXml handle cursor printed report = do
           traverse (lift . spelled) (namedLookup inner current._objects <|> settled inner)
         _ -> pure Nothing
       case namedLookup object nesting._objects of
-        Just ExDispatch{} -> fresh origin stem
-        Just _ -> do
-          kept <- leaf depth object
+        Just ExDispatch{} -> fresh origin stem ""
+        Just (ExMeta name) | Just binding <- Map.lookup name nesting._bindings -> knownAs origin stem (T.unpack binding)
+        Just previous@(ExMeta name) | "e" `T.isPrefixOf` name -> do
+          former <- lift (spelled previous)
+          fresh origin stem (printf " of=\"%s\"" (escapeXML former))
+        Just _ -> leaf depth object >>= knownAs origin stem
+        Nothing -> fresh origin stem ""
+      where
+        knownAs :: String -> Maybe String -> String -> Naming String
+        knownAs origin stem kept = do
           modify (first (\nesting' -> nesting'{_attested = stated object source kept origin stem nesting'._attested}))
           pure (printf "of=\"%s\" as=\"%s\"" (escapeXML kept) (escapeXML origin))
-        Nothing -> fresh origin stem
-      where
-        fresh :: String -> Maybe String -> Naming String
-        fresh origin stem = do
+        fresh :: String -> Maybe String -> String -> Naming String
+        fresh origin stem link = do
           (naming, aliased) <- counted
           modify (first (\nesting' -> nesting'{_objects = namedInsert object aliased nesting'._objects, _attested = stated object source naming origin stem nesting'._attested}))
-          pure (printf "meta=\"%s\" as=\"%s\"" (escapeXML naming) (escapeXML origin))
+          pure (printf "meta=\"%s\"%s as=\"%s\"" (escapeXML naming) link (escapeXML origin))
         settled :: Expression -> Maybe Expression
         settled term@(ExDispatch _ _) = Just term
         settled term@ExRoot = Just term
@@ -1343,8 +1353,18 @@ draftEvalXml handle cursor printed report = do
         ExFormation [BiLambda (FnSymbol symbol)] -> modify (first (\nesting -> nesting{_symbols = IntSet.insert symbol nesting._symbols}))
         _ -> pure ()
       leaf depth term
+    inscribed :: Int -> Nesting -> T.Text -> Expression -> Naming String
+    inscribed depth nesting spelling term = do
+      body <- namedLeaf depth term
+      (current, _) <- get
+      case namedLookup term current._objects of
+        Just (ExMeta name) | "e" `T.isPrefixOf` name && nameable term -> do
+          let binding = T.pack (labelled nesting spelling)
+          modify (first (\next -> next{_bindings = Map.insertWith (\_ x -> x) name binding next._bindings}))
+        _ -> pure ()
+      pure body
     bind :: Int -> Nesting -> T.Text -> Expression -> Naming String
-    bind depth nesting spelling term = printf "<bound meta=\"%s\">%s</bound>" (escapeXML (labelled nesting spelling)) . escapeXMLText <$> namedLeaf depth term
+    bind depth nesting spelling term = printf "<bound meta=\"%s\">%s</bound>" (escapeXML (labelled nesting spelling)) . escapeXMLText <$> inscribed depth nesting spelling term
     leaf :: Int -> Expression -> Naming String
     leaf depth term = titled depth term >>= lift . spelled
     titled :: Int -> Expression -> Naming Expression
