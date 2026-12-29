@@ -1,3 +1,4 @@
+{-# LANGUAGE CPP #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
@@ -5,15 +6,15 @@
 
 module CLIHelpersSpec (spec) where
 
-import AST (Attribute (AtLabel), Binding (BiLambda, BiTau), Expression (ExDispatch, ExFormation, ExRoot), Function (FnSymbol))
-import CLI.Helpers (aimed, embarked, getRules, parseInput, printExpression, readInput, withEvalFunc)
+import AST (Attribute (AtLabel), Binding (BiLambda, BiTau), Expression (ExDispatch, ExFormation, ExRoot), Function (FnSymbol), countNodes)
+import CLI.Helpers (aimed, bounded, embarked, getRules, loaded, parseInput, printExpression, readInput, withEvalFunc)
 import CLI.Types (IOFormat (LATEX, PHI, XMIR), PrintContext (PrintCtx))
 import Control.Concurrent (threadDelay)
-import Control.Exception (SomeException, bracket, throwIO, try)
+import Control.Exception (SomeException, bracket, evaluate, throwIO, try)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf)
+import Data.List (intercalate, isInfixOf)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time (getZonedTime)
@@ -27,9 +28,16 @@ import Parser (Form (MONOFORM, POLYFORM))
 import Sugar (SugarType (SWEET))
 import System.Directory (createDirectoryIfMissing, getTemporaryDirectory, removeDirectoryRecursive)
 import System.FilePath ((</>))
+import System.Mem (getAllocationCounter)
 import System.Timeout (timeout)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy, shouldThrow)
+import Text.Printf (printf)
 import XMIR (defaultXmirContext)
+#ifndef mingw32_HOST_OS
+import GHC.IO.Handle (hDuplicate, hDuplicateTo)
+import System.IO (hClose, stdin)
+import System.Posix.IO (createPipe, fdToHandle)
+#endif
 
 isLeft :: Either e a -> Bool
 isLeft (Left _) = True
@@ -51,6 +59,31 @@ withScratchDir =
 testPrintContext :: IOFormat -> PrintContext
 testPrintContext format =
   PrintCtx SWEET False Nothing False MULTILINE 2 defaultXmirContext False False False False False 1 1 ExRoot Nothing Nothing Nothing format
+
+phi :: Int -> String
+phi size = "⟦ big ↦ ⟦ " ++ intercalate ", " [printf "q%d ↦ ⟦ c ↦ Φ.o.k%d ⟧" idx idx | idx <- [1 .. size]] ++ " ⟧ ⟧"
+
+xmir :: Int -> String
+xmir size = "<object><o name=\"big\">" ++ concat [printf "<o name=\"q%d\"><o name=\"c\" base=\"Φ.o.k%d\"/></o>" idx idx | idx <- [1 .. size]] ++ "</o></object>"
+
+naming :: String -> SomeException -> Bool
+naming text = isInfixOf text . show
+
+silence :: Spec
+#ifndef mingw32_HOST_OS
+silence =
+  it "stops waiting for a silent stdin at the limit" $ do
+    deadline <- overdue 73
+    timeout 10000000 (silent (bounded (Just deadline) Nothing (readInput Nothing))) `shouldThrow` naming "--max-seconds=73"
+  where
+    silent :: IO a -> IO a
+    silent action =
+      bracket (createPipe >>= \(source, sink) -> (,) <$> fdToHandle source <*> fdToHandle sink) (\(source, sink) -> hClose sink >> hClose source) $ \(source, _) ->
+        bracket (hDuplicate stdin) (\original -> hDuplicateTo original stdin >> hClose original) $ \_ ->
+          hDuplicateTo source stdin >> action
+#else
+silence = pure ()
+#endif
 
 spec :: Spec
 spec = do
@@ -100,6 +133,26 @@ spec = do
           (take 500 <$> readProtocol path) `shouldReturn` expected
       )
 
+  describe "bounded" $ do
+    it "names the limit of time that has passed" $ do
+      deadline <- overdue 61
+      timeout 10000000 (bounded (Just deadline) Nothing (threadDelay 20000000)) `shouldThrow` naming "--max-seconds=61"
+    it "names the limit of memory the work has outgrown" $
+      timeout 10000000 (bounded Nothing (Just 97) (threadDelay 20000000)) `shouldThrow` naming "--max-memory=97"
+    it "hands over what the work came to" $ do
+      deadline <- overdue 67
+      bounded (Just deadline) (Just 89) (pure "ґава") `shouldReturn` ("ґава" :: String)
+
+  describe "loaded" $
+    forM_ [("a 𝜑-program", PHI, phi), ("an XMIR document", XMIR, xmir)] $ \(kind, format, program) ->
+      it ("leaves nothing of " ++ kind ++ " to work out later") $ withScratchDir $ \dir -> do
+        BS.writeFile (dir </> "small") (TE.encodeUtf8 (T.pack (program 3000)))
+        (_, expr, _) <- loaded (Just (dir </> "small")) format POLYFORM
+        before <- getAllocationCounter
+        _ <- evaluate (countNodes expr)
+        after <- getAllocationCounter
+        (before - after) `shouldSatisfy` (< 100000)
+
   describe "embarked" $ do
     let term = ExFormation [BiTau (AtLabel "зу") (ExFormation [BiLambda (FnSymbol 83)])]
         launched :: Bool -> (ReduceContext -> ReduceContext) -> IO (Either SomeException (Maybe Expression))
@@ -116,7 +169,7 @@ spec = do
       _ <- launched True (\ctx -> ctx{_saveEval = const (modifyIORef' records (+ 1))})
       readIORef records `shouldReturn` 1
 
-  describe "aimed" $
+  describe "aimed" $ do
     forM_ [("a quick", 0), ("a slow", 20000000)] $ \(pace, delay) -> it ("records once the limit that cut the term of --inside, given " ++ pace ++ " header") $ do
       told <- newIORef []
       target <- parseInput "Φ.zю" PHI MONOFORM
@@ -131,7 +184,14 @@ spec = do
       records <- readIORef told
       length [() | EvTimeout{} <- records] `shouldBe` 1
 
+    it "stops the reading of a large term of --inside at the limit" $ do
+      now <- getZonedTime
+      deadline <- overdue 59
+      ctx <- defaultReduceContext ExRoot
+      timeout 60000000 (aimed (testPrintContext PHI) Morphing (Header "7" Nothing now [] (World Nothing 1 2 3 4) Nothing) (Just (phi 30000)) (ExFormation []) ctx{_deadline = Just deadline, _partial = True}) `shouldThrow` naming "--max-seconds=59"
+
   describe "readInput" $ do
+    silence
     it "strips a leading UTF-8 byte order mark from a file" $ withScratchDir $ \dir -> do
       let path = dir </> "bom.phi"
       BS.writeFile path (TE.encodeUtf8 (T.pack "\xFEFF{⟦ a ↦ ⟦⟧ ⟧}"))
