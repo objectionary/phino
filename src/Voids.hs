@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, voids) where
+module Voids (Voids, version, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, voids) where
 
 import AST
 import Control.Monad (unless, when)
@@ -49,6 +49,9 @@ data Chain = Chain Expression [Argument] [Argument] Bool
 
 anonymous :: Expression
 anonymous = ExMeta "n·⊥"
+
+namedBottom :: Expression -> Bool
+namedBottom term = unfilled term && term /= anonymous
 
 voids :: IO Voids
 voids = (`Voids` False) <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
@@ -286,6 +289,36 @@ blamed left right = case nub (evalState (go left right) IntMap.empty) of
     vacant term = term == ExTermination || unfilled term
     keyed :: Expression -> Expression -> Int
     keyed one two = hashExpression one * 1099511628211 + hashExpression two
+
+legible :: Voids -> Expression -> IO Expression
+legible (Voids store _) shadow = (\known -> if Set.null known._veiled then shadow else substituted (bared known._veiled) shadow) <$> readIORef store
+  where
+    bared :: Set.Set Expression -> Expression -> Maybe Expression
+    bared names term
+      | mute term = Just term
+      | term `Set.member` names = Just anonymous
+      | otherwise = Nothing
+
+faded :: Expression -> Expression -> Bool
+faded said shadow = evalState (go said shadow) IntMap.empty
+  where
+    go :: Expression -> Expression -> State Table Bool
+    go old new
+      | old == new = pure False
+      | namedBottom old = pure True
+      | otherwise = do
+          seen <- gets (elem (old, new) . IntMap.findWithDefault [] digest)
+          if seen then pure False else modify' (IntMap.insertWith (++) digest [(old, new)]) >> nested old new
+      where
+        digest :: Int
+        digest = hashExpression old * 1099511628211 + hashExpression new
+    nested :: Expression -> Expression -> State Table Bool
+    nested (ExFormation olds) (ExFormation news) = or <$> sequence [go body body' | (BiTau _ body, BiTau _ body') <- uncurry zip (aligned olds news)]
+    nested (ExApplication old (ArTau _ body)) (ExApplication new (ArTau _ body')) = (||) <$> go old new <*> go body body'
+    nested (ExDispatch old _) (ExDispatch new _) = go old new
+    nested (ExPhiMeet _ _ old) (ExPhiMeet _ _ new) = go old new
+    nested (ExPhiAgain _ _ old) (ExPhiAgain _ _ new) = go old new
+    nested _ _ = pure False
 
 imprinted :: Voids -> Expression -> IO ()
 imprinted (Voids store _) whole = atomicModifyIORef' store $ \known ->

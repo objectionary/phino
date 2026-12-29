@@ -48,7 +48,7 @@ import Rewriter (RewriteContext (RewriteContext), Rewritten, rewrite)
 import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, spelledBy, told)
 import Text.Printf (printf)
-import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, holders, imprinted, kept, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
+import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
 import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
@@ -692,9 +692,14 @@ renamedTerm ctx renaming@(Renaming _ _ renamed _) = goExpr
       name <$ announced ctx{_nesting = ctx._nesting + 1} name side
 
 announced :: ReduceContext -> Expression -> Expression -> IO ()
-announced ctx name side = do
-  fresh <- if name == side then pure False else told ctx._sides name
-  when fresh (ctx._saveEval (EvShared ctx._nesting name side))
+announced ctx name side
+  | name == side = pure ()
+  | otherwise = do
+      shadow <- case ctx._facts of
+        Just (Facts _ _ _ _ _ empties) | not (bottomless side) -> revived empties (nameIn ctx._universe) side >>= maybe (pure side) (legible empties)
+        _ -> pure side
+      fresh <- told faded ctx._sides name shadow
+      when fresh (ctx._saveEval (EvShared ctx._nesting name side))
 
 renamedSymbol :: ReduceContext -> Renaming -> Int -> IO Int
 renamedSymbol ctx renaming@(Renaming table visiting _ stable) idx = do
@@ -1474,9 +1479,6 @@ inherited ctx (Just before) (Just after) answer answer'
         digest = hashExpression one * 31 + hashExpression two
     shadowOf :: Voids -> Expression -> IO Expression
     shadowOf empties term = fromMaybe term <$> revived empties (nameIn ctx._universe) term
-    namedBottom :: Expression -> Bool
-    namedBottom term@(ExMeta name) = unfilled term && name /= "n·⊥"
-    namedBottom _ = False
     bodies :: Expression -> [(Attribute, Expression)]
     bodies (ExFormation shape) = [(attr, body) | BiTau attr body <- shape]
     bodies _ = []
