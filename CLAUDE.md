@@ -1173,17 +1173,18 @@ handler that swallows a throw cannot switch it off, and one cut still writes one
 record.
 
 A command is watched in stretches, one after another and never one inside
-another: the normalization of `--inside`, the header with the heading, the run,
-the finishing of its residue and the printing. `watched` kills its thread before
-it returns, and `supervised` of `Morph.hs` catches `Overrun` around it, so
-nothing is ever thrown between two stretches, whatever ended the first one. What
-a stretch failed with is turned into a residue only outside of it: `parked`
-answers where the run stood, and `salvaged` finishes the term there in a stretch
-of its own, which writes no record. A limit that cuts the finishing leaves the
-term as it was, with its names spelled back, which no watch looks at: `spelled`
-makes at most one node per distinct part of a term already in memory. An operand
-𝔻 brings down inside a run (`reduction`) starts no stretch and finishes no
-residue, since the run goes on and nobody reads that residue.
+another: the reading of every input, the normalization of `--inside`, the header
+with the heading, the run, the finishing of its residue and the printing.
+`watched` kills its thread before it returns, and `supervised` of `Morph.hs`
+catches `Overrun` around it, so nothing is ever thrown between two stretches,
+whatever ended the first one. What a stretch failed with is turned into a
+residue only outside of it: `parked` answers where the run stood, and `salvaged`
+finishes the term there in a stretch of its own, which writes no record. A limit
+that cuts the finishing leaves the term as it was, with its names spelled back,
+which no watch looks at: `spelled` makes at most one node per distinct part of a
+term already in memory. An operand 𝔻 brings down inside a run (`reduction`)
+starts no stretch and finishes no residue, since the run goes on and nobody
+reads that residue.
 
 `Overrun` is an asynchronous exception, and a condition of a rule never takes
 such one for "not met": `attempted` of `Rule.hs` throws it on with `throwTo`,
@@ -1192,6 +1193,22 @@ forever. Before it throws for the memory, the watch collects garbage and looks
 again. The heap is known only as of the last collection, so a run cut by
 `--max-memory` may stop at another place every time. A loop that allocates
 nothing cannot be stopped.
+
+`morph` and `dataize` read their inputs under the same limits and by the same
+clock, which starts before the first of them is read (#2745). `bounded` of
+`CLI/Helpers.hs` gives each its own stretch of a watch: the table of
+`--symbolic`, the program, from a file or stdin, in either format, and the term
+of `--inside`. There is no term to print yet, so a cut there fails the command
+even under `--partial`, and the program is read before a protocol is opened, so
+the cut leaves the files of `--minutes` and `--protocol` as they were. `loaded`
+works out the `Facts` of the program before its stretch ends, since a parser
+hands back thunks, and keeps the source packed, as the parser reads a `Text`,
+since a `String` takes some 24 bytes a character. Nothing that reads an input
+may catch `SomeException`: it would take the throw of the watch for a broken
+input. The other options, such as `--locator`, are parsed with no watch, since
+the system bounds their length. On Windows a run waiting for stdin may be cut
+only once some input arrives.
+
 A limit may pass even before the first step, in a large program, so `embarked`
 of `CLI/Helpers.hs` runs the header, the heading and `started`, and answers a
 cut there with the site as it was given under `--partial`. A cut in the term of
@@ -1209,8 +1226,7 @@ clock limits the printing of a residue, `Residual` of `dataize` or `Unfinished`
 of `morph`, whatever limit parked it, and it may take a quarter of
 `--max-memory` over what the run left alive (`roomy`). A finished result has
 neither, even under `--partial`. The process takes more than the limit, since
-the limit counts live bytes, while the collector copies them and the program is
-read before the watch starts.
+the limit counts live bytes, while the collector copies them.
 
 `--max-steps` bounds the depth of one branch, so a recursion that widens the
 term instead of nesting it fires forever inside it. `--max-firings` bounds the
