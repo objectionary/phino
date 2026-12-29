@@ -15,7 +15,7 @@ import CST (EXPRESSION)
 import Canonizer (CanonState, canonize, canonizeExpr, canonizeExpression, emptyCanon, lambdaNames)
 import Compiled (compiled)
 import Control.Exception
-import Control.Monad (mfilter, when, zipWithM, (>=>))
+import Control.Monad (mfilter, unless, when, zipWithM, (>=>))
 import qualified Data.ByteString as BS
 import Data.Char (isDigit)
 import Data.Functor ((<&>))
@@ -29,7 +29,7 @@ import Data.Time (getZonedTime)
 import Data.Tuple (swap)
 import Data.Version (showVersion)
 import qualified Data.Yaml as Yaml
-import Deps (Evaluation (EvHeader, EvRun), Header (Header), Judgment, SaveEvalFunc, SaveStepFunc, World (World), dontSaveEval, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, profiling, progressed, resited, saveEval, saveEvalXml, saveStep)
+import Deps (DraftEvalFunc, Evaluation (EvBlown, EvHeader, EvRun, EvTimeout), Header (Header), Judgment, SaveEvalFunc, SaveStepFunc, State, World (World), committed, dontDraftEval, draftEval, draftEvalXml, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, profiling, progressed, resited, saveStep)
 import Encoding
 import Engine (Engine, fresh, yaml)
 import Files (ensuredFile, overwrite)
@@ -42,18 +42,19 @@ import Lining (LineFormat (COMPACT, SINGLELINE))
 import Locator (LocatorException, locatedExpression, withLocatedExpression)
 import Logger
 import Matcher (Order (..), crowded)
-import Morph (ReduceContext (..), insideUniverse)
+import Morph (ReduceContext (..), ReduceException (..), emptyState, halted, insideUniverse, lodging, supervised)
 import Parser (Form, parseExpressionThrows, parseExpressionThrows')
 import Paths_phino (version)
 import qualified Printer as P
 import qualified Random as R
-import Rewriter (Rewrittens', stepHeaders)
+import Rewriter (Rewritten, Rewrittens', stepHeaders)
 import Sugar (SugarType (SALTY, SWEET), withoutRho)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, removeFile)
 import System.FilePath (splitExtension, takeDirectory, (</>))
 import System.IO (Handle, IOMode (WriteMode), getContents', hClose, hSetEncoding, openFile, utf8)
-import Terse (Dialect, emptyTerse, endTerse, plainly, saveTerse)
+import Terse (Dialect, draftTerse, emptyTerse, endTerse, plainly)
 import Text.Printf (printf)
+import Watch (Overrun)
 import XMIR (Atoms, expressionToXMIR, gitRevision, parseXMIRThrows, printXMIR, renameAtoms, xmirAtoms, xmirToPhi)
 import Yaml (normalizationRules)
 import qualified Yaml as Y
@@ -124,31 +125,31 @@ withEvalFunc xml text profile terse ctx action = withEvalFunc' xml text profile 
 
 withEvalFunc' :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
 withEvalFunc' xml text profile terse ctx action =
-  markedUp xml (\marked -> plain text (\lined -> action (\record -> marked record >> lined record)))
+  markedUp xml (\marked -> plain text (\lined -> action (committed (\record -> (>>) <$> marked record <*> lined record))))
   where
-    markedUp :: Maybe FilePath -> (SaveEvalFunc -> IO a) -> IO a
-    markedUp Nothing go = go dontSaveEval
+    markedUp :: Maybe FilePath -> (DraftEvalFunc -> IO a) -> IO a
+    markedUp Nothing go = go dontDraftEval
     markedUp (Just file) go = do
       logDebug (printf "The option '--protocol' is specified, every firing will be recorded in '%s' as XML" file)
       cursor <- newIORef emptyNesting
       began <- getMonotonicTime
       bracket (opened file) (\protocol -> endEvalXml protocol cursor began `finally` hClose protocol) $ \protocol ->
-        go (saveEvalXml protocol cursor (flattened ctx))
-    plain :: Maybe FilePath -> (SaveEvalFunc -> IO a) -> IO a
-    plain Nothing go = go dontSaveEval
+        go (draftEvalXml protocol cursor (flattened ctx))
+    plain :: Maybe FilePath -> (DraftEvalFunc -> IO a) -> IO a
+    plain Nothing go = go dontDraftEval
     plain (Just file) go
       | terse = do
           logDebug (printf "The options '--minutes' and '--terse' are specified, every new symbol will be recorded in '%s'" file)
           cursor <- newIORef emptyTerse
           bracket (opened file) (\protocol -> endTerse protocol cursor dialect `finally` hClose protocol) $ \protocol ->
-            go (saveTerse protocol cursor dialect)
+            go (draftTerse protocol cursor dialect)
     plain (Just file) go = do
       logDebug (printf "The option '--minutes' is specified, every firing will be recorded in '%s' as text" file)
       cursor <- newIORef emptyProtocol
       began <- getMonotonicTime
       watch <- if profile then Just <$> profiling else pure Nothing
       bracket (opened file) (\protocol -> endEval protocol cursor began `finally` hClose protocol) $ \protocol ->
-        go (saveEval protocol cursor (flattened ctx) (salted ctx) watch)
+        go (draftEval protocol cursor (flattened ctx) (salted ctx) watch)
     dialect :: Dialect
     dialect
       | ctx._outputFormat == LATEX = tersely (shaped compact) (printCtxToLatexCtx compact)
@@ -214,23 +215,49 @@ headerOf args file input expr table lambdas = do
     bindings (ExPhiAgain _ _ inner) = bindings inner
     bindings _ = 0
 
-aimed :: PrintContext -> Judgment -> Header -> Maybe String -> Expression -> ReduceContext -> IO (Expression, ReduceContext)
-aimed printCtx judgment header Nothing expr ctx = do
-  ctx._saveEval . EvHeader header ctx._locator =<< locatedExpression ctx._locator expr
-  heading ctx._saveEval printCtx judgment ctx._locator
-  pure (expr, ctx)
-aimed printCtx judgment header (Just src) expr@(ExFormation _) ctx = do
+embarked :: forall answer. ReduceContext -> Expression -> (Expression -> answer) -> IO () -> IO (answer, [Rewritten], State) -> IO (answer, [Rewritten], State)
+embarked ctx universe residual preamble run = try (supervised ctx preamble) >>= either parked (const run)
+  where
+    parked :: ReduceException -> IO (answer, [Rewritten], State)
+    parked (OutOfSteps _) | ctx._partial = (,[(universe, Nothing)],emptyState) . residual <$> locatedExpression ctx._locator universe
+    parked failure = throwIO failure
+
+aimed :: PrintContext -> Judgment -> Header -> Maybe String -> Expression -> ReduceContext -> IO (IO (), Expression, ReduceContext)
+aimed printCtx judgment header Nothing expr ctx =
+  pure (headed ctx._saveEval printCtx judgment ctx._locator (ctx._saveEval . EvHeader header ctx._locator =<< locatedExpression ctx._locator expr), expr, ctx)
+aimed printCtx judgment header (Just src) expr@(ExFormation bds) ctx = do
   target <- parseExpressionThrows src
   logDebug (printf "The option '--inside' is specified, reducing '%s' inside the given universe" (P.printExpression target))
   held <- newIORef []
-  (universe, aiming, _) <- insideUniverse target expr ctx{_saveEval = \record -> modifyIORef' held (record :)}
-  ctx._saveEval (EvHeader header aiming._locator target)
-  heading ctx._saveEval printCtx judgment aiming._locator
-  mapM_ (ctx._saveEval . resited ctx._site aiming._locator) . reverse =<< readIORef held
-  pure (universe, aiming{_site = aiming._locator, _opened = Just (ctx._nesting, judgment, aiming._locator), _saveEval = ctx._saveEval})
+  let ahead = ctx{_saveEval = \record -> unless (stopping record) (modifyIORef' held (record :))}
+  prepared <- try (supervised ahead (insideUniverse target expr ahead))
+  case prepared of
+    Left (OutOfSteps budget) | ctx._partial -> do
+      attr <- lodging ctx
+      let site = ExDispatch ExRoot attr
+          aiming = ctx{Morph._locator = site, _site = site}
+      pure (announcement target held aiming >> halted aiming budget, ExFormation (BiTau attr target : bds), aiming)
+    Left (OutOfSteps budget) -> pure (announcement target held ctx >> halted ctx budget, expr, ctx)
+    Left failure -> pure (announcement target held ctx >> throwIO failure, expr, ctx)
+    Right (universe, aiming, _) -> pure (announcement target held aiming, universe, aiming{_site = aiming._locator, _opened = Just (ctx._nesting, judgment, aiming._locator), _saveEval = ctx._saveEval})
+  where
+    stopping :: Evaluation -> Bool
+    stopping EvTimeout{} = True
+    stopping EvBlown{} = True
+    stopping _ = False
+    announcement :: Expression -> IORef [Evaluation] -> ReduceContext -> IO ()
+    announcement target held aiming = do
+      headed ctx._saveEval printCtx judgment aiming._locator (ctx._saveEval (EvHeader header aiming._locator target))
+      mapM_ (ctx._saveEval . resited ctx._site aiming._locator) . reverse =<< readIORef held
 aimed _ _ _ (Just _) expr _ =
   invalidCLIArguments
     (printf "The option --inside requires the input expression to be a formation, but given: %s" (P.printExpression expr))
+
+headed :: SaveEvalFunc -> PrintContext -> Judgment -> Expression -> IO () -> IO ()
+headed record ctx judgment locator announced = mask $ \restore -> do
+  outcome <- try (restore announced)
+  heading record ctx judgment locator
+  either (\overrun -> throwIO (overrun :: Overrun)) pure outcome
 
 readInput :: Maybe FilePath -> IO String
 readInput inputFile' =

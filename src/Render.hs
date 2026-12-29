@@ -6,7 +6,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Render (Render (..), Rendering, union, displayWidth, lastLineWidthAtMost, lengthAtMost, widthAtMost) where
+module Render (Render (..), Rendering, union, displayWidth, lastLineWidthAtMost, lengthAtMost, pieces, widthAtMost) where
 
 import Bytes (nonFiniteName)
 import CST
@@ -38,12 +38,15 @@ intercalate separator = mconcat . intersperse separator
 
 class Render a where
   render :: a -> Text
-  render = T.concat . flip (forwards . rendering) []
+  render = T.concat . pieces
 
   rendering :: a -> Rendering
   rendering = text . render
 
   {-# MINIMAL render | rendering #-}
+
+pieces :: Render a => a -> [Text]
+pieces = flip (forwards . rendering) []
 
 widthAtMost :: Render a => Int -> a -> Int
 widthAtMost limit = go 0 . flip (backwards . rendering) []
