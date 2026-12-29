@@ -692,10 +692,38 @@ renamedTerm ctx renaming@(Renaming _ _ renamed _) = goExpr
       name <$ announced ctx{_nesting = ctx._nesting + 1} name side
 
 announced :: ReduceContext -> Expression -> Expression -> IO ()
-announced ctx name side = do
-  fresh <- if name == side then pure False else told ctx._sides name
-  when fresh (ctx._saveEval (EvShared ctx._nesting name side))
-
+announced ctx name side
+  | name == side = pure ()
+  | otherwise = do
+      shadow <- case ctx._facts of
+        Just (Facts _ _ _ _ _ empties) | not (bottomless side) -> fromMaybe side <$> revived empties (nameIn ctx._universe) side
+        _ -> pure side
+      fresh <- told faded ctx._sides name shadow
+      when fresh (ctx._saveEval (EvShared ctx._nesting name side))
+  where
+    faded :: Expression -> Expression -> Bool
+    faded said shadow = Strict.evalState (go said shadow) IntMap.empty
+      where
+        go :: Expression -> Expression -> Strict.State (IntMap.IntMap [((Expression, Expression), Bool)]) Bool
+        go old new
+          | old == new = pure False
+          | namedBottom old = pure True
+          | otherwise =
+              Strict.gets (lookup (old, new) . IntMap.findWithDefault [] keyed)
+                >>= maybe (nested old new >>= (\made -> made <$ Strict.modify' (IntMap.insertWith (++) keyed [((old, new), made)]))) pure
+          where
+            keyed :: Int
+            keyed = hashExpression old * 1099511628211 + hashExpression new
+        nested :: Expression -> Expression -> Strict.State (IntMap.IntMap [((Expression, Expression), Bool)]) Bool
+        nested (ExFormation left) (ExFormation right) = or <$> mapM (uncurry go) [(body, body') | (BiTau attr body, BiTau attr' body') <- zip left right, attr == attr']
+        nested (ExApplication inner (ArTau attr body)) (ExApplication inner' (ArTau attr' body')) = (attr == attr' &&) . or <$> mapM (uncurry go) [(inner, inner'), (body, body')]
+        nested (ExDispatch inner attr) (ExDispatch inner' attr') = (attr == attr' &&) <$> go inner inner'
+        nested (ExPhiMeet _ _ inner) (ExPhiMeet _ _ inner') = go inner inner'
+        nested (ExPhiAgain _ _ inner) (ExPhiAgain _ _ inner') = go inner inner'
+        nested _ _ = pure False
+    namedBottom :: Expression -> Bool
+    namedBottom term@(ExMeta spelling) = unfilled term && spelling /= "n·⊥"
+    namedBottom _ = False
 renamedSymbol :: ReduceContext -> Renaming -> Int -> IO Int
 renamedSymbol ctx renaming@(Renaming table visiting _ stable) idx = do
   known <- readIORef table
