@@ -1227,18 +1227,21 @@ draftEvalXml handle cursor printed report = do
     testified depth nesting object source = do
       origin <- leaf depth source
       case namedLookup object nesting._objects of
-        Just ExDispatch{} -> fresh origin
+        Just ExDispatch{} -> fresh origin ""
+        Just previous@(ExMeta name) | EvMemoized{} <- report, "e" `T.isPrefixOf` name -> do
+          former <- lift (spelled previous)
+          fresh origin (printf " of=\"%s\"" (escapeXML former))
         Just _ -> do
           kept <- leaf depth object
           modify (first (\nesting' -> nesting'{_attested = stated object source kept origin nesting'._attested}))
           pure (printf "of=\"%s\" as=\"%s\"" (escapeXML kept) (escapeXML origin))
-        Nothing -> fresh origin
+        Nothing -> fresh origin ""
       where
-        fresh :: String -> Naming String
-        fresh origin = do
+        fresh :: String -> String -> Naming String
+        fresh origin link = do
           (naming, aliased) <- counted
           modify (first (\nesting' -> nesting'{_objects = namedInsert object aliased nesting'._objects, _attested = stated object source naming origin nesting'._attested}))
-          pure (printf "meta=\"%s\" as=\"%s\"" (escapeXML naming) (escapeXML origin))
+          pure (printf "meta=\"%s\"%s as=\"%s\"" (escapeXML naming) link (escapeXML origin))
     counted :: Naming (String, Expression)
     counted = do
       (nesting, records) <- get
