@@ -693,6 +693,11 @@ spec = do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvTerm 1 "𝑛1" Morphing ExXi one, EvNormalized 1 ExRoot one, EvNormalized 1 ExRoot two, EvNormalized 1 ExRoot two, EvMorphed 1 two])
       filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·1\" of=\"Φ\">𝜎2</normalized>"]
       lines written `shouldContain` ["  <morphed meta=\"𝑛·0·2\">𝜎2</morphed>"]
+    it "normalizes a call ending in a symbol again once an empty void gave it its bottom" $ do
+      let call = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "щука")) (ArTau (AtLabel "v") ExTermination)) (ArTau AtPhi (ExFormation [BiLambda (FnSymbol 7)]))
+          named = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "щука")) (ArTau (AtLabel "v") (ExMeta "n·⊥4"))) (ArTau AtPhi (ExFormation [BiLambda (FnSymbol 7)]))
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "ёрш")]) (AtLabel "ёрш")), EvMorphed 1 call, EvHeld call named, EvNormalized 1 ExRoot call])
+      length [line | line <- lines written, "<normalized" `isInfixOf` line] `shouldBe` 1
     it "keeps step numbers aligned when another world path has only appeared as a reference" $ do
       let one = ExFormation [BiLambda (Function "L_one")]
           two = ExFormation [BiLambda (Function "L_two")]
