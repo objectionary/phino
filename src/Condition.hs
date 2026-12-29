@@ -8,6 +8,7 @@ module Condition (parseCondition, parseConditionThrows) where
 
 import AST (Attribute (AtDelta, AtLambda))
 import Control.Exception (Exception)
+import qualified Data.Text as T
 import Data.Void (Void)
 import Misc (orThrow)
 import Parser (PhiParser (..), phiParser)
@@ -23,7 +24,7 @@ newtype ConditionException = CouldNotParseCondition {message :: String}
 instance Show ConditionException where
   show CouldNotParseCondition{..} = printf "Couldn't parse given condition, cause: %s" message
 
-type Parser = Parsec Void String
+type Parser = Parsec Void T.Text
 
 whiteSpace :: Parser ()
 whiteSpace = L.space hspace1 empty empty
@@ -32,7 +33,7 @@ lexeme :: Parser a -> Parser a
 lexeme = L.lexeme whiteSpace
 
 symbol :: String -> Parser String
-symbol = L.symbol whiteSpace
+symbol = fmap T.unpack . L.symbol whiteSpace . T.pack
 
 lparen :: Parser String
 lparen = symbol "("
@@ -152,7 +153,7 @@ parseCondition input = do
               return p
           )
           "condition"
-          input
+          (T.pack input)
   case parsed of
     Right parsed' -> parsed' <$ Y.wellCompared parsed'
     Left err -> Left (errorBundlePretty err)

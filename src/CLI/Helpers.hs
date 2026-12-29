@@ -191,7 +191,7 @@ shaped ctx@PrintCtx{..} sugar = maybe id (abridged _abridgedData) _abridged . hi
 salted :: PrintContext -> Expression -> IO String
 salted ctx = flattened ctx{_sugar = SALTY}
 
-headerOf :: [String] -> Maybe FilePath -> String -> Expression -> Maybe FilePath -> Lambdas -> IO Header
+headerOf :: [String] -> Maybe FilePath -> T.Text -> Expression -> Maybe FilePath -> Lambdas -> IO Header
 headerOf args file input expr table lambdas = do
   now <- getZonedTime
   pure
@@ -200,7 +200,7 @@ headerOf args file input expr table lambdas = do
         (mfilter (/= "UNKNOWN") (Just gitRevision))
         now
         args
-        (World file (length (lines input)) (BS.length (encodeUtf8 (T.pack input))) (tops expr) (bindings expr))
+        (World file (length (T.lines input)) (BS.length (encodeUtf8 input)) (tops expr) (bindings expr))
         ((,sized lambdas) <$> table)
     )
   where
@@ -278,10 +278,10 @@ parseInput phi PHI form = parseExpressionThrows' form phi
 parseInput xmir XMIR _ = parseXMIRThrows xmir >>= xmirToPhi
 parseInput _ LATEX _ = invalidCLIArguments "LaTeX cannot be used as input format"
 
-loaded :: Maybe FilePath -> IOFormat -> Form -> IO (String, Expression, Atoms)
+loaded :: Maybe FilePath -> IOFormat -> Form -> IO (T.Text, Expression, Atoms)
 loaded file format form = do
-  input <- readInput file
-  (expr, atoms) <- parseInputWithAtoms input format form
+  input <- evaluate . T.pack =<< readInput file
+  (expr, atoms) <- parseInputWithAtoms (T.unpack input) format form
   (input, expr, atoms) <$ evaluate (countNodes expr)
 
 bounded :: Maybe Deadline -> Maybe Int -> IO a -> IO a

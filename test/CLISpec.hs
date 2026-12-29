@@ -4875,7 +4875,7 @@ spec = do
 
       forM_ ["morph", "dataize"] $ \command ->
         it ("fails " ++ command ++ " that --max-seconds cuts before the table of --symbolic is read") $
-          withLambdasOf (T.pack (concat [printf "- λ: L_a%d\n  𝑛: ⟦ λ ⤍ 𝜎1 ⟧\n" idx | idx <- [1 .. 3000 :: Int]])) $ \table ->
+          withLambdasOf (T.pack (concat [printf "- λ: L_a%d\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" idx | idx <- [1 .. 3000 :: Int]])) $ \table ->
             bounded $
               withStdin "⟦ x ↦ ⟦ λ ⤍ L_a7 ⟧ ⟧" $
                 testCLIFailed [command, "--partial", "--locator=Q.x", "--symbolic=" ++ table, "--max-seconds=0.01"] ["limit of seconds: --max-seconds=0.01"]
