@@ -204,10 +204,17 @@ unpeeled known (Trail moves origins) = go id
     go around (ExDispatch target attr) = around . (`ExDispatch` attr) <$> whole (around . (`ExDispatch` attr)) attr moves target
     go around term = Right (around term)
     whole :: (Expression -> Expression) -> Attribute -> [[(Expression, Expression)]] -> Expression -> Either [Expression] Expression
-    whole around attr pending target = case nubBy ((==) `on` fst) [((door, taken), older) | (step, older) <- zip pending (drop 1 (tails pending)), (ExDispatch door taken, _) <- step, shortened (bottomed target) door taken] of
-      [] -> Right target
-      [((door, taken), older)] | not (known (around target) && apart (bottomed target) attr) -> whole around taken older (widened target door taken)
-      found -> Left [around (widened target door taken) | ((door, taken), _) <- found]
+    whole around attr pending target = case doors (==) of
+      [] | not (known (around target)) || null (doors becoming) -> Right target
+      [((door, taken), older)] | not (known (around target) && beside) -> first (own ++) (whole around taken older (widened target door taken))
+      _ -> Left (own ++ [around (widened target door taken) | ((door, taken), _) <- doors becoming])
+      where
+        doors :: (Expression -> Expression -> Bool) -> [((Expression, Attribute), [[(Expression, Expression)]])]
+        doors fits = nubBy ((==) `on` fst) [((door, taken), older) | (step, older) <- zip pending (drop 1 (tails pending)), (ExDispatch door taken, _) <- step, shortened fits (bottomed target) door taken]
+        beside :: Bool
+        beside = apart (bottomed target) attr
+        own :: [Expression]
+        own = [around target | beside]
     apart :: Expression -> Attribute -> Bool
     apart target attr = or [becoming target object && not (passing redex) && redex `notElem` passed | (redex, object) <- concat moves] || not (all (null . sites False dispatched) origins)
       where
@@ -231,9 +238,9 @@ unpeeled known (Trail moves origins) = go id
           let (before, rest) = break ((== Just attr) . attributeFromBinding) bds'
            in ExFormation (take (length before) bds ++ take 1 rest ++ drop (length before) bds)
     widened _ door _ = door
-    shortened :: Expression -> Expression -> Attribute -> Bool
-    shortened (ExFormation bds) door@(ExFormation bds') attr = length bds' == length bds + 1 && Just attr `notElem` map attributeFromBinding bds && passing (ExDispatch door attr) && ExFormation [bd | bd <- bds', attributeFromBinding bd /= Just attr] == ExFormation bds
-    shortened _ _ _ = False
+    shortened :: (Expression -> Expression -> Bool) -> Expression -> Expression -> Attribute -> Bool
+    shortened fits target@(ExFormation bds) door@(ExFormation bds') attr = length bds' == length bds + 1 && Just attr `notElem` map attributeFromBinding bds && passing (ExDispatch door attr) && fits target (ExFormation [bd | bd <- bds', attributeFromBinding bd /= Just attr])
+    shortened _ _ _ _ = False
 
 bottomed :: Expression -> Expression
 bottomed whole = case whole of
