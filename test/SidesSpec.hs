@@ -6,7 +6,7 @@
 module SidesSpec where
 
 import AST
-import Sides (late, minted, postponed, ripe, sides, spelled)
+import Sides (late, minted, postponed, ripe, sides, spelled, spelledBy)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
@@ -33,6 +33,12 @@ spec = do
       name <- postponed store (ExDispatch ExXi (AtLabel "vd"))
       ripe store name (ExFormation [BiVoid (AtLabel "üp")])
       spelled store name >>= (`shouldBe` ExFormation [BiVoid (AtLabel "üp")])
+  describe "spelledBy" $
+    it "spells the name as what is made of the term it stands for" $ do
+      store <- sides
+      name <- minted store (ExDispatch ExXi (AtLabel "цк"))
+      found <- spelledBy (\term -> pure (ExDispatch term (AtLabel "ß"))) store (ExFormation [BiTau (AtLabel "оó") name])
+      found `shouldBe` ExFormation [BiTau (AtLabel "оó") (ExDispatch (ExDispatch ExXi (AtLabel "цк")) (AtLabel "ß"))]
   describe "spelled" $
     it "walks every distinct term once in a term holding the level below it twice" $ do
       let doubled :: Expression -> Expression

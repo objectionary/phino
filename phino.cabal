@@ -98,6 +98,7 @@ library
     Tau
     Terse
     Voids
+    Watch
     World
     XMIR
     Yaml
@@ -126,7 +127,7 @@ library
     filepath >=1.4.200 && <1.6,
     gitrev >=1.3.1 && <1.4,
     libyaml >=0.1 && <0.2,
-    megaparsec >=9.5 && <9.9,
+    megaparsec >=9.5 && <10.1,
     optparse-applicative >=0.19 && <0.20,
     random >=1.2 && <1.4,
     regex-pcre-builtin >=0.95.2 && <0.96,
@@ -218,6 +219,7 @@ test-suite spec
     TauSpec
     TerseSpec
     VoidsSpec
+    WatchSpec
     WorldSpec
     XMIRSpec
     YamlSpec
@@ -236,7 +238,7 @@ test-suite spec
     directory >=1.3.7 && <1.4,
     filepath >=1.4.200 && <1.6,
     hspec >=2.11.0 && <2.12,
-    megaparsec >=9.5 && <9.9,
+    megaparsec >=9.5 && <10.1,
     optparse-applicative >=0.19 && <0.20,
     phino,
     QuickCheck >=2.14 && <2.20,

@@ -4,6 +4,8 @@
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
+{-# LANGUAGE ViewPatterns #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
@@ -11,11 +13,13 @@
 module MorphSpec (spec) where
 
 import AST
+import Control.Concurrent (threadDelay)
 import Control.Exception (SomeException, evaluate)
 import Control.Monad
 import Data.Aeson (FromJSON)
 import Data.Either (isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Int (Int64)
 import Data.List (find, isInfixOf, nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
@@ -24,9 +28,10 @@ import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
 import Deps (Duration (..), Evaluation (EvDispatched, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvParented, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
-import Engine (Engine (_normal))
+import Engine (Engine (_cheats, _normal))
+import Engine qualified
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, linked, overdue, primitives, withLambdasOf)
+import Fixtures (defaultReduceContext, fixtureLambdas, frugal, linked, overdue, primitives, withLambdasOf, yielded)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import GHC.Stats (GCDetails (gcdetails_live_bytes), RTSStats (gc), getRTSStats)
@@ -34,7 +39,7 @@ import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Coin (..), Deadline (..), Firing (..), ReduceContext (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, shared, spell, struck, voided)
+import Morph (Answer (..), Coin (..), Deadline (..), Firing (..), ReduceContext (..), Yield (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, salvaged, shared, spell, starting, struck, supervised, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchExpressionWithRule')
@@ -60,6 +65,8 @@ data MorphPack = MorphPack
   , model :: Maybe Bool
   , symbolic :: Maybe Bool
   , partial :: Maybe Bool
+  , cheat :: Maybe Bool
+  , megabytes :: Maybe Int64
   , result :: Maybe String
   , fails :: Maybe String
   }
@@ -76,11 +83,12 @@ testMorph turn check known pth = do
         base
           { _partial = partial == Just True
           , _symbolic = if symbolic == Just True then known else emptyLambdas
+          , _engine = if cheat == Just True then Engine.cheat base._engine else base._engine
           }
-  case (result, fails) of
+  maybe id frugal megabytes $ case (result, fails) of
     (Just res, Nothing) -> do
       expected <- parseExpressionThrows' MONOFORM res
-      (morphed, _, _) <- morph expr emptyState ctx
+      (yielded -> morphed, _, _) <- morph expr emptyState ctx
       check morphed expected
     (Nothing, Just message) ->
       morph expr emptyState ctx `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
@@ -98,7 +106,7 @@ spec = do
 
     it "reports the chain of steps oldest first" $ do
       expr <- parseExpressionThrows "[[ D> 00- ]]"
-      (morphed, chain, _) <- morph expr emptyState =<< defaultReduceContext ExRoot
+      (yielded -> morphed, chain, _) <- morph expr emptyState =<< defaultReduceContext ExRoot
       morphed `shouldBe` expr
       map snd chain `shouldBe` [Just (Morphing, "mf"), Nothing]
       map fst chain `shouldBe` [expr, expr]
@@ -124,7 +132,7 @@ spec = do
       loc <- parseExpressionThrows "Q.y"
       told <- newIORef []
       ctx <- defaultReduceContext loc
-      (morphed, _, _) <- morph expr emptyState ctx{_saveEval = \record -> modifyIORef' told (record :)}
+      (yielded -> morphed, _, _) <- morph expr emptyState ctx{_saveEval = \record -> modifyIORef' told (record :)}
       records <- readIORef told
       [term | EvMorphed _ term <- take 1 records] `shouldBe` [morphed]
 
@@ -252,7 +260,7 @@ spec = do
         reduced src = do
           univ <- parseExpressionThrows universe
           target <- parseExpressionThrows src
-          (extended, ctx) <- insideUniverse target univ =<< defaultReduceContext ExRoot
+          (extended, ctx, _) <- insideUniverse target univ =<< defaultReduceContext ExRoot
           (outcome, _, _) <- dataize extended emptyState ctx
           pure outcome
     it "reduces an expression the program does not contain" $ do
@@ -265,7 +273,7 @@ spec = do
       univ <- parseExpressionThrows universe
       target <- parseExpressionThrows "Q.y"
       ctx <- defaultReduceContext ExRoot
-      (_, aiming) <- insideUniverse target univ ctx{_site = ExDispatch ExXi (AtLabel "ψ")}
+      (_, aiming, _) <- insideUniverse target univ ctx{_site = ExDispatch ExXi (AtLabel "ψ")}
       aiming._site `shouldBe` ExDispatch ExXi (AtLabel "ψ")
     it "refuses a universe which is not a formation" $ do
       target <- parseExpressionThrows "Q.y"
@@ -322,7 +330,7 @@ spec = do
       deadline <- overdue 23
       ctx <- defaultReduceContext ExRoot
       (residue, _, _) <- morph expr emptyState ctx{_deadline = Just deadline, _partial = True}
-      residue `shouldBe` expr
+      residue `shouldBe` Unfinished expr
     it "fails a normalization once the deadline has passed" $ do
       expr <- parseExpressionThrows "[[ w -> [[ y -> ? ]]( y -> [[ ]] ) ]]"
       deadline <- overdue 19
@@ -335,8 +343,34 @@ spec = do
       performMajorGC
       live <- gcdetails_live_bytes . gc <$> getRTSStats
       ctx <- defaultReduceContext ExRoot
-      timeout 20000000 (awaited ctx{_maxMemory = Just (fromIntegral live + 64000000)} (evaluate (Map.size (Map.fromList [(key, show key) | key <- [1 .. 1500000 :: Int]]))))
+      let cap = Just (fromIntegral live + 64000000)
+      timeout 20000000 (supervised ctx{_maxMemory = cap} (awaited ctx{_maxMemory = cap} (evaluate (Map.size (Map.fromList [(key, show key) | key <- [1 .. 1500000 :: Int]])))))
         `shouldThrow` (\e -> "limit of memory" `isInfixOf` show (e :: SomeException))
+
+  describe "salvaged" $ do
+    let salvaging :: (Expression -> Bool) -> IO (Expression, Maybe Expression)
+        salvaging normal = do
+          expr <- parseExpressionThrows "[[ ye -> [[ to -> [[ D> 6B- ]] ]].to ]]"
+          deadline <- overdue 43
+          ctx <- defaultReduceContext ExRoot
+          (expr,) <$> timeout 10000000 (salvaged ctx{_deadline = Just deadline, _engine = ctx._engine{_cheats = True, _normal = normal}} expr <* threadDelay 200000)
+    it "leaves a residue as it is once the clock has cut a step of finishing it" $ do
+      (expr, residue) <- salvaging (const False)
+      residue `shouldBe` Just expr
+    it "leaves a residue as it is once the watch has cut the work that takes no step" $ do
+      (expr, residue) <- salvaging (\term -> even (length (show (product (map fromIntegral [countNodes term .. 3000000]) :: Integer))))
+      residue `shouldBe` Just expr
+
+  describe "stops the bookkeeping of the places of copies" $
+    it "ends a walk that takes no step once the deadline has passed" $ do
+      deadline <- overdue 31
+      facts <- factual True
+      ctx <- defaultReduceContext ExRoot
+      let grown :: Int -> Int -> Expression
+          grown 0 leaf = ExDispatch ExRoot (AtLabel (T.pack ("nu" <> show leaf)))
+          grown depth leaf = ExApplication (grown (depth - 1) (2 * leaf)) (ArTau (AtLabel "om") (grown (depth - 1) (2 * leaf + 1)))
+      supervised ctx{_deadline = Just deadline} (starting ctx{_facts = Just facts} (grown 18 1))
+        `shouldThrow` (\e -> "--max-seconds=31" `isInfixOf` show (e :: SomeException))
 
   describe "looks for kindred firings with a shared operand" $ do
     it "does not abstract the entire operand for each call" $ do

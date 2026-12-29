@@ -10,16 +10,18 @@ import AST
 import Control.Exception (SomeException, evaluate)
 import Control.Monad (forM_)
 import Data.List (isInfixOf)
+import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as T
 import Fixtures (withLambdasOf)
 import Forks (Fabric (..), fabric)
 import Functions (buildTerm)
-import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, rewritten, stayed, symbolized, taken, terminators, thrown)
+import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
 import Parser (parseExpressionThrows)
 import Rule (RuleContext (..), normal)
 import System.Mem.StableName (makeStableName)
 import System.Timeout (timeout)
 import Test.Hspec
+import Voids (bottomed)
 import Yaml qualified as Y
 
 lambdasOf :: T.Text -> IO Lambdas
@@ -84,7 +86,7 @@ truth = "      rules:\n        - name: true-literal\n          pattern: Φ.true\
 rewrote :: [(String, String)] -> String -> IO Expression
 rewrote rules term = do
   parsed <- mapM (\(source, target) -> (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows source <*> parseExpressionThrows target) rules
-  parseExpressionThrows term >>= rewritten (RuleContext buildTerm Nothing normal False) parsed
+  parseExpressionThrows term >>= fmap fst . rewritten (RuleContext buildTerm Nothing normal False) parsed
 
 answers :: Lambdas -> T.Text -> Maybe Expression
 answers known func = case _ending <$> matched known func of
@@ -714,20 +716,80 @@ spec = do
     it "hands back the very term no rule matches, so a shared term stays shared" $ do
       term <- evaluate (iterate (\half -> ExFormation [BiTau (AtLabel "lo") half, BiTau (AtLabel "hi") half]) (ExFormation []) !! 9)
       rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "Φ.true" <*> parseExpressionThrows "Φ.vw"
-      made <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate
+      made <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . fst
       (==) <$> (makeStableName $! made) <*> (makeStableName $! term) `shouldReturn` True
 
     it "walks a term holding the level below it twice, no rule matching, without walking it as a tree" $ do
       term <- evaluate (iterate (\half -> ExFormation [BiTau (AtLabel "wo") half, BiTau (AtLabel "ty") half]) (ExDispatch ExRoot (AtLabel "uz")) !! 60)
       rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ Δ ⤍ 02- ⟧" <*> parseExpressionThrows "⟦ Δ ⤍ 03- ⟧"
-      timeout 10000000 (rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . (== term)) `shouldReturn` Just True
+      timeout 10000000 (rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . (== term) . fst) `shouldReturn` Just True
 
     it "rewrites a term holding the level below it twice once per distinct part" $ do
       let doubled :: Expression -> Expression
           doubled half = ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ma") (ExFormation [BiTau (AtLabel "ap") half, BiTau (AtLabel "si") half]))
       term <- evaluate (iterate doubled (ExDispatch ExRoot (AtLabel "true")) !! 60)
       rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "Φ.true" <*> parseExpressionThrows "Φ.vw"
-      timeout 10000000 (rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . (== iterate doubled (ExDispatch ExRoot (AtLabel "vw")) !! 60))
+      timeout 10000000 (rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . (== iterate doubled (ExDispatch ExRoot (AtLabel "vw")) !! 60) . fst)
+        `shouldReturn` Just True
+
+    it "reports no trace where no rule matches" $ do
+      term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ zz ↦ 𝑒1, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ zz ↦ 𝑒1, 𝐵1 ⟧"
+      (made, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      (made == term, isNothing trace) `shouldBe` (True, True)
+
+    it "reports a trace where a rule builds a term equal to the one it matched" $ do
+      term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
+      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      isJust trace `shouldBe` True
+
+  describe "retraced" $ do
+    it "moves the names of the shadow with the bottoms a blind rule swapped" $ do
+      term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
+      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      shadow <- mapM (\found -> retraced (RuleContext buildTerm Nothing normal False) bottomed found term (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥3"), BiTau (AtLabel "ke") (ExMeta "n·⊥7")])) trace
+      shadow `shouldBe` Just (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥7"), BiTau (AtLabel "ke") (ExMeta "n·⊥3")])
+
+    it "leaves bare the bottoms a rule with a condition swapped" $ do
+      term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to (Just (Y.Not (Y.IsFormation (ExMeta "𝑒1")))) Nothing Nothing) <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
+      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      shadow <- mapM (\found -> retraced (RuleContext buildTerm Nothing normal False) bottomed found term (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥3"), BiTau (AtLabel "ke") (ExMeta "n·⊥7")])) trace
+      shadow `shouldBe` Just term
+
+    it "keeps the shadow of a part beside the one a rule with a condition rewrote" $ do
+      term <- parseExpressionThrows "⟦ ux ↦ Φ.ge( ap ↦ ⊥ ), ke ↦ ⟦ Δ ⤍ 01- ⟧ ⟧"
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to (Just (Y.Absolute from)) Nothing Nothing) <$> parseExpressionThrows "⟦ Δ ⤍ 01- ⟧" <*> parseExpressionThrows "⟦ Δ ⤍ 02- ⟧"
+      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      shadow <- mapM (\found -> retraced (RuleContext buildTerm Nothing normal False) bottomed found term (ExFormation [BiTau (AtLabel "ux") (ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ap") (ExMeta "n·⊥5"))), BiTau (AtLabel "ke") (ExFormation [BiDelta (BtOne "01")])])) trace
+      shadow `shouldBe` Just (ExFormation [BiTau (AtLabel "ux") (ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ap") (ExMeta "n·⊥5"))), BiTau (AtLabel "ke") (ExFormation [BiDelta (BtOne "02")])])
+
+    forM_ [("with a condition", Just (Y.Not (Y.IsFormation (ExMeta "𝑒1")))), ("with no condition", Nothing)] $ \(kind, condition) ->
+      it ("retraces a term holding the level below it twice once per distinct part, by a rule " ++ kind) $ do
+        let doubled :: Expression -> Expression -> Expression
+            doubled leaf = (!! 60) . iterate (\half -> ExFormation [BiTau (AtLabel "lo") half, BiTau (AtLabel "hi") half]) . const leaf
+        term <- evaluate (doubled (ExFormation [BiTau (AtLabel "ux") ExTermination, BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "true"))]) ExXi)
+        shadow <- evaluate (doubled (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥4"), BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "true"))]) ExXi)
+        rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to condition Nothing Nothing) <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ Φ.true ⟧" <*> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ Φ.vw ⟧"
+        (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+        timeout 10000000 (mapM (retraced (RuleContext buildTerm Nothing normal False) bottomed `flip` term `flip` shadow) trace >>= evaluate . (== Just (doubled (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥4"), BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "vw"))]) ExXi)))
+          `shouldReturn` Just True
+
+    it "leaves bare a bottom of a copy a blind rule matched as an equal term spelled in another order" $ do
+      term <- parseExpressionThrows "⟦ ux ↦ Φ.fq( ap ↦ ⟦ ge ↦ ⊥, ke ↦ ⊥ ⟧ ), ke ↦ Φ.fq( ap ↦ ⟦ ke ↦ ⊥, ge ↦ ⊥ ⟧ ) ⟧"
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "Φ.fq( ap ↦ ⟦ 𝜏1 ↦ 𝑒1, 𝐵1 ⟧ )" <*> parseExpressionThrows "⟦ kz ↦ 𝑒1 ⟧"
+      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      shadow <- mapM (\found -> retraced (RuleContext buildTerm Nothing normal False) bottomed found term (ExFormation [BiTau (AtLabel "ux") (ExApplication (ExDispatch ExRoot (AtLabel "fq")) (ArTau (AtLabel "ap") (ExFormation [BiTau (AtLabel "ge") (ExMeta "n·⊥1"), BiTau (AtLabel "ke") (ExMeta "n·⊥2")]))), BiTau (AtLabel "ke") (ExApplication (ExDispatch ExRoot (AtLabel "fq")) (ArTau (AtLabel "ap") (ExFormation [BiTau (AtLabel "ke") (ExMeta "n·⊥3"), BiTau (AtLabel "ge") (ExMeta "n·⊥4")])))])) trace
+      shadow `shouldBe` Just (ExFormation [BiTau (AtLabel "ux") (ExFormation [BiTau (AtLabel "kz") (ExMeta "n·⊥1")]), BiTau (AtLabel "ke") (ExFormation [BiTau (AtLabel "kz") ExTermination])])
+
+    it "retraces at once a wide formation its shadow lists in another order" $ do
+      let term = ExFormation [BiTau (AtLabel (T.pack ("wq" ++ show index))) ExTermination | index <- [0 .. 199 :: Int]]
+          shadow = ExFormation (reverse [BiTau (AtLabel (T.pack ("wq" ++ show index))) (ExMeta (T.pack ("n·⊥" ++ show index))) | index <- [0 .. 199 :: Int]])
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ 𝜏1 ↦ 𝑒1, 𝜏2 ↦ 𝑒2, 𝜏3 ↦ 𝑒3, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ kz ↦ 𝑒1 ⟧"
+      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      timeout 10000000 (mapM (retraced (RuleContext buildTerm Nothing normal False) bottomed `flip` term `flip` shadow) trace >>= evaluate . (== Just (ExFormation [BiTau (AtLabel "kz") (ExMeta "n·⊥0")])))
         `shouldReturn` Just True
 
   describe "symbolized" $ do

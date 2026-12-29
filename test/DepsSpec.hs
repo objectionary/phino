@@ -687,6 +687,21 @@ spec = do
     it "writes no element for a normalization that came to a term an earlier element named" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvMorphed 1 (ExFormation [BiTau (AtLabel "мох") (ExFormation [])]), EvNormalized 1 (ExApplication (ExFormation [BiTau (AtLabel "мох") (ExFormation [])]) (ArTau AtRho ExRoot)) (ExFormation [BiTau (AtLabel "мох") (ExFormation [])])])
       length [line | line <- lines written, "<normalized" `isInfixOf` line] `shouldBe` 0
+    it "keeps step numbers aligned by skipping only the bound symbol and retaining the first normalization of another" $ do
+      let one = ExFormation [BiLambda (FnSymbol 1)]
+          two = ExFormation [BiLambda (FnSymbol 2)]
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvTerm 1 "𝑛1" Morphing ExXi one, EvNormalized 1 ExRoot one, EvNormalized 1 ExRoot two, EvNormalized 1 ExRoot two, EvMorphed 1 two])
+      filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·1\" of=\"Φ\">𝜎2</normalized>"]
+      lines written `shouldContain` ["  <morphed meta=\"𝑛·0·2\">𝜎2</morphed>"]
+    it "keeps step numbers aligned when another world path has only appeared as a reference" $ do
+      let one = ExFormation [BiLambda (Function "L_one")]
+          two = ExFormation [BiLambda (Function "L_two")]
+          world = ExFormation [BiTau (AtLabel "one") one, BiTau (AtLabel "two") two]
+          path = ExDispatch ExRoot (AtLabel "one")
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld world, EvMorphed 1 (ExFormation [BiTau (AtLabel "x") one, BiTau (AtLabel "y") two]), EvRemembered 1 one path, EvNormalized 1 path one, EvNormalized 1 ExRoot two, EvRecalled 1 one path])
+      lines written `shouldContain` ["  <remembered meta=\"𝑛·0·2\" as=\"Φ.one\"/>"]
+      filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·3\" of=\"Φ\">Φ.two</normalized>"]
+      lines written `shouldContain` ["  <recalled of=\"𝑛·0·2\" as=\"Φ.one\"/>"]
     it "writes a morphing that came to a termination as an element holding it" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvMorphed 1 ExTermination])
       lines written `shouldContain` ["  <morphed meta=\"𝑛·0·1\">⊥</morphed>"]

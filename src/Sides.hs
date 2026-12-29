@@ -4,9 +4,10 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, late, minted, opened, named, postponed, resolver, ripe, sides, spelled, told) where
+module Sides (Sides, late, minted, opened, named, postponed, resolver, ripe, sides, spelled, spelledBy, told) where
 
 import AST
+import Control.Monad ((>=>))
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
@@ -63,7 +64,10 @@ ripe (Sides store) (ExMeta name) term = modifyIORef' store (\known -> known{_ter
 ripe _ _ _ = pure ()
 
 spelled :: Sides -> Expression -> IO Expression
-spelled (Sides store) whole = do
+spelled = spelledBy pure
+
+spelledBy :: (Expression -> IO Expression) -> Sides -> Expression -> IO Expression
+spelledBy revealing (Sides store) whole = do
   Store terms _ _ kept _ _ <- readIORef store
   if Set.null kept
     then pure whole
@@ -87,7 +91,7 @@ spelled (Sides store) whole = do
         walk = goExpr terms kept cache
         nested :: Expression -> IO Expression
         nested meta@(ExMeta name)
-          | Set.member name kept = maybe (pure meta) walk (Map.lookup name terms)
+          | Set.member name kept = maybe (pure meta) (revealing >=> walk) (Map.lookup name terms)
         nested form@(ExFormation bds) = intact bds form ExFormation <$> mapM goBinding bds
         nested app@(ExApplication inner arg) = intact (inner, arg) app (uncurry ExApplication) <$> ((,) <$> walk inner <*> goArgument arg)
         nested disp@(ExDispatch inner attr) = intact inner disp (`ExDispatch` attr) <$> walk inner

@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The call in 'o' reads the ⊥ of the empty void 'cant' off 'p' of the 'box'
+# around it, while 'box' and 'n' spell a ⊥ of the program each. The ⊥ of
+# 'cant' keeps its name in 'y', and those of the program get none (#2719).
+symbolic: |
+  - λ: L_pass
+    morph:
+      𝑛1: $.k
+      𝑛2: $.l
+    𝑛: ⟦ q ↦ 𝑛2 ⟧
+acyclic: true
+location: Q.app
+input: >
+  ⟦
+    pair(v, w) ↦ ⟦ t ↦ ξ.c ⟧,
+    box(p, s) ↦ ⟦ φ ↦ ⊥, u ↦ ⟦ ρ ↦ ∅, o ↦ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ ξ.y, w ↦ ⊥ ) ⟧( y ↦ ξ.ρ.p ) ⟧ ⟧,
+    pass(d, z) ↦ ⟦ λ ⤍ L_pass, k ↦ Φ.box( p ↦ ξ.d, s ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ ).w ).u.o, l ↦ Φ.box( p ↦ ξ.z, s ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ ).w ).u.o ⟧,
+    door(cant) ↦ ⟦ go ↦ Φ.pass( d ↦ ⟦ Δ ⤍ 07- ⟧, z ↦ ξ.cant ) ⟧,
+    app ↦ Φ.door.go.q
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.pass( d ↦ 07-:Δ, z ↦ cant ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    normalized 𝑛·0·3 ≔ Φ.pass( d ↦ 07-:Δ, z ↦ 𝑛·0·2 )  # 𝑛·0·1.go
+    remembered 𝑛·0·4 ≡ Φ.pass  # ⟦ d ↦ ∅, z ↦ ∅, λ ⤍ L_pass, k ↦ Φ.box( p ↦ d, s ↦ Φ.pair( v ↦ d, w ↦ ⊥ ).w ).u.o, l ↦ Φ.box( p ↦ z, s ↦ Φ.pair( v ↦ d, w ↦ ⊥ ).w ).u.o ⟧
+    𝑛·0·5 ≔ Φ.pass( d ↦ 07-:Δ )
+    𝑛·0·6 ≔ ⟦ z ↦ ∅, λ ⤍ L_pass, k ↦ Φ.box( p ↦ d, s ↦ Φ.pair( v ↦ d, w ↦ ⊥ ).w ).u.o, l ↦ Φ.box( p ↦ z, s ↦ Φ.pair( v ↦ d, w ↦ ⊥ ).w ).u.o, d ↦ 07-:Δ ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·4( d ↦ 07-:Δ )
+    𝑛·0·7 ≔ 𝑛·0·5( z ↦ 𝑛·0·2 )
+    𝑛·0·8 ≔ ⟦ λ ⤍ L_pass, k ↦ Φ.box( p ↦ d, s ↦ Φ.pair( v ↦ d, w ↦ ⊥ ).w ).u.o, l ↦ Φ.box( p ↦ z, s ↦ Φ.pair( v ↦ d, w ↦ ⊥ ).w ).u.o, d ↦ 07-:Δ, z ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·8 ≡ 𝑛·0·6( z ↦ 𝑛·0·2 )
+    𝔼(L_pass):
+      𝕄(ξ.k):
+        remembered 𝑛·1·1 ≡ Φ.box  # ⟦ p ↦ ∅, s ↦ ∅, φ ↦ ⊥, u ↦ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ) ⟧( y ↦ ρ.p ):o ⟧
+        𝑛·1·2 ≔ Φ.box( p ↦ 07-:Δ )
+        𝑛·1·3 ≔ ⟦ s ↦ ∅, φ ↦ ⊥, u ↦ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ) ⟧( y ↦ ρ.p ):o, p ↦ 07-:Δ ⟧
+        remembered 𝑛·1·3 ≡ 𝑛·1·1( p ↦ 07-:Δ )
+        shared 𝑛·1 ≔ Φ.pair( v ↦ 07-:Δ, w ↦ ⊥ ).w
+        𝑛·1·4 ≔ 𝑛·1·2( s ↦ 𝑛·1 )
+        𝑛·1·5 ≔ ⟦ φ ↦ ⊥, u ↦ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ) ⟧( y ↦ ρ.p ):o, p ↦ 07-:Δ, s ↦ 𝑛·1 ⟧
+        remembered 𝑛·1·5 ≡ 𝑛·1·3( s ↦ 𝑛·1 )
+        normalized 𝑛·1·6 ≔ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ) ⟧( y ↦ ρ.p ):o  # 𝑛·1·5.u
+        𝑛·1·7 ≔ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ) ⟧( y ↦ 07-:Δ )
+        𝑛·1·8 ≔ ⟦ n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ), y ↦ 07-:Δ ⟧
+        morphed 𝑛·1·9 ≔ 𝑛·1·8
+      𝑛1·1 ≔ 𝑛·1·9  # 𝕄(ξ.k)
+      𝕄(ξ.l):
+        𝑛·1·10 ≔ Φ.box( p ↦ 𝑛·0·2 )
+        𝑛·1·11 ≔ ⟦ s ↦ ∅, φ ↦ ⊥, u ↦ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ) ⟧( y ↦ ρ.p ):o, p ↦ 𝑛·0·2 ⟧
+        remembered 𝑛·1·11 ≡ 𝑛·1·1( p ↦ 𝑛·0·2 )
+        𝑛·1·12 ≔ 𝑛·1·10( s ↦ 𝑛·1 )
+        𝑛·1·13 ≔ ⟦ φ ↦ ⊥, u ↦ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ) ⟧( y ↦ ρ.p ):o, p ↦ 𝑛·0·2, s ↦ 𝑛·1 ⟧
+        remembered 𝑛·1·13 ≡ 𝑛·1·11( s ↦ 𝑛·1 )
+        normalized 𝑛·1·14 ≔ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ) ⟧( y ↦ ρ.p ):o  # 𝑛·1·13.u
+        𝑛·1·15 ≔ ⟦ y ↦ ∅, n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ) ⟧( y ↦ 𝑛·0·2 )
+        𝑛·1·16 ≔ ⟦ n ↦ Φ.pair( v ↦ y, w ↦ ⊥ ), y ↦ 𝑛·0·2 ⟧
+        morphed 𝑛·1·17 ≔ 𝑛·1·16
+      𝑛2·1 ≔ 𝑛·1·17  # 𝕄(ξ.l)
+      𝑛·1·18 ≔ 𝑛·1·17:q  # 𝑛 of L_pass
+      𝕄(𝑛·1·18):
+        morphed 𝑛·1·19 ≔ 𝑛·1·17:q
+      𝑛·1·20 ≔ 𝑛·1·19  # 𝕄(𝑛·1·18)
+      remembered 𝑛·1·20 ≡ 𝑛·0·8
+      memoized 𝑛·0·8 ⇛ 𝑛·1·20
+      evaluated 𝑛·1·21 ≔ 𝑛·1·20  # 𝑛·0·8
+    morphed 𝑛·0·9 ≔ 𝑛·1·17

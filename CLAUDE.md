@@ -116,6 +116,9 @@ CST to `Text`. This keeps layout concerns out of the semantic layer.
 `flattened` of `Lining.hs` puts a term on one line with the given padding inside
 its brackets: a space for `SINGLELINE`, nothing for `COMPACT`, which only the
 text of `--terse` is printed with (#2661).
+The printer hands out the `pieces` of a text one by one, and `withMargin'` tells
+whether a part fits a line by the part before its margins were set, so nothing
+but the text being kept takes memory (#2733).
 
 `abridged` of `Abridge.hs` asks whether a part fits the `--abridged` width
 with `lengthAtMost` of `Render.hs`, which stops once the text grows wider, so a
@@ -173,7 +176,7 @@ a pattern of the same kind (#2567).
 Every comparison pairs bindings by attribute and not by place: `==`,
 `compare` and `hashExpression` of `Expression`, `alike`
 and `bijection` of `AST.hs`, `pathOf` of `Builder.hs`, `joined` of
-`Forks.hs` and `copied` of `saveEvalXml`. `aligned` of `AST.hs` keeps two
+`Forks.hs` and `copied` of `draftEvalXml`. `aligned` of `AST.hs` keeps two
 lists as they are where they spell the same attributes in the same order and
 sorts both by attribute (`arranged`) otherwise, so the common case costs
 nothing. Equality ignores order under `--preserve-order` too, so a rule that
@@ -263,6 +266,10 @@ rule takes the test as an argument, the steps and `matching` hand it `nf`, and
 normalization asks for a normal form under `not` and every 𝑛 or 𝑘 meta binds a
 proper part of the term the rule matches; `nested` of `CompiledSpec.hs` compares
 the test with the one asking every meta the whole test again.
+The interpreted test matches every distinct part once, as an interpreted step
+does (`matchedOnce` of `Rule.hs`), since both `finished` and a rule asking it of
+a meta may hand it a term with its names spelled back, which may hold one part
+three times per level (#2726).
 
 A rule of 𝕄 or 𝔻 is an `Inference` of `Inference.hs`: matched against a term
 and a universe it answers the `Premises` it runs beside its spine, in order —
@@ -616,7 +623,7 @@ it was reduced from. A comment naming a meta of an entry alone, such as `𝑛`,
 `stay(𝑛1)` or `𝔼(𝑛3)`, writes after it the λ name of the firing it belongs to,
 as `𝔼(𝑛3 of L_fork)` (`_lambdas` of `Protocol`, #2402), since the heading of
 that firing may stand far above. The option picks the format, whatever the
-file is named: `--protocol` gets markup (`Nesting` and `saveEvalXml`) and
+file is named: `--protocol` gets markup (`Nesting` and `draftEvalXml`) and
 `--minutes` the indented text, and one run given both writes both files
 (`withEvalFunc'` of `CLI/Helpers.hs`, #2335). Both carry the same facts and
 both stream, so a run that fails still leaves a complete file; the markup
@@ -628,8 +635,8 @@ MB`: the time since the record above and since the start, the depth of the
 record, the firings so far, and the live heap and peak memory of `getRTSStats`
 (`Profile` and `stamped` of `Deps.hs`, issue #2434).
 
-Given `--terse`, which needs `--minutes` and refuses `--profile`, `saveTerse` of
-`Terse.hs` writes the text instead (#2648): no header, no totals and one line
+Given `--terse`, which needs `--minutes` and refuses `--profile`, `draftTerse`
+of `Terse.hs` writes the text instead (#2648): no header, no totals and one line
 per symbol a record introduces (`EvMinted`, `EvSymbolized`, `EvJoined`,
 `EvLooped` with an answer, `EvDeferred`, `EvFed` and `EvOpaqued`), as
 `𝜎4 ≔ L_times(𝜎2, 𝜎3)`. A fresh symbol only the pairs of an `EvRenamed` hold,
@@ -670,7 +677,12 @@ answers the term it made and the pairs of redex and result it replaced, and
 `Morph.hs` writes a line for an application that became a formation other than
 its head, which of the built-in rules only `copy` does, other than one filling
 ρ, which a dispatch makes, with the judgment and the site, spelling the call as
-the head, named by `nameIn` of `Builder.hs`, applied to its argument; the
+the head, named by `nameIn` of `Builder.hs`, applied to its argument. Where
+the facts hold one source for the head and following them back spells the
+same call with its arguments in another order, the order they were applied
+in, that spelling is the head instead, since `pathOf` rebuilds a copy in
+the order of the bindings of the object it copies and a call no line made
+holds its ⊥ bare (`calling` and `permuted` of `Morph.hs`, #2710); the
 `rewrite` command saves nothing (`dontSaveMade`). One normalization copies one
 call once: `normalized` keeps every copy it made by the call, and a place
 holding the same call again writes `recalled 𝑛·0·1 ⇒ 𝑛·0·2` (`EvRecalled`), the
@@ -681,7 +693,7 @@ abridged as any formation is, each by a name of its own counted with `built` and
 record prunes by its depth (`tier`), and from then on `lettered` writes each
 by its name wherever a later line holds it whole (#2165). The markup writes the
 object as a `<formed>` record with that name right after the `<applied>` one
-(`made` of `saveEvalXml`), so both formats count the same names.
+(`made` of `draftEvalXml`), so both formats count the same names.
 Either line goes through `letteredInside`, which names the head and each
 argument of a call, or each binding of an object, and never the term as a
 whole, so an application made again is spelled out again, and so is the object
@@ -691,7 +703,7 @@ holds λ or Δ, so the box step after a firing writes `boxed 𝑛·0·2 ≔ 𝑛
 with the meta of the answer rather than the whole answer again (#2151, #2158).
 The markup writes the head in `of` and the argument by name in an element named
 after the kind of its value, `<symbol>`, `<datum>`, `<meta>`, `<ref>` for a
-path or an empty `<bottom>` for ⊥ (`attributed` of `saveEvalXml`), and so does
+path or an empty `<bottom>` for ⊥ (`attributed` of `draftEvalXml`), and so does
 every binding of `<formed>` and `<with>` (#1961). Under `--inside` the
 universe is normalized before the heading, so `aimed` of `CLI/Helpers.hs`
 holds those records back and writes them after it. Before the heading, `aimed`
@@ -702,7 +714,7 @@ the markup as elements of `<protocol>`, leaving the term out (#2163).
 
 The markup is read by programs and never writes a term (#1924): every value is
 a symbol, a datum, a meta, a path off `Φ`, `ξ`, `ρ` or a meta, a name, or `⊥`.
-`leaf` of `saveEvalXml` names any other term before the record that holds it
+`leaf` of `draftEvalXml` names any other term before the record that holds it
 and by that name from then on: an application by an `<applied>` record with no
 `by` and `at`, a formation by a `<formed>` one, and anything else by an
 expression meta, `𝑒1`, which nothing defines. The first two are named
@@ -737,20 +749,41 @@ every ⊥ of the new answer the name the kept one holds at the same place, but
 only where both calls hold the same named ⊥ at the same places, since the
 memo takes every ⊥ for the same term and the later call may have got its own
 from another void (#2699).
-A line of `symbolize`, a line of `rewrite` and a join make a new term, which
-holds no name either. For `symbolize` and a join, `overlaid` of `Voids.hs`
-walks it beside the terms it was made of and gives every ⊥ the name they hold
-at the same place, and none where they disagree (#2695). A rule may move a ⊥,
-so a place says nothing after a `rewrite` line: `rewriting` of `Morph.hs`
-runs its rules again over the shadow and reads the names off what they make,
-and a ⊥ the rules wrote stays bare. It does so only where no rule can tell a
-name from a ⊥, so the second run takes the same steps and makes the same term:
-no rule spells ⊥ or a meta twice in its pattern, or has `when`, `having` or
-`where`, which may fail on a name or spend a number of `random-tau`. Otherwise,
-or where the two terms differ, no ⊥ of the new term gets a name, and every
-part the store knows keeps its own. Both walks start only where `novel` finds
-a ⊥ in a part none of those terms holds at the same place, since most terms
-these lines make hold none.
+A line of `symbolize`, a line of `cast`, a line of `rewrite` and a join make
+a new term, which holds no name either. For `symbolize`, `cast` and a join,
+`overlaid` of `Voids.hs` walks it beside the terms it was made of (for a cast,
+the term whose shape it took) and gives every ⊥ the name they hold at the same
+place, and none where they disagree (#2695, #2698). Both walks start
+only where `novel` finds a ⊥ in a part none of those terms holds at the same
+place, since most terms these lines make hold none. A rule may move a ⊥ into
+the place of another and make a term equal to the one it read, so neither a
+place nor an equal term says anything after a `rewrite` line (#2709).
+`rewritten` of `Lambdas.hs` hands back with the term a `Trace` of every part a
+rule fired at, an equal result too, or none where no rule fired, which keeps
+every name. Where the new term holds a ⊥, `retracing` of `Morph.hs` takes the
+shadow of the term read and `retraced` walks it beside the term down to every
+part a rule fired at, keeping the shadow of every part nothing fired in. There
+a rule that cannot tell a name from a ⊥ runs again over the shadow: it spells
+no ⊥ and no meta twice in its pattern and has no `when`, `having` or `where`,
+which may fail on a name or spend a number of `random-tau`. The second run
+matches a copy of the shadow listing the bindings of every formation in the
+order of the term (`goOrdered`), since a meta such as `𝜏1` would pick another
+binding in another order, and takes only its first match, and only where that
+match picks the same attributes the first run did, since searching further
+costs some n^k matches over n bindings and k such metas. Any other rule, or
+one whose first match picks other attributes or makes another term, is built
+again with every meta its
+pattern binds bound to the shadow of its value, where the redex, the part the
+rule matched, holds that value only with one shadow, and to the bare value
+otherwise. The walk and the redex pair the bindings of a formation with those
+of its shadow by attribute, never by place. A meta a `where` function
+computes, such as one `contextualize` binds to ⊥, takes nothing out of the
+redex and goes in bare too. So a ⊥ the rule wrote stays bare and so do two ⊥
+it swapped. The store then takes the names of the whole new shadow. A `stay`
+line, which only drops a ρ, runs `stayed` again over the shadow where `novel`
+finds a new part (`rewriting` of `Morph.hs`), and where that makes another term
+than the line made, the term joins the store as a term made with no shadow
+does.
 The call `argued` works out for a loop cut or a `defer` line is a new term too,
 since an argument such as `f` may differ from every call the run made:
 `vouched` of `Morph.hs` gives an argument that came to ⊥ the name the formation
@@ -761,19 +794,84 @@ voids, so it only ever weakens what it knows of a term (#2706): a second
 shape of the same term keeps the names both agree on and leaves bare every ⊥
 they name apart (`meet` of `Voids.hs`), and the writers then drop every line
 naming a term that holds it. A term made with no shadow, such as the answer
-of an entry, the term of a `stay` line or of a rule with a condition, a kept
-answer a firing recalls or renames, or a ⊥ written in the program, joins the
-store holding bare every ⊥ outside the terms it was made of (`faceless`,
-`doubtful` and `seeded`), so an equal term never takes names it does not
-hold. One void, the same attribute of an equal object, keeps one name for
-the whole run, and the first line that prints it writes its `emptied`
-record. A rule with a condition that swaps two ⊥ in one formation makes a
-term equal to the one it read, which keeps the names it had (#2709).
+of an entry, a kept answer a firing recalls or renames, or a ⊥ written in
+the program, joins the store holding bare every ⊥ outside the terms it was
+made of (`faceless`, `doubtful` and `seeded`), so an equal term never takes
+names it does not hold. One void, the same attribute of an equal object,
+keeps one name for the whole run, and the first line that prints it writes
+its `emptied` record. So a rule that swaps two ⊥ into a term equal to the one
+it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
+`revived` finds the shadow of a term by walking it down through the bindings
+of every formation, so a ⊥ of the program gets the mark of no name wherever it
+stands, as in `l ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ )`. It must get the mark before
+`ξ.d` is known, since the call may then equal one that holds the ⊥ of a void
+(#2719). `universed` files every ⊥ of the program before it normalizes the
+world, since `revived` marks nothing while the store is empty.
+The ⊥ of the normalized world are marked once, by `imprinted`:
+`revived` takes the shadow of every part of the world from there, and
+`vacated` and `unprinted`, which lists the `holders` of a shadow outside the
+world, never enter such a part, since the store holds it bare from the start.
+Without that, every normalization would walk every ⊥ of the world.
+They remember the parts met during the run too, since every step hands them the
+whole shadow again: `unprinted` those it has told of (`_filed`), and `vacated`
+those it left as they were (`_settled`). The two tables are apart, and
+`vacated` reads its own only where no void was read, since a part told of
+before may still hold the redex of a later step.
+A part is filed only once the writers know all the store knows of it, but some
+work drops its records and still uses the store: the reduction a `defer` line
+makes and `salvaged`. Such work gets its context from `silenced` of `Morph.hs`,
+the one way to drop records during a run, which hands it the store as `silent`.
+Once `kept` learned anything there, `_stale` tells the next `unprinted` that is
+not silent to forget `_filed`. A name first read in silence stays in `_veiled`,
+since the writers have no `emptied` for it and ignore any call holding it, and
+`_filed` is forgotten again once the run reads that void itself. Restoring
+`_filed` after the silent work is not enough, since that work may also take a
+name away from a term told of before. The table `_settled` needs none of this,
+since what it keeps depends on the term alone.
+Under `--cheat` the shadow has to follow the term where `postponing` gives an
+argument a name, or the two become different terms and the store learns nothing
+of the ⊥ beside that argument. So `shading` first runs a step over the shadow,
+which files every ⊥ held inside the argument, and only then `lazily` names the
+argument, and `dubbed` of `Voids.hs` puts the name into the shadow, only where
+the argument there is the very term that got the name. Where a name is opened,
+in place of the head of a call or a dispatch or by `spelledBy` in `finished`,
+the shadow takes the shadow of the term it stands for, by `revealed`, and never
+the bare term (#2719). It does so even where it holds no ⊥ any more, or it
+stays on the name for good and no later step fits it.
 A ⊥ made by another rule, such as `stop`, is followed the same way under one
 name with no number and printed bare, so an equal call never keeps the name of
 an older ⊥, and neither does a ⊥ that a formation holds with no name
 (`revived`). So is the ⊥ of two equal calls of one term that got theirs from
 two voids, and a ⊥ standing alone, such as in `𝔻(⊥)`.
+
+A join tells which empty void raised the ⊥ it takes for a symbol, or the ⊥
+a whole side is under `guarded` (#2696). The name of a whole side comes from
+the run that brought the side down, never from a search of the formation fired
+(#2731). Where `normalized` of `Morph.hs` comes to ⊥, it answers the name its
+shadow came to beside the term, and `_raiser` of `State` carries that name out
+of 𝕄. So a side reading its argument as `ξ.z`, through a chain of attributes or
+through a call names the same void as one holding the ⊥ itself. Where a premise
+of 𝕄 came to ⊥ and the rule goes on with `⊥.a` or `⊥( ρ ↦ … )`, the name stays
+(`dead` of `onward`). In `Evaluate.hs`, `hold` binds a meta to a term and files
+the name of its ⊥ in `_raisers`, which belongs to one firing, and a line
+reading a meta starts from the name filed for it (`blaming`). So `morph`,
+`undress`, `stay`, `evaluate`, `rewrite`, `symbolize`, `defer` and `cast` hand
+on the name of a ⊥ they leave as it is. There is no name where a line got stuck
+on a symbol and bound its meta to ⊥, where a rule of a `rewrite` line fired,
+even one that made the same ⊥, and where a firing answered the ⊥.
+`culprit` of `Morph.hs` takes the shadow of every side that isn't ⊥ as a whole,
+and `blamed` of `Voids.hs` walks both side by side. Where every ⊥ facing
+something other than ⊥ holds one name, the record writes it as for a
+terminator, as `# where 𝜎3 is ⊥ raised by 𝑛·0·4` and `raised="𝑛·0·4"`. Two
+names, or a ⊥ with none, give none. The record knows no more than the store
+does: the store leaves bare a ⊥ two equal terms got from two voids, a ⊥ an
+answer holds beside an equal copy (#2706), a ⊥ a `rewrite` line put in the
+place of another one (#2709) and a ⊥ the program writes (#2719), so the record
+names none of them, while a wrong name in the store would be a wrong name in
+the record too. A firing the memo renames drops such a name, since the ⊥ of its
+kin may come from another void. A writer prints only a name its protocol
+defined, since a side may hold the ⊥ of a void the run read in silence alone,
+which has no `emptied` line (`founded` of `Deps.hs`).
 
 ### Cheating
 
@@ -813,6 +911,9 @@ normalized at once, as the rules say: postponing it too made the lowering of
 EO fire some 10% more, since the memo met terms spelled by other names. An
 argument already dotted is left alone, since the facts of its copy are kept
 for one normalization only. The world is never postponed (`eager`).
+One call of `postponing` walks every distinct part once, so a value a call uses
+twice at every level costs its parts and not its tree, and it hands back a part
+it changed nothing under as the very term it was (#2726).
 
 An application of `Φ` or `ξ`, such as `Φ(ρ ↦ 𝑒)`, is a term like any other:
 the parser and the XMIR reader accept it and the builder keeps it
@@ -923,21 +1024,6 @@ both writers keep the text they wrote for every fact (`_stated` of
 `Protocol`, `_attested` of `Nesting`) and recall a fact by that text, though
 a later line names the term anew, and `EvaluateSpec.hs` checks it on every
 pack.
-The text kept for a fact (`Stated` of `Deps.hs`) is the name of the term
-and the spelling of the call or answer it came from. When a bottom inside
-it loses the name of the void it came from, because an equal term got the
-same bottom from another void (#2713), the spelling fades with it: in the
-minutes the lost name is written bare in place (`statedBare` of
-`Deps.hs`), so the rest of the call keeps the names its remembered line
-gave it, and in the markup the fragment spelling is dropped
-(`statedWithout` of `Deps.hs`) and the recalled line writes the record
-anew holding the bottom bare, so a recalled line never repeats a name
-that belongs to another void. A spelling that is only the name of the
-term, as the alias of an answer is, stands as it is: it names the term,
-not the void inside it. `EvaluateSpec.hs` allows a recalled side to
-differ from the remembered one only by such a faded void name written
-bare, and only when another void was emptied between the two lines;
-every other name must stand unchanged.
 The morphing of an operand of an entry (`morphing` of `Morph.hs`) never cuts
 a copy the operand comes to, even one that repeats the formations above it
 more often than `--max-loops` lets through, since an entry may only hand it
@@ -976,7 +1062,11 @@ normalization resolved, `planted` the answer of a firing, under the λ name of
 the entry or, for a formation a join fabricated, that name after `*`, `renamed`
 an answer the memo renamed, and `follow` a term another one was turned into,
 part by part. A copy with several origins repeats only where every one of them
-does. All this is kept only under `--acyclic`.
+does. `seed` gives a part a place every time it reaches it but goes inside it
+only once per part of the body it came from, since a value a join answered may
+hold a part twice at every level, and a place per path took twice the memory
+every level, past `--max-memory` and `--max-seconds` (#2702). All this is kept
+only under `--acyclic`.
 `--max-loops=<n>`
 (`_maxLoops` of `ReduceContext`) softens the cut: `enter` cuts a frame only
 once more than `n` of the formations above it are equal to its own, or `n` of
@@ -1069,12 +1159,58 @@ in memory again every time it appears, so `blown …` (`EvBlown`) is written by
 the garbage collector pass `--max-memory` (`_maxMemory` of `ReduceContext`),
 read by `getRTSStats`, which both the binary and the specs enable with
 `-with-rtsopts=-T` (#2323).
-Work that takes no step is watched too: around what `awaited` of `Morph.hs`
-wraps, a thread reads `getRTSStats` every 50 ms and, once the live bytes pass
-the limit, makes the run write `blown` and stop there, so a join (`joined`
-and `forked`, which `merged` of `Evaluate.hs` runs under `awaited`), a
-`stay`, `symbolize` or `rewrite` line, or a comparison of the cut never takes
-gigabytes between two checks (#2563).
+Work that takes no step is watched too (#2563): `watched` of `Watch.hs` runs
+one action beside a thread which reads the clock and `getRTSStats` every 50 ms
+(#2733). It throws `Overrun` at the action only once a limit has passed and the
+action itself has not looked at that gauge (`glanced`, told by `clocked` and
+`roomed`) since the tick before. So work made of short steps is still cut by its
+own checks, never by chance (#2196), and a join, a line of an entry, the facts
+of a cut, a record of a protocol or the places of `Chains` is cut wherever it
+stands. `overseen` of `Morph.hs` catches the throw in the innermost frame,
+writes `timeout` or `blown` there, and goes on as `clocked` and `measured` do.
+The watch throws again every tick until `halted` closes it (`relieved`), so a
+handler that swallows a throw cannot switch it off, and one cut still writes one
+record.
+
+A command is watched in stretches, one after another and never one inside
+another: the normalization of `--inside`, the header with the heading, the run,
+the finishing of its residue and the printing. `watched` kills its thread before
+it returns, and `supervised` of `Morph.hs` catches `Overrun` around it, so
+nothing is ever thrown between two stretches, whatever ended the first one. What
+a stretch failed with is turned into a residue only outside of it: `parked`
+answers where the run stood, and `salvaged` finishes the term there in a stretch
+of its own, which writes no record. A limit that cuts the finishing leaves the
+term as it was, with its names spelled back, which no watch looks at: `spelled`
+makes at most one node per distinct part of a term already in memory. An operand
+𝔻 brings down inside a run (`reduction`) starts no stretch and finishes no
+residue, since the run goes on and nobody reads that residue.
+
+`Overrun` is an asynchronous exception, and a condition of a rule never takes
+such one for "not met": `attempted` of `Rule.hs` throws it on with `throwTo`,
+since a plain `throwIO` inside `unsafePerformIO` would stay in the thunk
+forever. Before it throws for the memory, the watch collects garbage and looks
+again. The heap is known only as of the last collection, so a run cut by
+`--max-memory` may stop at another place every time. A loop that allocates
+nothing cannot be stopped.
+A limit may pass even before the first step, in a large program, so `embarked`
+of `CLI/Helpers.hs` runs the header, the heading and `started`, and answers a
+cut there with the site as it was given under `--partial`. A cut in the term of
+`--inside` is thrown there again by `aimed`, which holds its record back and has
+`halted` write it after the heading.
+
+A cut must never leave half a record, so a writer of a protocol is a
+`DraftEvalFunc`: it spells the whole record first, which a cut may stop, and
+answers the action that writes it and keeps the new state, which `committed`
+runs masked, after the drafts of both protocols are ready. In the same way
+`printed` of `CLI/Runners.hs` spells the whole output before it prints any of
+it, so a result cut by a limit prints nothing and fails the command. It keeps
+the output as packed chunks and stays within `--max-memory`, as the run does. No
+clock limits the printing of a residue, `Residual` of `dataize` or `Unfinished`
+of `morph`, whatever limit parked it, and it may take a quarter of
+`--max-memory` over what the run left alive (`roomy`). A finished result has
+neither, even under `--partial`. The process takes more than the limit, since
+the limit counts live bytes, while the collector copies them and the program is
+read before the watch starts.
 
 `--max-steps` bounds the depth of one branch, so a recursion that widens the
 term instead of nesting it fires forever inside it. `--max-firings` bounds the
@@ -1090,12 +1226,11 @@ that fire nothing (#1619), by `normalized` at every step of normalization
 it copies, since renaming one kept answer may adopt thousands of firings
 and walk a wide graph of shared sides (#2622), and by `enter` while it
 looks for a repeat, so a
-timer cuts that search where it stands (#1622). The same timer
-(`awaited` of `Morph.hs`) cuts the walk of a `rewrite` line, which takes no
-step either (#2196), and the search of the facts `severed` makes to name a
-cut, which may outlast the run on a wide copy (#2349). It wraps no work that
-steps or writes a record, so the clock of the steps keeps the place of the
-timeout. The first step, firing, comparison or walk after the deadline writes
+timer cuts that search where it stands (#1622). The thread of `Watch.hs` cuts
+any longer work that looks at no clock, such as the walk of a `rewrite` line
+(#2196), the search of the facts `severed` makes to name a cut (#2349), or a
+record (#2733). The first step, firing, comparison or walk after the deadline
+writes
 `timeout …` (`EvTimeout`) and throws `OutOfSteps (Seconds …)`, so the run
 fails, or under `--partial` prints the residue the way it does for the other
 limits (#2355), and a caller that cannot wait gets a closed protocol ending in
@@ -1348,6 +1483,9 @@ Most spec files load test cases from `test-resources/*-packs/*.yaml` at
 runtime via `runIO`. Each pack defines `input`/`output`/`rules`/`skip`, and a
 pack of `rewriter-packs` may say `preserve-order: true` to match as
 `--preserve-order` does, or `cheat: true` to rewrite as `--cheat` does. A
+pack of `morph-packs` may say `cheat: true` too, and `megabytes: 400` to fail
+once the run allocates more, so a walk that costs a tree fails at once (`frugal`
+of `Fixtures.hs`, #2726). A
 pack of `evaluate-packs` may hold under `markup` the whole XML protocol it
 expects beside the text one under `protocol`, since
 some records, such as `<minted>`, have no line in the text (#2520), and under

@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# Every level uses its argument twice, so the value of the last level is small
+# as a graph and has a million leaves as a tree: a walk visiting each place anew
+# allocates more than the pack allows (#2726).
+location: Φ.app
+cheat: true
+megabytes: 400
+input: |
+  ⟦
+    pair(v, w) ↦ ⟦⟧,
+    g0(x) ↦ ⟦ go ↦ ⟦ kq ↦ Φ.pair, Δ ⤍ 5E- ⟧ ⟧,
+    g1(x) ↦ ⟦ go ↦ Φ.g0( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g2(x) ↦ ⟦ go ↦ Φ.g1( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g3(x) ↦ ⟦ go ↦ Φ.g2( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g4(x) ↦ ⟦ go ↦ Φ.g3( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g5(x) ↦ ⟦ go ↦ Φ.g4( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g6(x) ↦ ⟦ go ↦ Φ.g5( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g7(x) ↦ ⟦ go ↦ Φ.g6( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g8(x) ↦ ⟦ go ↦ Φ.g7( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g9(x) ↦ ⟦ go ↦ Φ.g8( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g10(x) ↦ ⟦ go ↦ Φ.g9( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g11(x) ↦ ⟦ go ↦ Φ.g10( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g12(x) ↦ ⟦ go ↦ Φ.g11( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g13(x) ↦ ⟦ go ↦ Φ.g12( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g14(x) ↦ ⟦ go ↦ Φ.g13( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g15(x) ↦ ⟦ go ↦ Φ.g14( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g16(x) ↦ ⟦ go ↦ Φ.g15( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g17(x) ↦ ⟦ go ↦ Φ.g16( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g18(x) ↦ ⟦ go ↦ Φ.g17( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g19(x) ↦ ⟦ go ↦ Φ.g18( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    g20(x) ↦ ⟦ go ↦ Φ.g19( x ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧,
+    app ↦ Φ.g20( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go
+  ⟧
+result: ⟦ kq ↦ Φ.pair, Δ ⤍ 5E- ⟧
