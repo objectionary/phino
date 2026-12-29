@@ -48,7 +48,7 @@ import Rewriter (RewriteContext (RewriteContext), Rewritten, rewrite)
 import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, spelledBy, told)
 import Text.Printf (printf)
-import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, holders, imprinted, kept, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
+import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
 import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
@@ -696,34 +696,11 @@ announced ctx name side
   | name == side = pure ()
   | otherwise = do
       shadow <- case ctx._facts of
-        Just (Facts _ _ _ _ _ empties) | not (bottomless side) -> fromMaybe side <$> revived empties (nameIn ctx._universe) side
+        Just (Facts _ _ _ _ _ empties) | not (bottomless side) -> revived empties (nameIn ctx._universe) side >>= maybe (pure side) (legible empties)
         _ -> pure side
       fresh <- told faded ctx._sides name shadow
       when fresh (ctx._saveEval (EvShared ctx._nesting name side))
-  where
-    faded :: Expression -> Expression -> Bool
-    faded said shadow = Strict.evalState (go said shadow) IntMap.empty
-      where
-        go :: Expression -> Expression -> Strict.State (IntMap.IntMap [((Expression, Expression), Bool)]) Bool
-        go old new
-          | old == new = pure False
-          | namedBottom old = pure True
-          | otherwise =
-              Strict.gets (lookup (old, new) . IntMap.findWithDefault [] keyed)
-                >>= maybe (nested old new >>= (\made -> made <$ Strict.modify' (IntMap.insertWith (++) keyed [((old, new), made)]))) pure
-          where
-            keyed :: Int
-            keyed = hashExpression old * 1099511628211 + hashExpression new
-        nested :: Expression -> Expression -> Strict.State (IntMap.IntMap [((Expression, Expression), Bool)]) Bool
-        nested (ExFormation left) (ExFormation right) = or <$> mapM (uncurry go) [(body, body') | (BiTau attr body, BiTau attr' body') <- zip left right, attr == attr']
-        nested (ExApplication inner (ArTau attr body)) (ExApplication inner' (ArTau attr' body')) = (attr == attr' &&) . or <$> mapM (uncurry go) [(inner, inner'), (body, body')]
-        nested (ExDispatch inner attr) (ExDispatch inner' attr') = (attr == attr' &&) <$> go inner inner'
-        nested (ExPhiMeet _ _ inner) (ExPhiMeet _ _ inner') = go inner inner'
-        nested (ExPhiAgain _ _ inner) (ExPhiAgain _ _ inner') = go inner inner'
-        nested _ _ = pure False
-    namedBottom :: Expression -> Bool
-    namedBottom term@(ExMeta spelling) = unfilled term && spelling /= "n·⊥"
-    namedBottom _ = False
+
 renamedSymbol :: ReduceContext -> Renaming -> Int -> IO Int
 renamedSymbol ctx renaming@(Renaming table visiting _ stable) idx = do
   known <- readIORef table
@@ -1502,9 +1479,6 @@ inherited ctx (Just before) (Just after) answer answer'
         digest = hashExpression one * 31 + hashExpression two
     shadowOf :: Voids -> Expression -> IO Expression
     shadowOf empties term = fromMaybe term <$> revived empties (nameIn ctx._universe) term
-    namedBottom :: Expression -> Bool
-    namedBottom term@(ExMeta name) = unfilled term && name /= "n·⊥"
-    namedBottom _ = False
     bodies :: Expression -> [(Attribute, Expression)]
     bodies (ExFormation shape) = [(attr, body) | BiTau attr body <- shape]
     bodies _ = []

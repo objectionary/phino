@@ -1494,13 +1494,15 @@ dispatch, or to a name standing for one, as `𝑛·2( ρ ↦ … )` that `dot` m
 `ξ.i`, is named without that ρ, which `stayed` drops too, so one value never
 gets a second name every round (#2413). The first time a term gets its
 name the run writes `shared 𝑛·1 ≔ …` (`EvShared`), and the markup `<shared
-meta="𝑛·1">`. The store also keeps the shadow the line was written with, the
-term with the names of the voids its ⊥ came from, and where an equal term
-taken again has lost such a name to another void, the run writes the
-`shared` line once more with that ⊥ bare, so the name never leads the reader
-to the void of the first copy (#2756). Unlike the name of a side, the name of
-an argument is spelled back in what `morph` and `dataize` print, the result and
-the residue of `--partial`
+meta="𝑛·1">`. The store also keeps the shadow of the term as that line shows
+it, where a ⊥ of a void read in silence alone is bare (`legible` of `Voids.hs`).
+Once an equal term gets the name while a void the line names has faded
+(`faded`), the run writes the `shared` line again with that ⊥ bare (#2756).
+A name is thus read by its latest line above, even inside the term of another
+name, whose own line isn't written again. A name in an answer the memo recalls
+may still lead to the void of the first call (#2761).
+Unlike the name of a side, the name of an argument is spelled back
+in what `morph` and `dataize` print, the result and the residue of `--partial`
 alike (`spelled` of `Sides.hs`), so the output parses again. The firings stay as
 many as before: the memo still sees the same terms. One call walks every
 distinct argument once and asks once per distinct term whether it holds no ξ

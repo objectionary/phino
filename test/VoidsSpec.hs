@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Voids, bottomed, dubbed, holders, imprinted, kept, novel, overlaid, revealed, revived, unprinted, vacated, voids)
+import Voids (Voids, bottomed, dubbed, faded, holders, imprinted, kept, legible, novel, overlaid, revealed, revived, silent, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -96,6 +96,29 @@ spec = do
           deep leaf = iterate (\below -> called below below) leaf !! 60
       found <- timeout 10000000 (evaluate (hashExpression (dubbed (deep (called ExRoot ExTermination)) (deep (called (ExMeta "n·8") ExTermination)) (deep (called ExRoot (ExMeta "n·⊥3"))))))
       found `shouldBe` Just (hashExpression (deep (called (ExMeta "n·8") (ExMeta "n·⊥3"))))
+  describe "faded" $ do
+    it "tells of a name gone from a formation listing its bindings in another order" $
+      faded (ExFormation [BiTau (AtLabel "ящ") (ExMeta "n·⊥4"), BiTau (AtLabel "ль") hollow]) (ExFormation [BiTau (AtLabel "ль") hollow, BiTau (AtLabel "ящ") (ExMeta "n·⊥")])
+        `shouldBe` True
+    it "tells of no name gone from a formation that only lists its bindings in another order" $
+      faded (ExFormation [BiTau (AtLabel "ящ") (ExMeta "n·⊥4"), BiTau (AtLabel "ль") hollow]) (ExFormation [BiTau (AtLabel "ль") hollow, BiTau (AtLabel "ящ") (ExMeta "n·⊥4")])
+        `shouldBe` False
+    it "tells of nothing gone where the terminator was bare before" $
+      faded (taken (ExMeta "n·⊥")) (taken (ExMeta "n·⊥9")) `shouldBe` False
+    it "walks every distinct part once in a term handing one value to two arguments" $ do
+      let deep :: Expression -> Expression
+          deep leaf = iterate (\below -> ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ю")) (ArTau (AtLabel "l") below)) (ArTau (AtLabel "r") below)) (taken leaf) !! 60
+      timeout 2000000 (evaluate (faded (deep (ExMeta "n·⊥")) (deep (ExMeta "n·⊥2")))) >>= (`shouldBe` Just False)
+  describe "legible" $ do
+    it "leaves bare a terminator of a void read in silence" $ do
+      store <- voids
+      (made, _) <- vacated (silent store) [ExDispatch hollow (AtLabel "ёж")] (taken (ExDispatch hollow (AtLabel "ёж")))
+      legible store made >>= (`shouldBe` taken (ExMeta "n·⊥"))
+    it "keeps the name of a void read aloud after silence" $ do
+      store <- voids
+      _ <- vacated (silent store) [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
+      (made, _) <- vacated store [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
+      legible store made >>= (`shouldBe` made)
   describe "revealed" $ do
     it "takes a terminator standing alone for one with no name" $ do
       store <- voids
