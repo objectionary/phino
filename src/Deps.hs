@@ -1303,7 +1303,7 @@ draftEvalXml handle cursor printed report = do
       (nesting, _) <- get
       case copied nesting bds of
         Just (origin, []) -> do
-          path <- titled depth origin
+          path <- coined depth origin
           modify (first (\nesting' -> nesting'{_objects = namedInsert term path nesting'._objects}))
           pure path
         _ -> made depth term >>= recorded term

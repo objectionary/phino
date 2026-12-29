@@ -738,6 +738,18 @@ spec = do
     it "names the answer of a firing by its meta in the element of the box after it" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_сова" Dataization ExRoot, EvAnswer 2 (ExFormation [BiTau (AtLabel "мох") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "мох"))]), EvBoxed 1 (ExDispatch (ExFormation [BiTau (AtLabel "мох") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "мох"))]) AtPhi)])
       lines written `shouldContain` ["  <boxed meta=\"𝑛·0·1\">𝑛·1·1.φ</boxed>"]
+    it "keeps the boxed dispatch apart from the formation at a world path" $ do
+      let term = ExFormation [BiLambda (Function "L_inner")]
+          world = ExFormation [BiTau AtPhi term]
+          path = ExDispatch ExRoot AtPhi
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvWorld world, EvBoxed 1 path, EvNormalized 1 path term, EvMemoized 1 term ExRoot, EvRecalled 1 term ExRoot])
+      lines written `shouldContain` ["  <boxed meta=\"𝑛·0·1\">Φ.φ</boxed>", "  <normalized meta=\"𝑛·0·2\" of=\"𝑛·0·1\">Φ.φ</normalized>", "  <memoized meta=\"𝑛·0·3\" as=\"Φ\"/>", "  <recalled of=\"𝑛·0·3\" as=\"Φ\"/>"]
+    it "keeps the boxed dispatch and its already numbered formation under separate names" $ do
+      let term = ExFormation [BiLambda (Function "L_inner")]
+          world = ExFormation [BiTau AtPhi term]
+          path = ExDispatch ExRoot AtPhi
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvWorld world, EvRemembered 1 term path, EvBoxed 1 path, EvNormalized 1 path term, EvMemoized 1 term path])
+      lines written `shouldContain` ["  <remembered meta=\"𝑛·0·1\" as=\"Φ.φ\"/>", "  <boxed meta=\"𝑛·0·2\">Φ.φ</boxed>", "  <memoized of=\"𝑛·0·1\" as=\"𝑛·0·2\"/>"]
     it "writes a pass of an undress line as an element naming the φ it took" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvMorphed 2 (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "чибис"))]), EvUndressed 2 (ExDispatch (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "чибис"))]) AtPhi)])
       lines written `shouldContain` ["    <undressed meta=\"𝑛·1·2\">𝑛·1·1.φ</undressed>"]
