@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, voids) where
+module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, peeled, voids) where
 
 import AST
 import Control.Monad (unless, when)
@@ -31,6 +31,7 @@ data Store = Store
   , _settled :: !Table
   , _stale :: !Bool
   , _veiled :: !(Set.Set Expression)
+  , _doors :: !(Map.Map Expression [(Expression, Attribute)])
   }
 
 data Voids = Voids (IORef Store) Bool
@@ -38,9 +39,10 @@ data Voids = Voids (IORef Store) Bool
 data Vacating = Vacating
   { _done :: !Table
   , _next :: !Int
-  , _reads :: ![(Expression, Expression)]
+  , _reads :: ![(Expression, Expression, Expression)]
   , _minted :: !Table
   , _steady :: ![Expression]
+  , _peeled :: !(Map.Map Expression [(Expression, Attribute)])
   }
 
 type Overlay = IntMap.IntMap [(([Expression], Expression), Expression)]
@@ -51,7 +53,7 @@ anonymous :: Expression
 anonymous = ExMeta "n·⊥"
 
 voids :: IO Voids
-voids = (`Voids` False) <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
+voids = (`Voids` False) <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty Map.empty)
 
 silent :: Voids -> Voids
 silent (Voids store _) = Voids store True
@@ -104,14 +106,22 @@ meet holder left right
   | left == right = left
   | otherwise = holder
 
+peeled :: Voids -> [(Expression, Attribute)] -> IO ()
+peeled (Voids store _) fresh = atomicModifyIORef' store $ \known -> (known{_doors = foldr insert known._doors fresh}, ())
+  where
+    insert :: (Expression, Attribute) -> Map.Map Expression [(Expression, Attribute)] -> Map.Map Expression [(Expression, Attribute)]
+    insert door@(ExFormation bds, attr) doors
+      | length (filter (== Just attr) (map attributeFromBinding bds)) == 1 = Map.alter (Just . (\known' -> if door `elem` known' then known' else door : known') . fromMaybe []) (ExFormation [bd | bd <- bds, attributeFromBinding bd /= Just attr]) doors
+    insert _ doors = doors
+
 vacated :: Voids -> [Expression] -> Expression -> IO (Expression, [(Expression, Expression)])
 vacated (Voids store quiet) redexes whole = atomicModifyIORef' store $ \known ->
-  let (made, Vacating _ next found _ steady) = runState (go whole) (Vacating (if null redexes then known._settled else known._prints) known._count [] known._sources [])
+  let (made, Vacating _ next found _ steady _) = runState (go whole) (Vacating (if null redexes then known._settled else known._prints) known._count [] known._sources [] known._doors)
       veiled = foldr (hidden known._sources) known._veiled found
-   in (known{_count = next, _veiled = veiled, _stale = known._stale || not (known._veiled `Set.isSubsetOf` veiled), _sources = foldr (\(name, source) -> put source name) known._sources found, _settled = foldr (\term -> put term term) known._settled steady}, (made, reverse found))
+   in (known{_count = next, _veiled = veiled, _stale = known._stale || not (known._veiled `Set.isSubsetOf` veiled), _sources = foldr (\(name, source, spelled) -> put spelled name . put source name) known._sources found, _settled = foldr (\term -> put term term) known._settled steady}, (made, reverse [(name, source) | (name, source, _) <- found]))
   where
-    hidden :: Table -> (Expression, Expression) -> Set.Set Expression -> Set.Set Expression
-    hidden known (name, source) names
+    hidden :: Table -> (Expression, Expression, Expression) -> Set.Set Expression -> Set.Set Expression
+    hidden known (name, source, _) names
       | headed source `Set.member` names || (quiet && isNothing (seek source known)) = Set.insert name names
       | quiet = names
       | otherwise = Set.delete name names
@@ -128,17 +138,19 @@ vacated (Voids store quiet) redexes whole = atomicModifyIORef' store $ \known ->
       made <$ modify' (\state -> state{_done = put term made state._done, _steady = [term | null redexes, made == term] ++ state._steady})
     named :: Chain -> State Vacating Expression
     named (Chain redex args rest _) = do
-      source <- foldl ExApplication redex <$> mapM argument (reverse args)
+      spelled <- foldl ExApplication redex <$> mapM argument (reverse args)
       mapM_ argument rest
+      doors <- gets _peeled
+      let source = unpeeled doors spelled
       if emptying redex || (unfilled redex && redex /= anonymous && not (null args))
-        then gets (find ((== source) . snd) . _reads) >>= maybe (gets (seek source . _minted) >>= maybe (fresh source) (reused source)) (pure . fst)
+        then gets (find (\(_, source', spelled') -> source' == source || spelled' == spelled) . _reads) >>= maybe (gets (\state -> maybe (seek spelled state._minted) Just (seek source state._minted)) >>= maybe (fresh spelled source) (reused spelled source)) (\(name, _, _) -> pure name)
         else pure (if unfilled redex then redex else anonymous)
-    reused :: Expression -> Expression -> State Vacating Expression
-    reused source name = name <$ modify' (\state -> state{_reads = (name, source) : state._reads})
-    fresh :: Expression -> State Vacating Expression
-    fresh source = do
+    reused :: Expression -> Expression -> Expression -> State Vacating Expression
+    reused spelled source name = name <$ modify' (\state -> state{_reads = (name, source, spelled) : state._reads})
+    fresh :: Expression -> Expression -> State Vacating Expression
+    fresh spelled source = do
       name <- gets (ExMeta . T.pack . ("n·⊥" ++) . show . _next)
-      name <$ modify' (\state -> state{_next = state._next + 1, _reads = (name, source) : state._reads})
+      name <$ modify' (\state -> state{_next = state._next + 1, _reads = (name, source, spelled) : state._reads})
     chain :: Expression -> Maybe Chain
     chain term
       | unfilled term = Just (Chain term [] [] True)
@@ -162,6 +174,17 @@ vacated (Voids store quiet) redexes whole = atomicModifyIORef' store $ \known ->
     binding bd = pure bd
     argument :: Argument -> State Vacating Argument
     argument arg@(ArTau attr body) = intact body arg (ArTau attr) <$> go body
+
+unpeeled :: Map.Map Expression [(Expression, Attribute)] -> Expression -> Expression
+unpeeled doors term = case term of
+  ExApplication inner arg -> ExApplication (unpeeled doors inner) arg
+  ExDispatch target attr -> ExDispatch (whole target) attr
+  _ -> term
+  where
+    whole :: Expression -> Expression
+    whole target = case Map.lookup (bottomed target) doors of
+      Just ((door, _) : _) -> whole door
+      _ -> target
 
 bottomed :: Expression -> Expression
 bottomed whole = case whole of

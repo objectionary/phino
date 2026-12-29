@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Voids, bottomed, dubbed, holders, imprinted, kept, novel, overlaid, revealed, revived, unprinted, vacated, voids)
+import Voids (Voids, bottomed, dubbed, holders, imprinted, kept, novel, overlaid, peeled, revealed, revived, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -29,6 +29,17 @@ spec = do
       store <- voids
       (_, found) <- vacated store [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExApplication (taken (ExDispatch hollow (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch hollow (AtLabel "уж"))))
       length found `shouldBe` 2
+    it "gives one name to a void read off an object shortened two ways" $ do
+      store <- voids
+      let whole :: Expression
+          whole = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "c") ExXi]
+          shortened :: Attribute -> Expression
+          shortened attr = ExFormation [bd | bd <- [BiVoid (AtLabel "ёж"), BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "c") ExXi], attributeFromBinding bd /= Just attr]
+      peeled store [(whole, AtLabel "a"), (whole, AtLabel "c")]
+      (_, found) <- vacated store [ExDispatch (shortened (AtLabel "a")) (AtLabel "ёж"), ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")] (ExApplication (taken (ExDispatch (shortened (AtLabel "a")) (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж"))))
+      map snd found `shouldBe` [ExDispatch whole (AtLabel "ёж")]
+      (_, again) <- vacated store [ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")] (taken (ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")))
+      again `shouldBe` found
     it "tells of no read where the attribute is absent" $ do
       store <- voids
       (_, found) <- vacated store [ExDispatch hollow (AtLabel "хвост")] (taken (ExDispatch hollow (AtLabel "хвост")))
