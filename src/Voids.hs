@@ -11,9 +11,10 @@ import Control.Applicative ((<|>))
 import Control.Monad (unless, when)
 import Control.Monad.Trans.State.Strict (State, evalState, execState, gets, modify', runState)
 import Data.Bifunctor (first, second)
+import Data.Function (on)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.IntMap.Strict as IntMap
-import Data.List (find, nub)
+import Data.List (find, nub, nubBy, tails)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
 import qualified Data.Set as Set
@@ -110,14 +111,14 @@ meet holder left right
   | left == right = left
   | otherwise = holder
 
-vacated :: Voids -> [(Expression, Attribute)] -> [Expression] -> Expression -> IO (Expression, [(Expression, Expression)])
+vacated :: Voids -> [[(Expression, Attribute)]] -> [Expression] -> Expression -> IO (Expression, [(Expression, Expression)])
 vacated (Voids store quiet) doors redexes whole = atomicModifyIORef' store $ \known ->
   let (made, Vacating _ next found _ _ steady) = runState (go whole) (Vacating (if null redexes then known._settled else known._prints) known._count [] known._sources known._aliases [])
       veiled = foldr hidden known._veiled found
       (sources, aliases) = foldr filed (known._sources, known._aliases) found
       hidden :: (Expression, Expression, Expression) -> Set.Set Expression -> Set.Set Expression
-      hidden (name, source, _) names
-        | headed source `Set.member` names || (quiet && isNothing (seek source known._sources <|> seek source known._aliases)) = Set.insert name names
+      hidden (name, source, spelled) names
+        | headed source `Set.member` names || (quiet && isNothing (seek source known._sources <|> (if source == spelled then seek source known._aliases else Nothing))) = Set.insert name names
         | quiet = names
         | otherwise = Set.delete name names
    in (known{_count = next, _veiled = veiled, _stale = known._stale || not (known._veiled `Set.isSubsetOf` veiled), _sources = sources, _aliases = aliases, _settled = foldr (\term -> put term term) known._settled steady}, (made, reverse [(name, source) | (name, source, _) <- found]))
@@ -148,10 +149,11 @@ vacated (Voids store quiet) doors redexes whole = atomicModifyIORef' store $ \kn
     named (Chain redex args rest _) = do
       spelled <- foldl ExApplication redex <$> mapM argument (reverse args)
       mapM_ argument rest
-      let source = unpeeled doors spelled
       if emptying redex || (unfilled redex && redex /= anonymous && not (null args))
-        then gets (find (\(_, source', _) -> source' == source) . _reads) >>= maybe (gets (\state -> seek source state._minted <|> (if source == spelled then seek spelled state._borrowed else Nothing)) >>= maybe (fresh spelled source) (reused spelled source)) (\(name, _, _) -> pure name)
+        then gets (\state -> unpeeled state._minted doors spelled) >>= maybe (pure anonymous) (titled spelled)
         else pure (if unfilled redex then redex else anonymous)
+    titled :: Expression -> Expression -> State Vacating Expression
+    titled spelled source = gets (find (\(_, source', _) -> source' == source) . _reads) >>= maybe (gets (\state -> seek source state._minted <|> (if source == spelled then seek spelled state._borrowed else Nothing)) >>= maybe (fresh spelled source) (reused spelled source)) (\(name, _, _) -> pure name)
     reused :: Expression -> Expression -> Expression -> State Vacating Expression
     reused spelled source name = name <$ unless (name == anonymous) (modify' (\state -> state{_reads = (name, source, spelled) : state._reads}))
     fresh :: Expression -> Expression -> State Vacating Expression
@@ -182,14 +184,18 @@ vacated (Voids store quiet) doors redexes whole = atomicModifyIORef' store $ \kn
     argument :: Argument -> State Vacating Argument
     argument arg@(ArTau attr body) = intact body arg (ArTau attr) <$> go body
 
-unpeeled :: [(Expression, Attribute)] -> Expression -> Expression
-unpeeled doors term = case term of
-  ExApplication inner arg -> ExApplication (unpeeled doors inner) arg
-  ExDispatch target attr -> ExDispatch (whole target) attr
-  _ -> term
+unpeeled :: Table -> [[(Expression, Attribute)]] -> Expression -> Maybe Expression
+unpeeled known doors = go id
   where
-    whole :: Expression -> Expression
-    whole target = maybe target (whole . uncurry (widened target)) (find (uncurry (shortened (bottomed target))) doors)
+    go :: (Expression -> Expression) -> Expression -> Maybe Expression
+    go around (ExApplication inner arg) = go (around . (`ExApplication` arg)) inner
+    go around (ExDispatch target attr) = around . (`ExDispatch` attr) <$> whole (around . (`ExDispatch` attr)) False doors target
+    go around term = Just (around term)
+    whole :: (Expression -> Expression) -> Bool -> [[(Expression, Attribute)]] -> Expression -> Maybe Expression
+    whole around opened steps target = case nubBy ((==) `on` fst) [(door, older) | (step, older) <- zip steps (drop 1 (tails steps)), door <- step, uncurry (shortened (bottomed target)) door] of
+      [] -> Just target
+      [((door, attr), older)] | not (opened && isJust (seek (around target) known)) -> whole around True older (widened target door attr)
+      _ -> Nothing
     widened :: Expression -> Expression -> Attribute -> Expression
     widened target@(ExFormation bds) door@(ExFormation bds') attr
       | bottomed target == target = door

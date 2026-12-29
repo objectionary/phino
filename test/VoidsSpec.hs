@@ -35,10 +35,35 @@ spec = do
           whole = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "c") ExXi]
           shortened :: Attribute -> Expression
           shortened attr = ExFormation [bd | bd <- [BiVoid (AtLabel "ёж"), BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "c") ExXi], attributeFromBinding bd /= Just attr]
-      (_, found) <- vacated store [(whole, AtLabel "a"), (whole, AtLabel "c")] [ExDispatch (shortened (AtLabel "a")) (AtLabel "ёж"), ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")] (ExApplication (taken (ExDispatch (shortened (AtLabel "a")) (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж"))))
+      (_, found) <- vacated store [[(whole, AtLabel "a"), (whole, AtLabel "c")]] [ExDispatch (shortened (AtLabel "a")) (AtLabel "ёж"), ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")] (ExApplication (taken (ExDispatch (shortened (AtLabel "a")) (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж"))))
       map snd found `shouldBe` [ExDispatch whole (AtLabel "ёж")]
-      (_, again) <- vacated store [(whole, AtLabel "a"), (whole, AtLabel "c")] [ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")] (taken (ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")))
+      (_, again) <- vacated store [[(whole, AtLabel "a"), (whole, AtLabel "c")]] [ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")] (taken (ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")))
       again `shouldBe` found
+    it "names a void by the object a step shortened and not by a wider one of that step" $ do
+      store <- voids
+      let small :: Expression
+          small = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "c") ExXi]
+          wide :: Expression
+          wide = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "c") ExXi, BiTau (AtLabel "a") ExRoot]
+      (_, found) <- vacated store [[(small, AtLabel "c"), (wide, AtLabel "a")]] [ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")] (taken (ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")))
+      map snd found `shouldBe` [ExDispatch small (AtLabel "ёж")]
+    it "names a void by the wider object an earlier step shortened" $ do
+      store <- voids
+      let small :: Expression
+          small = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "c") ExXi]
+          wide :: Expression
+          wide = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "c") ExXi, BiTau (AtLabel "a") ExRoot]
+      (_, found) <- vacated store [[(small, AtLabel "c")], [(wide, AtLabel "a")]] [ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")] (taken (ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")))
+      map snd found `shouldBe` [ExDispatch wide (AtLabel "ёж")]
+    it "leaves bare a void two steps took one attribute to while a wider object may hold it" $ do
+      store <- voids
+      let small :: Expression
+          small = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "c") ExXi]
+          wide :: Expression
+          wide = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "c") ExXi, BiTau (AtLabel "a") ExRoot]
+      _ <- vacated store [] [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
+      (made, _) <- vacated store [[(small, AtLabel "c")], [(small, AtLabel "c"), (wide, AtLabel "a")]] [ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")] (taken (ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")))
+      made `shouldBe` taken (ExMeta "n·⊥")
     it "tells of no read where the attribute is absent" $ do
       store <- voids
       (_, found) <- vacated store [] [ExDispatch hollow (AtLabel "хвост")] (taken (ExDispatch hollow (AtLabel "хвост")))

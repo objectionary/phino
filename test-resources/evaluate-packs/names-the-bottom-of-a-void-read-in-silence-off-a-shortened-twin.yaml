@@ -1,0 +1,183 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The 'defer' line reads 'cant' in silence, off an object equal to the argument
+# of 'big' without 'a', whose void has a name already. The two are two voids, so
+# the run still has to tell the call again once it reads 'cant' itself (#2750).
+cheat: true
+symbolic: |
+  - λ: L_two
+    morph:
+      𝑛1: $.v
+      𝑛3: $.w
+    defer:
+      𝑛2: 𝑛1
+    𝑛: ⟦ z ↦ Φ.src ⟧
+location: Q.app
+input: |-
+  ⟦
+    pair(v, w) ↦ ⟦ next ↦ Φ.mk( x ↦ ⟦ cant ↦ ∅, d ↦ ⟦ Δ ⤍ 07- ⟧, go ↦ Φ.pair( v ↦ ξ.d, w ↦ ξ.cant ) ⟧ ).t ⟧,
+    box(a) ↦ ⟦ φ ↦ ξ.a ⟧,
+    sel(l, r) ↦ ⟦ φ ↦ ξ.r ⟧,
+    mk(x) ↦ ⟦ s ↦ Φ.sel( l ↦ ξ.x.go, r ↦ ⟦ ⟧ ).l, t ↦ ξ.x.go ⟧,
+    two(v, w) ↦ ⟦ λ ⤍ L_two ⟧,
+    big(x) ↦ ⟦ go ↦ ξ.x.a ⟧,
+      src ↦ Φ.mk( x ↦ ⟦ cant ↦ ∅, d ↦ ⟦ Δ ⤍ 07- ⟧, go ↦ Φ.pair( v ↦ ξ.d, w ↦ ξ.cant ) ⟧ ).s,
+    app ↦ Φ.two( v ↦ Φ.box( a ↦ Φ.src ), w ↦ Φ.big( x ↦ ⟦ cant ↦ ∅, d ↦ ⟦ Δ ⤍ 07- ⟧, a ↦ Φ.box( a ↦ ξ.cant ), go ↦ Φ.pair( v ↦ ξ.d, w ↦ ξ.cant ) ⟧ ).go ).z.next
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.two  # ⟦ v ↦ ∅, w ↦ ∅, λ ⤍ L_two ⟧
+    𝑛·0·2 ≔ Φ.two( v ↦ Φ.box( a ↦ Φ.src ) )
+    𝑛·0·3 ≔ ⟦ w ↦ ∅, λ ⤍ L_two, v ↦ Φ.box( a ↦ Φ.src ) ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( v ↦ Φ.box( a ↦ Φ.src ) )
+    shared 𝑛·1 ≔ Φ.big( x ↦ ⟦ cant ↦ ∅, d ↦ 07-:Δ, a ↦ Φ.box( a ↦ cant ), go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ).go
+    𝑛·0·4 ≔ 𝑛·0·2( w ↦ 𝑛·1 )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_two, v ↦ Φ.box( a ↦ Φ.src ), w ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( w ↦ 𝑛·1 )
+    𝔼(L_two):
+      𝕄(ξ.v):
+        remembered 𝑛·1·1 ≡ Φ.box  # ⟦ a ↦ ∅, φ ↦ a ⟧
+        𝑛·1·2 ≔ Φ.box( a ↦ Φ.src )
+        𝑛·1·3 ≔ ⟦ φ ↦ a, a ↦ Φ.src ⟧
+        remembered 𝑛·1·3 ≡ 𝑛·1·1( a ↦ Φ.src )
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      𝑛1·1 ≔ 𝑛·1·4  # 𝕄(ξ.v)
+      𝕄(ξ.w):
+        normalized 𝑛·1·5 ≔ ⟦ x ↦ ∅, go ↦ x.a ⟧  # Φ.big
+        𝑛·1·6 ≔ Φ.big( x ↦ ⟦ cant ↦ ∅, d ↦ 07-:Δ, a ↦ Φ.box( a ↦ cant ), go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ )
+        𝑛·1·7 ≔ ⟦ go ↦ x.a, x(cant) ↦ ⟦ d ↦ 07-:Δ, a ↦ Φ.box( a ↦ cant ), go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ⟧
+        emptied 𝑛·1·8 ≔ ⟦ cant ↦ ∅, d ↦ 07-:Δ, a ↦ Φ.box( a ↦ cant ), go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧.cant  # ⊥
+        normalized 𝑛·1·9 ≔ Φ.box( a ↦ 𝑛·1·8 )  # 𝑛·1·7.go
+        𝑛·1·10 ≔ Φ.box( a ↦ 𝑛·1·8 )
+        𝑛·1·11 ≔ ⟦ φ ↦ a, a ↦ 𝑛·1·8 ⟧
+        remembered 𝑛·1·11 ≡ 𝑛·1·1( a ↦ 𝑛·1·8 )
+        morphed 𝑛·1·12 ≔ 𝑛·1·11
+      𝑛3·1 ≔ 𝑛·1·12  # 𝕄(ξ.w)
+      shared 𝑛·2 ≔ ⟦ t ↦ x.go, x(cant) ↦ ⟦ d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ⟧.x.go
+      𝑛·1·13 ≔ Φ.src:z  # 𝑛 of L_two
+      𝕄(𝑛·1·13):
+        morphed 𝑛·1·14 ≔ Φ.src:z
+      𝑛·1·15 ≔ 𝑛·1·14  # 𝕄(𝑛·1·13)
+      remembered 𝑛·1·15 ≡ 𝑛·0·5
+      evaluated 𝑛·1·16 ≔ 𝑛·1·15  # 𝑛·0·5
+    normalized 𝑛·0·6 ≔ Φ.src  # 𝑛·1·16.z
+    normalized 𝑛·0·7 ≔ Φ.mk( x ↦ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ).s  # Φ.src
+    normalized 𝑛·0·8 ≔ ⟦ x ↦ ∅, s ↦ Φ.sel( l ↦ x.go, r ↦ ⟦⟧ ).l, t ↦ x.go ⟧  # Φ.mk
+    𝑛·0·9 ≔ Φ.mk( x ↦ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ )
+    𝑛·0·10 ≔ ⟦ s ↦ Φ.sel( l ↦ x.go, r ↦ ⟦⟧ ).l, t ↦ x.go, x(cant) ↦ ⟦ d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ⟧
+    normalized 𝑛·0·11 ≔ Φ.sel( l ↦ 𝑛·2, r ↦ ⟦⟧ ).l  # 𝑛·0·10.s
+    remembered 𝑛·0·12 ≡ Φ.sel  # ⟦ l ↦ ∅, r ↦ ∅, φ ↦ r ⟧
+    𝑛·0·13 ≔ Φ.sel( l ↦ 𝑛·2 )
+    𝑛·0·14 ≔ ⟦ r ↦ ∅, φ ↦ r, l ↦ 𝑛·2 ⟧
+    remembered 𝑛·0·14 ≡ 𝑛·0·12( l ↦ 𝑛·2 )
+    𝑛·0·15 ≔ 𝑛·0·14( r ↦ ⟦⟧ )
+    𝑛·0·16 ≔ ⟦ φ ↦ r, l ↦ 𝑛·2, r ↦ ⟦⟧ ⟧
+    remembered 𝑛·0·16 ≡ 𝑛·0·15
+    normalized 𝑛·0·17 ≔ Φ.pair( v ↦ 07-:Δ, w ↦ ⊥ )  # 𝑛·0·16.l
+    normalized 𝑛·0·18 ≔ ⟦ v ↦ ∅, w ↦ ∅, next ↦ 𝑛·0·9.t ⟧  # Φ.pair
+    𝑛·0·19 ≔ Φ.pair( v ↦ 07-:Δ )
+    𝑛·0·20 ≔ ⟦ w ↦ ∅, next ↦ 𝑛·0·9.t, v ↦ 07-:Δ ⟧
+    𝑛·0·21 ≔ 𝑛·0·19( w ↦ ⊥ )
+    𝑛·0·22 ≔ ⟦ next ↦ 𝑛·0·9.t, v ↦ 07-:Δ, w ↦ ⊥ ⟧
+    normalized 𝑛·0·23 ≔ 𝑛·0·9.t  # 𝑛·0·22.next
+    𝑛·0·24 ≔ Φ.mk( x ↦ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ )
+    𝑛·0·25 ≔ ⟦ s ↦ Φ.sel( l ↦ x.go, r ↦ ⟦⟧ ).l, t ↦ x.go, x(cant) ↦ ⟦ d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ⟧
+    emptied 𝑛·0·26 ≔ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧.cant  # ⊥
+    normalized 𝑛·0·27 ≔ 𝑛·0·19( w ↦ 𝑛·0·26 )  # 𝑛·0·25.t
+    𝑛·0·28 ≔ Φ.pair( v ↦ 07-:Δ )
+    𝑛·0·29 ≔ ⟦ w ↦ ∅, next ↦ 𝑛·0·24.t, v ↦ 07-:Δ ⟧
+    𝑛·0·30 ≔ 𝑛·0·28( w ↦ 𝑛·0·26 )
+    𝑛·0·31 ≔ ⟦ next ↦ 𝑛·0·24.t, v ↦ 07-:Δ, w ↦ 𝑛·0·26 ⟧
+    morphed 𝑛·0·32 ≔ 𝑛·0·31
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.two"/>
+    <applied meta="𝑒·0·1" of="Φ.box"><ref attr="a">Φ.src</ref></applied>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.two"><meta attr="v">𝑒·0·1</meta></applied>
+    <formed meta="𝑛·0·3" of="Φ.two"><meta attr="v">𝑒·0·1</meta></formed>
+    <applied meta="𝑒·0·2" of="𝑛·0·1"><meta attr="v">𝑒·0·1</meta></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·2"/>
+    <applied meta="𝑒·0·3" of="Φ.box"><ref attr="a">cant</ref></applied>
+    <applied meta="𝑒·0·4" of="Φ.pair"><ref attr="v">d</ref><ref attr="w">cant</ref></applied>
+    <formed meta="𝑒·0·5"><void attr="cant"/><datum attr="d">07-</datum><meta attr="a">𝑒·0·3</meta><meta attr="go">𝑒·0·4</meta></formed>
+    <applied meta="𝑒·0·6" of="Φ.big"><meta attr="x">𝑒·0·5</meta></applied>
+    <shared meta="𝑛·1">𝑒·0·6.go</shared>
+    <applied meta="𝑛·0·4" by="morph" at="Φ.app" of="𝑛·0·2"><meta attr="w">𝑛·1</meta></applied>
+    <formed meta="𝑛·0·5" of="Φ.two"><meta attr="v">𝑒·0·1</meta><meta attr="w">𝑛·1</meta></formed>
+    <applied meta="𝑒·0·7" of="𝑛·0·3"><meta attr="w">𝑛·1</meta></applied>
+    <remembered of="𝑛·0·5" as="𝑒·0·7"/>
+    <evaluate λ="L_two" by="morph" at="Φ.app">
+      <morph at="ξ.v">
+        <remembered meta="𝑛·1·1" as="Φ.box"/>
+        <applied meta="𝑛·1·2" by="morph" at="ξ.v" of="Φ.box"><ref attr="a">Φ.src</ref></applied>
+        <formed meta="𝑛·1·3" of="Φ.box"><ref attr="a">Φ.src</ref></formed>
+        <applied meta="𝑒·1·1" of="𝑛·1·1"><ref attr="a">Φ.src</ref></applied>
+        <remembered of="𝑛·1·3" as="𝑒·1·1"/>
+        <morphed meta="𝑛·1·4">𝑛·1·3</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑛·1·4</bound>
+      <morph at="ξ.w">
+        <normalized meta="𝑛·1·5" of="Φ.big">Φ.big</normalized>
+        <applied meta="𝑛·1·6" by="morph" at="ξ.w" of="Φ.big"><meta attr="x">𝑒·0·5</meta></applied>
+        <formed meta="𝑛·1·7" of="Φ.big"><meta attr="x">𝑒·0·5</meta></formed>
+        <emptied meta="𝑛·1·8" of="𝑒·0·5" attr="cant"/>
+        <applied meta="𝑒·1·2" of="Φ.box"><meta attr="a">𝑛·1·8</meta></applied>
+        <normalized meta="𝑛·1·9" of="𝑛·1·7.go">𝑒·1·2</normalized>
+        <applied meta="𝑛·1·10" by="morph" at="ξ.w" of="Φ.box"><meta attr="a">𝑛·1·8</meta></applied>
+        <formed meta="𝑛·1·11" of="Φ.box"><meta attr="a">𝑛·1·8</meta></formed>
+        <applied meta="𝑒·1·3" of="𝑛·1·1"><meta attr="a">𝑛·1·8</meta></applied>
+        <remembered of="𝑛·1·11" as="𝑒·1·3"/>
+        <morphed meta="𝑛·1·12">𝑛·1·11</morphed>
+      </morph>
+      <bound meta="𝑛3·1">𝑛·1·12</bound>
+      <formed meta="𝑒·1·4"><void attr="cant"/><datum attr="d">07-</datum><meta attr="go">𝑒·0·4</meta></formed>
+      <formed meta="𝑒·1·5"><ref attr="t">x.go</ref><meta attr="x">𝑒·1·4</meta></formed>
+      <shared meta="𝑛·2">𝑒·1·5.x.go</shared>
+      <formed meta="𝑒·1·6"><ref attr="z">Φ.src</ref></formed>
+      <built meta="𝑛·1·13">𝑒·1·6</built>
+      <morph at="𝑛·1·13">
+        <morphed meta="𝑛·1·14">𝑒·1·6</morphed>
+      </morph>
+      <answered meta="𝑛·1·15">𝑛·1·14</answered>
+      <remembered of="𝑛·1·15" as="𝑛·0·5"/>
+      <evaluated meta="𝑛·1·16" of="𝑛·0·5">𝑛·1·15</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·6" of="𝑛·1·16.z">Φ.src</normalized>
+    <applied meta="𝑒·0·8" of="Φ.mk"><meta attr="x">𝑒·1·4</meta></applied>
+    <normalized meta="𝑛·0·7" of="Φ.src">𝑒·0·8.s</normalized>
+    <normalized meta="𝑛·0·8" of="Φ.mk">Φ.mk</normalized>
+    <applied meta="𝑛·0·9" by="morph" at="Φ.app" of="Φ.mk"><meta attr="x">𝑒·1·4</meta></applied>
+    <formed meta="𝑛·0·10" of="Φ.mk"><meta attr="x">𝑒·1·4</meta></formed>
+    <formed meta="𝑒·0·9"/>
+    <applied meta="𝑒·0·10" of="Φ.sel"><meta attr="l">𝑛·2</meta><meta attr="r">𝑒·0·9</meta></applied>
+    <normalized meta="𝑛·0·11" of="𝑛·0·10.s">𝑒·0·10.l</normalized>
+    <remembered meta="𝑛·0·12" as="Φ.sel"/>
+    <applied meta="𝑛·0·13" by="morph" at="Φ.app" of="Φ.sel"><meta attr="l">𝑛·2</meta></applied>
+    <formed meta="𝑛·0·14" of="Φ.sel"><meta attr="l">𝑛·2</meta></formed>
+    <applied meta="𝑒·0·11" of="𝑛·0·12"><meta attr="l">𝑛·2</meta></applied>
+    <remembered of="𝑛·0·14" as="𝑒·0·11"/>
+    <applied meta="𝑛·0·15" by="morph" at="Φ.app" of="𝑛·0·14"><meta attr="r">𝑒·0·9</meta></applied>
+    <formed meta="𝑛·0·16" of="Φ.sel"><meta attr="l">𝑛·2</meta><meta attr="r">𝑒·0·9</meta></formed>
+    <remembered of="𝑛·0·16" as="𝑛·0·15"/>
+    <applied meta="𝑒·0·12" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/><meta attr="ρ">𝑛·0·16</meta></applied>
+    <normalized meta="𝑛·0·17" of="𝑛·0·16.l">𝑒·0·12</normalized>
+    <normalized meta="𝑛·0·18" of="Φ.pair">Φ.pair</normalized>
+    <applied meta="𝑛·0·19" by="morph" at="Φ.app" of="Φ.pair"><datum attr="v">07-</datum></applied>
+    <formed meta="𝑛·0·20" of="Φ.pair"><datum attr="v">07-</datum></formed>
+    <applied meta="𝑛·0·21" by="morph" at="Φ.app" of="𝑛·0·19"><bottom attr="w"/></applied>
+    <formed meta="𝑛·0·22" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/></formed>
+    <normalized meta="𝑛·0·23" of="𝑛·0·22.next">𝑛·0·9.t</normalized>
+    <applied meta="𝑛·0·24" by="morph" at="Φ.app" of="Φ.mk"><meta attr="x">𝑒·1·4</meta></applied>
+    <formed meta="𝑛·0·25" of="Φ.mk"><meta attr="x">𝑒·1·4</meta></formed>
+    <emptied meta="𝑛·0·26" of="𝑒·1·4" attr="cant"/>
+    <applied meta="𝑒·0·13" of="𝑛·0·19"><meta attr="w">𝑛·0·26</meta></applied>
+    <normalized meta="𝑛·0·27" of="𝑛·0·25.t">𝑒·0·13</normalized>
+    <applied meta="𝑛·0·28" by="morph" at="Φ.app" of="Φ.pair"><datum attr="v">07-</datum></applied>
+    <formed meta="𝑛·0·29" of="Φ.pair"><datum attr="v">07-</datum></formed>
+    <applied meta="𝑛·0·30" by="morph" at="Φ.app" of="𝑛·0·28"><meta attr="w">𝑛·0·26</meta></applied>
+    <formed meta="𝑛·0·31" of="Φ.pair"><datum attr="v">07-</datum><meta attr="w">𝑛·0·26</meta></formed>
+    <morphed meta="𝑛·0·32">𝑛·0·31</morphed>
+  </morph>

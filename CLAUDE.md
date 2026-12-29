@@ -808,7 +808,13 @@ keeps one name for the whole run, and the first line that prints it writes
 its `emptied` record. The object is the whole one, before `dot` took an
 attribute off it: `vacated` puts the attribute back by the doors of the same
 normalization, the dispatches it resolved so far, and keeps every named ⊥ the
-object holds, so two copies filled from two voids stay apart (#2750). A read
+object holds, so two copies filled from two voids stay apart (#2750). The doors
+are kept by step, the newest first. A door leads on only to one of an earlier
+step, since an object without its attribute first appears in what a step made,
+so an attribute taken off `r` in the same step as `a` off `l` was taken off `r`
+itself, even where `l` without `a` is equal to `r`. A read whose door leads on
+from an object known as a whole already stays bare, and so does one that two
+different doors fit, since either object may hold the void. A read
 with no door, as of an argument `--cheat` postponed or of a ξ handed over,
 takes the name kept by the shortened object (`_aliases`), and stays bare where
 two whole objects shorten to it.

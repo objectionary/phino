@@ -1614,7 +1614,7 @@ normalized expr seq ctx@ReduceContext{..} = do
   forM_ _facts $ \(Facts _ _ _ _ _ empties) -> revived empties (nameIn _universe) expr >>= mapM_ (shadowed shadow doors empties [])
   go taken peeled copies shadow doors expr seq
   where
-    shadowed :: IORef (Maybe Expression) -> IORef [(Expression, Attribute)] -> Voids -> [Expression] -> Expression -> IO ()
+    shadowed :: IORef (Maybe Expression) -> IORef [[(Expression, Attribute)]] -> Voids -> [Expression] -> Expression -> IO ()
     shadowed shadow doors empties redexes term = do
       opened' <- readIORef doors
       (made', found) <- vacated empties opened' redexes term
@@ -1626,11 +1626,11 @@ normalized expr seq ctx@ReduceContext{..} = do
     cast shadow empties made' = do
       writeIORef shadow (Just made')
       unprinted empties made' >>= mapM_ (uncurry (holding ctx empties))
-    shading :: IORef [(Expression, Attribute)] -> IORef (Maybe Expression) -> Step -> Step
+    shading :: IORef [[(Expression, Attribute)]] -> IORef (Maybe Expression) -> Step -> Step
     shading doors shadow step = Step step._name $ \rule term -> do
       reached <- step._applied rule term
       forM_ ((,) <$> reached <*> _facts) $ \((_, pairs), Facts _ _ _ _ _ empties) -> do
-        modifyIORef' doors ([(target, attr) | (ExDispatch target@(ExFormation _) attr, object) <- pairs, object /= ExTermination] ++)
+        modifyIORef' doors (filter (not . null) [[(target, attr) | (ExDispatch target@(ExFormation _) attr, object) <- pairs, object /= ExTermination]] ++)
         before <- readIORef shadow
         let redexes = [redex | (redex, ExTermination) <- pairs, not (fallen redex)]
         if null redexes
@@ -1650,7 +1650,7 @@ normalized expr seq ctx@ReduceContext{..} = do
     fallen (ExDispatch ExTermination _) = True
     fallen (ExApplication ExTermination _) = True
     fallen _ = False
-    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef (Maybe Expression) -> IORef [(Expression, Attribute)] -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
+    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef (Maybe Expression) -> IORef [[(Expression, Attribute)]] -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
     go taken peeled copies shadow doors term chain = do
       whole <- withLocatedExpression _locator term (fst (NE.head chain))
       latest <- newIORef term
