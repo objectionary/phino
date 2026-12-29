@@ -515,7 +515,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             Right (made, [], shown) -> Right (made, shown) <$ awaited ctx (evaluate (sealed made))
             Left path -> Left path <$ evaluate (length path)
         ripening :: T.Text -> IO ()
-        ripening name = attempted (throwIO . OutOfSteps) (forced ctx (ExMeta name)) >>= maybe (Sides.barren ctx._sides name) (const (pure ()))
+        ripening name = attempted (throwIO . OutOfSteps) (forced ctx{_saveEval = ctx._saveEval . given} (ExMeta name)) >>= maybe (Sides.barren ctx._sides name) (const (pure ()))
+          where
+            given :: Evaluation -> Evaluation
+            given record@EvExceeded{} = resited ctx._site (ExMeta name) record
+            given record@EvOversized{} = resited ctx._site (ExMeta name) record
+            given record = record
     shaped :: ReduceContext -> Expression -> IO Expression
     shaped ctx side@(ExFormation bds) = do
       worth <- Sides.worths ctx._engine._normal ctx._sides

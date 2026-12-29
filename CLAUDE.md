@@ -536,13 +536,19 @@ that condition.
 A join compares the terms names stand for and not the names (#2752).
 Where two names of arguments differ, `joined'` of `Forks.hs` looks through them,
 and `compared` of `Evaluate.hs` forces those still late, but only once nothing
-else keeps the sides apart. A name whose term has no normal form (`barren`)
-stays a name, so the run ends as it did, with an `exceeded` line for the
-attempt, and so does a name still late after `--max-cycles` such rounds, each
-opening one level of names. Names of sides, which a join fabricated, stay
-closed, and so do names beside a symbol in a side facing ⊥, since a new term
-there would miss the memo. `veiled` of `Sides.hs` names the parts the join made
-of named terms again, so an answer never doubles per level. A fabricated
+else keeps the sides apart. A name whose term has no normal form, or outgrows
+`--max-nodes`, stays a name (`barren`), so the run ends as it did, after an
+`exceeded` or `oversized` line naming the argument, as `exceeded 25  # 𝕄(𝑛·4)`.
+A name still late after `--max-cycles` such rounds, each opening one level of
+names, stays a name too, but writes no line. Names of sides, which a join
+fabricated, stay closed, and so do names beside a symbol in a side facing ⊥,
+since a new term there would miss the memo. `veiled` of `Sides.hs` names the
+parts the join made of named terms again, so an answer never doubles per level.
+A symbol such a join minted may stand behind a name alone, so the memo looks
+behind every name when it asks which symbols a firing read, minted or renames
+(`symbols'` of `AST.hs`), or two joins would share one symbol. A name it renames
+keeps its kind (`redubbed` of `Sides.hs`): the name of an argument stays one, so
+the result spells it back, and a late one stays late. A fabricated
 formation keeps the names, while `shaped` reads the voids of the terms behind
 them, without a record and without keeping what a late one came to.
 Any other two sides make the firing write `diverged … vs …` (`EvDiverged`),

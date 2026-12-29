@@ -90,7 +90,7 @@ protocol: |
       recalled 𝑛·1·16 ⇒ 𝑛·1·17
       recalled 𝑛·1·16 ⇒ 𝑛·1·17
       recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      exceeded 25  # 𝕄(Φ.app)
+      exceeded 25  # 𝕄(𝑛·1)
       shared 𝑛·3 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·1 ⟧
       shared 𝑛·4 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·2 ⟧
       fabricated 𝑛·1·18 ≔ 𝑛·1·8 and 𝑛·1·15  # ⟦ left🌵 ↦ 𝑛·1·8, right🌵 ↦ 𝑛·1·15, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, v ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.v, right🌵 ↦ ρ.right🌵.v ⟧ ⟧

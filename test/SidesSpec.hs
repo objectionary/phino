@@ -6,7 +6,7 @@
 module SidesSpec where
 
 import AST
-import Sides (Sides, Worth (..), barren, late, minted, named, postponed, ripe, sides, spelled, spelledBy, veiled, worths)
+import Sides (Sides, Worth (..), barren, late, minted, named, postponed, redubbed, ripe, sides, spelled, spelledBy, veiled, worths)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
@@ -33,6 +33,30 @@ spec = do
       name <- postponed store (ExDispatch ExXi (AtLabel "vd"))
       ripe store name (ExFormation [BiVoid (AtLabel "üp")])
       spelled store name >>= (`shouldBe` ExFormation [BiVoid (AtLabel "üp")])
+  describe "minted" $
+    it "spells back a term once named as a side of a fork" $ do
+      store <- sides
+      _ <- named store (ExDispatch ExXi (AtLabel "ňu"))
+      name <- minted store (ExDispatch ExXi (AtLabel "ňu"))
+      spelled store name >>= (`shouldBe` ExDispatch ExXi (AtLabel "ňu"))
+  describe "redubbed" $ do
+    let again :: (Sides -> IO Expression) -> (Sides -> Expression -> IO result) -> IO result
+        again naming asking = do
+          store <- sides
+          before <- naming store
+          after <- redubbed store before (ExDispatch ExXi (AtLabel "λø"))
+          asking store after
+    it "spells back the new name of an argument" $
+      again (\store -> minted store (ExDispatch ExXi (AtLabel "жы"))) spelled >>= (`shouldBe` ExDispatch ExXi (AtLabel "λø"))
+    it "keeps a postponed argument waiting under its new name" $
+      again (\store -> postponed store (ExDispatch ExXi (AtLabel "ää"))) late >>= (`shouldBe` Just (ExDispatch ExXi (AtLabel "λø")))
+    it "keeps the name of a side of a fork closed" $
+      again (\store -> named store (ExDispatch ExXi (AtLabel "ßq"))) (\store name -> (== name) <$> spelled store name) >>= (`shouldBe` True)
+    it "keeps the name of an argument that came to another term and stayed so" $ do
+      store <- sides
+      name <- postponed store (ExDispatch ExXi (AtLabel "юг"))
+      ripe store name (ExFormation [BiVoid (AtLabel "ñe")])
+      redubbed store name (ExFormation [BiVoid (AtLabel "ñe")]) >>= (`shouldBe` name)
   describe "worths" $ do
     let worth :: (Expression -> Bool) -> (Sides -> IO Expression) -> IO (Maybe Worth)
         worth normal naming = do

@@ -5,7 +5,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, Worth (..), barren, late, minted, opened, named, postponed, resolver, ripe, sides, spelled, spelledBy, told, veiled, worths) where
+module Sides (Sides, Worth (..), barren, late, minted, opened, named, postponed, redubbed, resolver, ripe, sides, spelled, spelledBy, told, veiled, worths) where
 
 import AST
 import Control.Monad ((>=>))
@@ -53,7 +53,7 @@ given spelt (Sides store) term = atomicModifyIORef' store found
     digest = hashExpression term
     found :: Store -> (Store, Expression)
     found known@(Store terms names count kept said waiting fruitless) = case lookup term (IntMap.findWithDefault [] digest names) of
-      Just name -> (known, ExMeta name)
+      Just name -> (if spelt then known{_spelt = Set.insert name kept} else known, ExMeta name)
       Nothing ->
         let name = T.pack ("n·" ++ show (succ count))
          in (Store (Map.insert name term terms) (IntMap.insertWith (++) digest [(term, name)] names) (succ count) (if spelt then Set.insert name kept else kept) said waiting fruitless, ExMeta name)
@@ -63,6 +63,19 @@ postponed (Sides store) term = do
   before <- _count <$> readIORef store
   name <- minted (Sides store) term
   name <$ modifyIORef' store (\known -> if known._count == before then known else known{_late = Set.union (Set.fromList [meta | ExMeta meta <- [name]]) known._late})
+
+redubbed :: Sides -> Expression -> Expression -> IO Expression
+redubbed (Sides store) (ExMeta name) term = do
+  known <- readIORef store
+  renamed known (Sides store) term
+  where
+    renamed :: Store -> Sides -> Expression -> IO Expression
+    renamed known
+      | Map.lookup name known._terms == Just term = \_ _ -> pure (ExMeta name)
+      | Set.member name known._late = postponed
+      | Set.member name known._spelt = minted
+      | otherwise = named
+redubbed store _ term = named store term
 
 late :: Sides -> Expression -> IO (Maybe Expression)
 late (Sides store) (ExMeta name) = (\known -> if Set.member name known._late then Map.lookup name known._terms else Nothing) <$> readIORef store
