@@ -1190,7 +1190,8 @@ draftEvalXml handle cursor printed report = do
         one <- sided depth nesting left
         two <- sided depth nesting right
         body <- leaf depth (unnamed names term)
-        (naming, _) <- counted
+        (naming, aliased) <- counted
+        modify (first (\nesting' -> nesting'{_objects = namedInsert term aliased nesting'._objects}))
         pure (printf "<fabricated meta=\"%s\" left=\"%s\" right=\"%s\">%s</fabricated>" (escapeXML naming) (escapeXML one) (escapeXML two) (escapeXMLText body))
     elements at (EvTaken depth term) nesting = placed at nesting (concluded "answered" "" depth term)
     elements at (EvRemembered depth object source) nesting = placed at nesting (attesting "remembered" depth nesting object source)
