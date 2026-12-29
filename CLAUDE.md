@@ -1024,6 +1024,28 @@ both writers keep the text they wrote for every fact (`_stated` of
 `Protocol`, `_attested` of `Nesting`) and recall a fact by that text, though
 a later line names the term anew, and `EvaluateSpec.hs` checks it on every
 pack.
+The text kept for a fact (`Stated` of `Deps.hs`) is the name of the term,
+the spelling of the call or answer it came from, and, where that spelling
+is a call, the name of its head. When a bottom
+inside it loses the name of the void it came from, because an equal term
+got the same bottom from another void (#2713), the spelling is dropped
+(`statedWithout` of `Deps.hs`), unless it is the name of a formation, as
+the answer of a `memoized` line is; a call always loses its spelling,
+even where that is only a name, since that name leads to the void the
+call was given. The head name
+stands, since it leads from one recalled line to the next. At the recalled
+line both writers write the argument anew from the names as they then
+stand: the minutes print the kept head with the argument by `lettered`,
+which spells a composite argument inside by `letteredInside` once its own
+name has faded and keeps a name still valid, as a valid `g` beside a faded
+`f`, or a newer name of an equal argument, and the markup writes a new
+`<applied>` record of the kept head holding the argument as it is then
+titled. So a recalled line never repeats a name that belongs to another
+void, nor the name of an argument that faded. A name fades when an equal
+term meets it, not when a void is emptied. `EvaluateSpec.hs` checks that a
+recalled side repeats a fact remembered above exactly, except the exact
+remembered and recalled pairs it lists by hand for the few packs with a
+faded name, whose whole protocol is compared anyway.
 The morphing of an operand of an entry (`morphing` of `Morph.hs`) never cuts
 a copy the operand comes to, even one that repeats the formations above it
 more often than `--max-loops` lets through, since an entry may only hand it
