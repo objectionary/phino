@@ -805,7 +805,14 @@ the program, joins the store holding bare every ⊥ outside the terms it was
 made of (`faceless`, `doubtful` and `seeded`), so an equal term never takes
 names it does not hold. One void, the same attribute of an equal object,
 keeps one name for the whole run, and the first line that prints it writes
-its `emptied` record. So a rule that swaps two ⊥ into a term equal to the one
+its `emptied` record. The object is the whole one, before `dot` took an
+attribute off it: `vacated` puts the attribute back by the doors of the same
+normalization, the dispatches it resolved so far, and keeps every named ⊥ the
+object holds, so two copies filled from two voids stay apart (#2750). A read
+with no door, as of an argument `--cheat` postponed or of a ξ handed over,
+takes the name kept by the shortened object (`_aliases`), and stays bare where
+two whole objects shorten to it.
+So a rule that swaps two ⊥ into a term equal to the one
 it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
 `revived` finds the shadow of a term by walking it down through the bindings
 of every formation, so a ⊥ of the program gets the mark of no name wherever it
