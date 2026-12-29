@@ -21,14 +21,14 @@ data Store = Store
   , _names :: !(IntMap.IntMap [(Expression, Text)])
   , _count :: !Int
   , _spelt :: !(Set.Set Text)
-  , _told :: !(Set.Set Text)
+  , _told :: !(Map.Map Text Expression)
   , _late :: !(Set.Set Text)
   }
 
 newtype Sides = Sides (IORef Store)
 
 sides :: IO Sides
-sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Set.empty Set.empty)
+sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty Set.empty)
 
 named :: Sides -> Expression -> IO Expression
 named = given False
@@ -116,6 +116,11 @@ resolver (Sides store) = do
   Store terms _ _ _ _ _ <- readIORef store
   pure (`Map.lookup` terms)
 
-told :: Sides -> Expression -> IO Bool
-told (Sides store) (ExMeta name) = atomicModifyIORef' store (\known@(Store _ _ _ _ said _) -> (known{_told = Set.insert name said}, Set.notMember name said))
-told _ _ = pure False
+told :: (Expression -> Expression -> Bool) -> Sides -> Expression -> Expression -> IO Bool
+told faded (Sides store) (ExMeta name) shadow = atomicModifyIORef' store announced
+  where
+    announced :: Store -> (Store, Bool)
+    announced known = case Map.lookup name known._told of
+      Just said | not (faded said shadow) -> (known, False)
+      _ -> (known{_told = Map.insert name shadow known._told}, True)
+told _ _ _ _ = pure False
