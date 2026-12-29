@@ -118,8 +118,7 @@ markup: |
           <remembered of="𝑛·2·4" as="𝑛·1·4"/>
           <evaluated meta="𝑛·2·5" of="𝑛·1·4">𝑛·2·4</evaluated>
         </evaluate>
-        <remembered of="𝑒·2·1" as="𝑛·2·5.v"/>
-        <normalized meta="𝑛·1·5" of="𝑛·2·5.v">𝑒·2·1</normalized>
+        <remembered meta="𝑛·1·5" of="𝑒·2·1" as="𝑛·2·5.v"/>
         <morphed meta="𝑛·1·6">𝑛·1·5</morphed>
       </morph>
       <bound meta="𝑛2·1">𝑛·1·6</bound>

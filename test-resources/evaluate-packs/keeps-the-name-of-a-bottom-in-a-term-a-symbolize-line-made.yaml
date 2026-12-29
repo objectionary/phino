@@ -114,12 +114,12 @@ markup: |
         <morphed meta="𝑛·1·10">𝑒·1·6</morphed>
       </morph>
       <answered meta="𝑛·1·11">𝑒·1·6</answered>
-      <remembered of="𝑒·1·6" as="𝑛·0·8"/>
-      <evaluated meta="𝑛·1·12" of="𝑛·0·8">𝑒·1·6</evaluated>
+      <remembered meta="𝑛·1·12" of="𝑒·1·6" as="𝑛·0·8"/>
+      <evaluated meta="𝑛·1·13" of="𝑛·0·8">𝑛·1·12</evaluated>
     </evaluate>
     <applied meta="𝑒·0·4" of="𝑛·1·4"><meta attr="d">𝑒·1·5</meta></applied>
     <applied meta="𝑒·0·5" of="𝑒·1·5"><meta attr="ρ">𝑒·0·4</meta></applied>
-    <normalized meta="𝑛·0·9" of="𝑒·1·6.d">𝑒·0·5</normalized>
+    <normalized meta="𝑛·0·9" of="𝑛·1·12.d">𝑒·0·5</normalized>
     <applied meta="𝑛·0·10" by="morph" at="Φ.app" of="Φ.keep"><symbol attr="d">𝜎1</symbol></applied>
     <formed meta="𝑛·0·11" of="Φ.keep"><symbol attr="d">𝜎1</symbol></formed>
     <applied meta="𝑒·0·6" of="𝑛·1·1"><symbol attr="d">𝜎1</symbol></applied>

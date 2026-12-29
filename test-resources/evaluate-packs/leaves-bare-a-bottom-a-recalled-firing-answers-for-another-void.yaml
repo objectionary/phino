@@ -157,7 +157,6 @@ markup: |
       <memoized of="𝑛·0·9" as="𝑛·1·11"/>
       <evaluated meta="𝑛·1·12" of="𝑛·0·9">𝑛·1·11</evaluated>
     </evaluate>
-    <remembered of="𝑒·3·1" as="𝑛·1·12.q"/>
-    <normalized meta="𝑛·0·10" of="𝑛·1·12.q">𝑒·3·1</normalized>
-    <morphed meta="𝑛·0·11">𝑒·3·1</morphed>
+    <remembered meta="𝑛·0·10" of="𝑒·3·1" as="𝑛·1·12.q"/>
+    <morphed meta="𝑛·0·11">𝑛·0·10</morphed>
   </morph>

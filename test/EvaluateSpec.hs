@@ -42,7 +42,7 @@ import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBui
 import Parser (Form (MONOFORM), parseExpressionThrows')
 import Printer (printExpression, printExpression', printExpressionHidingRho')
 import Sugar (SugarType (SWEET))
-import System.FilePath (makeRelative)
+import System.FilePath (makeRelative, takeFileName)
 import System.Timeout (timeout)
 import Tau (seedTaus)
 import Test.Hspec
@@ -197,14 +197,41 @@ contextOf SymbolPack{..} loc known record = do
 testRecalls :: FilePath -> Expectation
 testRecalls pth = do
   pack <- Decode.decodeFileThrow pth
-  orphans (map (dropWhile (== ' ')) (lines (protocol (pack :: SymbolPack)))) [] `shouldBe` []
+  orphanedRecalls (fromMaybe [] (lookup (takeFileName pth) fadedRecalls)) (map (dropWhile (== ' ')) (lines (protocol (pack :: SymbolPack)))) `shouldBe` []
+
+fadedRecalls :: [(FilePath, [((String, String), (String, String))])]
+fadedRecalls =
+  [
+    ( "keeps-the-name-of-a-bottom-a-recalled-line-names-beside-a-faded-one.yaml"
+    , [(("𝑛·1·5", "𝑛·1·3( f ↦ Φ.wrap( w ↦ 𝑛·0·2 ) )"), ("𝑛·1·5", "𝑛·1·3( f ↦ Φ.wrap( w ↦ ⊥ ) )"))]
+    )
+  ,
+    ( "leaves-bare-a-bottom-a-recalled-line-names-beside-an-equal-copy-from-another-void.yaml"
+    , [(("𝑛·1·10", "𝑛·1·8( g ↦ 𝑛·1·2 )"), ("𝑛·1·10", "𝑛·1·8( g ↦ ⊥ )"))]
+    )
+  ,
+    ( "leaves-bare-a-bottom-in-a-named-argument-a-recalled-line-repeats.yaml"
+    , [(("𝑛·1·9", "𝑛·1·7( f ↦ 𝑛·1·2 )"), ("𝑛·1·9", "𝑛·1·7( f ↦ Φ.wrap( w ↦ ⊥ ) )"))]
+    )
+  ,
+    ( "leaves-bare-a-bottom-in-a-call-a-recalled-line-names-as-a-whole.yaml"
+    , [(("𝑛·1·6", "𝑛·1·5"), ("𝑛·1·6", "𝑛·1·4( tup ↦ Φ.items.tail )")), (("𝑛·1·4", "𝑛·1·3"), ("𝑛·1·4", "𝑛·1·2( g ↦ ⊥ )"))]
+    )
+  ,
+    ( "names-no-bottom-a-join-guards-against-where-an-equal-term-holds-another.yaml"
+    , [(("𝑛·1·8", "𝑛·1·6( l ↦ 𝑛·1·2 )"), ("𝑛·1·8", "𝑛·1·6( l ↦ ⊥ )"))]
+    )
+  ]
+
+orphanedRecalls :: [((String, String), (String, String))] -> [String] -> [String]
+orphanedRecalls faded protocolLines = orphans protocolLines []
   where
     orphans :: [String] -> [(String, String)] -> [String]
     orphans [] _ = []
     orphans (line : rest) facts = case (T.stripPrefix "remembered " (T.pack line) <|> T.stripPrefix "memoized " (T.pack line) <|> T.stripPrefix "renamed " (T.pack line), T.stripPrefix "recalled " (T.pack line)) of
       (Just fact, _) -> orphans rest ([paired arrow (fst (T.breakOn "  # " fact)) | arrow <- [" ≡ ", " ⇛ "], arrow `T.isInfixOf` fact] ++ facts)
       (_, Just recall)
-        | paired " ⇒ " recall `elem` facts -> orphans rest facts
+        | told (paired " ⇒ " recall) facts -> orphans rest facts
         | otherwise -> line : orphans rest facts
       _ -> orphans rest (applied line rest ++ facts)
     applied :: String -> [String] -> [(String, String)]
@@ -215,6 +242,8 @@ testRecalls pth = do
     named = T.unpack . fst . T.breakOn " ≔ " . T.pack
     paired :: T.Text -> T.Text -> (String, String)
     paired arrow text = let (left, right) = T.breakOn arrow text in (T.unpack left, T.unpack (T.drop (T.length arrow) right))
+    told :: (String, String) -> [(String, String)] -> Bool
+    told pair facts = pair `elem` facts || any (\(remembered, recalled) -> recalled == pair && remembered `elem` facts) faded
 
 testShares :: FilePath -> Expectation
 testShares pth = do
@@ -288,6 +317,71 @@ spec = do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testRecalls pth))
+
+  describe "recalls only a fact remembered above, baring a faded name only where listed" $ do
+    let faded :: [((String, String), (String, String))]
+        faded = [(("𝑛·1·10", "𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·2 )"), ("𝑛·1·10", "𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )"))]
+        protocol :: String -> [String]
+        protocol recalled =
+          [ "emptied 𝑛·1·2 ≔ 𝑛·1·1.cant( x ↦ 0D-:Δ )  # ⊥"
+          , "remembered 𝑛·1·10 ≡ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·2 )"
+          , "emptied 𝑛·1·12 ≔ 𝑛·1·1.wont( x ↦ 0D-:Δ )  # ⊥"
+          , recalled
+          ]
+    it "accepts the listed faded void name written bare, every other name standing" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )") `shouldBe` []
+    it "accepts the remembered line repeated unchanged" $
+      orphanedRecalls [] (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·2 )") `shouldBe` []
+    it "rejects the faded void name written bare where it is not listed" $
+      orphanedRecalls [] (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )"]
+    it "rejects baring a name beside the listed faded one" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ ⊥, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ ⊥, g ↦ ⊥ )"]
+    it "rejects baring the name of the call itself" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ ⊥( f ↦ 𝑛·1·9, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ ⊥( f ↦ 𝑛·1·9, g ↦ ⊥ )"]
+    it "rejects changing another name beside the faded one" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·7, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·7, g ↦ ⊥ )"]
+    it "rejects naming the other void in place of the faded one" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·12 )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·12 )"]
+    it "rejects baring a longer name the faded one only prefixes" $
+      orphanedRecalls
+        [(("𝑛·1·10", "𝑛·1·8( g ↦ 𝑛·1·2 )"), ("𝑛·1·10", "𝑛·1·8( g ↦ ⊥ )"))]
+        [ "emptied 𝑛·1·2 ≔ 𝑛·1·1.cant( x ↦ 0D-:Δ )  # ⊥"
+        , "remembered 𝑛·1·10 ≡ 𝑛·1·8( g ↦ 𝑛·1·20 )"
+        , "emptied 𝑛·1·12 ≔ 𝑛·1·1.wont( x ↦ 0D-:Δ )  # ⊥"
+        , "recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥ )"
+        ]
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥ )"]
+    it "accepts a listed faded name though no void was emptied since it was remembered" $
+      orphanedRecalls
+        [(("𝑛·1·5", "𝑛·1·3( f ↦ Φ.wrap( w ↦ 𝑛·0·2 ) )"), ("𝑛·1·5", "𝑛·1·3( f ↦ Φ.wrap( w ↦ ⊥ ) )"))]
+        [ "emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥"
+        , "emptied 𝑛·0·3 ≔ 𝑛·0·1.wont  # ⊥"
+        , "remembered 𝑛·1·5 ≡ 𝑛·1·3( f ↦ Φ.wrap( w ↦ 𝑛·0·2 ) )"
+        , "recalled 𝑛·1·5 ⇒ 𝑛·1·3( f ↦ Φ.wrap( w ↦ ⊥ ) )"
+        ]
+        `shouldBe` []
+    it "rejects baring two names though another void was emptied since they were remembered" $
+      orphanedRecalls
+        []
+        [ "emptied 𝑛·1·2 ≔ 𝑛·1·1.cant  # ⊥"
+        , "emptied 𝑛·1·3 ≔ 𝑛·1·1.wont  # ⊥"
+        , "remembered 𝑛·1·10 ≡ 𝑛·1·8( g ↦ 𝑛·1·2, h ↦ 𝑛·1·3 )"
+        , "emptied 𝑛·1·12 ≔ 𝑛·1·11.other  # ⊥"
+        , "recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥, h ↦ ⊥ )"
+        ]
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥, h ↦ ⊥ )"]
+    it "rejects a listed faded line whose remembered fact above is another one" $
+      orphanedRecalls
+        faded
+        [ "remembered 𝑛·1·10 ≡ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·3 )"
+        , "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )"
+        ]
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )"]
 
   describe "names only what a shared record of the protocol of a pack defined above" $ do
     let resources = "test-resources/evaluate-packs"

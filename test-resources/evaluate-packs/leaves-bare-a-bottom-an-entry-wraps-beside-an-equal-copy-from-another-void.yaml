@@ -122,11 +122,10 @@ markup: |
           <memoized of="𝑛·1·3" as="𝑛·2·7"/>
           <evaluated meta="𝑛·2·8" of="𝑛·1·3">𝑛·2·7</evaluated>
         </evaluate>
-        <remembered of="𝑒·2·2" as="𝑛·2·8.w"/>
-        <normalized meta="𝑛·1·4" of="𝑛·2·8.w">𝑒·2·2</normalized>
-        <morphed meta="𝑛·1·5">𝑒·2·2</morphed>
+        <remembered meta="𝑛·1·4" of="𝑒·2·2" as="𝑛·2·8.w"/>
+        <morphed meta="𝑛·1·5">𝑛·1·4</morphed>
       </morph>
-      <bound meta="𝑛1·1">𝑒·2·2</bound>
+      <bound meta="𝑛1·1">𝑛·1·4</bound>
       <morph at="ξ.k">
         <applied meta="𝑛·1·6" by="morph" at="ξ.k" of="Φ.keep"><bottom attr="v"/></applied>
         <formed meta="𝑛·1·7" of="Φ.keep"><bottom attr="v"/></formed>
@@ -144,7 +143,6 @@ markup: |
       <memoized of="𝑛·0·9" as="𝑛·1·11"/>
       <evaluated meta="𝑛·1·12" of="𝑛·0·9">𝑛·1·11</evaluated>
     </evaluate>
-    <remembered of="𝑒·1·3" as="𝑛·1·12.q"/>
-    <normalized meta="𝑛·0·10" of="𝑛·1·12.q">𝑒·1·3</normalized>
-    <morphed meta="𝑛·0·11">𝑒·1·3</morphed>
+    <remembered meta="𝑛·0·10" of="𝑒·1·3" as="𝑛·1·12.q"/>
+    <morphed meta="𝑛·0·11">𝑛·0·10</morphed>
   </morph>
