@@ -1305,7 +1305,7 @@ draftEvalXml handle cursor printed report = do
       case namedLookup term current._objects of
         Just (ExMeta name) | "e" `T.isPrefixOf` name && nameable term -> do
           let binding = T.pack (labelled nesting spelling)
-          modify (first (\next -> next{_bindings = Map.insertWith (flip const) name binding next._bindings}))
+          modify (first (\next -> next{_bindings = Map.insertWith (\_ x -> x) name binding next._bindings}))
         _ -> pure ()
       pure body
     bind :: Int -> Nesting -> T.Text -> Expression -> Naming String
