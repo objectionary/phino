@@ -7,10 +7,13 @@ module ChainsSpec where
 
 import AST
 import Chains (Chains, chained, copying, dotted, follow, planted, renamed, rounds, started, unfired)
+import Control.Exception (evaluate)
 import Control.Monad (foldM)
+import Data.Int (Int64)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
-import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
+import System.Mem (getAllocationCounter)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy)
 
 spec :: Spec
 spec = do
@@ -67,6 +70,48 @@ spec = do
           bare = ExFormation [BiTau (AtLabel "wo") (datum "19")]
       unfired chains whole bare
       rounds chains 0 [whole] bare `shouldReturn` Just whole
+    it "keeps both places of a call one body holds twice" $ do
+      chains <- chained
+      let first' :: Expression
+          first' = ExDispatch ExRoot (AtLabel "wi")
+          second' :: Expression
+          second' = ExDispatch ExRoot (AtLabel "yu")
+          third :: Expression
+          third = ExDispatch ExRoot (AtLabel "xo")
+          pair :: Expression -> Expression -> Expression
+          pair left right = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "nu")) (ArTau (AtLabel "le") (body left))) (ArTau (AtLabel "ri") (body right))
+          code :: Binding
+          code = BiTau AtPhi (pair (ExDispatch ExXi (AtLabel "ka")) (ExDispatch ExXi (AtLabel "ka")))
+          called' :: Expression -> Expression
+          called' = ExApplication (ExFormation [BiVoid (AtLabel "ka"), code]) . argument
+          copy' :: Expression -> Expression
+          copy' arg = ExFormation [BiTau (AtLabel "ka") arg, code]
+          turned :: Expression -> Expression -> Expression -> IO ()
+          turned maker left right = do
+            dotted chains False (ExDispatch (copy' maker) AtPhi) (pair left right)
+            follow (const Nothing) chains (body right) (called' right)
+            copying chains (called' right) (copy' right)
+      started chains ExRoot (called' first')
+      copying chains (called' first') (copy' first')
+      turned first' second' second'
+      turned second' first' third
+      rounds chains 0 [copy' second', copy' first'] (copy' third) `shouldReturn` Just (copy' second')
+  describe "dotted" $
+    it "walks a value holding the level below it twice as a graph and not as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ny")) (ArTau (AtLabel "lo") inner)) (ArTau (AtLabel "re") inner)
+          spent :: Int -> IO Int64
+          spent depth = do
+            chains <- chained
+            object <- evaluate (iterate doubled (datum "6C") !! depth)
+            redex <- evaluate (ExDispatch (ExFormation [BiTau (AtLabel "va") object]) (AtLabel "va"))
+            opening <- getAllocationCounter
+            dotted chains False redex object
+            closing <- getAllocationCounter
+            pure (opening - closing)
+      small <- spent 7
+      large <- spent 14
+      large `shouldSatisfy` (< 10 * small)
   describe "follow" $
     it "hands the place of a term on to what it was rewritten to" $ do
       chains <- chained

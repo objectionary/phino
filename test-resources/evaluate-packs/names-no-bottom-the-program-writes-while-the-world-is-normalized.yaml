@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Both calls of 'pair' are resolved while the world is normalized, and the ⊥ of 'two' is
+# written in the program, so it must not take the name of 'cant' of 'one' (#2719).
+symbolic: |
+  []
+location: Q.app
+input: |-
+  ⟦
+    pair(v, w) ↦ ⟦ ⟧,
+    one ↦ ⟦ d ↦ ⟦ Δ ⤍ 07- ⟧, cant ↦ ∅, go ↦ ⟦ a ↦ ∅ ⟧( a ↦ Φ.pair( v ↦ ξ.d, w ↦ ξ.cant ) ) ⟧.go,
+    two ↦ ⟦ d ↦ ⟦ Δ ⤍ 07- ⟧, go ↦ ⟦ b ↦ ∅ ⟧( b ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ ) ) ⟧.go,
+    app ↦ Φ.two
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    emptied 𝑛·0·1 ≔ ⟦ d ↦ 07-:Δ, cant ↦ ∅, go ↦ ∅:a( a ↦ Φ.pair( v ↦ d, w ↦ cant ) ) ⟧.cant  # ⊥
+    𝑛·0·2 ≔ ∅:a( a ↦ Φ.pair( v ↦ 07-:Δ, w ↦ ⊥ ) )
+    𝑛·0·3 ≔ Φ.pair( v ↦ 07-:Δ, w ↦ ⊥ ):a
+    𝑛·0·4 ≔ ∅:b( b ↦ Φ.pair( v ↦ 07-:Δ, w ↦ ⊥ ) )
+    𝑛·0·5 ≔ Φ.pair( v ↦ 07-:Δ, w ↦ ⊥ ):b
+    morphed 𝑛·0·6 ≔ 𝑛·0·5

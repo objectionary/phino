@@ -10,11 +10,14 @@ module Deps where
 
 import AST
 import Bytes (btsSize, btsToNum)
-import Control.Monad (foldM, guard, unless, when, zipWithM, (>=>))
+import Control.Exception (evaluate, mask_)
+import Control.Monad (foldM, guard, mfilter, unless, when, zipWithM)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (StateT, evalState, get, gets, modify, modify', put, runStateT)
 import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (bimap, first, second)
+import qualified Data.ByteString.Builder as B
+import qualified Data.ByteString.Lazy as L
 import Data.Char (isAlphaNum)
 import Data.Either (lefts, rights)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
@@ -23,18 +26,19 @@ import Data.List (intercalate, sort, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, listToMaybe, mapMaybe, maybeToList)
 import qualified Data.Text as T
+import Data.Text.Encoding (decodeUtf8)
 import Data.Time (ZonedTime, defaultTimeLocale, formatTime)
 import Data.Word (Word64)
 import Files (overwrite)
 import Forks (Refusal (..), Side (..))
 import GHC.Clock (getMonotonicTime)
 import GHC.Stats (GCDetails (gcdetails_live_bytes), RTSStats (gc, max_mem_in_use_bytes), getRTSStats, getRTSStatsEnabled)
-import Logger (logDebug, logInfo)
+import Logger (LogLevel (DEBUG), logDebug, logInfo, logging)
 import Matcher
 import Printer (printAttribute, printBinding, printFunction)
 import System.Directory (createDirectoryIfMissing)
 import System.FilePath
-import System.IO (Handle, hPutStrLn)
+import System.IO (Handle, Newline (CRLF, LF), hPutStrLn, nativeNewline)
 import Text.Printf (printf)
 import XMIR (escapeXML, escapeXMLText)
 import Yaml (ExtraArgument)
@@ -51,6 +55,8 @@ data State = State
   { _manufactured :: Maybe Int
   , _stuck :: Maybe T.Text
   , _copies :: [Expression]
+  , _raiser :: Maybe Expression
+  , _raisers :: Map.Map T.Text Expression
   }
 
 type BuildTermMethodS = [ExtraArgument] -> Subst -> IO (Term, State)
@@ -186,6 +192,11 @@ data Header = Header String (Maybe String) ZonedTime [String] World (Maybe (File
 data World = World (Maybe FilePath) Int Int Int Int
 
 type SaveEvalFunc = Evaluation -> IO ()
+
+type DraftEvalFunc = Evaluation -> IO (IO ())
+
+committed :: DraftEvalFunc -> SaveEvalFunc
+committed draft report = draft report >>= mask_
 
 resited :: Expression -> Expression -> Evaluation -> Evaluation
 resited from to = record
@@ -454,18 +465,19 @@ stated object source left right facts = packed `seq` namedInsert object ((source
 statement :: Expression -> Expression -> Named [(Expression, (T.Text, T.Text))] -> Maybe (String, String)
 statement object source facts = bimap T.unpack T.unpack <$> (namedLookup object facts >>= lookup source)
 
-saveEval :: Handle -> IORef Protocol -> (Expression -> IO String) -> (Expression -> IO String) -> Maybe Profile -> SaveEvalFunc
-saveEval handle cursor printed printed' profile report = do
-  made <- atomicModify cursor (fmap (first (forgotten report) . headed) . written (tier report) report . beside (tier report) report . outer (tier report))
-  mapM_ saved =<< maybe pure timed profile made
+draftEval :: Handle -> IORef Protocol -> (Expression -> IO String) -> (Expression -> IO String) -> Maybe Profile -> DraftEvalFunc
+draftEval handle cursor printed printed' profile report = do
+  (protocol, made) <- fmap (first (forgotten report) . headed) . written (tier report) report . beside (tier report) report . outer (tier report) =<< readIORef cursor
+  silent <- protocol `seq` evaluate (null made)
+  text <- L.intercalate (B.toLazyByteString ending) <$> mapM (encoded . pure . B.stringUtf8) made
+  pure $ do
+    writeIORef cursor protocol
+    unless silent (saved text . maybe "" (printf "  # %s") =<< timed protocol)
   where
-    timed :: Profile -> [String] -> IO [String]
-    timed _ [] = pure []
-    timed _ made | EvHeader{} <- report = pure made
-    timed watch made = do
-      protocol <- readIORef cursor
-      stamp <- stamped watch (tier report) protocol._fired
-      pure (init made ++ [printf "%s  # %s" (last made) stamp])
+    timed :: Protocol -> IO (Maybe String)
+    timed protocol = case report of
+      EvHeader{} -> pure Nothing
+      _ -> traverse (\watch -> stamped watch (tier report) protocol._fired) profile
     forgotten :: Evaluation -> Protocol -> Protocol
     forgotten EvBound{} protocol = protocol
     forgotten EvDelta{} protocol = protocol
@@ -510,10 +522,11 @@ saveEval handle cursor printed printed' profile report = do
     salted unwritten term = do
       protocol <- readIORef cursor
       printed' (lettered protocol._made protocol._emptied (abbreviated unwritten term))
-    saved :: String -> IO ()
-    saved line = do
-      hPutStrLn handle line
-      logDebug (printf "Saved one line of the protocol: %s" (dropWhile (== ' ') line))
+    saved :: L.ByteString -> String -> IO ()
+    saved text remark = do
+      B.hPutBuilder handle (B.lazyByteString text <> B.stringUtf8 remark <> ending)
+      enabled <- logging DEBUG
+      when enabled (mapM_ (logDebug . printf "Saved one line of the protocol: %s" . dropWhile (== ' ')) (lines (T.unpack (decodeUtf8 (L.toStrict text)) ++ remark)))
     stating :: Int -> String -> String -> Expression -> Expression -> Protocol -> IO (Protocol, Maybe String)
     stating at word arrow object source = stating' at word arrow object source []
     stating' :: Int -> String -> String -> Expression -> Expression -> [String] -> Protocol -> IO (Protocol, Maybe String)
@@ -691,14 +704,14 @@ saveEval handle cursor printed printed' profile report = do
     written at (EvJoined _ condition _ symbol (left, right) bottom raised) protocol = do
       on <- weighed protocol condition
       termination <- render ExTermination
-      raiser <- traverse (salted Map.empty) raised
+      raiser <- traverse (salted Map.empty) (mfilter (founded protocol._made) raised)
       pure (protocol, Just (indented at (remarked (printf "joined %s ≔ %s ? %s : %s" (printFunction (FnSymbol symbol)) on (printFunction (FnSymbol left)) (printFunction (FnSymbol right))) [printf "where %s is %s%s" (printFunction (FnSymbol idx)) termination (maybe "" (printf " raised by %s") raiser :: String) | Just idx <- [bottom], idx `elem` [left, right]])))
     written at (EvGuarded _ condition left right side raised) protocol = do
       on <- weighed protocol condition
       one <- sided protocol left
       two <- sided protocol right
       termination <- render ExTermination
-      raiser <- traverse (salted Map.empty) raised
+      raiser <- traverse (salted Map.empty) (mfilter (founded protocol._made) raised)
       pure (protocol, Just (indented at (remarked (printf "guarded %s ? %s : %s" on one two) [printf "where %s is %s%s" (if side == Lefthand then one else two) termination (maybe "" (printf " raised by %s") raiser :: String)])))
     written at (EvAssumed _ symbol kept) protocol = do
       bare <- sided protocol symbol
@@ -899,11 +912,14 @@ milliseconds began now = round ((now - began) * 1000)
 perSecond :: Int -> Int -> Int
 perSecond firings taken = round (fromIntegral firings * 1000 / fromIntegral (max 1 taken) :: Double)
 
-saveEvalXml :: Handle -> IORef Nesting -> (Expression -> IO String) -> SaveEvalFunc
-saveEvalXml handle cursor printed report = do
-  written <- atomicModify cursor (flushed . beside (tier report) report . outer (tier report) . counting >=> opened' (tier report))
-  mapM_ (hPutStrLn handle) written
-  logDebug (printf "Saved %d line(s) of the XML protocol" (length written))
+draftEvalXml :: Handle -> IORef Nesting -> (Expression -> IO String) -> DraftEvalFunc
+draftEvalXml handle cursor printed report = do
+  (nesting, written) <- opened' (tier report) =<< flushed . beside (tier report) report . outer (tier report) . counting =<< readIORef cursor
+  text <- nesting `seq` encoded [B.stringUtf8 line <> ending | line <- written]
+  pure $ do
+    writeIORef cursor nesting
+    L.hPut handle text
+    logDebug (printf "Saved %d line(s) of the XML protocol" (L.count 10 text))
   where
     counting :: Nesting -> Nesting
     counting nesting = statistics `seq` nesting{_statistics = statistics}
@@ -1109,14 +1125,14 @@ saveEvalXml handle cursor printed report = do
     elements at (EvJoined depth condition _ symbol (left, right) bottom raised) nesting =
       placed at nesting $ do
         on <- either (pure . labelled nesting) (lift . traced) condition
-        raiser <- traverse (leaf depth) [term | Just idx <- [bottom], idx `elem` [left, right], Just term <- [raised]]
+        raiser <- traverse (leaf depth) [term | Just idx <- [bottom], idx `elem` [left, right], Just term <- [raised], founded nesting._objects term]
         pure (printf "<joined symbol=\"%s\" on=\"%s\" left=\"%s\" right=\"%s\"%s%s/>" (sigma symbol) (escapeXML on) (sigma left) (sigma right) (concat [printf " terminator=\"%s\"" (sigma idx) :: String | Just idx <- [bottom], idx `elem` [left, right]]) (concat [printf " raised=\"%s\"" (escapeXML name) :: String | name <- raiser]))
     elements at (EvGuarded depth condition left right side raised) nesting =
       placed at nesting $ do
         on <- either (pure . labelled nesting) (lift . traced) condition
         one <- sided depth nesting left
         two <- sided depth nesting right
-        raiser <- traverse (leaf depth) (maybeToList raised)
+        raiser <- traverse (leaf depth) (maybeToList (mfilter (founded nesting._objects) raised))
         pure (printf "<guarded on=\"%s\" left=\"%s\" right=\"%s\" terminator=\"%s\"%s/>" (escapeXML on) (escapeXML one) (escapeXML two) (if side == Lefthand then "left" else "right" :: String) (concat [printf " raised=\"%s\"" (escapeXML name) :: String | name <- raiser]))
     elements at (EvAssumed depth symbol kept) nesting =
       placed at nesting $ do
@@ -1530,9 +1546,6 @@ indented depth line = replicate (2 * depth) ' ' ++ line
 indentedXml :: Int -> String -> String
 indentedXml depth = indented (depth + 1)
 
-atomicModify :: IORef a -> (a -> IO (a, b)) -> IO b
-atomicModify ref action = readIORef ref >>= action >>= \(value, made) -> writeIORef ref value >> pure made
-
 standing :: Int -> Expression
 standing symbol = ExFormation [BiLambda (FnSymbol symbol)]
 
@@ -1553,8 +1566,22 @@ found _ _ = Nothing
 alias :: Int -> Int -> Expression
 alias firing index = ExMeta (T.pack (printf "n·%d·%d" firing index))
 
+encoded :: [B.Builder] -> IO L.ByteString
+encoded parts = whole <$ evaluate (L.length whole)
+  where
+    whole :: L.ByteString
+    whole = B.toLazyByteString (mconcat parts)
+
+ending :: B.Builder
+ending = case nativeNewline of
+  CRLF -> B.string7 "\r\n"
+  LF -> B.char7 '\n'
+
 dontSaveEval :: SaveEvalFunc
 dontSaveEval _ = pure ()
+
+dontDraftEval :: DraftEvalFunc
+dontDraftEval _ = pure (pure ())
 
 data Progress = Progress
   { _began :: Double

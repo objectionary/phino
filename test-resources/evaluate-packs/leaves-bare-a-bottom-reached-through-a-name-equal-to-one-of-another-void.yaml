@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The call 'mid' ends in is equal to the one of 'one', but its ⊥ comes from 'hole' and
+# not from 'cant', so it must not take the name of 'cant' (#2719).
+cheat: true
+symbolic: |
+  - λ: L_two
+    morph:
+      𝑛1: $.v
+      𝑛2: $.w
+    𝑛: ⟦ z ↦ Φ.pair( v ↦ 𝑛1, w ↦ 𝑛2 ) ⟧
+location: Q.app
+input: |-
+  ⟦
+    f(v) ↦ ⟦ t ↦ ξ.c ⟧,
+    two(v, w) ↦ ⟦ λ ⤍ L_two ⟧,
+    pair(v, w) ↦ ⟦ t ↦ ξ.c ⟧,
+    one ↦ ⟦ cant ↦ ∅, go ↦ Φ.f( v ↦ ξ.cant ) ⟧,
+    mid ↦ ⟦
+      e ↦ ⟦ hole ↦ ∅, m ↦ Φ.f( v ↦ ξ.hole ) ⟧,
+      go ↦ ⟦ z ↦ ∅, h ↦ ⟦ ρ ↦ ⟦⟧, p ↦ ∅, φ ↦ ⟦⟧ ⟧ ⟧( z ↦ ξ.wont ).h( p ↦ ξ.e ).p.m,
+      wont ↦ ∅
+    ⟧,
+    app ↦ Φ.two( v ↦ Φ.one.go, w ↦ Φ.mid.go ).z
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.two  # ⟦ v ↦ ∅, w ↦ ∅, λ ⤍ L_two ⟧
+    𝑛·0·2 ≔ Φ.two( v ↦ Φ.one.go )
+    𝑛·0·3 ≔ ⟦ w ↦ ∅, λ ⤍ L_two, v ↦ Φ.one.go ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( v ↦ Φ.one.go )
+    𝑛·0·4 ≔ 𝑛·0·2( w ↦ Φ.mid.go )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_two, v ↦ Φ.one.go, w ↦ Φ.mid.go ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( w ↦ Φ.mid.go )
+    𝔼(L_two):
+      𝕄(ξ.v):
+        normalized 𝑛·1·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.f( v ↦ cant ) ⟧  # Φ.one
+        emptied 𝑛·1·2 ≔ 𝑛·1·1.cant  # ⊥
+        normalized 𝑛·1·3 ≔ Φ.f( v ↦ 𝑛·1·2 )  # 𝑛·1·1.go
+        normalized 𝑛·1·4 ≔ ⟦ v ↦ ∅, t ↦ c ⟧  # Φ.f
+        𝑛·1·5 ≔ Φ.f( v ↦ 𝑛·1·2 )
+        𝑛·1·6 ≔ ⟦ t ↦ c, v ↦ 𝑛·1·2 ⟧
+        morphed 𝑛·1·7 ≔ 𝑛·1·6
+      𝑛1·1 ≔ 𝑛·1·7  # 𝕄(ξ.v)
+      𝕄(ξ.w):
+        normalized 𝑛·1·8 ≔ ⟦ e(hole) ↦ Φ.f( v ↦ hole ):m, go ↦ ⟦ z ↦ ∅, h ↦ ⟦ p ↦ ∅, φ ↦ ⟦⟧ ⟧ ⟧( z ↦ wont ).h( p ↦ e ).p.m, wont ↦ ∅ ⟧  # Φ.mid
+        shared 𝑛·1 ≔ ⟦ e(hole) ↦ Φ.f( v ↦ hole ):m, wont ↦ ∅ ⟧.e
+        emptied 𝑛·1·9 ≔ 𝑛·1·8.wont  # ⊥
+        𝑛·1·10 ≔ ⟦ z ↦ ∅, h ↦ ⟦ p ↦ ∅, φ ↦ ⟦⟧ ⟧ ⟧( z ↦ 𝑛·1·9 )
+        𝑛·1·11 ≔ ⟦ h ↦ ⟦ p ↦ ∅, φ ↦ ⟦⟧ ⟧, z ↦ 𝑛·1·9 ⟧
+        𝑛·1·12 ≔ ⟦ p ↦ ∅, φ ↦ ⟦⟧ ⟧( p ↦ 𝑛·1 )
+        𝑛·1·13 ≔ ⟦ φ ↦ ⟦⟧, p ↦ 𝑛·1 ⟧
+        emptied 𝑛·1·14 ≔ ⟦ hole ↦ ∅, m ↦ Φ.f( v ↦ hole ) ⟧.hole  # ⊥
+        normalized 𝑛·1·15 ≔ Φ.f( v ↦ ⊥ )  # 𝑛·1·8.go
+        𝑛·1·16 ≔ Φ.f( v ↦ ⊥ )
+        𝑛·1·17 ≔ ⟦ t ↦ c, v ↦ ⊥ ⟧
+        morphed 𝑛·1·18 ≔ 𝑛·1·17
+      𝑛2·1 ≔ 𝑛·1·18  # 𝕄(ξ.w)
+      𝑛·1·19 ≔ Φ.pair( v ↦ 𝑛·1·18, w ↦ 𝑛·1·18 ):z  # 𝑛 of L_two
+      𝕄(𝑛·1·19):
+        morphed 𝑛·1·20 ≔ Φ.pair( v ↦ 𝑛·1·18, w ↦ 𝑛·1·18 ):z
+      𝑛·1·21 ≔ 𝑛·1·20  # 𝕄(𝑛·1·19)
+      remembered 𝑛·1·21 ≡ 𝑛·0·5
+      evaluated 𝑛·1·22 ≔ 𝑛·1·21  # 𝑛·0·5
+    normalized 𝑛·0·6 ≔ Φ.pair( v ↦ 𝑛·1·18, w ↦ 𝑛·1·18 )  # 𝑛·1·22.z
+    normalized 𝑛·0·7 ≔ ⟦ v ↦ ∅, w ↦ ∅, t ↦ c ⟧  # Φ.pair
+    𝑛·0·8 ≔ Φ.pair( v ↦ 𝑛·1·18 )
+    𝑛·0·9 ≔ ⟦ w ↦ ∅, t ↦ c, v ↦ 𝑛·1·18 ⟧
+    𝑛·0·10 ≔ 𝑛·0·8( w ↦ 𝑛·1·18 )
+    𝑛·0·11 ≔ ⟦ t ↦ c, v ↦ 𝑛·1·18, w ↦ 𝑛·1·18 ⟧
+    morphed 𝑛·0·12 ≔ 𝑛·0·11
