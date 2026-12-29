@@ -1544,7 +1544,8 @@ inherited ctx (Just before) (Just after) answer answer'
 inherited ctx _ after _ answer' = effacing ctx (maybeToList after) (ended answer')
 
 merging :: ReduceContext -> [Expression] -> Expression -> IO ()
-merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> unless (bottomless made) (spreading ctx empties sources made)
+merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  novel empties sources made >>= (`when` spreading ctx empties sources made)
 
 rewriting :: ReduceContext -> (Expression -> IO Expression) -> Expression -> Expression -> IO ()
 rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do

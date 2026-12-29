@@ -538,7 +538,8 @@ Where two names of arguments differ, `joined'` of `Forks.hs` looks through them,
 and `compared` of `Evaluate.hs` forces those still late, but only once nothing
 else keeps the sides apart. A name whose term has no normal form (`barren`)
 stays a name, so the run ends as it did, with an `exceeded` line for the
-attempt. Names of sides, which a join fabricated, stay closed, and so do names
+attempt, and so does a name still late after `--max-cycles` such rounds, each
+opening one level of names. Names of sides, which a join fabricated, stay closed, and so do names
 beside a symbol in a side facing ⊥, since a new term there would miss the memo.
 `veiled` of `Sides.hs` names the parts the join made of named terms again, so
 an answer never doubles per level. A fabricated formation keeps the names, while
