@@ -830,12 +830,13 @@ the read stays bare. If it has none, the void gets the name of the wider object,
 which may be wrong (#2759). A read that two different doors fit stays bare too.
 Whenever a read stays bare, the store keeps every object that may hold its void
 with no name, the one it was read off among them if that one stood in the term
-too, so a later read takes their voids for known. The normalization may start
-with an `r` whose inside is still to be reduced, so any object with the
-attributes of `r` that isn't `inert` counts as `r` (`becoming`). A door may be
-such an object too, taken off before its inside was reduced: it leads nowhere,
-but where the void of what is left of it has a name by then, the read stays
-bare.
+too, so a later read takes their voids for known. An object may still change
+once an attribute left it: a step reduces its inside or fills a void of it. So
+an object counts as `r` too (`becoming`) where every attribute of it binds the
+same as in `r`, a void `r` has filled, or a term that isn't `inert`. A door off
+such an object leads nowhere, since nobody knows whether it became `r`: a read
+no other door fits stays bare, and so does one another door fits, once the run
+knows the void of `r` or of the object the read started from.
 A read with no door, as of an argument `--cheat` postponed or of a ξ handed
 over, takes the name kept by the shortened object (`_aliases`), and stays bare
 where two whole objects shorten to it. A read through a door never takes such a

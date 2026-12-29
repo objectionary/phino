@@ -197,7 +197,7 @@ vacated (Voids store quiet) trail redexes whole = atomicModifyIORef' store $ \kn
     argument arg@(ArTau attr body) = intact body arg (ArTau attr) <$> go body
 
 unpeeled :: (Expression -> Bool) -> Trail -> Expression -> Either [Expression] Expression
-unpeeled known (Trail moves origins) = go id
+unpeeled known (Trail moves origins) spelled = go id spelled
   where
     go :: (Expression -> Expression) -> Expression -> Either [Expression] Expression
     go around (ExApplication inner arg) = go (around . (`ExApplication` arg)) inner
@@ -205,12 +205,14 @@ unpeeled known (Trail moves origins) = go id
     go around term = Right (around term)
     whole :: (Expression -> Expression) -> Attribute -> [[(Expression, Expression)]] -> Expression -> Either [Expression] Expression
     whole around attr pending target = case doors (==) of
-      [] | not (known (around target)) || null (doors becoming) -> Right target
-      [((door, taken), older)] | not (known (around target) && beside) -> first (own ++) (whole around taken older (widened target door taken))
+      [] | null (doors becoming) -> Right target
+      [((door, taken), older)] | not (known (around target) && beside || rivalled) -> first (own ++) (whole around taken older (widened target door taken))
       _ -> Left (own ++ [around (widened target door taken) | ((door, taken), _) <- doors becoming])
       where
         doors :: (Expression -> Expression -> Bool) -> [((Expression, Attribute), [[(Expression, Expression)]])]
         doors fits = nubBy ((==) `on` fst) [((door, taken), older) | (step, older) <- zip pending (drop 1 (tails pending)), (ExDispatch door taken, _) <- step, shortened fits (bottomed target) door taken]
+        rivalled :: Bool
+        rivalled = any known [spelled, around target] && length (doors becoming) > 1
         beside :: Bool
         beside = apart (bottomed target) attr
         own :: [Expression]
@@ -222,21 +224,21 @@ unpeeled known (Trail moves origins) = go id
         dispatched (ExDispatch part attr') = [() | attr' == attr, becoming target part]
         dispatched _ = []
     becoming :: Expression -> Expression -> Bool
-    becoming target part = part == target || (not (inert part) && labels part == labels target)
-    labels :: Expression -> Set.Set Attribute
-    labels (ExFormation bds) = Set.fromList (mapMaybe attributeFromBinding bds)
-    labels _ = Set.empty
+    becoming (ExFormation bds) (ExFormation bds') = length bds == length bds' && and (uncurry (zipWith turned) (aligned bds bds'))
+    becoming _ _ = False
+    turned :: Binding -> Binding -> Bool
+    turned (BiTau attr _) (BiVoid attr') = attr == attr'
+    turned (BiTau attr body) (BiTau attr' body') = attr == attr' && (body == body' || not (inert body'))
+    turned bd bd' = bd == bd'
     passed :: [Expression]
     passed = [object | (redex, object) <- concat moves, passing redex]
     passing :: Expression -> Bool
     passing (ExDispatch (ExFormation bds) attr) = or [not (xiFree body) | BiTau attr' body <- bds, attr' == attr]
     passing _ = False
     widened :: Expression -> Expression -> Attribute -> Expression
-    widened target@(ExFormation bds) door@(ExFormation bds') attr
-      | bottomed target == target = door
-      | otherwise =
-          let (before, rest) = break ((== Just attr) . attributeFromBinding) bds'
-           in ExFormation (take (length before) bds ++ take 1 rest ++ drop (length before) bds)
+    widened (ExFormation bds) (ExFormation bds') attr = ExFormation (take (length before) bds ++ take 1 rest ++ drop (length before) bds)
+      where
+        (before, rest) = break ((== Just attr) . attributeFromBinding) bds'
     widened _ door _ = door
     shortened :: (Expression -> Expression -> Bool) -> Expression -> Expression -> Attribute -> Bool
     shortened fits target@(ExFormation bds) door@(ExFormation bds') attr = length bds' == length bds + 1 && Just attr `notElem` map attributeFromBinding bds && passing (ExDispatch door attr) && fits target (ExFormation [bd | bd <- bds', attributeFromBinding bd /= Just attr])
