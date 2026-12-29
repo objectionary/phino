@@ -56,7 +56,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Text.Encoding (encodeUtf8)
 import qualified Data.Yaml as Yaml
-import Forks (Fabric (Fabric), fabric)
+import Forks (Fabric (Fabric), fabric, stayed)
 import Language (Language, language, shared)
 import Logger (logDebug)
 import Matcher (MetaValue (..), Subst (..), crowded, substEmpty)
@@ -529,43 +529,6 @@ thrown _ _ = False
 
 taken :: Expression -> Int
 taken program = maximum (0 : symbols program)
-
-type Staying = State (IntMap.IntMap [(Expression, Expression)])
-
-stayed :: Expression -> Expression
-stayed whole = evalState (goExpr whole) IntMap.empty
-  where
-    goExpr :: Expression -> Staying Expression
-    goExpr term@(ExFormation _) = kept term
-    goExpr term@(ExApplication _ _) = kept term
-    goExpr term@(ExDispatch _ _) = kept term
-    goExpr term@(ExPhiMeet{}) = kept term
-    goExpr term@(ExPhiAgain{}) = kept term
-    goExpr expr = pure expr
-    kept :: Expression -> Staying Expression
-    kept term =
-      gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
-        >>= maybe (walked term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, made)])) pure
-    walked :: Expression -> Staying Expression
-    walked term@(ExFormation bds) = intact bds term ExFormation <$> mapM goBinding bds
-    walked term@(ExApplication expr arg) = do
-      target <- goExpr expr
-      case arg of
-        ArTau AtRho _ | dispatched target -> pure target
-        _ -> intact (expr, arg) term (uncurry ExApplication) . (,) target <$> goArgument arg
-    walked term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) <$> goExpr expr
-    walked (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goExpr expr
-    walked (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goExpr expr
-    walked expr = pure expr
-    goBinding :: Binding -> Staying Binding
-    goBinding bd@(BiTau attr expr) = intact expr bd (BiTau attr) <$> goExpr expr
-    goBinding bd = pure bd
-    goArgument :: Argument -> Staying Argument
-    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
-    dispatched :: Expression -> Bool
-    dispatched (ExDispatch _ _) = True
-    dispatched (ExApplication expr _) = dispatched expr
-    dispatched _ = False
 
 cast :: Expression -> Expression -> Maybe Expression
 cast bare@(ExFormation [BiLambda (FnSymbol _)]) shape

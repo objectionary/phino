@@ -315,7 +315,7 @@ other term, such as one `--partial` parked, gets the line stuck, unless the
 entry joins, where `kindled` of `Evaluate.hs` passes it on as it is, since a
 join compares any two terms (#1999). A `stay` line binds its meta to the term
 another meta is bound to with every `( ρ ↦ … )` applied to a dispatch dropped
-(`stayed` of `Lambdas.hs`, #1967), which `stay` or `skip` of normalization
+(`stayed` of `Forks.hs`, #1967), which `stay` or `skip` of normalization
 drops anyway. A `symbolize` line binds its meta to the term another meta is
 bound to with every datum it holds in a φ, an argument, a dispatch or any
 binding of an atom turned into a fresh symbol, leaving alone the ρ and the
@@ -478,6 +478,9 @@ condition, and the firing writes `guarded 𝛿1·1 ? 𝑛1·1 : 𝑛2·1  # wher
 is ⊥` (`EvGuarded`) and the markup
 `<guarded on="𝛿1·1" left="𝑛1·1" right="𝑛2·1" terminator="right"/>` (#2370).
 A ⊥ deeper inside a side still joins only with a symbol facing it.
+To decide whether a side holds a symbol, `joined` looks at the term after
+`stayed` drops each ρ applied to a dispatch (#2765). A symbol in a ρ applied
+to a formation still counts. The join itself uses the original term.
 Where one whole side is a bare symbol, `⟦ λ ⤍ 𝜎2 ⟧`, and the other is
 neither a bare symbol nor ⊥, `joined` answers the other side as it is, taking
 the symbol, a value nobody worked out, for that side (`bared` of `Forks.hs`),
@@ -1426,7 +1429,7 @@ a run `--partial` parks spells its residue at once (#2456). So does
 `renamedTerm` of `Morph.hs`, keeping what it made in the `Renaming` that
 `adopted` starts, so the firings an adoption renames in turn share it, and
 `symbols` of `AST.hs`, which names every symbol once, in the order it first
-stands (#2458). So does `stayed` of `Lambdas.hs`, within one call, so a
+stands (#2458). So does `stayed` of `Forks.hs`, within one call, so a
 `stay` line over an argument an object holds twice costs its parts (#2518).
 So do `rewritten` of `Lambdas.hs`, so a `rewrite` line tries its rules once
 per distinct part, and `abbreviated` of `Deps.hs`, which the markup names
@@ -1511,9 +1514,9 @@ argument holding the level below it twice costs its objects and not its tree
 (#2506).
 
 The walks that copy a term to change it, `renamedTerm` and `abstracted` of
-`Morph.hs` and `stayed` and `symbolized` of `Lambdas.hs`, hand back every
-node, binding and argument nothing changed under (`intact` of `AST.hs`), so a
-copy of a wide object stays shared with the world and the memo keeps no
+`Morph.hs`, `stayed` of `Forks.hs` and `symbolized` of `Lambdas.hs`, hand back
+every node, binding and argument nothing changed under (`intact` of `AST.hs`),
+so a copy of a wide object stays shared with the world and the memo keeps no
 private copy of it (#2392). For the same reason every field of `Facts` of
 `AST.hs` but the `hashShape`, which only the memo asks for, is
 strict, so a node carries no other thunk, the writers keep the texts

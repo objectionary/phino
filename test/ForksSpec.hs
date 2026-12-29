@@ -92,6 +92,28 @@ spec = do
       apart "⊥" "⟦ x ↦ ∅, φ ↦ ξ.x.yu ⟧" >>= (`shouldBe` Right (expected, [], Nothing, 41))
     it "tells the attribute of a formation binding ⊥ where the other one binds no symbol" $
       apart "⟦ φ ↦ ⊥ ⟧" "⟦ φ ↦ Φ.ix ⟧" >>= (`shouldBe` Left [AtPhi])
+    let shadow :: Int -> Expression
+        shadow idx = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau AtRho (ExFormation [BiLambda (FnSymbol idx)]))
+        boxedSide :: Expression -> Expression
+        boxedSide inner = ExFormation [BiTau (AtLabel "v") inner]
+    it "refuses a nested side whose only symbol is in the ρ of a dispatch" $
+      joined (boxedSide (shadow 3)) (boxedSide ExTermination) 41 `shouldBe` Left [AtLabel "v"]
+    it "refuses a nested side with a hidden symbol when ⊥ is on the left" $
+      joined (boxedSide ExTermination) (boxedSide (shadow 3)) 41 `shouldBe` Left [AtLabel "v"]
+    it "keeps an outermost side with only a hidden symbol and mints nothing" $
+      joined (shadow 3) ExTermination 41 `shouldBe` Right (shadow 3, [], Nothing, 41)
+    it "keeps an outermost side with only a hidden symbol when ⊥ is on the left" $
+      joined ExTermination (shadow 3) 41 `shouldBe` Right (shadow 3, [], Nothing, 41)
+    it "joins a symbol in the ρ of a formation rather than a dispatch" $ do
+      let applied :: Int -> Expression
+          applied idx = ExApplication (ExFormation [BiVoid AtRho]) (ArTau AtRho (ExFormation [BiLambda (FnSymbol idx)]))
+      joined (boxedSide (applied 3)) (boxedSide ExTermination) 41 `shouldBe` Right (boxedSide (applied 43), [(43, (3, 42))], Just 42, 43)
+      joined (boxedSide ExTermination) (boxedSide (applied 3)) 41 `shouldBe` Right (boxedSide (applied 43), [(43, (42, 3))], Just 42, 43)
+    it "joins a visible symbol in an ordinary argument of a dispatch in either order" $ do
+      let applied :: Int -> Expression
+          applied idx = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") (ExFormation [BiLambda (FnSymbol idx)]))
+      joined (boxedSide (applied 3)) (boxedSide ExTermination) 41 `shouldBe` Right (boxedSide (applied 43), [(43, (3, 42))], Just 42, 43)
+      joined (boxedSide ExTermination) (boxedSide (applied 3)) 41 `shouldBe` Right (boxedSide (applied 43), [(43, (42, 3))], Just 42, 43)
     it "passes over two equal sides holding a part twice at once" $ do
       let doubled :: Expression -> Expression
           doubled inner = ExFormation [BiTau (AtLabel "zo") inner, BiTau (AtLabel "ep") inner]

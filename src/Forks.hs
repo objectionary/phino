@@ -4,9 +4,9 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Forks (Fabric (..), Refusal (..), Side (..), bared, fabric, forked, joined) where
+module Forks (Fabric (..), Refusal (..), Side (..), bared, fabric, forked, joined, stayed) where
 
-import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExPhiAgain, ExPhiMeet, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, symbols)
+import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExPhiAgain, ExPhiMeet, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, intact, symbols)
 import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', state)
 import Data.Bifunctor (bimap, first, second)
 import qualified Data.IntMap.Strict as IntMap
@@ -48,9 +48,9 @@ data Refusal
 
 joined :: Expression -> Expression -> Int -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
 joined ExTermination right spent
-  | null (symbols right) = Right (right, [], Nothing, spent)
+  | not (visibleSymbol right) = Right (right, [], Nothing, spent)
 joined left ExTermination spent
-  | null (symbols left) = Right (left, [], Nothing, spent)
+  | not (visibleSymbol left) = Right (left, [], Nothing, spent)
 joined left right spent
   | Just Lefthand <- bared left right = Right (right, [], Nothing, spent)
   | Just Righthand <- bared left right = Right (left, [], Nothing, spent)
@@ -108,7 +108,7 @@ joined left right spent = (\(term, joining) -> (term, reverse (_made joining), _
       | otherwise = Left []
     faced :: (Int -> Int -> (Int, Int)) -> Expression -> Joining -> Either [Attribute] (Expression, Joining)
     faced pair side joining
-      | null (symbols side) = Left []
+      | not (visibleSymbol side) = Left []
       | otherwise = Right (evalState ((,) <$> goFaced side <*> gets fst) (joining', IntMap.empty))
       where
         (termination, joining') = maybe (succ (_spent joining), joining{_spent = succ (_spent joining), _bottom = Just (succ (_spent joining))}) (,joining) (_bottom joining)
@@ -131,6 +131,46 @@ joined left right spent = (\(term, joining) -> (term, reverse (_made joining), _
     picked pair joining = case Map.lookup pair (_names joining) of
       Just name -> (name, joining)
       Nothing -> (succ (_spent joining), joining{_spent = succ (_spent joining), _names = Map.insert pair (succ (_spent joining)) (_names joining), _made = (succ (_spent joining), pair) : _made joining})
+
+visibleSymbol :: Expression -> Bool
+visibleSymbol term = not (null (symbols term)) && not (null (symbols (stayed term)))
+
+type Staying = State (IntMap.IntMap [(Expression, Expression)])
+
+stayed :: Expression -> Expression
+stayed whole = evalState (goExpr whole) IntMap.empty
+  where
+    goExpr :: Expression -> Staying Expression
+    goExpr term@(ExFormation _) = kept term
+    goExpr term@(ExApplication _ _) = kept term
+    goExpr term@(ExDispatch _ _) = kept term
+    goExpr term@(ExPhiMeet{}) = kept term
+    goExpr term@(ExPhiAgain{}) = kept term
+    goExpr expr = pure expr
+    kept :: Expression -> Staying Expression
+    kept term =
+      gets (lookup term . IntMap.findWithDefault [] (hashExpression term))
+        >>= maybe (walked term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(term, made)])) pure
+    walked :: Expression -> Staying Expression
+    walked term@(ExFormation bds) = intact bds term ExFormation <$> mapM goBinding bds
+    walked term@(ExApplication expr arg) = do
+      target <- goExpr expr
+      case arg of
+        ArTau AtRho _ | dispatched target -> pure target
+        _ -> intact (expr, arg) term (uncurry ExApplication) . (,) target <$> goArgument arg
+    walked term@(ExDispatch expr attr) = intact expr term (`ExDispatch` attr) <$> goExpr expr
+    walked (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goExpr expr
+    walked (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goExpr expr
+    walked expr = pure expr
+    goBinding :: Binding -> Staying Binding
+    goBinding bd@(BiTau attr expr) = intact expr bd (BiTau attr) <$> goExpr expr
+    goBinding bd = pure bd
+    goArgument :: Argument -> Staying Argument
+    goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
+    dispatched :: Expression -> Bool
+    dispatched (ExDispatch _ _) = True
+    dispatched (ExApplication expr _) = dispatched expr
+    dispatched _ = False
 
 bared :: Expression -> Expression -> Maybe Side
 bared left right
