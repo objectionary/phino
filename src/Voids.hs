@@ -7,6 +7,7 @@
 module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, peeled, voids) where
 
 import AST
+import Control.Applicative ((<|>))
 import Control.Monad (unless, when)
 import Control.Monad.Trans.State.Strict (State, evalState, execState, gets, modify', runState)
 import Data.Bifunctor (first, second)
@@ -143,7 +144,7 @@ vacated (Voids store quiet) redexes whole = atomicModifyIORef' store $ \known ->
       doors <- gets _peeled
       let source = unpeeled doors spelled
       if emptying redex || (unfilled redex && redex /= anonymous && not (null args))
-        then gets (find (\(_, source', spelled') -> source' == source || spelled' == spelled) . _reads) >>= maybe (gets (\state -> maybe (seek spelled state._minted) Just (seek source state._minted)) >>= maybe (fresh spelled source) (reused spelled source)) (\(name, _, _) -> pure name)
+        then gets (find (\(_, source', spelled') -> source' == source || spelled' == spelled) . _reads) >>= maybe (gets (\state -> seek source state._minted <|> seek spelled state._minted) >>= maybe (fresh spelled source) (reused spelled source)) (\(name, _, _) -> pure name)
         else pure (if unfilled redex then redex else anonymous)
     reused :: Expression -> Expression -> Expression -> State Vacating Expression
     reused spelled source name = name <$ modify' (\state -> state{_reads = (name, source, spelled) : state._reads})
