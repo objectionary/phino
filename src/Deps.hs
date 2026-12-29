@@ -326,7 +326,10 @@ statedWithout part facts = evalState (traverse (mapM faded) facts) IntMap.empty
     faded :: (Expression, [(Expression, (T.Text, Maybe T.Text, Maybe T.Text))]) -> Strict.State (IntMap.IntMap [(Expression, Bool)]) (Expression, [(Expression, (T.Text, Maybe T.Text, Maybe T.Text))])
     faded (object, entries) = (object,) <$> mapM entry entries
     entry :: (Expression, (T.Text, Maybe T.Text, Maybe T.Text)) -> Strict.State (IntMap.IntMap [(Expression, Bool)]) (Expression, (T.Text, Maybe T.Text, Maybe T.Text))
-    entry (source, (naming, spelling, stem)) = (\holds -> (source, (naming, if holds then mfilter onlyName spelling else spelling, stem))) <$> holding part source
+    entry (source, (naming, spelling, stem)) = (\holds -> (source, (naming, if holds then mfilter (kept source) spelling else spelling, stem))) <$> holding part source
+    kept :: Expression -> T.Text -> Bool
+    kept ExApplication{} _ = False
+    kept _ spelling = onlyName spelling
 
 onlyName :: T.Text -> Bool
 onlyName spelling = not (fragment `T.isPrefixOf` spelling) && T.all (\char -> not (isSpace char || char `elem` ("()⟦⟧,↦" :: String))) spelling
@@ -555,7 +558,7 @@ draftEval handle cursor printed printed' profile report = do
     stating' at word arrow object source remarks protocol = do
       origin <- render source
       stem <- case source of
-        ExApplication inner _ | not (onlyName (T.pack origin)) -> Just <$> render inner
+        ExApplication inner _ -> Just <$> render inner
         _ -> pure Nothing
       case namedLookup object protocol._made of
         Just _ -> do
@@ -1265,7 +1268,7 @@ draftEvalXml handle cursor printed report = do
     testified depth nesting object source = do
       origin <- leaf depth source
       stem <- case source of
-        ExApplication inner _ | fragment `T.isPrefixOf` T.pack origin -> do
+        ExApplication inner _ -> do
           (current, _) <- get
           traverse (lift . spelled) (namedLookup inner current._objects <|> settled inner)
         _ -> pure Nothing

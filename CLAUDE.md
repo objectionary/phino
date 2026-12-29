@@ -1026,11 +1026,13 @@ a later line names the term anew, and `EvaluateSpec.hs` checks it on every
 pack.
 The text kept for a fact (`Stated` of `Deps.hs`) is the name of the term,
 the spelling of the call or answer it came from, and, where that spelling
-is a call whose head is only a name, the name of the head. When a bottom
+is a call, the name of its head. When a bottom
 inside it loses the name of the void it came from, because an equal term
 got the same bottom from another void (#2713), the spelling is dropped
-(`statedWithout` of `Deps.hs`), unless it is only a name, as the alias of
-an answer is: it names the term, not the void inside it. The head name
+(`statedWithout` of `Deps.hs`), unless it is the name of a formation, as
+the answer of a `memoized` line is; a call always loses its spelling,
+even where that is only a name, since that name leads to the void the
+call was given. The head name
 stands, since it leads from one recalled line to the next. At the recalled
 line both writers write the argument anew from the names as they then
 stand: the minutes print the kept head with the argument by `lettered`,

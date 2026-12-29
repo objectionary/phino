@@ -209,6 +209,10 @@ fadedRecalls =
     , [(("𝑛·1·9", "𝑛·1·7( f ↦ 𝑛·1·2 )"), ("𝑛·1·9", "𝑛·1·7( f ↦ Φ.wrap( w ↦ ⊥ ) )"))]
     )
   ,
+    ( "leaves-bare-a-bottom-in-a-call-a-recalled-line-names-as-a-whole.yaml"
+    , [(("𝑛·1·6", "𝑛·1·5"), ("𝑛·1·6", "𝑛·1·4( tup ↦ Φ.items.tail )")), (("𝑛·1·4", "𝑛·1·3"), ("𝑛·1·4", "𝑛·1·2( g ↦ ⊥ )"))]
+    )
+  ,
     ( "names-no-bottom-a-join-guards-against-where-an-equal-term-holds-another.yaml"
     , [(("𝑛·1·8", "𝑛·1·6( l ↦ 𝑛·1·2 )"), ("𝑛·1·8", "𝑛·1·6( l ↦ ⊥ )"))]
     )
