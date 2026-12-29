@@ -1452,8 +1452,9 @@ meta="𝑛·1">`. The store also keeps the shadow the line was written with, the
 term with the names of the voids its ⊥ came from, and where an equal term
 taken again has lost such a name to another void, the run writes the
 `shared` line once more with that ⊥ bare, so the name never leads the reader
-to the void of the first copy (#2756). Unlike the name of a side, the name of an argument is spelled back
-in what `morph` and `dataize` print, the result and the residue of `--partial`
+to the void of the first copy (#2756). Unlike the name of a side, the name of
+an argument is spelled back in what `morph` and `dataize` print, the result and
+the residue of `--partial`
 alike (`spelled` of `Sides.hs`), so the output parses again. The firings stay as
 many as before: the memo still sees the same terms. One call walks every
 distinct argument once and asks once per distinct term whether it holds no ξ
