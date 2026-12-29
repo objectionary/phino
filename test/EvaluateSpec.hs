@@ -294,6 +294,71 @@ spec = do
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testRecalls pth))
 
+  describe "recalls only a fact remembered above, baring a faded name only where listed" $ do
+    let faded :: [((String, String), (String, String))]
+        faded = [(("𝑛·1·10", "𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·2 )"), ("𝑛·1·10", "𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )"))]
+        protocol :: String -> [String]
+        protocol recalled =
+          [ "emptied 𝑛·1·2 ≔ 𝑛·1·1.cant( x ↦ 0D-:Δ )  # ⊥"
+          , "remembered 𝑛·1·10 ≡ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·2 )"
+          , "emptied 𝑛·1·12 ≔ 𝑛·1·1.wont( x ↦ 0D-:Δ )  # ⊥"
+          , recalled
+          ]
+    it "accepts the listed faded void name written bare, every other name standing" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )") `shouldBe` []
+    it "accepts the remembered line repeated unchanged" $
+      orphanedRecalls [] (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·2 )") `shouldBe` []
+    it "rejects the faded void name written bare where it is not listed" $
+      orphanedRecalls [] (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )"]
+    it "rejects baring a name beside the listed faded one" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ ⊥, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ ⊥, g ↦ ⊥ )"]
+    it "rejects baring the name of the call itself" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ ⊥( f ↦ 𝑛·1·9, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ ⊥( f ↦ 𝑛·1·9, g ↦ ⊥ )"]
+    it "rejects changing another name beside the faded one" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·7, g ↦ ⊥ )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·7, g ↦ ⊥ )"]
+    it "rejects naming the other void in place of the faded one" $
+      orphanedRecalls faded (protocol "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·12 )")
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·12 )"]
+    it "rejects baring a longer name the faded one only prefixes" $
+      orphanedRecalls
+        [(("𝑛·1·10", "𝑛·1·8( g ↦ 𝑛·1·2 )"), ("𝑛·1·10", "𝑛·1·8( g ↦ ⊥ )"))]
+        [ "emptied 𝑛·1·2 ≔ 𝑛·1·1.cant( x ↦ 0D-:Δ )  # ⊥"
+        , "remembered 𝑛·1·10 ≡ 𝑛·1·8( g ↦ 𝑛·1·20 )"
+        , "emptied 𝑛·1·12 ≔ 𝑛·1·1.wont( x ↦ 0D-:Δ )  # ⊥"
+        , "recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥ )"
+        ]
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥ )"]
+    it "accepts a listed faded name though no void was emptied since it was remembered" $
+      orphanedRecalls
+        [(("𝑛·1·5", "𝑛·1·3( f ↦ Φ.wrap( w ↦ 𝑛·0·2 ) )"), ("𝑛·1·5", "𝑛·1·3( f ↦ Φ.wrap( w ↦ ⊥ ) )"))]
+        [ "emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥"
+        , "emptied 𝑛·0·3 ≔ 𝑛·0·1.wont  # ⊥"
+        , "remembered 𝑛·1·5 ≡ 𝑛·1·3( f ↦ Φ.wrap( w ↦ 𝑛·0·2 ) )"
+        , "recalled 𝑛·1·5 ⇒ 𝑛·1·3( f ↦ Φ.wrap( w ↦ ⊥ ) )"
+        ]
+        `shouldBe` []
+    it "rejects baring two names though another void was emptied since they were remembered" $
+      orphanedRecalls
+        []
+        [ "emptied 𝑛·1·2 ≔ 𝑛·1·1.cant  # ⊥"
+        , "emptied 𝑛·1·3 ≔ 𝑛·1·1.wont  # ⊥"
+        , "remembered 𝑛·1·10 ≡ 𝑛·1·8( g ↦ 𝑛·1·2, h ↦ 𝑛·1·3 )"
+        , "emptied 𝑛·1·12 ≔ 𝑛·1·11.other  # ⊥"
+        , "recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥, h ↦ ⊥ )"
+        ]
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( g ↦ ⊥, h ↦ ⊥ )"]
+    it "rejects a listed faded line whose remembered fact above is another one" $
+      orphanedRecalls
+        faded
+        [ "remembered 𝑛·1·10 ≡ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·3 )"
+        , "recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )"
+        ]
+        `shouldBe` ["recalled 𝑛·1·10 ⇒ 𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )"]
+
   describe "names only what a shared record of the protocol of a pack defined above" $ do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources)
