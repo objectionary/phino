@@ -527,7 +527,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           , Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]
           , Just pairing <- [widened look kin swaps abstract]
           , not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other])
-          , let added = Map.filterWithKey (\idx other -> Map.member idx minters && not (same spelt idx other)) (Map.difference pairing abstract)
+          , let added = Map.filterWithKey (\idx other -> not (holds ctx._world idx) && not (same spelt idx other)) (Map.difference pairing abstract)
           , Map.null (Map.restrictKeys added (reached source pairing (touched look firing (Just answer))))
           ]
   awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
