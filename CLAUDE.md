@@ -521,9 +521,13 @@ every void of the formations the attribute comes to on the sides, the left
 side's first, and asks a side for it applied to the voids of its own formation
 alone, as `ρ.left🌵.a( x ↦ ξ.x )`, and a side where nobody knows that formation
 for it applied to every void, so a method of the fabricated formation takes its
-arguments (#2031). An attribute both sides bind to one term holding no ξ, such
-as a path or a name but no formation, gets no copy: the fabricated formation
-binds it to that term (#2790). Before
+arguments (#2031). An attribute both sides bind to one path of `Φ`, such as
+`Φ.one`, gets no copy: the fabricated formation binds it to that path. Any other
+term gets one, even where both sides hold the same call or name, since the
+result would spell that term as a tree. A recursion using its argument twice
+doubles that tree every round, while a copy costs the same. `ground` does not
+tell such terms apart, since it never looks inside a formation, where a call may
+hold a name (#2790). Before
 that, `inlined` binds an attribute a side binds to `ξ.f`, where `f` is
 another attribute of that side, to what `f` binds, following a chain of
 such aliases and leaving a circle of them as it is, so `if ↦ ξ.fork` gets
@@ -588,7 +592,14 @@ does, through paths of the normalized world, calls, `ξ`, ρ, names and φ, but
 fires nothing, normalizes nothing, mints nothing and writes nothing, so it
 costs no firing and shifts no name. An argument nobody reads is never looked
 at. A term met again on its own way ends the walk, so a circle of paths ends
-after one lap, and so do as many steps as `--max-steps` still leaves. `attached`
+after one lap. Every search may take as many steps as `--max-steps` allows,
+however many the frames above have spent, and counts every dispatch, while 𝕄
+counts only its depth. Where they run out, nobody knows whether `n` is void, and
+a branch made without knowing it may answer ⊥, so the run writes `starved` and
+stops, as `deeper` does, even if nobody reads `p`. So an object with an endless
+φ stops a join where the other side leaves void what that φ may bind. Only
+behind a name `barren` marked does the walk give up in silence, since a run
+reading a name with no normal form stops at a limit anyway (#2752). `attached`
 looks for `n` behind the φ of `p` too, and the same check holds for a void of a
 side itself and an attribute the other side has only through its φ. Where the
 walk meets a fork a join fabricated, it goes into both sides that fork asks, so

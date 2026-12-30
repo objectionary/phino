@@ -5,7 +5,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, Worth (..), barren, behind, late, minted, opened, named, postponed, redubbed, resolver, ripe, sides, spelled, spelledBy, told, veiled, worths) where
+module Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, opened, named, postponed, redubbed, resolver, ripe, sides, spelled, spelledBy, told, veiled, worths) where
 
 import AST
 import Control.Monad (forM_, unless, (>=>))
@@ -197,6 +197,10 @@ veiled store shown whole = do
 
 barren :: Sides -> Text -> IO ()
 barren (Sides store) name = modifyIORef' store (\known -> known{_barren = Set.insert name known._barren})
+
+hopeless :: Sides -> Expression -> IO Bool
+hopeless (Sides store) (ExMeta name) = Set.member name . _barren <$> readIORef store
+hopeless _ _ = pure False
 
 told :: (Expression -> Expression -> Bool) -> Sides -> Expression -> Expression -> IO Bool
 told faded (Sides store) (ExMeta name) shadow = atomicModifyIORef' store announced

@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The object behind the path of the left side leaves 'n' void, but the steps
+# end on the way to it, so the join does not know whether 'n' is void there.
+# It writes 'starved' and stops, while a branch of 'p' made without knowing it
+# could turn 'p( n ↦ … )' into ⊥ (#2790).
+steps: 17
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ w0 ↦ ⟦ t0 ↦ ⟦ t1 ↦ ⟦ t2 ↦ ⟦ t3 ↦ ⟦ t4 ↦ Φ.w1.t0.t1.t2.t3.t4 ⟧ ⟧ ⟧ ⟧ ⟧, w1 ↦ ⟦ t0 ↦ ⟦ t1 ↦ ⟦ t2 ↦ ⟦ t3 ↦ ⟦ t4 ↦ Φ.w2.t0.t1.t2.t3.t4 ⟧ ⟧ ⟧ ⟧ ⟧, w2 ↦ ⟦ t0 ↦ ⟦ t1 ↦ ⟦ t2 ↦ ⟦ t3 ↦ ⟦ t4 ↦ ⟦ n ↦ ∅, e ↦ ξ.n ⟧ ⟧ ⟧ ⟧ ⟧ ⟧, pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎1 ⟧, left ↦ ⟦ p ↦ Φ.w0.t0.t1.t2.t3.t4 ⟧, right ↦ ⟦ p ↦ Φ.w1.t0.t1.t2.t3.t4 ⟧ ⟧, y ↦ Φ.pick.p( n ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧ ).e.φ ⟧'
+fails: "--max-steps=17"
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.w0.t0.t1.t2.t3.t4:p, right ↦ Φ.w1.t0.t1.t2.t3.t4:p ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        morphed 𝑛·1·1 ≔ Φ.w0.t0.t1.t2.t3.t4:p
+      𝕄(ξ.right):
+        morphed 𝑛·1·2 ≔ Φ.w1.t0.t1.t2.t3.t4:p
+      starved 17  # 𝕄(Φ.y)

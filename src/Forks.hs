@@ -7,7 +7,7 @@
 
 module Forks (Fabric (..), Refusal (..), Side (..), asked, bared, fabric, forked, joined, joined') where
 
-import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtPhi, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExMeta, ExPhiAgain, ExPhiMeet, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, mute, symbols, xiFree)
+import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtPhi, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExMeta, ExPhiAgain, ExPhiMeet, ExRoot, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, mute, symbols)
 import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', state)
 import Data.Bifunctor (bimap, first, second)
 import Data.Bool (bool)
@@ -229,7 +229,7 @@ forked leading (Fabric func onward lefty righty) site condition (leftName, left)
         goAttributes :: [Binding] -> [(Attribute, Maybe Expression, Maybe Expression)] -> monad (Either Refusal Expression)
         goAttributes made [] = pure (Right (ExFormation (map BiVoid voids ++ [copy lefty leftName one, copy righty rightName two] ++ reverse made)))
         goAttributes made ((attr, Just term, Just term') : rest)
-          | term == term' && xiFree term && not (isFormation term) = goAttributes (BiTau attr term : made) rest
+          | rooted term && term == term' = goAttributes (BiTau attr term : made) rest
         goAttributes made ((attr, mine, theirs) : rest) = do
           ones <- inside left one attr mine
           twos <- inside right two attr theirs
@@ -243,9 +243,9 @@ forked leading (Fabric func onward lefty righty) site condition (leftName, left)
             ask name forms = BiTau name (applied (ExDispatch (ExDispatch (ExDispatch ExXi AtRho) name) attr) (if null forms then inner else held forms))
         weighing :: Binding
         weighing = BiTau onward (ExFormation [either (BiLambda . FnSymbol) BiDelta condition])
-    isFormation :: Expression -> Bool
-    isFormation (ExFormation _) = True
-    isFormation _ = False
+    rooted :: Expression -> Bool
+    rooted (ExDispatch term _) = rooted term
+    rooted term = term == ExRoot
     inside :: Expression -> [Binding] -> Attribute -> Maybe Expression -> monad [Expression]
     inside whole _ _ (Just (ExFormation bds)) = pure [ExFormation (map (anchored whole) bds)]
     inside whole bds attr body

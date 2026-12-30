@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The left side binds 'p' to an object whose φ is another copy of it, with an
+# argument twice as large, and so on for good, while the right side leaves 'n'
+# void in 'p'. Nobody can tell whether 'n' is bound somewhere down that chain,
+# so the firing writes 'starved' and stops (#2790).
+steps: 300
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ a(x) ↦ ⟦ φ ↦ Φ.a( x ↦ Φ.pair( l ↦ ξ.x, r ↦ ξ.x ) ) ⟧, pair(l, r) ↦ ⟦⟧, pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎1 ⟧, left ↦ ⟦ p ↦ Φ.a( x ↦ ⟦⟧ ), z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ⟧ ⟧, right ↦ ⟦ p ↦ ⟦ n ↦ ∅ ⟧, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧ ⟧ ⟧, y ↦ Φ.pick.z.φ ⟧'
+fails: "--max-steps=300"
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ ⟦ p ↦ Φ.a( x ↦ ⟦⟧ ), z ↦ 𝜎5:λ:φ ⟧, right ↦ ⟦ p(n) ↦ ⟦⟧, z ↦ 𝜎6:λ:φ ⟧ ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        morphed 𝑛·1·1 ≔ ⟦ p ↦ Φ.a( x ↦ ⟦⟧ ), z ↦ 𝜎5:λ:φ ⟧
+      𝕄(ξ.right):
+        morphed 𝑛·1·2 ≔ ⟦ p(n) ↦ ⟦⟧, z ↦ 𝜎6:λ:φ ⟧
+      starved 300  # 𝕄(Φ.y)
