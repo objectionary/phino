@@ -1,5 +1,6 @@
 {-# LANGUAGE DeriveAnyClass #-}
 {-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
@@ -63,7 +64,7 @@ import Matcher (MetaValue (..), Subst (..), crowded, substEmpty)
 import qualified Matcher
 import Metas (Metas (metas))
 import Parser (parseBinding, parseBytes, parseExpression)
-import Rule (RuleContext, matchExpressionWithRule')
+import Rule (RuleContext, matchFirst)
 import Slots (Slots (slots))
 import Text.Printf (printf)
 import Text.Regex.PCRE (matchTest)
@@ -606,11 +607,10 @@ rewritten ctx rules whole = do
       | otherwise = pure (made, Fired rule subst)
     goRules :: Expression -> [Y.Rule] -> IO (Maybe (Y.Rule, Subst, Expression))
     goRules _ [] = pure Nothing
-    goRules expr (rule : rest) = do
-      substs <- matchExpressionWithRule' [substEmpty] expr rule ctx
-      case substs of
-        subst : _ -> Just . (,,) rule subst <$!> buildExpressionThrows rule.result subst
-        [] -> goRules expr rest
+    goRules expr (rule : rest) =
+      matchFirst [substEmpty] expr rule ctx >>= \case
+        Just subst -> Just . (,,) rule subst <$!> buildExpressionThrows rule.result subst
+        Nothing -> goRules expr rest
     goInside :: Expression -> Rewriting (Expression, Spot)
     goInside term@(ExFormation bds) = (\found -> (intact bds term ExFormation (map fst found), below (map snd found))) <$> mapM goBinding bds
     goInside term@(ExApplication expr arg) = (\(inner, spot) (arg', spot') -> (intact (expr, arg) term (uncurry ExApplication) (inner, arg'), below [spot, spot'])) <$> goExpr expr <*> goArgument arg
@@ -645,10 +645,9 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
         >>= maybe (walk >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression shade) [((term, shade), made)])) pure
     goFired :: Y.Rule -> Subst -> Expression -> Expression -> Expression -> IO Expression
     goFired rule subst made redex shade
-      | blind rule = do
-          substs <- matchExpressionWithRule' [substEmpty] (evalState (goOrdered redex shade) IntMap.empty) rule ctx
-          case substs of
-            subst' : _ | agreeing subst subst' -> buildExpressionThrows rule.result subst' >>= \built -> if plain built == made then pure built else goCarried rule subst made redex shade
+      | blind rule =
+          matchFirst [substEmpty] (evalState (goOrdered redex shade) IntMap.empty) rule ctx >>= \case
+            Just subst' | agreeing subst subst' -> buildExpressionThrows rule.result subst' >>= \built -> if plain built == made then pure built else goCarried rule subst made redex shade
             _ -> goCarried rule subst made redex shade
       | otherwise = goCarried rule subst made redex shade
     goOrdered :: Expression -> Expression -> State (IntMap.IntMap [((Expression, Expression), Expression)]) Expression
