@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Trail (..), Voids, bottomed, doubtful, dubbed, faded, holders, imprinted, kept, legible, novel, overlaid, revealed, revived, silent, unprinted, vacated, voids)
+import Voids (Marks, Voids, bottomed, doubtful, dubbed, faded, holders, imprinted, kept, legible, marked, marks, novel, overlaid, revealed, revived, shed, silent, swapped, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -21,85 +21,85 @@ spec = do
       hollowed :: Expression -> Expression
       hollowed body = ExFormation [BiVoid (AtLabel "нора"), BiTau (AtLabel "ï") body]
   describe "vacated" $ do
-    let lone :: Expression
-        lone = ExFormation [BiVoid (AtLabel "ёж")]
-        small :: Expression
+    let small :: Expression
         small = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "c") ExXi]
-        wide :: Expression -> Expression
-        wide body = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "c") ExXi, BiTau (AtLabel "a") body]
-        opened :: Expression -> Attribute -> (Expression, Expression)
-        opened whole attr = (ExDispatch whole attr, taken ExRoot)
+        wide :: Expression
+        wide = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "c") ExXi, BiTau (AtLabel "a") ExXi]
+        opened :: Expression -> Attribute -> Marks -> IO (Expression, Marks)
+        opened whole attr = marked (const pure) (ExDispatch whole attr) (shortened whole attr, [(ExDispatch whole attr, shortened whole attr)])
+        shortened :: Expression -> Attribute -> Expression
+        shortened (ExFormation bds) attr = ExFormation [bd | bd <- bds, attributeFromBinding bd /= Just attr]
+        shortened term _ = term
     it "tells what was read and with what argument" $ do
       store <- voids
-      (_, found) <- vacated store (Trail [] []) [ExDispatch hollow (AtLabel "ёж")] (taken (ExApplication (ExDispatch hollow (AtLabel "ёж")) (ArTau (AtLabel "x") ExRoot)))
+      (_, found) <- vacated store marks [ExDispatch hollow (AtLabel "ёж")] (taken (ExApplication (ExDispatch hollow (AtLabel "ёж")) (ArTau (AtLabel "x") ExRoot)))
       map snd found `shouldBe` [ExApplication (ExDispatch hollow (AtLabel "ёж")) (ArTau (AtLabel "x") ExRoot)]
     it "gives two voids of one formation two names" $ do
       store <- voids
-      (_, found) <- vacated store (Trail [] []) [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExApplication (taken (ExDispatch hollow (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch hollow (AtLabel "уж"))))
+      (_, found) <- vacated store marks [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExApplication (taken (ExDispatch hollow (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch hollow (AtLabel "уж"))))
       length found `shouldBe` 2
     it "gives one name to a void read off an object shortened two ways" $ do
       store <- voids
       let whole :: Expression
           whole = ExFormation [BiVoid (AtLabel "ёж"), BiTau (AtLabel "a") ExXi, BiTau (AtLabel "c") ExXi]
-          shortened :: Attribute -> Expression
-          shortened attr = ExFormation [bd | bd <- [BiVoid (AtLabel "ёж"), BiTau (AtLabel "a") ExXi, BiTau (AtLabel "c") ExXi], attributeFromBinding bd /= Just attr]
-      (_, found) <- vacated store (Trail [[opened whole (AtLabel "a"), opened whole (AtLabel "c")]] []) [ExDispatch (shortened (AtLabel "a")) (AtLabel "ёж"), ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")] (ExApplication (taken (ExDispatch (shortened (AtLabel "a")) (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж"))))
+      (one, table) <- opened whole (AtLabel "a") marks
+      (two, table') <- opened whole (AtLabel "c") table
+      let reads' :: [Expression]
+          reads' = [ExDispatch part (AtLabel "ёж") | part <- [one, two]]
+      (_, found) <- vacated store table' (map bottomed reads') (foldl (\inner body -> ExApplication inner (ArTau (AtLabel "w") body)) ExRoot reads')
       map snd found `shouldBe` [ExDispatch whole (AtLabel "ёж")]
-      (_, again) <- vacated store (Trail [[opened whole (AtLabel "a"), opened whole (AtLabel "c")]] []) [ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")] (taken (ExDispatch (shortened (AtLabel "c")) (AtLabel "ёж")))
-      again `shouldBe` found
-    it "names a void by the object a step shortened and not by a wider one of that step" $ do
+    it "names a void by the wider object and one of an equal object beside it by its own" $ do
       store <- voids
-      (_, found) <- vacated store (Trail [[opened small (AtLabel "c"), opened (wide ExXi) (AtLabel "a")]] []) [ExDispatch lone (AtLabel "ёж")] (taken (ExDispatch lone (AtLabel "ёж")))
-      map snd found `shouldBe` [ExDispatch small (AtLabel "ёж")]
-    it "names a void by the wider object an earlier step shortened" $ do
+      (part, table) <- opened wide (AtLabel "a") marks
+      (_, found) <- vacated store table [ExDispatch small (AtLabel "ёж")] (ExApplication (taken (ExDispatch part (AtLabel "ёж"))) (ArTau (AtLabel "w") (ExDispatch small (AtLabel "ёж"))))
+      map snd found `shouldBe` [ExDispatch wide (AtLabel "ёж"), ExDispatch small (AtLabel "ёж")]
+    it "leaves bare a void of an object filled after an attribute left it" $ do
       store <- voids
-      (_, found) <- vacated store (Trail [[opened small (AtLabel "c")], [opened (wide ExXi) (AtLabel "a")]] []) [ExDispatch lone (AtLabel "ёж")] (taken (ExDispatch lone (AtLabel "ёж")))
-      map snd found `shouldBe` [ExDispatch (wide ExXi) (AtLabel "ёж")]
-    it "names no void by a wider object whose attribute never reads the rest of it" $ do
-      store <- voids
-      (_, found) <- vacated store (Trail [[opened small (AtLabel "c")], [opened (wide ExRoot) (AtLabel "a")]] []) [ExDispatch lone (AtLabel "ёж")] (taken (ExDispatch lone (AtLabel "ёж")))
-      map snd found `shouldBe` [ExDispatch small (AtLabel "ёж")]
-    it "names a void by the wider object where the known smaller one stands nowhere else" $ do
-      store <- voids
-      _ <- vacated store (Trail [] []) [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
-      (_, found) <- vacated store (Trail [[opened (wide ExXi) (AtLabel "a")]] []) [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
-      map snd found `shouldBe` [ExDispatch (wide ExXi) (AtLabel "ёж")]
-    it "leaves bare a void of a known object the term held beside a wider one" $ do
-      store <- voids
-      _ <- vacated store (Trail [] []) [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
-      (made, _) <- vacated store (Trail [[opened (wide ExXi) (AtLabel "a")]] [taken (ExDispatch small (AtLabel "ёж"))]) [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
+      (part, table) <- opened wide (AtLabel "a") marks
+      let filled :: Expression
+          filled = case part of
+            ExFormation bds -> ExFormation [if bd == BiTau (AtLabel "c") ExXi then BiTau (AtLabel "c") ExRoot else bd | bd <- bds]
+            other -> other
+      (made, _) <- vacated store table [ExDispatch (bottomed filled) (AtLabel "ёж")] (taken (ExDispatch filled (AtLabel "ёж")))
       made `shouldBe` taken (ExMeta "n·⊥")
-    it "leaves bare a void of a known object a step made beside a wider one" $ do
+    it "leaves bare a void of an object equal to one handed over without an attribute" $ do
       store <- voids
-      _ <- vacated store (Trail [] []) [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
-      (made, _) <- vacated store (Trail [[(taken small, small)], [opened (wide ExXi) (AtLabel "a")]] []) [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
+      (part, _) <- opened wide (AtLabel "a") marks
+      shed store [taken part]
+      (made, _) <- vacated store marks [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
       made `shouldBe` taken (ExMeta "n·⊥")
+    it "names a void of an object equal to none that was handed over" $ do
+      store <- voids
+      (part, _) <- opened wide (AtLabel "a") marks
+      shed store [taken part]
+      (_, found) <- vacated store marks [ExDispatch wide (AtLabel "ёж")] (taken (ExDispatch wide (AtLabel "ёж")))
+      map snd found `shouldBe` [ExDispatch wide (AtLabel "ёж")]
     it "tells of no read where the attribute is absent" $ do
       store <- voids
-      (_, found) <- vacated store (Trail [] []) [ExDispatch hollow (AtLabel "хвост")] (taken (ExDispatch hollow (AtLabel "хвост")))
+      (_, found) <- vacated store marks [ExDispatch hollow (AtLabel "хвост")] (taken (ExDispatch hollow (AtLabel "хвост")))
       found `shouldBe` []
     it "drops from the read an argument given after a dispatch" $ do
       store <- voids
-      (_, found) <- vacated store (Trail [] []) [ExDispatch hollow (AtLabel "уж")] (taken (ExApplication (ExDispatch (ExDispatch hollow (AtLabel "уж")) (AtLabel "ü")) (ArTau (AtLabel "x") ExRoot)))
+      (_, found) <- vacated store marks [ExDispatch hollow (AtLabel "уж")] (taken (ExApplication (ExDispatch (ExDispatch hollow (AtLabel "уж")) (AtLabel "ü")) (ArTau (AtLabel "x") ExRoot)))
       map snd found `shouldBe` [ExDispatch hollow (AtLabel "уж")]
     it "names a named terminator applied to an argument anew" $ do
       store <- voids
-      (made, found) <- vacated store (Trail [] []) [] (taken (ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ф") ExRoot)))
+      (made, found) <- vacated store marks [] (taken (ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ф") ExRoot)))
       (made, map snd found) `shouldBe` (maybe made (taken . fst) (listToMaybe found), [ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ф") ExRoot)])
     it "leaves bare a terminator with no name applied to an argument" $ do
       store <- voids
-      (_, found) <- vacated store (Trail [] []) [] (taken (ExApplication (ExMeta "n·⊥") (ArTau (AtLabel "ф") ExRoot)))
+      (_, found) <- vacated store marks [] (taken (ExApplication (ExMeta "n·⊥") (ArTau (AtLabel "ф") ExRoot)))
       found `shouldBe` []
     it "keeps the name of a terminator applied to a rho alone" $ do
       store <- voids
-      (made, _) <- vacated store (Trail [] []) [] (taken (ExApplication (ExMeta "n·⊥6") (ArTau AtRho ExRoot)))
+      (made, _) <- vacated store marks [] (taken (ExApplication (ExMeta "n·⊥6") (ArTau AtRho ExRoot)))
       made `shouldBe` taken (ExMeta "n·⊥6")
     it "tells what was read in a part it met before the read" $ do
       store <- voids
       let part :: Expression
           part = ExApplication (taken (ExDispatch hollow (AtLabel "уж"))) (ArTau (AtLabel "ы") (ExMeta "n·⊥5"))
-      _ <- vacated store (Trail [] []) [] part
-      (_, found) <- vacated store (Trail [] []) [ExDispatch hollow (AtLabel "уж")] part
+      _ <- vacated store marks [] part
+      (_, found) <- vacated store marks [ExDispatch hollow (AtLabel "уж")] part
       map snd found `shouldBe` [ExDispatch hollow (AtLabel "уж")]
   describe "unprinted" $ do
     it "tells of no part it told of before" $ do
@@ -114,13 +114,32 @@ spec = do
   describe "bottomed" $
     it "puts the terminator back where a name stands" $ do
       store <- voids
-      (made, _) <- vacated store (Trail [] []) [ExDispatch hollow (AtLabel "ёж")] (taken (ExDispatch hollow (AtLabel "ёж")))
+      (made, _) <- vacated store marks [ExDispatch hollow (AtLabel "ёж")] (taken (ExDispatch hollow (AtLabel "ёж")))
       bottomed made `shouldBe` taken ExTermination
   describe "holders" $
     it "leaves bare the terminator two equal calls got from two voids" $ do
       store <- voids
-      (made, _) <- vacated store (Trail [] []) [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExFormation [BiTau (AtLabel "l") (taken (ExDispatch hollow (AtLabel "ёж"))), BiTau (AtLabel "r") (taken (ExDispatch hollow (AtLabel "уж")))])
+      (made, _) <- vacated store marks [ExDispatch hollow (AtLabel "ёж"), ExDispatch hollow (AtLabel "уж")] (ExFormation [BiTau (AtLabel "l") (taken (ExDispatch hollow (AtLabel "ёж"))), BiTau (AtLabel "r") (taken (ExDispatch hollow (AtLabel "уж")))])
       holders made `shouldBe` [(taken ExTermination, taken ExTermination)]
+  describe "marked" $ do
+    it "leaves as it is the object taken off a formation with no void" $ do
+      let whole :: Expression
+          whole = ExFormation [BiTau (AtLabel "ж") ExXi, BiTau (AtLabel "й") ExRoot]
+      (made, _) <- marked (const pure) (ExDispatch whole (AtLabel "ж")) (hollow, [(ExDispatch whole (AtLabel "ж"), hollow)]) marks
+      made `shouldBe` hollow
+    it "changes nothing the bottomed term shows" $ do
+      let left :: Expression
+          left = ExFormation [BiVoid (AtLabel "нора")]
+      (made, _) <- marked (const pure) (taken (ExDispatch (hollowed ExXi) (AtLabel "ï"))) (taken left, [(ExDispatch (hollowed ExXi) (AtLabel "ï"), left)]) marks
+      (made == taken left, bottomed made) `shouldBe` (False, taken left)
+  describe "swapped" $ do
+    it "tells the part of the shadow a name took the place of" $
+      swapped (taken hollow) (taken (ExMeta "n·9")) (taken hollow) `shouldBe` [hollow]
+    it "tells once a part that a call holding the level below it twice holds" $ do
+      let deep :: Expression -> Expression
+          deep leaf = iterate (\below -> ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "юг")) (ArTau (AtLabel "l") below)) (ArTau (AtLabel "r") below)) (taken leaf) !! 60
+      found <- timeout 10000000 (let parts = swapped (deep hollow) (deep (ExMeta "n·7")) (deep hollow) in parts <$ evaluate (length parts))
+      found `shouldBe` Just [hollow]
   describe "dubbed" $ do
     let called :: Expression -> Expression -> Expression
         called one two = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "жо")) (ArTau (AtLabel "p") one)) (ArTau (AtLabel "q") two)
@@ -157,12 +176,12 @@ spec = do
   describe "legible" $ do
     it "leaves bare a terminator of a void read in silence" $ do
       store <- voids
-      (made, _) <- vacated (silent store) (Trail [] []) [ExDispatch hollow (AtLabel "ёж")] (taken (ExDispatch hollow (AtLabel "ёж")))
+      (made, _) <- vacated (silent store) marks [ExDispatch hollow (AtLabel "ёж")] (taken (ExDispatch hollow (AtLabel "ёж")))
       legible store made >>= (`shouldBe` taken (ExMeta "n·⊥"))
     it "keeps the name of a void read aloud after silence" $ do
       store <- voids
-      _ <- vacated (silent store) (Trail [] []) [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
-      (made, _) <- vacated store (Trail [] []) [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
+      _ <- vacated (silent store) marks [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
+      (made, _) <- vacated store marks [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
       legible store made >>= (`shouldBe` made)
   describe "revealed" $ do
     it "takes a terminator standing alone for one with no name" $ do
@@ -178,7 +197,7 @@ spec = do
   describe "revived" $ do
     it "puts the name of a call back into it" $ do
       store <- voids
-      (made, _) <- vacated store (Trail [] []) [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
+      (made, _) <- vacated store marks [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
       mapM_ (uncurry (kept store)) (holders made)
       revived store id (taken ExTermination) >>= (`shouldBe` Just made)
     it "tells that a formation holds a terminator nobody named" $ do

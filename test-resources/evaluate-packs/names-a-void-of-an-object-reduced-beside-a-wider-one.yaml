@@ -3,9 +3,8 @@
 ---
 # yamllint disable rule:line-length
 # The answer of 'L_next' reads 'cant' off a formation that gets its last shape
-# only once 'k' is reduced. Then it is equal to 'p' without 'a', and its void has
-# a name since 'L_first'. Either of them may hold the void, so it must not get
-# the name of the void of 'p' (#2750).
+# only once 'k' is reduced. Then it is equal to 'p' without 'a', but nothing was
+# taken off it, so its void keeps the name it got in 'L_first' (#2759).
 symbolic: |
   - λ: L_hold
     morph:
@@ -67,9 +66,9 @@ protocol: |
           𝑛·3·6 ≔ Φ.pair( l ↦ 𝑛·3·4 )
           𝑛·3·7 ≔ ⟦ r ↦ ∅, λ ⤍ L_pair, l ↦ 𝑛·3·4 ⟧
           remembered 𝑛·3·7 ≡ 𝑛·3·5( l ↦ 𝑛·3·4 )
-          𝑛·3·8 ≔ 𝑛·3·6( r ↦ ⊥ )
-          𝑛·3·9 ≔ ⟦ λ ⤍ L_pair, l ↦ 𝑛·3·4, r ↦ ⊥ ⟧
-          remembered 𝑛·3·9 ≡ 𝑛·3·7( r ↦ ⊥ )
+          𝑛·3·8 ≔ 𝑛·3·6( r ↦ 𝑛·2·4 )
+          𝑛·3·9 ≔ ⟦ λ ⤍ L_pair, l ↦ 𝑛·3·4, r ↦ 𝑛·2·4 ⟧
+          remembered 𝑛·3·9 ≡ 𝑛·3·7( r ↦ 𝑛·2·4 )
           morphed 𝑛·3·10 ≔ 𝑛·3·9
         𝑛·3·11 ≔ 𝑛·3·9  # 𝕄(𝑛·3·2)
         evaluated 𝑛·3·12 ≔ 𝑛·3·9  # ⟦ λ ⤍ L_next, p ↦ 𝑛·3·1 ⟧
@@ -134,9 +133,9 @@ markup: |
           <formed meta="𝑛·3·7" of="Φ.pair"><meta attr="l">𝑛·3·4</meta></formed>
           <applied meta="𝑒·3·2" of="𝑛·3·5"><meta attr="l">𝑛·3·4</meta></applied>
           <remembered of="𝑛·3·7" as="𝑒·3·2"/>
-          <applied meta="𝑛·3·8" by="morph" at="𝑛·3·2" of="𝑛·3·6"><bottom attr="r"/></applied>
-          <formed meta="𝑛·3·9" of="Φ.pair"><meta attr="l">𝑛·3·4</meta><bottom attr="r"/></formed>
-          <applied meta="𝑒·3·3" of="𝑛·3·7"><bottom attr="r"/></applied>
+          <applied meta="𝑛·3·8" by="morph" at="𝑛·3·2" of="𝑛·3·6"><meta attr="r">𝑛·2·4</meta></applied>
+          <formed meta="𝑛·3·9" of="Φ.pair"><meta attr="l">𝑛·3·4</meta><meta attr="r">𝑛·2·4</meta></formed>
+          <applied meta="𝑒·3·3" of="𝑛·3·7"><meta attr="r">𝑛·2·4</meta></applied>
           <remembered of="𝑛·3·9" as="𝑒·3·3"/>
           <morphed meta="𝑛·3·10">𝑛·3·9</morphed>
         </morph>
