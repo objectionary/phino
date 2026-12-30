@@ -5,7 +5,8 @@
 -- SPDX-License-Identifier: MIT
 
 module Parser
-  ( parseExpression
+  ( expression
+  , parseExpression
   , parseExpression'
   , parseExpressionThrows
   , parseExpressionThrows'
@@ -24,15 +25,19 @@ where
 
 import AST
 import Bytes (nonFiniteBts, nonFiniteOf, numToBts, strToBts)
+import Control.Applicative ((<**>))
+import qualified Control.Applicative as A
 import Control.Exception (Exception)
-import Control.Monad (when)
-import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, put)
-import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit, isSpace)
+import Control.Monad (unless, when)
+import Control.Monad.Trans.State.Strict (evalStateT, put)
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Scientific (scientific, toRealFloat)
 import qualified Data.Set as Set
 import qualified Data.Text as T
 import Data.Void
 import GHC.Char
+import Grammar
+import qualified Lexical
 import Misc
 import Numeric
 import Text.Megaparsec
@@ -42,13 +47,6 @@ import Text.Printf (printf)
 
 data Form = MONOFORM | POLYFORM
   deriving (Eq, Show)
-
-data Script = Ascii | Unicode
-  deriving (Eq)
-
-data Style = Free | Open | Fixed Script String SourcePos
-
-type Parser = StateT Style (Parsec Void T.Text)
 
 data ParserException
   = CouldNotParseExpression {message :: String}
@@ -65,90 +63,31 @@ data PhiParser = PhiParser
 
 phiParser :: PhiParser
 phiParser = PhiParser (free attribute) (free binding) (free expression) (free quotedStr)
-  where
-    free :: Parser a -> Parsec Void T.Text a
-    free parser = evalStateT parser Free
 
 instance Show ParserException where
   show CouldNotParseExpression{..} = printf "Couldn't parse given phi expression, cause: %s" message
   show CouldNotParseAttribute{..} = printf "Couldn't parse given attribute, cause: %s" message
   show CouldNotParseNumber{..} = printf "Couldn't parse given number to 'Φ.number', cause: %s" message
 
-whiteSpace :: Parser ()
-whiteSpace = L.space space1 empty empty
+label' :: Grammar g => g T.Text
+label' = lexeme (lexical Lexical.label)
 
-lexeme :: Parser a -> Parser a
-lexeme = L.lexeme whiteSpace
+function :: Grammar g => g String
+function = lexeme (lexical Lexical.function)
 
-symbol :: String -> Parser String
-symbol = fmap T.unpack . L.symbol whiteSpace . T.pack
+delta :: Grammar g => g String
+delta = twofold (symbol "D>") ("Δ ⤍" <$ (symbol "Δ" *> dashedArrow))
 
-twofold :: Parser String -> Parser String -> Parser String
-twofold ascii' unicode' = get >>= spelled
-  where
-    spelled :: Style -> Parser String
-    spelled Free = ascii' <|> unicode'
-    spelled Open = do
-      pos <- getSourcePos
-      (script, word) <- written
-      put (Fixed script word pos)
-      return word
-    spelled (Fixed first spelling at) = do
-      offset <- getOffset
-      pos <- getSourcePos
-      (script, word) <- written
-      when
-        (script /= first)
-        ( registerParseError (FancyError offset (Set.singleton (ErrorFail (printf "The %s symbol \"%s\" at %s mixes with the %s \"%s\" at %s, while --monoform is set" (named script) word (place pos) (named first) spelling (place at)))))
-            >> put Free
-        )
-      return word
-    written :: Parser (Script, String)
-    written = ((,) Ascii <$> ascii') <|> ((,) Unicode <$> unicode')
-    named :: Script -> String
-    named Ascii = "ASCII"
-    named Unicode = "Unicode"
-    place :: SourcePos -> String
-    place pos = printf "%d:%d" (unPos (sourceLine pos)) (unPos (sourceColumn pos))
+lambda :: Grammar g => g String
+lambda = twofold (symbol "L>") ("λ ⤍" <$ (symbol "λ" *> dashedArrow))
 
-label' :: Parser T.Text
-label' = lexeme $ do
-  sign <- optional (try (oneOf ['+', '-'] <* lookAhead (oneOf ['a' .. 'z'])))
-  first <- oneOf ['a' .. 'z']
-  rest <- many (choice [try (char '-' <* notFollowedBy (char '>')), satisfy allowed] <?> "allowed character")
-  return (T.pack (maybe id (:) sign (first : rest)))
-  where
-    allowed :: Char -> Bool
-    allowed ch = ch `notElem` ",.|':;!?][}{)(⟧⟦-↦⤍>\"ξΦ⊥" && not (isSpace ch) && not (isControl ch)
-
-function :: Parser String
-function =
-  lexeme
-    ( do
-        first <- oneOf ['A' .. 'Z']
-        rest <-
-          many
-            ( satisfy
-                (\ch -> isDigit ch || isAsciiLower ch || ch == '_' || ch == 'φ')
-                <?> "allowed character in function name"
-            )
-        return (first : rest)
-    )
-    <?> "function name"
-
-delta :: Parser String
-delta = twofold (symbol "D>") ("Δ ⤍" <$ (symbol "Δ" >> dashedArrow))
-
-lambda :: Parser String
-lambda = twofold (symbol "L>") ("λ ⤍" <$ (symbol "λ" >> dashedArrow))
-
-dashedArrow :: Parser String
+dashedArrow :: Grammar g => g String
 dashedArrow = symbol "⤍"
 
-arrow :: Parser String
+arrow :: Grammar g => g String
 arrow = twofold (symbol "->") (symbol "↦")
 
-global :: Parser String
+global :: Grammar g => g String
 global = twofold (ascii 'Q') (symbol "Φ")
 
 ascii :: Char -> Parser String
@@ -184,36 +123,20 @@ sigma = metaVar 'S' "𝜎" >>= either (pure . FnFresh) numbered
         | all isDigit digits && first /= '0' && (read digits :: Integer) <= toInteger (maxBound :: Int) -> pure (FnSymbol (read digits))
       _ -> fail (printf "the symbol '%s' is not numbered by a positive integer without leading zeros that fits into Int" (T.unpack named))
 
-byte :: Parser String
-byte = do
-  f <- hexDigitChar >>= upperHex
-  s <- hexDigitChar >>= upperHex
-  return [f, s]
-  where
-    upperHex :: Char -> Parser Char
-    upperHex ch
-      | isDigit ch || ('A' <= ch && ch <= 'F') = return ch
-      | otherwise = fail ("expected 0-9 or A-F, got " ++ show ch)
+byte :: Grammar g => g String
+byte = lexical Lexical.byte
 
-bytes :: Parser Bytes
+bytes :: Grammar g => g Bytes
 bytes =
-  lexeme
-    ( choice
-        [ either BtAny BtMeta <$> metaVar 'd' "𝛿"
-        , symbol "--" >> return BtEmpty
-        , try $ do
-            first <- byte
-            rest <- some $ do
-              _ <- char '-'
-              byte
-            return (BtMany (first : rest))
-        , do
-            bte <- byte
-            _ <- char '-'
-            return (BtOne bte)
-        ]
-        <?> "bytes"
-    )
+  rule "Bytes" $
+    lexeme $
+      expect "bytes" $
+        choice
+          [ exclude Meta (either BtAny BtMeta <$> metaVar 'd' "𝛿")
+          , BtEmpty <$ symbol "--"
+          , attempt (BtMany <$> ((:) <$> byte <*> A.some (terminal "-" *> byte)))
+          , BtOne <$> byte <* terminal "-"
+          ]
 
 number :: Parser Expression
 number = do
@@ -242,14 +165,15 @@ number = do
       | power < negate (400 + digits) = 0
       | otherwise = toRealFloat (scientific coefficient (fromInteger power))
 
-root :: Parser Expression
-root = do
-  _ <- global
-  option ExRoot (try labelled)
+dot :: Grammar g => g String
+dot = symbol "."
+
+root :: Grammar g => g Expression
+root = global *> (exclude Sugar (try labelled) <|> pure ExRoot)
   where
     labelled :: Parser Expression
     labelled = do
-      _ <- symbol "."
+      _ <- dot
       named <$> label'
     named :: T.Text -> Expression
     named name = maybe (ExDispatch ExRoot (AtLabel name)) (DataNumber . nonFiniteBts) (nonFiniteOf name)
@@ -304,41 +228,37 @@ quotedStr = char '"' >> manyTill (choice [escapedChar, noneOf ['\\', '"']]) (cha
         [(n, "")] -> return (chr n)
         _ -> fail ("Invalid hex escape: \\x" ++ digits)
 
-tauValue :: Parser Expression
-tauValue =
-  choice
-    [ do
-        _ <- arrow
-        expression
-    , do
-        _ <- symbol "("
-        voids <-
-          choice
-            [ rb >> return []
-            , do
-                voids' <- ((,) <$> getOffset <*> (BiVoid <$> void')) `sepBy1` symbol ","
-                rb >> return voids'
-            ]
-        _ <- arrow
-        choice
-          [ do
-              bds <- formationBindingsOffsets
-              tailed <- option False (True <$ lookAhead (oneOf ".(:"))
-              if tailed
-                then reportDuplicates bds >>= exTail . ExFormation >>= opening voids
-                else ExFormation <$> reportDuplicates (voids ++ bds)
-          , expression >>= opening voids
-          ]
-    ]
+tauValue :: Grammar g => g Expression
+tauValue = arrow *> expression <|> exclude Sugar inline
   where
+    inline :: Parser Expression
+    inline = do
+      _ <- symbol "("
+      voids <-
+        choice
+          [ rb >> return []
+          , do
+              voids' <- ((,) <$> getOffset <*> (BiVoid <$> void')) `sepBy1` symbol ","
+              rb >> return voids'
+          ]
+      _ <- arrow
+      choice
+        [ do
+            bds <- formationBindingsOffsets
+            tailed <- option False (True <$ lookAhead (oneOf ".(:"))
+            if tailed
+              then exTail (ExFormation <$> reportDuplicates bds) >>= opening voids
+              else ExFormation <$> reportDuplicates (voids ++ bds)
+        , expression >>= opening voids
+        ]
     rb :: Parser String
     rb = symbol ")"
     opening :: [(Int, Binding)] -> Expression -> Parser Expression
     opening voids (ExFormation bds) = ExFormation <$> validatedBindings (map snd voids ++ bds)
     opening _ _ = fail "Inline voids open a formation, so nothing but a formation may follow their arrow"
 
-lambdaName :: Parser Function
-lambdaName = choice [Function . T.pack <$> function, try (either FnAny FnMeta <$> metaVar 'F' "𝑓"), sigma]
+lambdaName :: Grammar g => g Function
+lambdaName = choice [Function . T.pack <$> function, exclude Meta (try (either FnAny FnMeta <$> metaVar 'F' "𝑓")), exclude Meta sigma]
 
 colon :: Parser String
 colon = symbol ":"
@@ -359,60 +279,44 @@ lambdaHead =
 voidHead :: Parser Expression
 voidHead = alone (vacant >> colon >> BiVoid <$> attribute)
 
-vacant :: Parser String
+vacant :: Grammar g => g String
 vacant = twofold (symbol "?") (symbol "∅")
 
 metaBinding :: Parser Binding
 metaBinding = either BiAny BiMeta <$> metaVar 'B' "𝐵"
 
-binding :: Parser Binding
+binding :: Grammar g => g Binding
 binding =
-  choice
-    [ do
-        _ <- try delta
-        BiDelta <$> bytes
-    , try metaBinding
-    , do
-        _ <- try lambda
-        BiLambda <$> lambdaName
-    , do
-        attr <- attribute
-        choice
-          [ try blank >> return (BiVoid attr)
-          , BiTau attr <$> tauValue
-          ]
-    ]
-    <?> "binding"
+  rule "Binding" $
+    expect "binding" $
+      choice
+        [ BiDelta <$ attempt delta <*> bytes
+        , exclude Meta (try metaBinding)
+        , BiLambda <$ attempt lambda <*> lambdaName
+        , attribute <**> value
+        ]
   where
-    blank :: Parser String
-    blank = arrow >> vacant <* notFollowedBy colon
+    value = rule "Value" (BiVoid <$ attempt blank <|> flip BiTau <$> tauValue)
+    blank = arrow *> vacant <* action (notFollowedBy colon)
 
-void' :: Parser Attribute
+void' :: Grammar g => g Attribute
 void' =
   choice
     [ AtLabel <$> label'
-    , do
-        _ <- twofold (symbol "^") (symbol "ρ")
-        return AtRho
-    , do
-        _ <- twofold (symbol "@") (symbol "φ")
-        return AtPhi
+    , AtRho <$ twofold (symbol "^") (symbol "ρ")
+    , AtPhi <$ twofold (symbol "@") (symbol "φ")
     ]
 
-attribute :: Parser Attribute
-attribute =
-  choice
-    [ void'
-    , either AtAny AtMeta <$> metaVar 't' "𝜏"
-    ]
-    <?> "attribute"
+attribute :: Grammar g => g Attribute
+attribute = rule "Attribute" $ expect "attribute" (void' <|> exclude Meta (either AtAny AtMeta <$> metaVar 't' "𝜏"))
 
-argument :: Parser Argument
-argument = do
-  named <- option False (True <$ lookAhead (try (attribute >> arrow)))
-  if named
-    then ArTau <$> attribute <* arrow <*> expression
-    else fail "An argument is given by the name of the attribute it goes to, as in 'f( x ↦ … )', since a positional one, 'α0 ↦ …' or 'f( … )', is not supported"
+argument :: Grammar g => g Argument
+argument = rule "Argument" (action named *> (ArTau <$> attribute <* arrow <*> expression))
+  where
+    named :: Parser ()
+    named = do
+      valid <- option False (True <$ lookAhead (try (attribute >> arrow)))
+      unless valid (fail "An argument is given by the name of the attribute it goes to, as in 'f( x ↦ … )', since a positional one, 'α0 ↦ …' or 'f( … )', is not supported")
 
 validatedBindings :: [Binding] -> Parser [Binding]
 validatedBindings bds = case uniqueBindings bds of
@@ -430,75 +334,52 @@ reportDuplicates bs = do
       | any (`elem` seen) (attributesFromBindings [bd]) = offset
       | otherwise = repeating (seen ++ attributesFromBindings [bd]) rest
 
-formationBindingsOffsets :: Parser [(Int, Binding)]
-formationBindingsOffsets = do
-  _ <- twofold (symbol "[[") (symbol "⟦")
-  choice
-    [ rsb >> return []
-    , do
-        bs <- ((,) <$> getOffset <*> binding) `sepBy1` symbol ","
-        rsb >> return bs
-    ]
+formationBindingsOffsets :: Grammar g => g [(Int, Binding)]
+formationBindingsOffsets =
+  rule "Formation" $
+    twofold (symbol "[[") (symbol "⟦")
+      *> option [] ((:) <$> item <*> A.many (symbol "," *> item))
+      <* twofold (symbol "]]") (symbol "⟧")
   where
-    rsb :: Parser String
-    rsb = twofold (symbol "]]") (symbol "⟧")
+    item = (,) <$> action getOffset <*> binding
 
-formationBindings :: Parser [Binding]
-formationBindings = formationBindingsOffsets >>= reportDuplicates
-
-exHead :: Parser Expression
+exHead :: Grammar g => g Expression
 exHead =
-  choice
-    [ ExFormation <$> formationBindings
-    , do
-        _ <- twofold (symbol "$") (symbol "ξ")
-        return ExXi
-    , root
-    , do
-        _ <- twofold (ascii 'T') (symbol "⊥")
-        return ExTermination
-    , lexeme (DataString . strToBts <$> quotedStr)
-    , deltaHead
-    , number
-    , try (either ExAny ExMeta <$> metaVar 'e' "𝑒")
-    , try (either ExAny ExMeta <$> metaVar 'n' "𝑛")
-    , try (either ExAny ExMeta <$> metaVar 'k' "𝑘")
-    , lambdaHead
-    , ExDispatch ExXi <$> attribute
-    , voidHead
-    ]
-    <?> "expression head"
+  rule "Head" $
+    expect "expression head" $
+      choice
+        [ ExFormation <$> check formationBindingsOffsets reportDuplicates
+        , ExXi <$ twofold (symbol "$") (symbol "ξ")
+        , root
+        , ExTermination <$ twofold (ascii 'T') (symbol "⊥")
+        , exclude Sugar (lexeme (DataString . strToBts <$> quotedStr))
+        , exclude Sugar deltaHead
+        , exclude Sugar number
+        , exclude Meta (try (either ExAny ExMeta <$> metaVar 'e' "𝑒"))
+        , exclude Meta (try (either ExAny ExMeta <$> metaVar 'n' "𝑛"))
+        , exclude Meta (try (either ExAny ExMeta <$> metaVar 'k' "𝑘"))
+        , exclude Sugar lambdaHead
+        , exclude Sugar (ExDispatch ExXi <$> attribute)
+        , exclude Sugar voidHead
+        ]
 
-application :: Expression -> [Argument] -> Expression
-application = foldl ExApplication
+tailStep :: Grammar g => g (Expression -> Expression)
+tailStep =
+  expect "dispatch or application" $
+    choice
+      [ rule "Dispatch" (flip ExDispatch <$ dot <*> attribute)
+      , rule "Application" (apply <$ symbol "(" <*> argument <*> A.many (exclude Sugar (symbol "," *> argument)) <* symbol ")")
+      , exclude Sugar (wrap <$ colon <*> attribute)
+      ]
+  where
+    apply first rest expr = foldl ExApplication expr (first : rest)
+    wrap attr expr = ExFormation [BiTau attr expr]
 
-exTail :: Expression -> Parser Expression
-exTail expr =
-  choice
-    [ do
-        next <-
-          choice
-            [ do
-                _ <- symbol "."
-                ExDispatch expr <$> attribute
-            , do
-                _ <- symbol "("
-                bds <- argument `sepBy1` symbol ","
-                _ <- symbol ")"
-                return (application expr bds)
-            , do
-                _ <- colon
-                ExFormation . pure . (`BiTau` expr) <$> attribute
-            ]
-            <?> "dispatch or application"
-        exTail next
-    , return expr
-    ]
+exTail :: Grammar g => g Expression -> g Expression
+exTail expr = foldl (flip ($)) <$> expr <*> A.many tailStep
 
-expression :: Parser Expression
-expression = do
-  expr <- exHead
-  exTail expr
+expression :: Grammar g => g Expression
+expression = rule "Expression" (exTail exHead)
 
 parse' :: String -> Parser a -> String -> Either String a
 parse' name parser input = do

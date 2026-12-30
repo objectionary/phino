@@ -6,7 +6,9 @@
 module SidesSpec where
 
 import AST
-import Sides (Sides, Worth (..), barren, late, minted, named, postponed, redubbed, ripe, sides, spelled, spelledBy, veiled, worths)
+import Control.Exception (evaluate)
+import Data.Text qualified as T
+import Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, named, postponed, redubbed, ripe, shelved, sides, spelled, spelledBy, told, veiled, worths)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
@@ -74,6 +76,19 @@ spec = do
       worth (const True) (\store -> named store (ExDispatch ExXi (AtLabel "щи"))) >>= (`shouldBe` Nothing)
     it "tells nothing of a postponed name found barren" $
       worth (const True) (\store -> postponed store (ExDispatch ExXi (AtLabel "ĝu")) >>= \name -> name <$ (case name of ExMeta text -> barren store text; _ -> pure ())) >>= (`shouldBe` Nothing)
+    it "tells nothing of a postponed name a join has shelved" $
+      worth (const True) (\store -> postponed store (ExDispatch ExXi (AtLabel "ŝi")) >>= \name -> name <$ (case name of ExMeta text -> shelved store text; _ -> pure ())) >>= (`shouldBe` Nothing)
+  describe "hopeless" $ do
+    let hope :: (Sides -> T.Text -> IO ()) -> IO Bool
+        hope marking = do
+          store <- sides
+          name <- postponed store (ExDispatch ExXi (AtLabel "ŭk"))
+          (case name of ExMeta text -> marking store text; _ -> pure ())
+          hopeless store name
+    it "holds for a name with no normal form" $
+      hope barren >>= (`shouldBe` True)
+    it "does not hold for a name a join has shelved" $
+      hope shelved >>= (`shouldBe` False)
   describe "veiled" $ do
     let symbol :: Expression
         symbol = ExFormation [BiLambda (FnSymbol 7)]
@@ -107,3 +122,25 @@ spec = do
       name <- minted store arg
       found <- timeout 10000000 (hashExpression <$> spelled store (deep name))
       found `shouldBe` Just (hashExpression (deep arg))
+  describe "behind" $ do
+    it "tells of the name behind another name before that other one" $ do
+      store <- sides
+      inner <- minted store (ExDispatch ExXi (AtLabel "ящ"))
+      outer <- minted store (ExDispatch inner (AtLabel "ö"))
+      found <- behind id store [ExFormation [BiTau (AtLabel "wé") outer]]
+      found `shouldBe` [(inner, ExDispatch ExXi (AtLabel "ящ"), ExDispatch ExXi (AtLabel "ящ")), (outer, ExDispatch inner (AtLabel "ö"), ExDispatch inner (AtLabel "ö"))]
+    it "keeps the term a line spelled apart from the one the name came to" $ do
+      store <- sides
+      name <- postponed store (ExDispatch ExXi (AtLabel "йk"))
+      _ <- told (\_ _ -> False) store name (ExDispatch ExXi (AtLabel "йk"))
+      ripe store name (ExFormation [BiVoid (AtLabel "ûm")])
+      found <- behind id store [name]
+      found `shouldBe` [(name, ExDispatch ExXi (AtLabel "йk"), ExFormation [BiVoid (AtLabel "ûm")])]
+    it "walks every distinct term once in names holding the one before twice" $ do
+      let wrapped :: Sides -> Int -> Expression -> IO Expression
+          wrapped _ 0 inner = pure inner
+          wrapped store left inner = minted store (ExFormation [BiTau AtRho inner, BiTau (AtLabel "ґ") inner]) >>= wrapped store (left - 1)
+      store <- sides
+      whole <- wrapped store 60 (ExDispatch ExXi (AtLabel "ç"))
+      found <- timeout 10000000 (behind id store [whole] >>= evaluate . length)
+      found `shouldBe` Just 60

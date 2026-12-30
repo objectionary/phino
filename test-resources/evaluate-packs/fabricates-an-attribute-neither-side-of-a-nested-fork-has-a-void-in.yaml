@@ -1,0 +1,132 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The left side is a fork itself, and neither of its sides has 'n' in 'p', so
+# nobody holds a value the void 'n' of the right side hides. The outer firing
+# fabricates, and 'p.w' joins what all three hold there (#2779).
+symbolic: |
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    join:
+      on: 𝛿1
+      left: 𝑛3
+      right: 𝑛4
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ in ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, left🌵 ↦ ⟦ p ↦ ⟦ w ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ⟧ ⟧ ⟧, right🌵 ↦ ⟦ p ↦ ⟦ w ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎4 ⟧ ⟧, v ↦ ⟦⟧ ⟧ ⟧ ⟧, out ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎2 ⟧, left🌵 ↦ Φ.in, right🌵 ↦ ⟦ p ↦ ⟦ n ↦ ∅, w ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ⟧ ⟧ ⟧ ⟧, y ↦ Φ.out.p.w.φ ⟧'
+result: '𝜎7:λ'
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.out  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ Φ.in, right🌵 ↦ ⟦ p(n) ↦ 𝜎5:λ:φ:w ⟧ ⟧
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on🌵)
+      𝕄(ξ.left🌵):
+        remembered 𝑛·1·1 ≡ Φ.in  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ 𝜎3:λ:φ:w:p, right🌵 ↦ ⟦ w ↦ 𝜎4:λ:φ, v ↦ ⟦⟧ ⟧:p ⟧
+        morphed 𝑛·1·2 ≔ 𝑛·1·1
+      𝑛1·1 ≔ 𝑛·1·1  # 𝕄(ξ.left🌵)
+      𝕄(ξ.right🌵):
+        morphed 𝑛·1·3 ≔ ⟦ p(n) ↦ 𝜎5:λ:φ:w ⟧
+      𝑛2·1 ≔ 𝑛·1·3  # 𝕄(ξ.right🌵)
+      recalled 𝑛·1·1 ⇒ Φ.in
+      𝔼(L_fork):  # 𝔼(𝑛1 of L_fork)
+        𝔻(ξ.on🌵):
+          𝛿·2·1 ≔ 𝔻(𝜎1:λ)
+        𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on🌵)
+        𝕄(ξ.left🌵):
+          morphed 𝑛·2·1 ≔ 𝜎3:λ:φ:w:p
+        𝑛1·2 ≔ 𝑛·2·1  # 𝕄(ξ.left🌵)
+        𝕄(ξ.right🌵):
+          morphed 𝑛·2·2 ≔ ⟦ w ↦ 𝜎4:λ:φ, v ↦ ⟦⟧ ⟧:p
+        𝑛2·2 ≔ 𝑛·2·2  # 𝕄(ξ.right🌵)
+        shared 𝑛·1 ≔ 𝜎3:λ:φ:w:p
+        shared 𝑛·2 ≔ ⟦ w ↦ 𝜎4:λ:φ, v ↦ ⟦⟧ ⟧:p
+        fabricated 𝑛·2·3 ≔ 𝑛·2·1 and 𝑛·2·2  # ⟦ left🌵 ↦ 𝑛·2·1, right🌵 ↦ 𝑛·2·2, p ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.p, right🌵 ↦ ρ.right🌵.p ⟧ ⟧
+        remembered 𝑛·2·3 ≡ 𝑛·1·1
+        evaluated 𝑛·2·4 ≔ 𝑛·2·3  # 𝑛·1·1
+      𝑛3·1 ≔ 𝑛·2·4  # 𝔼(𝑛1 of L_fork)
+      shared 𝑛·3 ≔ ⟦ left🌵 ↦ 𝑛·1, right🌵 ↦ 𝑛·2, p ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.p, right🌵 ↦ ρ.right🌵.p ⟧ ⟧
+      shared 𝑛·4 ≔ ⟦ p(n) ↦ 𝜎5:λ:φ:w ⟧
+      fabricated 𝑛·1·4 ≔ 𝑛3·1 and 𝑛·1·3  # ⟦ left🌵 ↦ 𝑛·2·4, right🌵 ↦ 𝑛·1·3, p(n) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.p, right🌵 ↦ ρ.right🌵.p( n ↦ n ) ⟧ ⟧
+      remembered 𝑛·1·4 ≡ 𝑛·0·1
+      evaluated 𝑛·1·5 ≔ 𝑛·1·4  # 𝑛·0·1
+    remembered 𝑛·0·2 ≡ 𝑛·1·5.p  # ⟦ λ ⤍ L_fork, n ↦ ∅, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.p, right🌵 ↦ ρ.right🌵.p( n ↦ n ) ⟧
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·3·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.on🌵)
+      remembered 𝑛·3·1 ≡ 𝑛·2·4.p  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.p, right🌵 ↦ ρ.right🌵.p ⟧
+      𝕄(ξ.left🌵):
+        morphed 𝑛·3·2 ≔ 𝑛·3·1
+      𝑛1·3 ≔ 𝑛·3·1  # 𝕄(ξ.left🌵)
+      emptied 𝑛·3·3 ≔ ⟦ n ↦ ∅, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.p, right🌵 ↦ ρ.right🌵.p( n ↦ n ) ⟧.n  # ⊥
+      𝑛·3·4 ≔ ⟦ n ↦ ∅, w ↦ 𝜎5:λ:φ ⟧( n ↦ 𝑛·3·3 )  # 𝕄(ξ.right🌵)
+      𝑛·3·5 ≔ ⟦ w ↦ 𝜎5:λ:φ, n ↦ 𝑛·3·3 ⟧
+      𝕄(ξ.right🌵):
+        morphed 𝑛·3·6 ≔ 𝑛·3·5
+      𝑛2·3 ≔ 𝑛·3·6  # 𝕄(ξ.right🌵)
+      recalled 𝑛·3·1 ⇒ 𝑛·2·4.p
+      𝔼(L_fork):  # 𝔼(𝑛1 of L_fork)
+        𝔻(ξ.on🌵):
+          𝛿·4·1 ≔ 𝔻(𝜎1:λ)
+        𝛿1·4 ≔ 𝛿·4·1  # 𝔻(ξ.on🌵)
+        𝕄(ξ.left🌵):
+          morphed 𝑛·4·1 ≔ 𝜎3:λ:φ:w
+        𝑛1·4 ≔ 𝑛·4·1  # 𝕄(ξ.left🌵)
+        𝕄(ξ.right🌵):
+          morphed 𝑛·4·2 ≔ ⟦ w ↦ 𝜎4:λ:φ, v ↦ ⟦⟧ ⟧
+        𝑛2·4 ≔ 𝑛·4·2  # 𝕄(ξ.right🌵)
+        shared 𝑛·5 ≔ 𝜎3:λ:φ:w
+        shared 𝑛·6 ≔ ⟦ w ↦ 𝜎4:λ:φ, v ↦ ⟦⟧ ⟧
+        fabricated 𝑛·4·3 ≔ 𝑛·4·1 and 𝑛·4·2  # ⟦ left🌵 ↦ 𝑛·4·1, right🌵 ↦ 𝑛·4·2, w ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧, v ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.v, right🌵 ↦ ρ.right🌵.v ⟧ ⟧
+        remembered 𝑛·4·3 ≡ 𝑛·3·1
+        evaluated 𝑛·4·4 ≔ 𝑛·4·3  # 𝑛·3·1
+      𝑛3·3 ≔ 𝑛·4·4  # 𝔼(𝑛1 of L_fork)
+      shared 𝑛·7 ≔ ⟦ left🌵 ↦ 𝑛·5, right🌵 ↦ 𝑛·6, w ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧, v ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.v, right🌵 ↦ ρ.right🌵.v ⟧ ⟧
+      shared 𝑛·8 ≔ ⟦ w ↦ 𝜎5:λ:φ, n ↦ 𝑛·3·3 ⟧
+      fabricated 𝑛·3·7 ≔ 𝑛3·3 and 𝑛·3·6  # ⟦ left🌵 ↦ 𝑛·4·4, right🌵 ↦ 𝑛·3·6, w ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧, v ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.v, right🌵 ↦ ρ.right🌵.v ⟧, n ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.n, right🌵 ↦ ρ.right🌵.n ⟧ ⟧
+      remembered 𝑛·3·7 ≡ 𝑛·0·2
+      evaluated 𝑛·3·8 ≔ 𝑛·3·7  # 𝑛·0·2
+    remembered 𝑛·0·3 ≡ 𝑛·3·8.w  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·5·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·5 ≔ 𝛿·5·1  # 𝔻(ξ.on🌵)
+      remembered 𝑛·5·1 ≡ 𝑛·4·4.w  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧
+      𝕄(ξ.left🌵):
+        morphed 𝑛·5·2 ≔ 𝑛·5·1
+      𝑛1·5 ≔ 𝑛·5·1  # 𝕄(ξ.left🌵)
+      𝕄(ξ.right🌵):
+        morphed 𝑛·5·3 ≔ 𝜎5:λ:φ
+      𝑛2·5 ≔ 𝑛·5·3  # 𝕄(ξ.right🌵)
+      recalled 𝑛·5·1 ⇒ 𝑛·4·4.w
+      𝔼(L_fork):  # 𝔼(𝑛1 of L_fork)
+        𝔻(ξ.on🌵):
+          𝛿·6·1 ≔ 𝔻(𝜎1:λ)
+        𝛿1·6 ≔ 𝛿·6·1  # 𝔻(ξ.on🌵)
+        𝕄(ξ.left🌵):
+          morphed 𝑛·6·1 ≔ 𝜎3:λ:φ
+        𝑛1·6 ≔ 𝑛·6·1  # 𝕄(ξ.left🌵)
+        𝕄(ξ.right🌵):
+          morphed 𝑛·6·2 ≔ 𝜎4:λ:φ
+        𝑛2·6 ≔ 𝑛·6·2  # 𝕄(ξ.right🌵)
+        joined 𝜎6 ≔ 𝛿1·6 ? 𝜎3 : 𝜎4
+        𝑛·6·3 ≔ 𝜎6:λ:φ
+        remembered 𝑛·6·3 ≡ 𝑛·5·1
+        evaluated 𝑛·6·4 ≔ 𝑛·6·3  # 𝑛·5·1
+      𝑛3·5 ≔ 𝑛·6·3  # 𝔼(𝑛1 of L_fork)
+      joined 𝜎7 ≔ 𝛿1·5 ? 𝜎6 : 𝜎5
+      𝑛·5·4 ≔ 𝜎7:λ:φ
+      remembered 𝑛·5·4 ≡ 𝑛·0·3
+      evaluated 𝑛·5·5 ≔ 𝑛·5·4  # 𝑛·0·3
+    normalized 𝑛·0·4 ≔ 𝜎7:λ  # 𝑛·5·5.φ
+    morphed 𝑛·0·5 ≔ 𝑛·0·4

@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The meta 𝑛1 takes only a normal form and 𝑘1 only one with no ξ. The first
+# matches bind 𝑘1 to 'ξ.b9'. The line takes the first one that binds it to
+# 'Φ.near' and must not test the rest, which costs more than the pack allows
+# (#2717).
+symbolic: |
+  - λ: L_pass
+    morph:
+      𝑛1: $.body
+    rewrite:
+      𝑛2:
+        of: 𝑛1
+        rules:
+          - name: metas
+            pattern: ⟦ 𝜏1 ↦ 𝑛1, 𝜏2 ↦ 𝑘1, 𝜏3 ↦ 𝑒3, 𝜏4 ↦ 𝑒4, 𝐵1 ⟧
+            result: ⟦ k ↦ 𝑘1, m ↦ 𝑒3 ⟧
+    𝑛: ⟦ go ↦ 𝑛2 ⟧
+location: Q.app
+megabytes: 60
+input: >
+  ⟦
+    pass ↦ ⟦ λ ⤍ L_pass, body ↦ ⟦ b1 ↦ Φ.edge, b2 ↦ ξ.b9, b3 ↦ Φ.near, b4 ↦ Φ.mid, b5 ↦ Φ.mid, b6 ↦ Φ.mid, b7 ↦ Φ.mid, b8 ↦ Φ.mid, b9 ↦ Φ.mid, b10 ↦ Φ.mid, b11 ↦ Φ.mid, b12 ↦ Φ.mid, b13 ↦ Φ.mid, b14 ↦ Φ.mid, b15 ↦ Φ.mid, b16 ↦ Φ.mid, b17 ↦ Φ.mid, b18 ↦ Φ.mid, b19 ↦ Φ.mid, b20 ↦ Φ.mid, b21 ↦ Φ.mid, b22 ↦ Φ.near, b23 ↦ ξ.b9, b24 ↦ Φ.edge ⟧ ⟧,
+    app ↦ Φ.pass.go
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.pass  # ⟦ λ ⤍ L_pass, body ↦ ⟦ b1 ↦ Φ.edge, b2 ↦ b9, b3 ↦ Φ.near, b4 ↦ Φ.mid, b5 ↦ Φ.mid, b6 ↦ Φ.mid, b7 ↦ Φ.mid, b8 ↦ Φ.mid, b9 ↦ Φ.mid, b10 ↦ Φ.mid, b11 ↦ Φ.mid, b12 ↦ Φ.mid, b13 ↦ Φ.mid, b14 ↦ Φ.mid, b15 ↦ Φ.mid, b16 ↦ Φ.mid, b17 ↦ Φ.mid, b18 ↦ Φ.mid, b19 ↦ Φ.mid, b20 ↦ Φ.mid, b21 ↦ Φ.mid, b22 ↦ Φ.near, b23 ↦ b9, b24 ↦ Φ.edge ⟧ ⟧
+    𝔼(L_pass):
+      𝕄(ξ.body):
+        morphed 𝑛·1·1 ≔ ⟦ b1 ↦ Φ.edge, b2 ↦ b9, b3 ↦ Φ.near, b4 ↦ Φ.mid, b5 ↦ Φ.mid, b6 ↦ Φ.mid, b7 ↦ Φ.mid, b8 ↦ Φ.mid, b9 ↦ Φ.mid, b10 ↦ Φ.mid, b11 ↦ Φ.mid, b12 ↦ Φ.mid, b13 ↦ Φ.mid, b14 ↦ Φ.mid, b15 ↦ Φ.mid, b16 ↦ Φ.mid, b17 ↦ Φ.mid, b18 ↦ Φ.mid, b19 ↦ Φ.mid, b20 ↦ Φ.mid, b21 ↦ Φ.mid, b22 ↦ Φ.near, b23 ↦ b9, b24 ↦ Φ.edge ⟧
+      𝑛1·1 ≔ 𝑛·1·1  # 𝕄(ξ.body)
+      𝑛2·1 ≔ ⟦ k ↦ Φ.near, m ↦ b9 ⟧  # rewrite(𝑛1 of L_pass)
+      𝑛·1·2 ≔ 𝑛2·1:go  # 𝑛 of L_pass
+      𝕄(𝑛·1·2):
+        morphed 𝑛·1·3 ≔ 𝑛2·1:go
+      𝑛·1·4 ≔ 𝑛·1·3  # 𝕄(𝑛·1·2)
+      remembered 𝑛·1·4 ≡ 𝑛·0·1
+      evaluated 𝑛·1·5 ≔ 𝑛·1·4  # 𝑛·0·1
+    morphed 𝑛·0·2 ≔ 𝑛2·1

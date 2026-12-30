@@ -27,7 +27,7 @@ jobs:
           cabal-version: '3.18.2.0'
       - uses: zauguin/install-texlive@v4.5.1
         with:
-          packages: scheme-basic eolang mathtools was
+          packages: scheme-basic eolang mathtools was naive-ebnf amsfonts stmaryrd
           texlive_version: 2026
       - uses: actions/cache@v6
         with:
@@ -78,3 +78,12 @@ jobs:
             printf '\\end{document}\n'
           ) > article.tex
           pdflatex -shell-escape -interaction=errorstopmode -halt-on-error article
+          "${e}" ebnf --target grammar.tex
+          (
+            printf '\\documentclass{article}\n'
+            printf '\\usepackage{naive-ebnf,amssymb,stmaryrd}\n'
+            printf '\\begin{document}\n'
+            printf '\\input{grammar.tex}\n'
+            printf '\\end{document}\n'
+          ) > syntax.tex
+          pdflatex -interaction=nonstopmode -halt-on-error syntax

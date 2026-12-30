@@ -15,7 +15,7 @@ import Data.Text qualified as T
 import Fixtures (withLambdasOf)
 import Forks (Fabric (..), fabric)
 import Functions (buildTerm)
-import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
+import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, readings, rebuilt, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
 import Parser (parseExpressionThrows)
 import Rule (RuleContext (..), normal)
 import System.Mem.StableName (makeStableName)
@@ -110,6 +110,19 @@ fallback known func = case _ending <$> matched known func of
 
 spec :: Spec
 spec = do
+  describe "tells what a firing reads of its formation" $ do
+    let reads' :: T.Text -> [Either Int Bytes] -> IO (Maybe [(Expression, Maybe Int)])
+        reads' text operands = (\known -> readings operands <$> matched known "L_fork") <$> lambdasOf text
+        path :: T.Text -> Expression
+        path = ExDispatch ExXi . AtLabel
+
+    it "pairs an operand brought down to a symbol with that symbol" $
+      reads' "- λ: L_fork\n  dataize:\n    𝛿1: $.p\n    𝛿2: $.q\n  morph:\n    𝑛1: $.r\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" [Left 47, Right (BtOne "A3")]
+        `shouldReturn` Just [(path "p", Just 47), (path "q", Nothing), (path "r", Nothing)]
+
+    it "names the sides of a join that are paths" $
+      reads' joint [Left 58] `shouldReturn` Just [(path "c", Just 58), (path "a", Nothing), (path "b", Nothing)]
+
   describe "readLambdas" $ do
     it "reads the λ function its key names" $ do
       known <- lambdasOf (entry "L_number_plus")
@@ -743,6 +756,24 @@ spec = do
       rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
       (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
       isJust trace `shouldBe` True
+
+  describe "rebuilt" $ do
+    let whereby :: Y.Extra
+        whereby = Y.Extra (Y.ArgExpression (ExMeta "e2")) "contextualize" [Y.ArgExpression ExXi, Y.ArgExpression (ExFormation [BiMeta "B1"])]
+        built :: String -> [Y.Extra] -> IO (Maybe [Expression])
+        built shape extras = do
+          term <- parseExpressionThrows "⟦ ux ↦ ∅, ke ↦ Φ ⟧"
+          rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing (if null extras then Nothing else Just extras) Nothing) <$> parseExpressionThrows "⟦ ke ↦ Φ, 𝐵1 ⟧" <*> parseExpressionThrows shape
+          (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+          mapM rebuilt trace
+    it "finds the object a rule built with other attributes than it took apart" $ do
+      made <- parseExpressionThrows "⟦ ux ↦ ∅ ⟧"
+      built "⟦ 𝐵1 ⟧" [] >>= (`shouldBe` Just [made])
+    it "finds the object a rule built in its where part" $ do
+      made <- parseExpressionThrows "⟦ ux ↦ ∅ ⟧"
+      built "𝑒2" [whereby] >>= (`shouldBe` Just [made])
+    it "finds nothing where a rule kept all attributes" $
+      built "⟦ 𝐵1, ke ↦ ⟦⟧ ⟧" [] >>= (`shouldBe` Just [])
 
   describe "retraced" $ do
     it "moves the names of the shadow with the bottoms a blind rule swapped" $ do

@@ -28,7 +28,7 @@ input: |-
 fails: "No entry of --symbolic answers the λ function 'L_pick'"
 protocol: |
   𝕄(Φ.app):
-    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, l ↦ Φ.box( v ↦ Φ.f( x ↦ Φ.f ) ), r ↦ Φ.box( v ↦ ⊥ ) ⟧
+    normalized 𝑛·0·1 ≔ ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, l ↦ Φ.box( v ↦ Φ.f( x ↦ Φ.f ) ), r ↦ Φ.box( v ↦ ⊥ ) ⟧  # Φ.pick
     𝔼(L_pick):
       𝔻(ξ.on):
         𝛿·1·1 ≔ 𝔻(𝜎2:λ)

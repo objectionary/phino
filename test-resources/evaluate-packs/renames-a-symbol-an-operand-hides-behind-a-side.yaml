@@ -155,7 +155,6 @@ protocol: |
       recalled 𝑛·1·2 ⇒ Φ.id
       𝔼(L_id):  # 𝔼(𝑛2 of L_hold)
         𝔼(L_fork):  # 𝔼(𝑛2 of L_id)
-          shared 𝑛·9 ≔ 𝜎6:λ:s:z
           renamed 𝜎6:λ:s  # from 𝑛·2·4, 𝜎5 as 𝜎6
         renamed 𝑛·1·8 ⇛ 𝜎6:λ:s:got  # from 𝑛·1·4, 𝜎3 as 𝜎4, 𝜎5 as 𝜎6
         𝑛·6·1 ≔ 𝜎6:λ:s:got  # 𝑛 of L_id
