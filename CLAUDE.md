@@ -762,6 +762,13 @@ there for an old one and writes no `<normalized>` for it, as the text writes no
 line, or the numbers of the two would part (#2748). An `EvHeld` record drops
 such a name together with those of `_objects`.
 
+A check at the cycle or depth limit may find a redex that never gets
+rewritten. Each candidate leaves its shadow update in `pending` for
+`_saveStep` to run before `_saveMade` sees the redexes. A probe, a no-op
+or a rejected loop never reaches that callback, so none can spend a void
+name or write an `emptied` line. Under `--cheat`, `preview` gives the
+candidate a private copy of the argument names for the same reason (#2770).
+
 A ⊥ a void came to is named too (#2686). Where `null` fires, `shading` of
 `normalized` writes `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )  # ⊥`
 (`EvEmptied`), and the markup `<emptied meta="𝑛·0·4" of="𝑛·0·2" attr="cant">`,
@@ -895,7 +902,7 @@ since what it keeps depends on the term alone.
 Under `--cheat` the shadow has to follow the term where `postponing` gives an
 argument a name, or the two become different terms and the store learns nothing
 of the ⊥ beside that argument. So `shading` first runs a step over the shadow,
-which files every ⊥ held inside the argument, and only then `lazily` names the
+which files every ⊥ held inside the argument, and only then `postponing` names the
 argument, and `dubbed` of `Voids.hs` puts the name into the shadow, only where
 the argument there is the very term that got the name. Where a name is opened,
 in place of the head of a call or a dispatch or by `spelledBy` in `finished`,

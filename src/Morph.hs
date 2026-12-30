@@ -19,7 +19,7 @@ import Builder (buildExpressionThrows, nameIn)
 import Chains (Chains, chained, copying, dotted, follow, planted, renamed, rounds, started)
 import Control.Applicative ((<|>))
 import Control.Exception (Exception, catch, evaluate, handle, throwIO, try)
-import Control.Monad (forM_, guard, join, mfilter, unless, when, (>=>))
+import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, (>=>))
 import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (first, second)
 import Data.Either (lefts)
@@ -46,7 +46,7 @@ import Printer (printExpression)
 import Random (shuffle)
 import Rewriter (RewriteContext (RewriteContext), Rewritten, rewrite)
 import Rule (RuleContext (RuleContext), Step (..))
-import Sides (Sides, behind, late, minted, opened, postponed, redubbed, resolver, ripe, spelled, spelledBy, told)
+import Sides (Sides, behind, late, minted, opened, postponed, preview, redubbed, resolver, ripe, spelled, spelledBy, told)
 import Text.Printf (printf)
 import Voids (Trail (..), Voids, blamed, bottomed, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids, witnessed)
 import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
@@ -1648,26 +1648,29 @@ normalized expr seq ctx@ReduceContext{..} = do
     cast shadow empties made' = do
       writeIORef shadow (Just made')
       unprinted empties made' >>= mapM_ (uncurry (holding ctx empties))
-    shading :: IORef Trail -> IORef (Maybe Expression) -> Step -> Step
-    shading trail shadow step = Step step._name $ \rule term -> do
+    shading :: IORef (IO ()) -> IORef Trail -> IORef (Maybe Expression) -> Step -> Step
+    shading pending trail shadow step = Step step._name $ \rule term -> do
       reached <- step._applied rule term
-      forM_ ((,) <$> reached <*> _facts) $ \((_, pairs), Facts _ _ _ _ _ empties) -> do
-        modifyIORef' trail (\past' -> past'{_moves = pairs : past'._moves})
-        before <- readIORef shadow
-        let redexes = [redex | (redex, ExTermination) <- pairs, not (fallen redex)]
-        if null redexes
-          then forM_ before (step._applied rule >=> mapM_ (shadowed shadow trail empties [] . fst))
-          else shadowed shadow trail empties redexes (fromMaybe term before)
-      traverse (\(made', pairs) -> (,pairs) <$> lazily shadow made') reached
-    lazily :: IORef (Maybe Expression) -> Expression -> IO Expression
-    lazily shadow made'
-      | _engine._cheats = do
-          named' <- postponing ctx made'
-          when (named' /= made') $ do
+      forM reached $ \(made', pairs) -> do
+        candidate <-
+          if _engine._cheats
+            then do
+              trial <- preview _sides
+              postponing ctx{_sides = trial, _facts = Nothing, _saveEval = dontSaveEval} made'
+            else pure made'
+        writeIORef pending $ do
+          forM_ _facts $ \(Facts _ _ _ _ _ empties) -> do
+            modifyIORef' trail (\past' -> past'{_moves = pairs : past'._moves})
+            before <- readIORef shadow
+            let redexes = [redex | (redex, ExTermination) <- pairs, not (fallen redex)]
+            if null redexes
+              then forM_ before (step._applied rule >=> mapM_ (shadowed shadow trail empties [] . fst))
+              else shadowed shadow trail empties redexes (fromMaybe term before)
+          when (_engine._cheats && candidate /= made') $ do
+            named' <- postponing ctx made'
             before <- readIORef shadow
             forM_ ((,) <$> before <*> _facts) (\(known, Facts _ _ _ _ _ empties) -> cast shadow empties (dubbed made' named' known))
-          pure named'
-      | otherwise = pure made'
+        pure (candidate, pairs)
     fallen :: Expression -> Bool
     fallen (ExDispatch ExTermination _) = True
     fallen (ExApplication ExTermination _) = True
@@ -1676,7 +1679,8 @@ normalized expr seq ctx@ReduceContext{..} = do
     go taken peeled copies shadow trail term chain = do
       whole <- withLocatedExpression _locator term (fst (NE.head chain))
       latest <- newIORef term
-      (rewrittens, exceeded) <- rewrite whole (map (shading trail shadow) _engine._normalization) (rewriteContext taken peeled copies latest ctx)
+      pending <- newIORef (pure ())
+      (rewrittens, exceeded) <- rewrite whole (map (shading pending trail shadow) _engine._normalization) (rewriteContext taken peeled copies latest (join (readIORef pending)) ctx)
       when exceeded $ do
         _saveEval (EvExceeded _nesting _maxCycles _judgment _site)
         throwIO (OutOfSteps (Cycles _maxCycles))
@@ -1712,9 +1716,9 @@ normalized expr seq ctx@ReduceContext{..} = do
       before <- readIORef latest
       writeIORef latest part
       tracking whole (\chains -> follow (const Nothing) chains before part)
-    rewriteContext :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef Expression -> ReduceContext -> RewriteContext
-    rewriteContext taken peeled copies latest whole@ReduceContext{..} =
-      RewriteContext _locator _maxDepth _maxCycles _depthSensitive _universe _buildTerm _engine._normal _engine._matching MtDisabled Nothing (\term -> clocked whole >> (locatedExpression _locator term >>= \part -> measured whole part >> stepped whole latest part) >> _saveStep term) (made taken peeled copies whole)
+    rewriteContext :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef Expression -> IO () -> ReduceContext -> RewriteContext
+    rewriteContext taken peeled copies latest commit whole@ReduceContext{..} =
+      RewriteContext _locator _maxDepth _maxCycles _depthSensitive _universe _buildTerm _engine._normal _engine._matching MtDisabled Nothing (\term -> clocked whole >> (locatedExpression _locator term >>= \part -> measured whole part >> commit >> stepped whole latest part) >> _saveStep term) (made taken peeled copies whole)
     made :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> ReduceContext -> Expression -> Expression -> IO ()
     made _ _ copies whole redex@(ExApplication head' arg@(ArTau attr _)) object@(ExFormation bds)
       | attr /= AtRho && object /= head' = do

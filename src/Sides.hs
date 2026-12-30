@@ -5,7 +5,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, Worth (..), barren, behind, late, minted, opened, named, postponed, redubbed, resolver, ripe, sides, spelled, spelledBy, told, veiled, worths) where
+module Sides (Sides, Worth (..), barren, behind, late, minted, opened, named, postponed, preview, redubbed, resolver, ripe, sides, spelled, spelledBy, told, veiled, worths) where
 
 import AST
 import Control.Monad (forM_, unless, (>=>))
@@ -40,6 +40,9 @@ newtype Sides = Sides (IORef Store)
 
 sides :: IO Sides
 sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty Set.empty Set.empty)
+
+preview :: Sides -> IO Sides
+preview (Sides store) = Sides <$> (newIORef =<< readIORef store)
 
 named :: Sides -> Expression -> IO Expression
 named = given False

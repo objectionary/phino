@@ -27,8 +27,8 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
-import Deps (Duration (..), Evaluation (EvDispatched, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvParented, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
-import Engine (Engine (_cheats, _normal))
+import Deps (Duration (..), Evaluation (EvDispatched, EvEmptied, EvExceeded, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvParented, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
+import Engine (Engine (_cheats, _matching, _normal, _normalization))
 import Engine qualified
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, fixtureLambdas, frugal, linked, overdue, primitives, withLambdasOf, yielded)
@@ -39,10 +39,10 @@ import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Coin (..), Deadline (..), Firing (..), ReduceContext (..), Yield (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, salvaged, shared, spell, starting, struck, supervised, voided)
+import Morph (Answer (..), Budget (Cycles), Coin (..), Deadline (..), Firing (..), ReduceContext (..), ReduceException (OutOfSteps), Yield (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, salvaged, shared, spell, starting, struck, supervised, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
-import Rewriter (Rewritten)
-import Rule (RuleContext (RuleContext), matchFirst)
+import Rewriter (Rewritten, every)
+import Rule (RuleContext (RuleContext), Step (..), matchFirst)
 import Sides (named)
 import System.FilePath (makeRelative)
 import System.Mem (performMajorGC)
@@ -97,6 +97,72 @@ testMorph turn check known pth = do
 spec :: Spec
 spec = do
   known <- runIO fixtureLambdas
+
+  describe "normalization candidates" $ do
+    let setup = do
+          ctx <- defaultReduceContext ExRoot
+          facts <- factual False
+          events <- newIORef []
+          steps <- newIORef []
+          let rules = [step | name <- ["null", "skip"], step <- linked._normalization, step._name == name]
+              engine = linked{_normalization = rules, _matching = every rules}
+          map (._name) rules `shouldBe` ["null", "skip"]
+          pure (ctx{_engine = engine, _facts = Just facts, _saveEval = \e -> modifyIORef' events (e :), _saveStep = \s -> modifyIORef' steps (s :)}, reverse <$> readIORef events, reverse <$> readIORef steps)
+        run ctx term = normalized term ((term, Nothing) :| []) ctx
+        exceeded (OutOfSteps (Cycles 1)) = True
+        exceeded _ = False
+        emptied events = [(name, source) | EvEmptied _ name source <- events]
+    it "reports the cycle limit without emptying the void exposed by skip" $ do
+      (ctx, events, steps) <- setup
+      term <- parseExpressionThrows "⟦ x ↦ ∅ ⟧(ρ ↦ Φ).x"
+      exposed <- parseExpressionThrows "⟦ x ↦ ∅ ⟧.x"
+      run ctx{_maxCycles = 1} term `shouldThrow` exceeded
+      steps `shouldReturn` [exposed]
+      records <- events
+      [limit | EvExceeded _ limit _ _ <- records] `shouldBe` [1]
+      emptied records `shouldBe` []
+    it "leaves the first void name for the next accepted step after a probe" $ do
+      (ctx, events, _) <- setup
+      term <- parseExpressionThrows "⟦ x ↦ ∅ ⟧(ρ ↦ Φ).x"
+      other <- parseExpressionThrows "⟦ y ↦ ∅ ⟧.y"
+      run ctx{_maxCycles = 1} term `shouldThrow` exceeded
+      (answer, _, name) <- run ctx other
+      (answer, name) `shouldBe` (ExTermination, Just (ExMeta "n·⊥0"))
+      (emptied <$> events) `shouldReturn` [(ExMeta "n·⊥0", other)]
+    it "empties the exposed void once when the second cycle is allowed" $ do
+      (ctx, events, steps) <- setup
+      term <- parseExpressionThrows "⟦ x ↦ ∅ ⟧(ρ ↦ Φ).x"
+      exposed <- parseExpressionThrows "⟦ x ↦ ∅ ⟧.x"
+      (answer, _, name) <- run ctx{_maxCycles = 2} term
+      (answer, name) `shouldBe` (ExTermination, Just (ExMeta "n·⊥0"))
+      steps `shouldReturn` [exposed, ExTermination]
+      records <- events
+      emptied records `shouldBe` [(ExMeta "n·⊥0", exposed)]
+      [limit | EvExceeded _ limit _ _ <- records] `shouldBe` []
+
+    it "does not commit a no-op or the probes that follow a failed rule" $ do
+      (ctx, events, steps) <- setup
+      term <- parseExpressionThrows "⟦ x ↦ ∅ ⟧.x"
+      let idle = Step "idle" (\_ expr -> pure (Just (expr, [(expr, ExTermination)])))
+          broken = Step "broken" (\_ _ -> ioError (userError "failed probe"))
+          using rules = ctx{_engine = linked{_normalization = rules, _matching = every rules}}
+      (unchanged, _, name) <- run (using [idle]) term
+      (unchanged, name) `shouldBe` (term, Nothing)
+      let probing = using (broken : ctx._engine._normalization)
+      run probing{_maxCycles = 0} term `shouldThrow` (\err -> "--max-cycles=0" `isInfixOf` show (err :: SomeException))
+      run probing{_maxCycles = 0, _depthSensitive = True} term `shouldThrow` (\err -> "failed probe" `isInfixOf` show (err :: IOError))
+      steps `shouldReturn` []
+      (emptied <$> events) `shouldReturn` []
+    it "does not postpone an argument just to check a skip at the depth limit" $ do
+      (ctx, events, steps) <- setup
+      term <- parseExpressionThrows "⟦ x ↦ ∅, φ ↦ ⟦⟧ ⟧(ρ ↦ Φ)(x ↦ ⟦ a ↦ ∅ ⟧.a)"
+      let rules = filter ((== "skip") . (._name)) ctx._engine._normalization
+          engine = Engine.cheat linked{_normalization = rules, _matching = every rules}
+      run ctx{_engine = engine, _maxDepth = 0, _depthSensitive = True} term `shouldThrow` (\err -> "--max-depth=0" `isInfixOf` show (err :: SomeException))
+      steps `shouldReturn` []
+      records <- events
+      [name | EvShared _ name _ <- records] `shouldBe` []
+      named ctx._sides ExRoot `shouldReturn` ExMeta "n·1"
 
   describe "morph" $ do
     let resources = "test-resources/morph-packs"
