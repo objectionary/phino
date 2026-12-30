@@ -1,0 +1,259 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The two sides of the fork are whole objects, and the join makes one object
+# of them, so its void keeps its name (#2759).
+symbolic: |
+  - λ: L_trio
+    𝑛: ⟦⟧
+  - λ: L_one
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_two
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_give
+    morph:
+      𝑛1: $.u
+    evaluate:
+      𝑛2: 𝑛1
+    𝑛: "⟦ cant ↦ ∅, w ↦ 𝑛2 ⟧"
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on
+    morph:
+      𝑛1: $.left
+      𝑛2: $.right
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    join:
+      on: 𝛿1
+      left: 𝑛3
+      right: 𝑛4
+  - λ: L_hold
+    morph:
+      𝑛1: $.o
+    evaluate:
+      𝑛2: 𝑛1
+    𝑛: "Φ.trio( l ↦ 𝑛2.cant, m ↦ ⟦⟧, r ↦ ⟦⟧ )"
+location: Q.y
+input: |-
+  ⟦
+    trio(l, m, r) ↦ ⟦ λ ⤍ L_trio ⟧,
+    y ↦ ⟦ o ↦ ⟦
+      on ↦ ⟦ λ ⤍ L_one ⟧,
+      left ↦ ⟦ λ ⤍ L_give, u ↦ ⟦ λ ⤍ L_one ⟧ ⟧,
+      right ↦ ⟦ λ ⤍ L_give, u ↦ ⟦ λ ⤍ L_two ⟧ ⟧,
+      λ ⤍ L_fork
+    ⟧, λ ⤍ L_hold ⟧.φ
+  ⟧
+protocol: |
+  𝕄(Φ.y):
+    𝔼(L_hold):
+      𝕄(ξ.o):
+        morphed 𝑛·1·1 ≔ ⟦ on ↦ L_one:λ, left ↦ ⟦ λ ⤍ L_give, u ↦ L_one:λ ⟧, right ↦ ⟦ λ ⤍ L_give, u ↦ L_two:λ ⟧, λ ⤍ L_fork ⟧
+      𝑛1·1 ≔ ⟦ on ↦ L_one:λ, left ↦ ⟦ λ ⤍ L_give, u ↦ L_one:λ ⟧, right ↦ ⟦ λ ⤍ L_give, u ↦ L_two:λ ⟧, λ ⤍ L_fork ⟧  # 𝕄(ξ.o)
+      𝔼(L_fork):  # 𝔼(𝑛1 of L_hold)
+        𝔻(ξ.on):
+          𝔼(L_one):
+            𝑛·3·1 ≔ 𝜎1:λ  # 𝑛 of L_one
+            𝕄(𝑛·3·1):
+              morphed 𝑛·3·2 ≔ 𝜎1:λ
+            𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
+            evaluated 𝑛·3·4 ≔ 𝑛·3·3  # L_one:λ
+          𝛿·2·1 ≔ 𝔻(𝜎1:λ)
+        𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on)
+        𝕄(ξ.left):
+          morphed 𝑛·2·1 ≔ ⟦ λ ⤍ L_give, u ↦ L_one:λ ⟧
+        𝑛1·2 ≔ ⟦ λ ⤍ L_give, u ↦ L_one:λ ⟧  # 𝕄(ξ.left)
+        𝕄(ξ.right):
+          morphed 𝑛·2·2 ≔ ⟦ λ ⤍ L_give, u ↦ L_two:λ ⟧
+        𝑛2·2 ≔ ⟦ λ ⤍ L_give, u ↦ L_two:λ ⟧  # 𝕄(ξ.right)
+        𝔼(L_give):  # 𝔼(𝑛1 of L_fork)
+          𝕄(ξ.u):
+            morphed 𝑛·4·1 ≔ L_one:λ
+          𝑛1·4 ≔ L_one:λ  # 𝕄(ξ.u)
+          𝔼(L_one):  # 𝔼(𝑛1 of L_give)
+            𝑛·5·1 ≔ 𝜎2:λ  # 𝑛 of L_one
+            𝕄(𝑛·5·1):
+              morphed 𝑛·5·2 ≔ 𝜎2:λ
+            𝑛·5·3 ≔ 𝑛·5·2  # 𝕄(𝑛·5·1)
+            evaluated 𝑛·5·4 ≔ 𝑛·5·3  # L_one:λ
+          𝑛2·4 ≔ 𝑛·5·3  # 𝔼(𝑛1 of L_give)
+          𝑛·4·2 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎2:λ ⟧  # 𝑛 of L_give
+          𝕄(𝑛·4·2):
+            morphed 𝑛·4·3 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎2:λ ⟧
+          𝑛·4·4 ≔ 𝑛·4·3  # 𝕄(𝑛·4·2)
+          evaluated 𝑛·4·5 ≔ 𝑛·4·4  # ⟦ λ ⤍ L_give, u ↦ L_one:λ ⟧
+        𝑛3·2 ≔ 𝑛·4·5  # 𝔼(𝑛1 of L_fork)
+        𝔼(L_give):  # 𝔼(𝑛2 of L_fork)
+          𝕄(ξ.u):
+            morphed 𝑛·6·1 ≔ L_two:λ
+          𝑛1·6 ≔ L_two:λ  # 𝕄(ξ.u)
+          𝔼(L_two):  # 𝔼(𝑛1 of L_give)
+            𝑛·7·1 ≔ 𝜎3:λ  # 𝑛 of L_two
+            𝕄(𝑛·7·1):
+              morphed 𝑛·7·2 ≔ 𝜎3:λ
+            𝑛·7·3 ≔ 𝑛·7·2  # 𝕄(𝑛·7·1)
+            evaluated 𝑛·7·4 ≔ 𝑛·7·3  # L_two:λ
+          𝑛2·6 ≔ 𝑛·7·3  # 𝔼(𝑛1 of L_give)
+          𝑛·6·2 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎3:λ ⟧  # 𝑛 of L_give
+          𝕄(𝑛·6·2):
+            morphed 𝑛·6·3 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎3:λ ⟧
+          𝑛·6·4 ≔ 𝑛·6·3  # 𝕄(𝑛·6·2)
+          evaluated 𝑛·6·5 ≔ 𝑛·6·4  # ⟦ λ ⤍ L_give, u ↦ L_two:λ ⟧
+        𝑛4·2 ≔ 𝑛·6·5  # 𝔼(𝑛2 of L_fork)
+        joined 𝜎4 ≔ 𝛿1·2 ? 𝜎2 : 𝜎3
+        𝑛·2·3 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎4:λ ⟧
+        evaluated 𝑛·2·4 ≔ 𝑛·2·3  # ⟦ on ↦ L_one:λ, left ↦ ⟦ λ ⤍ L_give, u ↦ L_one:λ ⟧, right ↦ ⟦ λ ⤍ L_give, u ↦ L_two:λ ⟧, λ ⤍ L_fork ⟧
+      𝑛2·1 ≔ 𝑛·2·4  # 𝔼(𝑛1 of L_hold)
+      𝑛·1·2 ≔ Φ.trio( l ↦ 𝑛·2·4.cant, m ↦ ⟦⟧, r ↦ ⟦⟧ )  # 𝑛 of L_hold
+      𝕄(𝑛·1·2):
+        emptied 𝑛·1·3 ≔ 𝑛·2·4.cant  # ⊥
+        remembered 𝑛·1·4 ≡ Φ.trio  # ⟦ l ↦ ∅, m ↦ ∅, r ↦ ∅, λ ⤍ L_trio ⟧
+        𝑛·1·5 ≔ Φ.trio( l ↦ 𝑛·1·3 )
+        𝑛·1·6 ≔ ⟦ m ↦ ∅, r ↦ ∅, λ ⤍ L_trio, l ↦ 𝑛·1·3 ⟧
+        remembered 𝑛·1·6 ≡ 𝑛·1·4( l ↦ 𝑛·1·3 )
+        𝑛·1·7 ≔ 𝑛·1·5( m ↦ ⟦⟧ )
+        𝑛·1·8 ≔ ⟦ r ↦ ∅, λ ⤍ L_trio, l ↦ 𝑛·1·3, m ↦ ⟦⟧ ⟧
+        remembered 𝑛·1·8 ≡ 𝑛·1·6( m ↦ ⟦⟧ )
+        𝑛·1·9 ≔ 𝑛·1·7( r ↦ ⟦⟧ )
+        𝑛·1·10 ≔ ⟦ λ ⤍ L_trio, l ↦ 𝑛·1·3, m ↦ ⟦⟧, r ↦ ⟦⟧ ⟧
+        remembered 𝑛·1·10 ≡ 𝑛·1·8( r ↦ ⟦⟧ )
+        morphed 𝑛·1·11 ≔ 𝑛·1·10
+      𝑛·1·12 ≔ 𝑛·1·10  # 𝕄(𝑛·1·2)
+      evaluated 𝑛·1·13 ≔ 𝑛·1·10  # ⟦ o ↦ ⟦ on ↦ L_one:λ, left ↦ ⟦ λ ⤍ L_give, u ↦ L_one:λ ⟧, right ↦ ⟦ λ ⤍ L_give, u ↦ L_two:λ ⟧, λ ⤍ L_fork ⟧, λ ⤍ L_hold ⟧
+    𝔼(L_trio):
+      𝑛·8·1 ≔ ⟦⟧  # 𝑛 of L_trio
+      𝕄(𝑛·8·1):
+        morphed 𝑛·8·2 ≔ ⟦⟧
+      𝑛·8·3 ≔ 𝑛·8·2  # 𝕄(𝑛·8·1)
+      remembered 𝑛·8·3 ≡ 𝑛·1·10
+      evaluated 𝑛·8·4 ≔ 𝑛·8·3  # 𝑛·1·10
+    normalized 𝑛·0·1 ≔ ⊥  # 𝑛·8·4.φ
+    morphed 𝑛·0·2 ≔ ⊥
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.y">
+    <evaluate λ="L_hold" by="morph" at="Φ.y">
+      <morph at="ξ.o">
+        <formed meta="𝑒·1·1" λ="L_one"/>
+        <formed meta="𝑒·1·2" λ="L_give"><meta attr="u">𝑒·1·1</meta></formed>
+        <formed meta="𝑒·1·3" λ="L_two"/>
+        <formed meta="𝑒·1·4" λ="L_give"><meta attr="u">𝑒·1·3</meta></formed>
+        <formed meta="𝑒·1·5" λ="L_fork"><meta attr="on">𝑒·1·1</meta><meta attr="left">𝑒·1·2</meta><meta attr="right">𝑒·1·4</meta></formed>
+        <morphed meta="𝑛·1·1">𝑒·1·5</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑒·1·5</bound>
+      <evaluate λ="L_fork" by="evaluate" at="𝑛1">
+        <dataize at="ξ.on">
+          <evaluate λ="L_one" by="dataize" at="ξ.on">
+            <minted symbol="𝜎1"/>
+            <built meta="𝑛·3·1">𝜎1</built>
+            <morph at="𝑛·3·1">
+              <morphed meta="𝑛·3·2">𝜎1</morphed>
+            </morph>
+            <answered meta="𝑛·3·3">𝜎1</answered>
+            <evaluated meta="𝑛·3·4" of="𝑒·1·1">𝜎1</evaluated>
+          </evaluate>
+          <manufactured meta="𝛿·2·1">𝜎1</manufactured>
+        </dataize>
+        <bound meta="𝛿1·2">𝛿·2·1</bound>
+        <morph at="ξ.left">
+          <morphed meta="𝑛·2·1">𝑒·1·2</morphed>
+        </morph>
+        <bound meta="𝑛1·2">𝑒·1·2</bound>
+        <morph at="ξ.right">
+          <morphed meta="𝑛·2·2">𝑒·1·4</morphed>
+        </morph>
+        <bound meta="𝑛2·2">𝑒·1·4</bound>
+        <evaluate λ="L_give" by="evaluate" at="𝑛1">
+          <morph at="ξ.u">
+            <morphed meta="𝑛·4·1">𝑒·1·1</morphed>
+          </morph>
+          <bound meta="𝑛1·4">𝑒·1·1</bound>
+          <evaluate λ="L_one" by="evaluate" at="𝑛1">
+            <minted symbol="𝜎2"/>
+            <built meta="𝑛·5·1">𝜎2</built>
+            <morph at="𝑛·5·1">
+              <morphed meta="𝑛·5·2">𝜎2</morphed>
+            </morph>
+            <answered meta="𝑛·5·3">𝜎2</answered>
+            <evaluated meta="𝑛·5·4" of="𝑒·1·1">𝜎2</evaluated>
+          </evaluate>
+          <bound meta="𝑛2·4">𝜎2</bound>
+          <formed meta="𝑒·4·1"><void attr="cant"/><symbol attr="w">𝜎2</symbol></formed>
+          <built meta="𝑛·4·2">𝑒·4·1</built>
+          <morph at="𝑛·4·2">
+            <morphed meta="𝑛·4·3">𝑒·4·1</morphed>
+          </morph>
+          <answered meta="𝑛·4·4">𝑛·4·3</answered>
+          <evaluated meta="𝑛·4·5" of="𝑒·1·2">𝑛·4·4</evaluated>
+        </evaluate>
+        <bound meta="𝑛3·2">𝑛·4·5</bound>
+        <evaluate λ="L_give" by="evaluate" at="𝑛2">
+          <morph at="ξ.u">
+            <morphed meta="𝑛·6·1">𝑒·1·3</morphed>
+          </morph>
+          <bound meta="𝑛1·6">𝑒·1·3</bound>
+          <evaluate λ="L_two" by="evaluate" at="𝑛1">
+            <minted symbol="𝜎3"/>
+            <built meta="𝑛·7·1">𝜎3</built>
+            <morph at="𝑛·7·1">
+              <morphed meta="𝑛·7·2">𝜎3</morphed>
+            </morph>
+            <answered meta="𝑛·7·3">𝜎3</answered>
+            <evaluated meta="𝑛·7·4" of="𝑒·1·3">𝜎3</evaluated>
+          </evaluate>
+          <bound meta="𝑛2·6">𝜎3</bound>
+          <formed meta="𝑒·6·1"><void attr="cant"/><symbol attr="w">𝜎3</symbol></formed>
+          <built meta="𝑛·6·2">𝑒·6·1</built>
+          <morph at="𝑛·6·2">
+            <morphed meta="𝑛·6·3">𝑒·6·1</morphed>
+          </morph>
+          <answered meta="𝑛·6·4">𝑛·6·3</answered>
+          <evaluated meta="𝑛·6·5" of="𝑒·1·4">𝑛·6·4</evaluated>
+        </evaluate>
+        <bound meta="𝑛4·2">𝑛·6·5</bound>
+        <joined symbol="𝜎4" on="𝛿1·2" left="𝜎2" right="𝜎3"/>
+        <formed meta="𝑒·2·1"><void attr="cant"/><symbol attr="w">𝜎4</symbol></formed>
+        <answered meta="𝑛·2·3">𝑒·2·1</answered>
+        <evaluated meta="𝑛·2·4" of="𝑒·1·5">𝑛·2·3</evaluated>
+      </evaluate>
+      <bound meta="𝑛2·1">𝑛·2·4</bound>
+      <formed meta="𝑒·1·6"/>
+      <applied meta="𝑒·1·7" of="Φ.trio"><ref attr="l">𝑛·2·4.cant</ref><meta attr="m">𝑒·1·6</meta><meta attr="r">𝑒·1·6</meta></applied>
+      <built meta="𝑛·1·2">𝑒·1·7</built>
+      <morph at="𝑛·1·2">
+        <emptied meta="𝑛·1·3" of="𝑛·2·4" attr="cant"/>
+        <remembered meta="𝑛·1·4" as="Φ.trio"/>
+        <applied meta="𝑛·1·5" by="morph" at="𝑛·1·2" of="Φ.trio"><meta attr="l">𝑛·1·3</meta></applied>
+        <formed meta="𝑛·1·6" of="Φ.trio"><meta attr="l">𝑛·1·3</meta></formed>
+        <applied meta="𝑒·1·8" of="𝑛·1·4"><meta attr="l">𝑛·1·3</meta></applied>
+        <remembered of="𝑛·1·6" as="𝑒·1·8"/>
+        <applied meta="𝑛·1·7" by="morph" at="𝑛·1·2" of="𝑛·1·5"><meta attr="m">𝑒·1·6</meta></applied>
+        <formed meta="𝑛·1·8" of="Φ.trio"><meta attr="l">𝑛·1·3</meta><meta attr="m">𝑒·1·6</meta></formed>
+        <applied meta="𝑒·1·9" of="𝑛·1·6"><meta attr="m">𝑒·1·6</meta></applied>
+        <remembered of="𝑛·1·8" as="𝑒·1·9"/>
+        <applied meta="𝑛·1·9" by="morph" at="𝑛·1·2" of="𝑛·1·7"><meta attr="r">𝑒·1·6</meta></applied>
+        <formed meta="𝑛·1·10" of="Φ.trio"><meta attr="l">𝑛·1·3</meta><meta attr="m">𝑒·1·6</meta><meta attr="r">𝑒·1·6</meta></formed>
+        <applied meta="𝑒·1·10" of="𝑛·1·8"><meta attr="r">𝑒·1·6</meta></applied>
+        <remembered of="𝑛·1·10" as="𝑒·1·10"/>
+        <morphed meta="𝑛·1·11">𝑛·1·10</morphed>
+      </morph>
+      <answered meta="𝑛·1·12">𝑛·1·10</answered>
+      <formed meta="𝑒·1·11" λ="L_hold"><meta attr="o">𝑒·1·5</meta></formed>
+      <evaluated meta="𝑛·1·13" of="𝑒·1·11">𝑛·1·10</evaluated>
+    </evaluate>
+    <evaluate λ="L_trio" by="morph" at="Φ.y">
+      <built meta="𝑛·8·1">𝑒·1·6</built>
+      <morph at="𝑛·8·1">
+        <morphed meta="𝑛·8·2">𝑒·1·6</morphed>
+      </morph>
+      <answered meta="𝑛·8·3">𝑛·8·2</answered>
+      <remembered of="𝑛·8·3" as="𝑛·1·10"/>
+      <evaluated meta="𝑛·8·4" of="𝑛·1·10">𝑛·8·3</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·1" of="𝑛·8·4.φ">⊥</normalized>
+    <morphed meta="𝑛·0·2">⊥</morphed>
+  </morph>
