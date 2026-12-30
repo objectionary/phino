@@ -811,7 +811,37 @@ the program, joins the store holding bare every ⊥ outside the terms it was
 made of (`faceless`, `doubtful` and `seeded`), so an equal term never takes
 names it does not hold. One void, the same attribute of an equal object,
 keeps one name for the whole run, and the first line that prints it writes
-its `emptied` record. So a rule that swaps two ⊥ into a term equal to the one
+its `emptied` record. The object is the whole one, before `dot` took an
+attribute off it: `vacated` puts the attribute back by the doors of the same
+normalization and keeps every named ⊥ the object holds, so two copies filled
+from two voids stay apart (#2750). The `Trail` it reads the doors from holds
+every redex of this normalization with its result, step by step, the newest
+first, and the terms it started from. A dispatch is a door only where the body
+it took holds a ξ, since any other body, such as `Φ.done`, hands on nothing of
+the object, so an object equal to what is left of it is another one. A door
+leads on only to one of an earlier step, since an object without its attribute
+first appears in what a step made, so an attribute taken off `r` in the same
+step as `a` off `l` was taken off `r` itself, even where `l` without `a` is
+equal to `r`. Such an `r` may also stand in the term beside a door that leads to
+it (`apart`): the term started with this very dispatch off it, or a step made
+it, other than by handing on what a door left. If its void has a name by then,
+as of a whole object or of a shortened one, either object may hold the void, so
+the read stays bare. If it has none, the void gets the name of the wider object,
+which may be wrong (#2759). A read that two different doors fit stays bare too.
+Whenever a read stays bare, the store keeps every object that may hold its void
+with no name, the one it was read off among them if that one stood in the term
+too, so a later read takes their voids for known. An object may still change
+once an attribute left it: a step reduces its inside or fills a void of it. So
+an object counts as `r` too (`becoming`) where every attribute of it binds the
+same as in `r`, a void `r` has filled, or a term that isn't `inert`. A door off
+such an object leads nowhere, since nobody knows whether it became `r`: a read
+no other door fits stays bare, and so does one another door fits, once the run
+knows the void of `r` or of the object the read started from.
+A read with no door, as of an argument `--cheat` postponed or of a ξ handed
+over, takes the name kept by the shortened object (`_aliases`), and stays bare
+where two whole objects shorten to it. A read through a door never takes such a
+borrowed name from a read beside it (`told`).
+So a rule that swaps two ⊥ into a term equal to the one
 it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
 `revived` finds the shadow of a term by walking it down through the bindings
 of every formation, so a ⊥ of the program gets the mark of no name wherever it
