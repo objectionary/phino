@@ -48,7 +48,7 @@ import Rewriter (RewriteContext (RewriteContext), Rewritten, rewrite)
 import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, opened, postponed, redubbed, resolver, ripe, spelled, spelledBy, told)
 import Text.Printf (printf)
-import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
+import Voids (Trail (..), Voids, blamed, bottomed, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
 import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
@@ -1614,32 +1614,32 @@ normalized expr seq ctx@ReduceContext{..} = do
   peeled <- newIORef Map.empty
   copies <- newIORef Map.empty
   shadow <- newIORef Nothing
-  doors <- newIORef []
-  forM_ _facts $ \(Facts _ _ _ _ _ empties) -> revived empties (nameIn _universe) expr >>= mapM_ (shadowed shadow doors empties [])
-  go taken peeled copies shadow doors expr seq
+  trail <- newIORef (Trail [] [expr])
+  forM_ _facts $ \(Facts _ _ _ _ _ empties) -> revived empties (nameIn _universe) expr >>= mapM_ (shadowed shadow trail empties [])
+  go taken peeled copies shadow trail expr seq
   where
-    shadowed :: IORef (Maybe Expression) -> IORef [(Expression, Attribute)] -> Voids -> [Expression] -> Expression -> IO ()
-    shadowed shadow doors empties redexes term = do
-      (made', found) <- vacated empties redexes term
+    shadowed :: IORef (Maybe Expression) -> IORef Trail -> Voids -> [Expression] -> Expression -> IO ()
+    shadowed shadow trail empties redexes term = do
+      trail' <- readIORef trail
+      (made', found) <- vacated empties trail' redexes term
       forM_ found $ \(name, source) -> do
-        origin <- (`unpeeled` source) <$> readIORef doors
-        mapM_ (uncurry (holding ctx empties)) (holders origin)
-        _saveEval (EvEmptied _nesting name (bottomed origin))
+        mapM_ (uncurry (holding ctx empties)) (holders source)
+        _saveEval (EvEmptied _nesting name (bottomed source))
       cast shadow empties made'
     cast :: IORef (Maybe Expression) -> Voids -> Expression -> IO ()
     cast shadow empties made' = do
       writeIORef shadow (Just made')
       unprinted empties made' >>= mapM_ (uncurry (holding ctx empties))
-    shading :: IORef [(Expression, Attribute)] -> IORef (Maybe Expression) -> Step -> Step
-    shading doors shadow step = Step step._name $ \rule term -> do
+    shading :: IORef Trail -> IORef (Maybe Expression) -> Step -> Step
+    shading trail shadow step = Step step._name $ \rule term -> do
       reached <- step._applied rule term
       forM_ ((,) <$> reached <*> _facts) $ \((_, pairs), Facts _ _ _ _ _ empties) -> do
-        modifyIORef' doors ([(target, attr) | (ExDispatch target@(ExFormation _) attr, object) <- pairs, object /= ExTermination] ++)
+        modifyIORef' trail (\past' -> past'{_moves = pairs : past'._moves})
         before <- readIORef shadow
         let redexes = [redex | (redex, ExTermination) <- pairs, not (fallen redex)]
         if null redexes
-          then forM_ before (step._applied rule >=> mapM_ (shadowed shadow doors empties [] . fst))
-          else shadowed shadow doors empties redexes (fromMaybe term before)
+          then forM_ before (step._applied rule >=> mapM_ (shadowed shadow trail empties [] . fst))
+          else shadowed shadow trail empties redexes (fromMaybe term before)
       traverse (\(made', pairs) -> (,pairs) <$> lazily shadow made') reached
     lazily :: IORef (Maybe Expression) -> Expression -> IO Expression
     lazily shadow made'
@@ -1654,20 +1654,11 @@ normalized expr seq ctx@ReduceContext{..} = do
     fallen (ExDispatch ExTermination _) = True
     fallen (ExApplication ExTermination _) = True
     fallen _ = False
-    unpeeled :: [(Expression, Attribute)] -> Expression -> Expression
-    unpeeled doors (ExApplication inner arg) = ExApplication (unpeeled doors inner) arg
-    unpeeled doors (ExDispatch target attr) = ExDispatch (whole doors target) attr
-    unpeeled _ term = term
-    whole :: [(Expression, Attribute)] -> Expression -> Expression
-    whole doors target = maybe target (whole doors . fst) (find (uncurry (shortened (bottomed target))) doors)
-    shortened :: Expression -> Expression -> Attribute -> Bool
-    shortened (ExFormation bds) (ExFormation bds') attr = length bds' == length bds + 1 && ExFormation [bd | bd <- bds', attributeFromBinding bd /= Just attr] == ExFormation bds
-    shortened _ _ _ = False
-    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef (Maybe Expression) -> IORef [(Expression, Attribute)] -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
-    go taken peeled copies shadow doors term chain = do
+    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef (Maybe Expression) -> IORef Trail -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
+    go taken peeled copies shadow trail term chain = do
       whole <- withLocatedExpression _locator term (fst (NE.head chain))
       latest <- newIORef term
-      (rewrittens, exceeded) <- rewrite whole (map (shading doors shadow) _engine._normalization) (rewriteContext taken peeled copies latest ctx)
+      (rewrittens, exceeded) <- rewrite whole (map (shading trail shadow) _engine._normalization) (rewriteContext taken peeled copies latest ctx)
       when exceeded $ do
         _saveEval (EvExceeded _nesting _maxCycles _judgment _site)
         throwIO (OutOfSteps (Cycles _maxCycles))
@@ -1685,8 +1676,9 @@ normalized expr seq ctx@ReduceContext{..} = do
             shade <- revealed empties (nameIn _universe) opened'
             before <- readIORef shadow
             let known = spined (const (Just shade)) False (fromMaybe term' before)
-            unless (isNothing before && known == unfolded) (shadowed shadow doors empties [] known)
-          go taken peeled copies shadow doors unfolded chain'
+            modifyIORef' trail (\past' -> past'{_origins = unfolded : past'._origins})
+            unless (isNothing before && known == unfolded) (shadowed shadow trail empties [] known)
+          go taken peeled copies shadow trail unfolded chain'
     hidden :: Bool -> Expression -> Maybe Expression
     hidden _ (ExDispatch term _) = hidden True term
     hidden _ (ExApplication term _) = hidden True term
