@@ -1474,7 +1474,13 @@ down after the answer was kept, or one an entry put around a bare `𝜎2`, becom
 `Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom taken off it still fires (#2544). So a
 mutual recursion whose rounds differ only in the symbols of their positions
 costs firings linear in its depth, not exponential, while the cut still
-counts every round that is running (#2374). `abstracted` of `Morph.hs`,
+counts every round that is running (#2374).
+Two terms of a pair that are the same up to symbols add their symbols to the
+renaming. Any other pair says nothing of what 𝕄 made of the first term, which
+the kept answer may hold. So a firing takes no kin where the kept one may have
+read such a term in another way than as a whole operand of `dataize` that came
+down to a symbol (`readings` of `Lambdas.hs`, `learned` of `Morph.hs`, #2781).
+`abstracted` of `Morph.hs`,
 which makes the key of both, walks every distinct term once, keeping what
 it made of it by `hashExpression`, and a node keeps its `hashShape` beside
 its hash once asked, since a term reaching the value below it twice through

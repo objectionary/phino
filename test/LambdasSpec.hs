@@ -15,7 +15,7 @@ import Data.Text qualified as T
 import Fixtures (withLambdasOf)
 import Forks (Fabric (..), fabric)
 import Functions (buildTerm)
-import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
+import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, readings, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
 import Parser (parseExpressionThrows)
 import Rule (RuleContext (..), normal)
 import System.Mem.StableName (makeStableName)
@@ -110,6 +110,19 @@ fallback known func = case _ending <$> matched known func of
 
 spec :: Spec
 spec = do
+  describe "tells what a firing reads of its formation" $ do
+    let reads' :: T.Text -> [Either Int Bytes] -> IO (Maybe [(Expression, Maybe Int)])
+        reads' text operands = (\known -> readings operands <$> matched known "L_fork") <$> lambdasOf text
+        path :: T.Text -> Expression
+        path = ExDispatch ExXi . AtLabel
+
+    it "pairs an operand brought down to a symbol with that symbol" $
+      reads' "- λ: L_fork\n  dataize:\n    𝛿1: $.p\n    𝛿2: $.q\n  morph:\n    𝑛1: $.r\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" [Left 47, Right (BtOne "A3")]
+        `shouldReturn` Just [(path "p", Just 47), (path "q", Nothing), (path "r", Nothing)]
+
+    it "names the sides of a join that are paths" $
+      reads' joint [Left 58] `shouldReturn` Just [(path "c", Just 58), (path "a", Nothing), (path "b", Nothing)]
+
   describe "readLambdas" $ do
     it "reads the λ function its key names" $ do
       known <- lambdasOf (entry "L_number_plus")

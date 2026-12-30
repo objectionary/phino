@@ -2,12 +2,10 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The memo of '--acyclic' takes the 'sin' of 'd' for a renaming of the 'sin' of
-# 'f' and renames in turn the 'add' it read, kept with the call of 'a'. The 'f'
-# spells its 'x' through 'same', so the renaming replaces '𝜎3' in the call of
-# 'a' and leaves its 'x' alone, which makes the call of 'e', not the one of 'd'.
-# The answer renamed for 'd' stays out of the memo of that call, and 'e' gets
-# an answer of its own (#2663).
+# The 'f' spells its 'x' through 'same', so the 'add' inside it is not the 'add'
+# of 'd' up to symbols, and the first 'sin' brought its 'add' down only while it
+# was running. The 'sin' of 'd' fires anew instead of taking a renamed answer of
+# the 'sin' of 'f' (#2781), and 'e' gets an answer of its own (#2663).
 symbolic: |
   - λ: L_(abs|sin)
     dataize:
@@ -179,12 +177,28 @@ protocol: |
           remembered 𝑛·1·24 ≡ 𝑛·1·16( x ↦ Φ.add( x ↦ 𝑛·1·20, y ↦ 𝜎4:λ ) )
           morphed 𝑛·1·25 ≔ 𝑛·1·24
         𝔼(L_sin):
-          𝔼(L_add):  # 𝔻(ξ.d)
-            renamed 𝜎9:λ  # from 𝑛·1·5, 𝜎3 as 𝜎4, 𝜎6 as 𝜎9
-          renamed 𝑛·1·24 ⇛ 𝜎10:λ  # from 𝑛·1·18, 𝜎5 as 𝜎8, 𝜎3 as 𝜎4, 𝜎7 as 𝜎10
-          𝑛·8·1 ≔ 𝜎10:λ  # 𝑛 of L_sin
-          𝑛·8·2 ≔ 𝜎10:λ  # 𝕄(𝑛·8·1)
-          evaluated 𝑛·8·3 ≔ 𝑛·8·2  # 𝑛·1·24
+          𝔻(ξ.x):
+            𝕄(ξ.x):
+              𝑛·8·1 ≔ Φ.add( x ↦ 𝑛·1·20 )
+              𝑛·8·2 ≔ ⟦ y ↦ ∅, λ ⤍ L_add, x ↦ 𝑛·1·20 ⟧
+              remembered 𝑛·8·2 ≡ 𝑛·1·1( x ↦ 𝑛·1·20 )
+              𝑛·8·3 ≔ 𝑛·8·1( y ↦ 𝜎4:λ )
+              𝑛·8·4 ≔ ⟦ λ ⤍ L_add, x ↦ 𝑛·1·20, y ↦ 𝜎4:λ ⟧
+              remembered 𝑛·8·4 ≡ 𝑛·8·2( y ↦ 𝜎4:λ )
+              morphed 𝑛·8·5 ≔ 𝑛·8·4
+            𝔼(L_add):
+              renamed 𝑛·8·4 ⇛ 𝜎9:λ  # from 𝑛·1·5, 𝜎5 as 𝜎8, 𝜎3 as 𝜎4, 𝜎6 as 𝜎9
+              𝑛·9·1 ≔ 𝜎9:λ  # 𝑛 of L_add
+              𝑛·9·2 ≔ 𝜎9:λ  # 𝕄(𝑛·9·1)
+              evaluated 𝑛·9·3 ≔ 𝑛·9·2  # 𝑛·8·4
+            𝛿·8·1 ≔ 𝔻(𝜎9:λ)
+          𝛿1·8 ≔ 𝛿·8·1  # 𝔻(ξ.x)
+          𝑛·8·6 ≔ 𝜎10:λ  # 𝑛 of L_sin
+          𝕄(𝑛·8·6):
+            morphed 𝑛·8·7 ≔ 𝜎10:λ
+          𝑛·8·8 ≔ 𝑛·8·7  # 𝕄(𝑛·8·6)
+          memoized 𝑛·1·24 ⇛ 𝜎10:λ
+          evaluated 𝑛·8·9 ≔ 𝑛·8·8  # 𝑛·1·24
         𝛿·1·5 ≔ 𝔻(𝜎10:λ)
       𝛿5·1 ≔ 𝛿·1·5  # 𝔻(ξ.d)
       𝔻(ξ.e):
