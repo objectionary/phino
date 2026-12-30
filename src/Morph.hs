@@ -38,7 +38,7 @@ import Deps (BuildTermFunc, BuildTermMethod, Duration (..), Evaluation (..), Jud
 import Engine (Engine (..), attached, dispatch, ready)
 import GHC.Clock (getMonotonicTime)
 import qualified Inference as In
-import Lambdas (Lambdas, sited, stayed, templates, terminators, thrown, unread)
+import Lambdas (Lambdas, matched, readings, sited, stayed, templates, terminators, thrown, unread)
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty, subterms)
 import Must (Must (..))
@@ -510,17 +510,91 @@ answered :: (T.Text -> Maybe Expression) -> Answer -> [Int]
 answered look = List.nub . concatMap (symbols' look) . phrased
 
 kindred :: ReduceContext -> Expression -> IO (Either (Maybe Expression) (Kindred, Map.Map Int Int, Store Expression))
-kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _))} form = do
+kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes producers stamps))} form = do
   known <- readIORef likes
   (spots, key, posed) <- abstracted ctx._sides places form
   look <- resolver ctx._sides
+  minters <- readIORef producers
+  book@(Ledger _ spelt) <- readIORef ledger
+  source <- sources look minters book <$> readIORef stamps
   let clean = not (any (contested spots . snd) posed)
-      found = listToMaybe [(kin, pairing, swaps) | clean, kin@(Kindred before first _ _ kept) <- Map.findWithDefault [] (hashShape key) known, Just pairing <- [bijection' look before key], not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other]), Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]]
+      found =
+        listToMaybe
+          [ (kin, pairing, swaps)
+          | clean
+          , kin@(Kindred before first firing answer kept) <- Map.findWithDefault [] (hashShape key) known
+          , Just abstract <- [bijection' look before key]
+          , Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]
+          , Just pairing <- [widened look kin swaps abstract]
+          , not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other])
+          , let added = Map.filterWithKey (\idx other -> not (holds ctx._world idx) && not (same spelt idx other)) (Map.difference pairing abstract)
+          , Map.null (Map.restrictKeys added (reached source pairing (touched look firing (Just answer))))
+          ]
   awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
   where
+    same :: Map.Map Int Bytes -> Int -> Int -> Bool
+    same spelt idx other = idx == other || any (`elem` Map.lookup other spelt) (Map.lookup idx spelt)
+    sources :: (T.Text -> Maybe Expression) -> Map.Map Int Firing -> Ledger -> Map.Map Int Coin -> Int -> [Int]
+    sources look minters (Ledger answers spelt) coins idx = foldMap joint (Map.lookup idx coins) ++ foldMap inner (Map.lookup idx minters)
+      where
+        joint :: Coin -> [Int]
+        joint Stamped = []
+        joint (Joint condition weight (left, right) bottom raised) = left : right : maybeToList bottom ++ lefts [weight] ++ concatMap (symbols' look) (condition : maybeToList raised)
+        inner :: Firing -> [Int]
+        inner firing = touched look firing (snd <$> lookup firing (Map.findWithDefault [] (plain spelt firing) answers))
+    touched :: (T.Text -> Maybe Expression) -> Firing -> Maybe Answer -> [Int]
+    touched look (Firing _ operands normals bindings) answer = lefts operands ++ concatMap (symbols' look) (normals ++ maybeToList bindings) ++ foldMap (answered look) answer
+    reached :: (Int -> [Int]) -> Map.Map Int Int -> [Int] -> Set.Set Int
+    reached source pairing = List.foldl' go Set.empty
+      where
+        go :: Set.Set Int -> Int -> Set.Set Int
+        go seen idx
+          | Set.member idx seen = seen
+          | Map.member idx pairing = Set.insert idx seen
+          | otherwise = List.foldl' go (Set.insert idx seen) (source idx)
     place :: Spots -> Expression -> Bool
     place _ (ExFormation [BiLambda (FnSymbol _)]) = True
     place spots term = isJust (spotted spots term)
+    widened :: (T.Text -> Maybe Expression) -> Kindred -> Store Expression -> Map.Map Int Int -> Maybe (Map.Map Int Int)
+    widened look kin swaps pairing = List.foldl' joined (Just pairing) [pair | pair@(left, _) <- concat (Map.elems swaps), held' inner look (learned look kin) left]
+      where
+        inner :: Expression -> [Expression]
+        inner (ExMeta name) = maybeToList (look name)
+        inner term = subterms term
+        joined :: Maybe (Map.Map Int Int) -> (Expression, Expression) -> Maybe (Map.Map Int Int)
+        joined known (left, right) = known >>= \sofar -> united sofar =<< bijection' look left right
+    united :: Map.Map Int Int -> Map.Map Int Int -> Maybe (Map.Map Int Int)
+    united one two = whole <$ guard (and (Map.elems (Map.intersectionWith (==) one two)) && Set.size (Set.fromList (Map.elems whole)) == Map.size whole)
+      where
+        whole :: Map.Map Int Int
+        whole = Map.union one two
+    learned :: (T.Text -> Maybe Expression) -> Kindred -> [Expression]
+    learned look (Kindred before first (Firing func operands _ _) _ _) = maybe [first] (concatMap known . readings operands) (matched ctx._symbolic func)
+      where
+        known :: (Expression, Maybe Int) -> [Expression]
+        known (ExDispatch ExXi attr, Just idx) | Just body <- bound attr before, symbolic body == Just idx, Just _ <- closed attr = []
+        known (path, _)
+          | xiFree path = []
+          | otherwise = [fromMaybe first (closed =<< headed path)]
+        headed :: Expression -> Maybe Attribute
+        headed (ExDispatch ExXi attr) = Just attr
+        headed (ExDispatch inner _) = headed inner
+        headed _ = Nothing
+        closed :: Attribute -> Maybe Expression
+        closed attr = mfilter (\body -> xiFree body && not (unowned body)) (bound attr first)
+        bound :: Attribute -> Expression -> Maybe Expression
+        bound attr (ExFormation bds) = listToMaybe [body | BiTau attr' body <- bds, attr' == attr]
+        bound attr (ExMeta name) = look name >>= bound attr
+        bound _ _ = Nothing
+        symbolic :: Expression -> Maybe Int
+        symbolic (ExFormation [BiLambda (FnSymbol idx)]) = Just idx
+        symbolic (ExMeta name) = look name >>= symbolic
+        symbolic _ = Nothing
+        unowned :: Expression -> Bool
+        unowned (ExFormation bds) = BiVoid AtRho `elem` bds
+        unowned (ExApplication inner _) = unowned inner
+        unowned (ExMeta name) = maybe True unowned (look name)
+        unowned _ = False
 kindred _ _ = pure (Left Nothing)
 
 followed :: ReduceContext -> Expression -> Kindred -> Expression -> IO ()
