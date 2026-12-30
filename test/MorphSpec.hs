@@ -31,7 +31,7 @@ import Deps (Duration (..), Evaluation (EvDispatched, EvFiring, EvJoined, EvLoop
 import Engine (Engine (_cheats, _normal))
 import Engine qualified
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, frugal, linked, overdue, primitives, withLambdasOf, yielded)
+import Fixtures (defaultReduceContext, documentContext, fixtureLambdas, frugal, linked, overdue, primitives, withLambdasOf, yielded)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import GHC.Stats (GCDetails (gcdetails_live_bytes), RTSStats (gc), getRTSStats)
@@ -47,7 +47,6 @@ import Sides (named)
 import System.FilePath (makeRelative)
 import System.Mem (performMajorGC)
 import System.Timeout (timeout)
-import Tau (seedTaus)
 import Test.Hspec
 import Yaml (ExtraArgument (..))
 import Yaml qualified
@@ -76,9 +75,8 @@ testMorph :: (Expression -> Expression) -> (Expression -> Expression -> Expectat
 testMorph turn check known pth = do
   MorphPack{..} <- Decode.decodeFileThrow pth
   expr <- turn <$> parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
-  seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
-  base <- defaultReduceContext loc
+  base <- documentContext expr loc
   let ctx =
         base
           { _partial = partial == Just True

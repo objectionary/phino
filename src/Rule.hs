@@ -30,7 +30,7 @@ import Data.Maybe (catMaybes, isJust, listToMaybe, maybeToList)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as T
 import Deps (BuildTermFunc, BuildTermMethod, Term (..))
-import Functions (buildTerm, nameOf)
+import Functions (basic, nameOf)
 import GHC.IO (unsafePerformIO)
 import Logger (logDebug)
 import Matcher
@@ -65,7 +65,7 @@ isNF :: Expression -> RuleContext -> Bool
 isNF expr ctx = normalWith (`matchesAnyNormalizationRule` ctx) expr
 
 normal :: Expression -> Bool
-normal expr = isNF expr (RuleContext buildTerm Nothing (const True) False)
+normal expr = isNF expr (RuleContext basic Nothing (const True) False)
 
 normalWith :: (Expression -> Bool) -> Expression -> Bool
 normalWith _ ExXi = True

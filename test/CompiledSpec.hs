@@ -18,9 +18,9 @@ import Data.Text qualified as T
 import Data.Yaml qualified as Yaml
 import Dataize (dataize')
 import Deps (dontSaveMade, dontSaveStep)
-import Engine (Engine (..), building, fresh, yaml)
+import Engine (Engine (..), builder, fresh, yaml)
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, linked, withLambdasOf)
+import Fixtures (building, defaultReduceContext, linked, withLambdasOf)
 import GHC.Generics (Generic)
 import Lambdas (Lambdas, readLambdas)
 import Matcher (sites, substEmpty)
@@ -98,13 +98,14 @@ spec =
           `shouldReturn` []
   where
     chain :: Engine -> Maybe Expression -> Expression -> IO (Either String String)
-    chain engine universe expr =
+    chain engine universe expr = do
+      build <- builder engine expr
       settled
         ( show . fst
             <$> rewrite
               expr
               (_normalization engine)
-              (RewriteContext ExRoot 25 25 False universe (building engine) (_normal engine) (_matching engine) MtDisabled Nothing dontSaveStep dontSaveMade)
+              (RewriteContext ExRoot 25 25 False universe build (_normal engine) (_matching engine) MtDisabled Nothing dontSaveStep dontSaveMade)
         )
     nested :: Expression -> Bool
     nested expr = isNF expr (RuleContext (building yaml) Nothing nested False)
@@ -113,11 +114,13 @@ spec =
     matched :: Expression -> IO (Set.Set Int)
     matched expr = Set.fromList . map fst <$> filterM (\(_, rule) -> not . null <$> matchExpressionWithRule expr rule (RuleContext (building yaml) Nothing (_normal yaml) False)) (zip [0 ..] Y.normalizationRules)
     morphed :: Lambdas -> Engine -> Expression -> IO (Either String String)
-    morphed lambdas engine world = settled (show . fst <$> (morph' (ExDispatch ExRoot (AtLabel "x"), (world, Nothing) :| []) world emptyState =<< reducing lambdas engine))
+    morphed lambdas engine world = settled (show . fst <$> (morph' (ExDispatch ExRoot (AtLabel "x"), (world, Nothing) :| []) world emptyState =<< reducing lambdas engine world))
     dataized :: Lambdas -> Engine -> Expression -> IO (Either String String)
-    dataized lambdas engine world = settled (show . fst <$> (dataize' (ExDispatch ExRoot (AtLabel "x"), (world, Nothing) :| []) world emptyState =<< reducing lambdas engine))
-    reducing :: Lambdas -> Engine -> IO ReduceContext
-    reducing lambdas engine = (\ctx -> ctx{_engine = engine, _buildTerm = building engine, _shuffle = False, _steps = Steps 40 0, _symbolic = lambdas}) <$> defaultReduceContext ExRoot
+    dataized lambdas engine world = settled (show . fst <$> (dataize' (ExDispatch ExRoot (AtLabel "x"), (world, Nothing) :| []) world emptyState =<< reducing lambdas engine world))
+    reducing :: Lambdas -> Engine -> Expression -> IO ReduceContext
+    reducing lambdas engine world = do
+      build <- builder engine world
+      (\ctx -> ctx{_engine = engine, _buildTerm = build, _shuffle = False, _steps = Steps 40 0, _symbolic = lambdas}) <$> defaultReduceContext ExRoot
     program :: Int -> Expression
     program seed = fst (formation False 4 (mkStdGen seed))
     contextualized :: Engine -> Expression -> Expression -> IO (Either String String)
