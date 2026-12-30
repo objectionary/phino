@@ -38,4 +38,4 @@ protocol: |
         morphed 𝑛·1·1 ≔ ⟦ p ↦ Φ.a( x ↦ ⟦⟧ ), z ↦ 𝜎5:λ:φ ⟧
       𝕄(ξ.right):
         morphed 𝑛·1·2 ≔ ⟦ p(n) ↦ ⟦⟧, z ↦ 𝜎6:λ:φ ⟧
-      starved 300  # 𝕄(Φ.y)
+      starved 300  # 𝕄(⟦ x ↦ ⟦⟧, φ ↦ Φ.a( x ↦ Φ.pair( l ↦ ξ.x )( r ↦ ξ.x ) ) ⟧.φ)

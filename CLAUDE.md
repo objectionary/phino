@@ -547,9 +547,9 @@ else keeps the sides apart. A name whose term has no normal form, or outgrows
 `--max-nodes`, stays a name (`barren`), so the run ends as it did, after an
 `exceeded` or `oversized` line naming the argument, as `exceeded 25  # 𝕄(𝑛·4)`.
 A name still late after `--max-cycles` such rounds, each opening one level of
-names, stays a name too, but writes no line. Names of sides, which a join
-fabricated, stay closed, and so do names beside a symbol in a side facing ⊥,
-since a new term there would miss the memo. `veiled` of `Sides.hs` names the
+names, stays a name too (`shelved`), but writes no line. Names of sides, which a
+join fabricated, stay closed, and so do names beside a symbol in a side facing
+⊥, since a new term there would miss the memo. `veiled` of `Sides.hs` names the
 parts the join made of named terms again, so an answer never doubles per level.
 A symbol such a join minted may stand behind a name alone, so the memo looks
 behind every name when it asks which symbols a firing answered or renames
@@ -592,15 +592,24 @@ does, through paths of the normalized world, calls, `ξ`, ρ, names and φ, but
 fires nothing, normalizes nothing, mints nothing and writes no record but the
 `starved` one below, so it costs no firing and shifts no name. An argument
 nobody reads is never looked at. A term met again on its own way ends the
-walk, so a circle of paths ends after one lap. Every search may take as many
-steps as `--max-steps` allows, however many the frames above have spent, and
-counts every dispatch, while 𝕄 counts only its depth. Where they run out,
-nobody knows whether `n` is void, and a branch made without knowing it may
-answer ⊥, so the run writes `starved` and stops, as `deeper` does, even if
-nobody reads `p`. So an object with an endless φ stops a join where the other
-side leaves void what that φ may bind. Only
-behind a name `barren` marked does the walk give up in silence, since a run
-reading a name with no normal form stops at a limit anyway (#2752). `attached`
+walk, so a circle of paths ends after one lap. What a term inside a circle came
+to is forgotten, unless the circle closes at that very term, since the walk met
+it with the way through the circle closed, while another search may start at it.
+Every search may take as many steps as `--max-steps` allows, however many the
+frames above have spent, and counts every dispatch, while 𝕄 counts only its
+depth. Where they run out, nobody knows whether `n` is void, and a branch made
+without knowing it may answer ⊥, so the run writes `starved` and stops, as
+`deeper` does, even if nobody reads `p`. The record names the term the search
+started from, as `starved 17  # 𝕄(𝑛·1·1.p)`. So an object with an endless φ
+stops a join where the other side leaves void what that φ may bind. Only behind
+a name `barren` marked, whose normalization failed, does the walk give up in
+silence, or an argument nobody reads would stop the run (#2752). A side reading
+it stops at a limit when taken alone, but the join does not always: where
+neither side showed a void, a call of that attribute is ⊥ before anything fires.
+A name `shelved` marked, since the rounds of a join ran out, may well have a
+normal form, so there the walk writes `starved` as anywhere else. A walk whose
+steps ran out keeps nothing of the terms it was still inside, so another
+attribute never takes such an answer for a real one. `attached`
 looks for `n` behind the φ of `p` too, and the same check holds for a void of a
 side itself and an attribute the other side has only through its φ. Where the
 walk meets a fork a join fabricated, it goes into both sides that fork asks, so

@@ -38,4 +38,4 @@ protocol: |
         morphed 𝑛·1·1 ≔ Φ.w0.t0.t1.t2.t3.t4:p
       𝕄(ξ.right):
         morphed 𝑛·1·2 ≔ Φ.w1.t0.t1.t2.t3.t4:p
-      starved 17  # 𝕄(Φ.y)
+      starved 17  # 𝕄(𝑛·1·1.p)

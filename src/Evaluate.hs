@@ -17,8 +17,8 @@ import Control.Exception (Exception, Handler (..), catch, catches, evaluate, thr
 import Control.Monad (foldM, forM_, unless, void, when, (>=>))
 import Data.Bool (bool)
 import Data.Either (fromRight)
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
-import Data.List (nub, partition)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
+import Data.List (nub, partition, union)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
@@ -511,7 +511,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           worth <- Sides.worths ctx._engine._normal ctx._sides
           joint <- awaited ctx (evaluate (joined' worth one two spent))
           case joint of
-            Right (_, waiting@(_ : _), _) -> mapM_ (if rest > 0 then ripening else Sides.barren ctx._sides) waiting >> go (rest - 1)
+            Right (_, waiting@(_ : _), _) -> mapM_ (if rest > 0 then ripening else Sides.shelved ctx._sides) waiting >> go (rest - 1)
             Right (made, [], shown) -> Right (made, shown) <$ awaited ctx (evaluate (sealed made))
             Left path -> Left path <$ evaluate (length path)
         ripening :: T.Text -> IO ()
@@ -522,10 +522,10 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             given record@EvOversized{} = resited ctx._site (ExMeta name) record
             given record = record
     leading :: ReduceContext -> IO ((Expression -> Bool) -> Expression -> IO [Expression])
-    leading ctx = sought <$> newIORef Map.empty <*> newIORef 0
+    leading ctx = sought <$> newIORef Map.empty <*> newIORef 0 <*> newIORef []
       where
-        sought :: IORef (Store [Expression]) -> IORef Int -> (Expression -> Bool) -> Expression -> IO [Expression]
-        sought known rest wanted start = do
+        sought :: IORef (Store [Expression]) -> IORef Int -> IORef [Expression] -> (Expression -> Bool) -> Expression -> IO [Expression]
+        sought known rest rings wanted start = do
           writeIORef rest ctx._steps._limit
           goTerm [] start >>= goChain []
           where
@@ -538,8 +538,14 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             goTerm :: [Expression] -> Expression -> IO [Expression]
             goTerm _ form@(ExFormation _) = pure [form]
             goTerm seen term
-              | term `elem` seen = pure []
-              | otherwise = once known (goParts (term : seen)) term
+              | term `elem` seen = [] <$ modifyIORef' rings (term :)
+              | otherwise = do
+                  outer <- atomicModifyIORef' rings ([],)
+                  found <- once known (goParts (term : seen)) term
+                  inner <- filter (/= term) <$> readIORef rings
+                  left <- readIORef rest
+                  unless (null inner && left >= 0) (modifyIORef' known (Map.adjust (filter ((/= term) . fst)) (hashExpression term)))
+                  found <$ writeIORef rings (outer `union` inner)
             goParts :: [Expression] -> Expression -> IO [Expression]
             goParts _ ExRoot = pure [fromMaybe univ ctx._universe]
             goParts seen name@(ExMeta _) = Sides.opened ctx._sides name >>= goTerm seen
@@ -558,7 +564,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
               left <- readIORef rest
               writeIORef rest (left - 1)
               bearable <- if left > 0 then pure True else or <$> mapM (Sides.hopeless ctx._sides) seen
-              unless bearable (void (deeper ctx{_steps = Steps ctx._steps._limit ctx._steps._limit}))
+              unless bearable (void (deeper ctx{_site = start, _steps = Steps ctx._steps._limit ctx._steps._limit}))
               pure (left > 0)
         filled :: Attribute -> Expression -> Expression -> [Expression]
         filled attr body form@(ExFormation bds)
