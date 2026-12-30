@@ -1,0 +1,154 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The operand of 'L_id' holds a postponed argument behind a name. The memo
+# writes that argument with '𝜎5' in place of 'Φ.five', which came down to it,
+# and gives the new term a name. That name has to stay a late one, since the
+# left side of the join holds an equal argument, and the join cannot open a
+# name that is neither late nor a normal form (#2752).
+cheat: true
+acyclic: true
+symbolic: |
+  - λ: L_hold
+    dataize:
+      𝛿1: $.c
+    morph:
+      𝑛1: $.a
+      𝑛2: $.b
+    𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧
+  - λ: L_id
+    morph:
+      𝑛1: $.x
+    𝑛: ⟦ got ↦ 𝑛1 ⟧
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      'on': 𝛿1
+      left: $.l
+      right: $.r
+location: Q.app
+input: |-
+  ⟦
+    last(p, q) ↦ ⟦ φ ↦ ξ.q ⟧,
+    five ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ⟧,
+    id(x) ↦ ⟦ λ ⤍ L_id ⟧,
+    top(z) ↦ ⟦ m ↦ Φ.id( x ↦ Φ.last( p ↦ ξ.z.n, q ↦ ⟦ Δ ⤍ 01- ⟧ ) ) ⟧,
+    fork(on, l, r) ↦ ⟦ λ ⤍ L_pick ⟧,
+    go ↦ ⟦ λ ⤍ L_hold, c ↦ Φ.five, a ↦ Φ.top( z ↦ ⟦ n ↦ Φ.five ⟧ ).m.got, b ↦ Φ.fork( on ↦ ⟦ λ ⤍ 𝜎6 ⟧, l ↦ Φ.top( z ↦ ⟦ n ↦ ⟦ λ ⤍ 𝜎5 ⟧ ⟧ ).m.x, r ↦ Φ.top( z ↦ ⟦ n ↦ ⟦ λ ⤍ 𝜎8 ⟧ ⟧ ).m.x ).p ⟧,
+    app ↦ Φ.go.out
+  ⟧
+result: '⟦ x ↦ ⟦ φ ↦ q, p ↦ Φ.five, q ↦ 01-:Δ ⟧, y ↦ 𝜎9:λ ⟧'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.go  # ⟦ λ ⤍ L_hold, c ↦ Φ.five, a ↦ Φ.top( z ↦ Φ.five:n ).m.got, b ↦ Φ.fork( on ↦ 𝜎6:λ, l ↦ Φ.top( z ↦ 𝜎5:λ:n ).m.x, r ↦ Φ.top( z ↦ 𝜎8:λ:n ).m.x ).p ⟧
+    𝔼(L_hold):
+      𝔻(ξ.c):
+        𝕄(ξ.c):
+          remembered 𝑛·1·1 ≡ Φ.five  # 𝜎5:λ:φ
+          morphed 𝑛·1·2 ≔ 𝑛·1·1
+        boxed 𝑛·1·3 ≔ 𝑛·1·2.φ
+        normalized 𝑛·1·4 ≔ 𝜎5:λ  # 𝑛·1·3
+        𝛿·1·1 ≔ 𝔻(𝜎5:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.c)
+      𝕄(ξ.a):
+        normalized 𝑛·1·5 ≔ ⟦ z ↦ ∅, m ↦ Φ.id( x ↦ Φ.last( p ↦ z.n, q ↦ 01-:Δ ) ) ⟧  # Φ.top
+        𝑛·1·6 ≔ Φ.top( z ↦ Φ.five:n )
+        𝑛·1·7 ≔ ⟦ m ↦ Φ.id( x ↦ Φ.last( p ↦ z.n, q ↦ 01-:Δ ) ), z ↦ Φ.five:n ⟧
+        shared 𝑛·1 ≔ Φ.five:n:z.z.n
+        normalized 𝑛·1·8 ≔ Φ.id( x ↦ Φ.last( p ↦ 𝑛·1, q ↦ 01-:Δ ) )  # 𝑛·1·7.m
+        remembered 𝑛·1·9 ≡ Φ.id  # ⟦ x ↦ ∅, λ ⤍ L_id ⟧
+        shared 𝑛·2 ≔ Φ.last( p ↦ 𝑛·1, q ↦ 01-:Δ )
+        𝑛·1·10 ≔ Φ.id( x ↦ 𝑛·2 )
+        𝑛·1·11 ≔ ⟦ λ ⤍ L_id, x ↦ 𝑛·2 ⟧
+        remembered 𝑛·1·11 ≡ 𝑛·1·9( x ↦ 𝑛·2 )
+        𝔼(L_id):
+          𝕄(ξ.x):
+            remembered 𝑛·2·1 ≡ Φ.last  # ⟦ p ↦ ∅, q ↦ ∅, φ ↦ q ⟧
+            𝑛·2·2 ≔ Φ.last( p ↦ 𝑛·1 )
+            𝑛·2·3 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·1 ⟧
+            remembered 𝑛·2·3 ≡ 𝑛·2·1( p ↦ 𝑛·1 )
+            𝑛·2·4 ≔ 𝑛·2·3( q ↦ 01-:Δ )
+            𝑛·2·5 ≔ ⟦ φ ↦ q, p ↦ 𝑛·1, q ↦ 01-:Δ ⟧
+            remembered 𝑛·2·5 ≡ 𝑛·2·4
+            morphed 𝑛·2·6 ≔ 𝑛·2·5
+          𝑛1·2 ≔ 𝑛·2·6  # 𝕄(ξ.x)
+          𝑛·2·7 ≔ 𝑛·2·6:got  # 𝑛 of L_id
+          𝕄(𝑛·2·7):
+            morphed 𝑛·2·8 ≔ 𝑛·2·6:got
+          𝑛·2·9 ≔ 𝑛·2·8  # 𝕄(𝑛·2·7)
+          remembered 𝑛·2·9 ≡ 𝑛·1·11
+          memoized 𝑛·1·11 ⇛ 𝑛·2·9
+          evaluated 𝑛·2·10 ≔ 𝑛·2·9  # 𝑛·1·11
+        remembered 𝑛·2·6 ≡ 𝑛·2·10.got
+        morphed 𝑛·1·12 ≔ 𝑛·2·6
+      𝑛1·1 ≔ 𝑛·1·12  # 𝕄(ξ.a)
+      𝕄(ξ.b):
+        remembered 𝑛·1·13 ≡ Φ.fork  # ⟦ on ↦ ∅, l ↦ ∅, r ↦ ∅, λ ⤍ L_pick ⟧
+        𝑛·1·14 ≔ Φ.fork( on ↦ 𝜎6:λ )
+        𝑛·1·15 ≔ ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎6:λ ⟧
+        remembered 𝑛·1·15 ≡ 𝑛·1·13( on ↦ 𝜎6:λ )
+        shared 𝑛·5 ≔ Φ.top( z ↦ 𝜎5:λ:n ).m.x
+        𝑛·1·16 ≔ 𝑛·1·14( l ↦ 𝑛·5 )
+        𝑛·1·17 ≔ ⟦ r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎6:λ, l ↦ 𝑛·5 ⟧
+        remembered 𝑛·1·17 ≡ 𝑛·1·15( l ↦ 𝑛·5 )
+        shared 𝑛·6 ≔ Φ.top( z ↦ 𝜎8:λ:n ).m.x
+        𝑛·1·18 ≔ 𝑛·1·17( r ↦ 𝑛·6 )
+        𝑛·1·19 ≔ ⟦ λ ⤍ L_pick, on ↦ 𝜎6:λ, l ↦ 𝑛·5, r ↦ 𝑛·6 ⟧
+        remembered 𝑛·1·19 ≡ 𝑛·1·18
+        𝔼(L_pick):
+          𝔻(ξ.on):
+            𝛿·3·1 ≔ 𝔻(𝜎6:λ)
+          𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.on)
+          𝕄(ξ.l):
+            𝑛·3·1 ≔ Φ.top( z ↦ 𝜎5:λ:n )
+            𝑛·3·2 ≔ ⟦ m ↦ Φ.id( x ↦ Φ.last( p ↦ z.n, q ↦ 01-:Δ ) ), z ↦ 𝜎5:λ:n ⟧
+            shared 𝑛·3 ≔ 𝜎5:λ:n:z.z.n
+            normalized 𝑛·3·3 ≔ Φ.id( x ↦ Φ.last( p ↦ 𝑛·3, q ↦ 01-:Δ ) )  # 𝑛·3·2.m
+            shared 𝑛·4 ≔ Φ.last( p ↦ 𝑛·3, q ↦ 01-:Δ )
+            𝑛·3·4 ≔ Φ.id( x ↦ 𝑛·4 )
+            𝑛·3·5 ≔ ⟦ λ ⤍ L_id, x ↦ 𝑛·4 ⟧
+            remembered 𝑛·3·5 ≡ 𝑛·1·9( x ↦ 𝑛·4 )
+            normalized 𝑛·3·6 ≔ Φ.last( p ↦ 𝑛·3, q ↦ 01-:Δ )  # 𝑛·3·5.x
+            𝑛·3·7 ≔ Φ.last( p ↦ 𝑛·3 )
+            𝑛·3·8 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·3 ⟧
+            remembered 𝑛·3·8 ≡ 𝑛·2·1( p ↦ 𝑛·3 )
+            𝑛·3·9 ≔ 𝑛·3·8( q ↦ 01-:Δ )
+            𝑛·3·10 ≔ ⟦ φ ↦ q, p ↦ 𝑛·3, q ↦ 01-:Δ ⟧
+            remembered 𝑛·3·10 ≡ 𝑛·3·9
+            morphed 𝑛·3·11 ≔ 𝑛·3·10
+          𝕄(ξ.r):
+            𝑛·3·12 ≔ Φ.top( z ↦ 𝜎8:λ:n )
+            𝑛·3·13 ≔ ⟦ m ↦ Φ.id( x ↦ Φ.last( p ↦ z.n, q ↦ 01-:Δ ) ), z ↦ 𝜎8:λ:n ⟧
+            shared 𝑛·7 ≔ 𝜎8:λ:n:z.z.n
+            normalized 𝑛·3·14 ≔ Φ.id( x ↦ Φ.last( p ↦ 𝑛·7, q ↦ 01-:Δ ) )  # 𝑛·3·13.m
+            shared 𝑛·8 ≔ Φ.last( p ↦ 𝑛·7, q ↦ 01-:Δ )
+            𝑛·3·15 ≔ Φ.id( x ↦ 𝑛·8 )
+            𝑛·3·16 ≔ ⟦ λ ⤍ L_id, x ↦ 𝑛·8 ⟧
+            remembered 𝑛·3·16 ≡ 𝑛·1·9( x ↦ 𝑛·8 )
+            normalized 𝑛·3·17 ≔ Φ.last( p ↦ 𝑛·7, q ↦ 01-:Δ )  # 𝑛·3·16.x
+            𝑛·3·18 ≔ Φ.last( p ↦ 𝑛·7 )
+            𝑛·3·19 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·7 ⟧
+            remembered 𝑛·3·19 ≡ 𝑛·2·1( p ↦ 𝑛·7 )
+            𝑛·3·20 ≔ 𝑛·3·19( q ↦ 01-:Δ )
+            𝑛·3·21 ≔ ⟦ φ ↦ q, p ↦ 𝑛·7, q ↦ 01-:Δ ⟧
+            remembered 𝑛·3·21 ≡ 𝑛·3·20
+            morphed 𝑛·3·22 ≔ 𝑛·3·21
+          joined 𝜎9 ≔ 𝛿1·3 ? 𝜎5 : 𝜎8
+          𝑛·3·23 ≔ ⟦ φ ↦ q, p ↦ 𝜎9:λ, q ↦ 01-:Δ ⟧
+          remembered 𝑛·3·23 ≡ 𝑛·1·19
+          memoized 𝑛·1·19 ⇛ 𝑛·3·23
+          evaluated 𝑛·3·24 ≔ 𝑛·3·23  # 𝑛·1·19
+        normalized 𝑛·1·20 ≔ 𝜎9:λ  # 𝑛·3·24.p
+        morphed 𝑛·1·21 ≔ 𝑛·1·20
+      𝑛2·1 ≔ 𝑛·1·20  # 𝕄(ξ.b)
+      𝑛·1·22 ≔ ⟦ x ↦ 𝑛·1·12, y ↦ 𝜎9:λ ⟧:out  # 𝑛 of L_hold
+      𝕄(𝑛·1·22):
+        morphed 𝑛·1·23 ≔ ⟦ x ↦ 𝑛·1·12, y ↦ 𝜎9:λ ⟧:out
+      𝑛·1·24 ≔ 𝑛·1·23  # 𝕄(𝑛·1·22)
+      remembered 𝑛·1·24 ≡ 𝑛·0·1
+      memoized 𝑛·0·1 ⇛ 𝑛·1·24
+      evaluated 𝑛·1·25 ≔ 𝑛·1·24  # 𝑛·0·1
+    normalized 𝑛·0·2 ≔ ⟦ x ↦ 𝑛·1·12, y ↦ 𝜎9:λ ⟧  # 𝑛·1·25.out
+    morphed 𝑛·0·3 ≔ 𝑛·0·2

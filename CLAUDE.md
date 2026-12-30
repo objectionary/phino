@@ -545,8 +545,11 @@ fabricated, stay closed, and so do names beside a symbol in a side facing ⊥,
 since a new term there would miss the memo. `veiled` of `Sides.hs` names the
 parts the join made of named terms again, so an answer never doubles per level.
 A symbol such a join minted may stand behind a name alone, so the memo looks
-behind every name when it asks which symbols a firing read, minted or renames
-(`symbols'` of `AST.hs`), or two joins would share one symbol. A name it renames
+behind every name when it asks which symbols a firing answered or renames
+(`symbols'` of `AST.hs`), or two joins would share one symbol. It never looks
+there for the symbols a firing read (`minting`): a symbol nobody owns yet, such
+as one of an `opaque` line, would count as read and stay with no owner, and the
+memo would hand it to a call that reads another value. A name it renames
 keeps its kind (`redubbed` of `Sides.hs`): the name of an argument stays one, so
 the result spells it back, and a late one stays late. A fabricated
 formation keeps the names, while `shaped` reads the voids of the terms behind

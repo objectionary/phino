@@ -490,10 +490,10 @@ kindle _ _ _ _ _ _ = pure ()
 minting :: ReduceContext -> Firing -> Answer -> IO ()
 minting ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin _ _ minters _))} firing@(Firing _ operands normals bindings) answer = do
   look <- resolver ctx._sides
-  modifyIORef' minters (\known -> List.foldl' (\held idx -> Map.insertWith (\_ old -> old) idx firing held) known [idx | idx <- answered look answer, idx `notElem` inputs look, not (holds ctx._world idx)])
+  modifyIORef' minters (\known -> List.foldl' (\held idx -> Map.insertWith (\_ old -> old) idx firing held) known [idx | idx <- answered look answer, IntSet.notMember idx inputs, not (holds ctx._world idx)])
   where
-    inputs :: (T.Text -> Maybe Expression) -> [Int]
-    inputs look = lefts operands ++ concatMap (symbols' look) normals ++ foldMap (symbols' look) bindings
+    inputs :: IntSet.IntSet
+    inputs = IntSet.fromList (lefts operands ++ concatMap symbols normals ++ foldMap symbols bindings)
 minting _ _ _ = pure ()
 
 struck :: Maybe Memo -> [(Int, Coin)] -> IO ()
