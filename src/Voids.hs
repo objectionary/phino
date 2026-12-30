@@ -13,7 +13,7 @@ import Control.Monad.Trans.State.Strict (State, evalState, execState, gets, modi
 import Data.Bifunctor (first, second)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.IntMap.Strict as IntMap
-import Data.List (find, mapAccumL, nub)
+import Data.List (find, mapAccumL, nub, sort)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import qualified Data.Set as Set
@@ -28,7 +28,7 @@ data Store = Store
   { _versions :: !Table
   , _count :: !Int
   , _sources :: !Table
-  , _shed :: !Table
+  , _shed :: !(Map.Map [Attribute] Table)
   , _literals :: !Table
   , _prints :: !Table
   , _filed :: !Table
@@ -68,7 +68,7 @@ isMark :: Binding -> Bool
 isMark bd = attributeFromBinding bd == Just mark
 
 voids :: IO Voids
-voids = (`Voids` False) <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
+voids = (`Voids` False) <$> newIORef (Store IntMap.empty 0 IntMap.empty Map.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
 
 witnessed :: Voids -> IO Bool
 witnessed (Voids store _) = (\known -> known._count > 0) <$> readIORef store
@@ -193,8 +193,21 @@ owned known table = fmap unmarked . go
   where
     go :: Expression -> Maybe Expression
     go (ExApplication inner arg) = (`ExApplication` arg) <$> go inner
-    go (ExDispatch target attr) = (`ExDispatch` attr) <$> mfilter (isNothing . (`seek` known._shed) . bottomed) (maybe (Just target) (widened table target) (markOf target))
+    go (ExDispatch target attr) = (`ExDispatch` attr) <$> mfilter (not . handed . bottomed) (maybe (Just target) (widened table target) (markOf target))
     go term = Just term
+    handed :: Expression -> Bool
+    handed term = or [becoming part term | part <- concatMap (map fst) (IntMap.elems (Map.findWithDefault IntMap.empty (labels term) known._shed))]
+    becoming :: Expression -> Expression -> Bool
+    becoming (ExFormation bds) (ExFormation bds') = and (uncurry (zipWith turned) (aligned bds bds'))
+    becoming _ _ = False
+    turned :: Binding -> Binding -> Bool
+    turned (BiVoid _) (BiTau _ _) = True
+    turned (BiTau _ body) (BiTau _ body') = body == body' || not (inert body)
+    turned bd bd' = bd == bd'
+
+labels :: Expression -> [Attribute]
+labels (ExFormation bds) = sort (mapMaybe attributeFromBinding bds)
+labels _ = []
 
 markOf :: Expression -> Maybe Expression
 markOf (ExFormation bds) = listToMaybe [name | BiTau attr name <- bds, attr == mark]
@@ -218,11 +231,11 @@ restored _ _ = Nothing
 
 marked :: (Expression -> Expression -> IO Expression) -> Expression -> (Expression, [(Expression, Expression)]) -> Marks -> IO (Expression, Marks)
 marked placing before (after, pairs) table = do
-  (table', objects) <- mapAccumM goPair table pairs
+  (table', objects) <- mapAccumM step table pairs
   pure (if objects == map snd pairs then after else replaceEverywhere (before, map fst pairs, map const objects), table')
   where
-    goPair :: Marks -> (Expression, Expression) -> IO (Marks, Expression)
-    goPair known (redex@(ExDispatch whole@(ExFormation bds) attr), object)
+    step :: Marks -> (Expression, Expression) -> IO (Marks, Expression)
+    step known (redex@(ExDispatch whole@(ExFormation bds) attr), object)
       | shedding redex
       , isNothing (markOf whole)
       , [body] <- [body | BiTau attr' body <- bds, attr' == attr] = do
@@ -231,7 +244,7 @@ marked placing before (after, pairs) table = do
           plain <- placing body (ExFormation rest)
           made <- placing body (ExFormation (BiTau mark name : rest))
           pure (known', replanted plain made object)
-    goPair known (_, object) = pure (known, object)
+    step known (_, object) = pure (known, object)
     replanted :: Expression -> Expression -> Expression -> Expression
     replanted plain made object
       | object == plain = made
@@ -249,7 +262,7 @@ shedding (ExDispatch (ExFormation bds) attr) = or [not (xiFree body) | BiTau att
 shedding _ = False
 
 shed :: Voids -> [Expression] -> IO ()
-shed (Voids store _) terms = unless (null found) (atomicModifyIORef' store (\known -> (known{_shed = foldr (\part -> put part part) known._shed found}, ())))
+shed (Voids store _) terms = unless (null found) (atomicModifyIORef' store (\known -> (known{_shed = foldr (\part -> Map.insertWith (const (put part part)) (labels part) (put part part IntMap.empty)) known._shed found}, ())))
   where
     found :: [Expression]
     found = [bottomed part | part <- concatMap (map fst) (IntMap.elems (execState (mapM_ go terms) IntMap.empty)), isJust (markOf part)]

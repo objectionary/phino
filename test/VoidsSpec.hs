@@ -68,6 +68,16 @@ spec = do
       shed store [taken part]
       (made, _) <- vacated store marks [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
       made `shouldBe` taken (ExMeta "n·⊥")
+    it "leaves bare a void of an object filled after it was handed over without an attribute" $ do
+      store <- voids
+      let whole :: Expression
+          whole = ExFormation [BiVoid (AtLabel "ёж"), BiVoid (AtLabel "уж"), BiTau (AtLabel "a") ExXi]
+          filled :: Expression
+          filled = ExFormation [BiTau (AtLabel "уж") ExRoot, BiVoid (AtLabel "ёж")]
+      (part, _) <- opened whole (AtLabel "a") marks
+      shed store [taken part]
+      (made, _) <- vacated store marks [ExDispatch filled (AtLabel "ёж")] (taken (ExDispatch filled (AtLabel "ёж")))
+      made `shouldBe` taken (ExMeta "n·⊥")
     it "names a void of an object equal to none that was handed over" $ do
       store <- voids
       (part, _) <- opened wide (AtLabel "a") marks

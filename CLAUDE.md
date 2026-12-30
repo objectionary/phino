@@ -855,8 +855,11 @@ postpones an argument holding it. So `discarded` of `Morph.hs` files every
 marked object the final shadow holds, and every one in an argument that got a
 name (`swapped`), in `_shed` of the store (`shed`). From then on, a void of an
 object equal to one filed there stays bare, since it may be the void of a wider
-one. An object standing only in a ρ that `stay` or `skip` is about to drop
-(`parented`) isn't filed, since nobody can read it any more.
+one. So does a void of an object a filed one may have become (`becoming`): it
+binds the same attributes the same way, but for a void it has filled or a term
+that isn't `inert`, which a step may have reduced since. An object standing only
+in a ρ that `stay` or `skip` is about to drop (`parented`) isn't filed, since
+nobody can read it any more.
 Most normalizations read no void, so the shadow is a `Shade`, which a step only
 composes and never runs until a void is read, an argument is postponed or the
 normalization ends. It starts at the first dispatch that leaves a mark, and a

@@ -1,0 +1,142 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Nobody reads the 'p' of 'pick', so '--cheat' puts a name in its place, once
+# 'c' is taken off the object and its 'i' is still to be reduced. The name is
+# opened by another normalization, where nobody knows of 'c' any more, so the
+# void must not be named by an object with no 'c' (#2759).
+symbolic: |
+  - λ: L_hold
+    morph:
+      𝑛1: $.b
+    evaluate:
+      𝑛2: 𝑛1
+      𝑛3: 𝑛2
+    𝑛: ⟦ φ ↦ 𝑛1 ⟧
+  - λ: L_first
+    𝑛: "Φ.pick( p ↦ ⟦ cant ↦ ∅, i ↦ ⟦ y ↦ ⟦ ρ ↦ ⟦⟧ ⟧ ⟧.y, c ↦ ξ.cant ⟧.c ).go"
+  - λ: L_keep
+    morph:
+      𝑛1: $.v
+    𝑛: ⟦ φ ↦ 𝑛1 ⟧
+location: Q.y
+cheat: true
+input: |-
+  ⟦
+    done ↦ ⟦⟧,
+    keep(v) ↦ ⟦ λ ⤍ L_keep ⟧,
+    pick(p) ↦ ⟦ φ ↦ Φ.done, go ↦ Φ.keep( v ↦ ξ.p ) ⟧,
+    y ↦ ⟦ b ↦ ⟦ λ ⤍ L_first ⟧, λ ⤍ L_hold ⟧.φ
+  ⟧
+protocol: |
+  𝕄(Φ.y):
+    𝔼(L_hold):
+      𝕄(ξ.b):
+        morphed 𝑛·1·1 ≔ L_first:λ
+      𝑛1·1 ≔ L_first:λ  # 𝕄(ξ.b)
+      𝔼(L_first):  # 𝔼(𝑛1 of L_hold)
+        𝑛·2·1 ≔ Φ.pick( p ↦ ⟦ cant ↦ ∅, i ↦ ⟦⟧:y.y, c ↦ cant ⟧.c ).go  # 𝑛 of L_first
+        𝕄(𝑛·2·1):
+          shared 𝑛·1 ≔ ⟦ cant ↦ ∅, i ↦ ⟦⟧:y.y ⟧.cant
+          remembered 𝑛·2·2 ≡ Φ.pick  # ⟦ p ↦ ∅, φ ↦ Φ.done, go ↦ Φ.keep( v ↦ p ) ⟧
+          𝑛·2·3 ≔ Φ.pick( p ↦ 𝑛·1 )
+          𝑛·2·4 ≔ ⟦ φ ↦ Φ.done, go ↦ Φ.keep( v ↦ p ), p ↦ 𝑛·1 ⟧
+          remembered 𝑛·2·4 ≡ 𝑛·2·2( p ↦ 𝑛·1 )
+          normalized 𝑛·2·5 ≔ Φ.keep( v ↦ 𝑛·1 )  # 𝑛·2·4.go
+          remembered 𝑛·2·6 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
+          𝑛·2·7 ≔ Φ.keep( v ↦ 𝑛·1 )
+          𝑛·2·8 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·1 ⟧
+          remembered 𝑛·2·8 ≡ 𝑛·2·6( v ↦ 𝑛·1 )
+          morphed 𝑛·2·9 ≔ 𝑛·2·8
+        𝑛·2·10 ≔ 𝑛·2·8  # 𝕄(𝑛·2·1)
+        evaluated 𝑛·2·11 ≔ 𝑛·2·8  # L_first:λ
+      𝑛2·1 ≔ 𝑛·2·8  # 𝔼(𝑛1 of L_hold)
+      recalled 𝑛·2·8 ⇒ 𝑛·2·6( v ↦ 𝑛·1 )
+      recalled 𝑛·2·6 ⇒ Φ.keep
+      𝔼(L_keep):  # 𝔼(𝑛2 of L_hold)
+        𝕄(ξ.v):
+          morphed 𝑛·3·1 ≔ ⊥
+        𝑛1·3 ≔ ⊥  # 𝕄(ξ.v)
+        𝑛·3·2 ≔ ⊥:φ  # 𝑛 of L_keep
+        𝕄(𝑛·3·2):
+          morphed 𝑛·3·3 ≔ ⊥:φ
+        𝑛·3·4 ≔ 𝑛·3·3  # 𝕄(𝑛·3·2)
+        remembered 𝑛·3·4 ≡ 𝑛·2·8
+        evaluated 𝑛·3·5 ≔ 𝑛·3·4  # 𝑛·2·8
+      𝑛3·1 ≔ 𝑛·3·5  # 𝔼(𝑛2 of L_hold)
+      𝑛·1·2 ≔ L_first:λ:φ  # 𝑛 of L_hold
+      𝕄(𝑛·1·2):
+        morphed 𝑛·1·3 ≔ L_first:λ:φ
+      𝑛·1·4 ≔ 𝑛·1·3  # 𝕄(𝑛·1·2)
+      evaluated 𝑛·1·5 ≔ 𝑛·1·4  # ⟦ b ↦ L_first:λ, λ ⤍ L_hold ⟧
+    normalized 𝑛·0·1 ≔ L_first:λ  # 𝑛·1·5.φ
+    morphed 𝑛·0·2 ≔ L_first:λ
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.y">
+    <evaluate λ="L_hold" by="morph" at="Φ.y">
+      <morph at="ξ.b">
+        <formed meta="𝑒·1·1" λ="L_first"/>
+        <morphed meta="𝑛·1·1">𝑒·1·1</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑒·1·1</bound>
+      <evaluate λ="L_first" by="evaluate" at="𝑛1">
+        <formed meta="𝑒·2·1"/>
+        <formed meta="𝑒·2·2"><meta attr="ρ">𝑒·2·1</meta></formed>
+        <formed meta="𝑒·2·3"><meta attr="y">𝑒·2·2</meta></formed>
+        <formed meta="𝑒·2·4"><void attr="cant"/><ref attr="i">𝑒·2·3.y</ref><ref attr="c">cant</ref></formed>
+        <applied meta="𝑒·2·5" of="Φ.pick"><ref attr="p">𝑒·2·4.c</ref></applied>
+        <built meta="𝑛·2·1">𝑒·2·5.go</built>
+        <morph at="𝑛·2·1">
+          <formed meta="𝑒·2·6"><void attr="cant"/><ref attr="i">𝑒·2·3.y</ref></formed>
+          <shared meta="𝑛·1">𝑒·2·6.cant</shared>
+          <remembered meta="𝑛·2·2" as="Φ.pick"/>
+          <applied meta="𝑛·2·3" by="morph" at="𝑛·2·1" of="Φ.pick"><meta attr="p">𝑛·1</meta></applied>
+          <formed meta="𝑛·2·4" of="Φ.pick"><meta attr="p">𝑛·1</meta></formed>
+          <applied meta="𝑒·2·7" of="𝑛·2·2"><meta attr="p">𝑛·1</meta></applied>
+          <remembered of="𝑛·2·4" as="𝑒·2·7"/>
+          <formed meta="𝑒·2·8"><ref attr="φ">Φ.done</ref><meta attr="p">𝑛·1</meta></formed>
+          <applied meta="𝑒·2·9" of="𝑛·1"><meta attr="ρ">𝑒·2·8</meta></applied>
+          <applied meta="𝑒·2·10" of="Φ.keep"><meta attr="v">𝑒·2·9</meta></applied>
+          <normalized meta="𝑛·2·5" of="𝑛·2·4.go">𝑒·2·10</normalized>
+          <remembered meta="𝑛·2·6" as="Φ.keep"/>
+          <applied meta="𝑛·2·7" by="morph" at="𝑛·2·1" of="Φ.keep"><meta attr="v">𝑛·1</meta></applied>
+          <formed meta="𝑛·2·8" of="Φ.keep"><meta attr="v">𝑛·1</meta></formed>
+          <applied meta="𝑒·2·11" of="𝑛·2·6"><meta attr="v">𝑛·1</meta></applied>
+          <remembered of="𝑛·2·8" as="𝑒·2·11"/>
+          <morphed meta="𝑛·2·9">𝑛·2·8</morphed>
+        </morph>
+        <answered meta="𝑛·2·10">𝑛·2·8</answered>
+        <evaluated meta="𝑛·2·11" of="𝑒·1·1">𝑛·2·8</evaluated>
+      </evaluate>
+      <bound meta="𝑛2·1">𝑛·2·8</bound>
+      <recalled of="𝑛·2·8" as="𝑒·2·11"/>
+      <recalled of="𝑛·2·6" as="Φ.keep"/>
+      <evaluate λ="L_keep" by="evaluate" at="𝑛2">
+        <morph at="ξ.v">
+          <morphed meta="𝑛·3·1">⊥</morphed>
+        </morph>
+        <bound meta="𝑛1·3">⊥</bound>
+        <formed meta="𝑒·3·1"><bottom attr="φ"/></formed>
+        <built meta="𝑛·3·2">𝑒·3·1</built>
+        <morph at="𝑛·3·2">
+          <morphed meta="𝑛·3·3">𝑒·3·1</morphed>
+        </morph>
+        <answered meta="𝑛·3·4">𝑛·3·3</answered>
+        <remembered of="𝑛·3·4" as="𝑛·2·8"/>
+        <evaluated meta="𝑛·3·5" of="𝑛·2·8">𝑛·3·4</evaluated>
+      </evaluate>
+      <bound meta="𝑛3·1">𝑛·3·5</bound>
+      <formed meta="𝑒·1·2"><meta attr="φ">𝑒·1·1</meta></formed>
+      <built meta="𝑛·1·2">𝑒·1·2</built>
+      <morph at="𝑛·1·2">
+        <morphed meta="𝑛·1·3">𝑒·1·2</morphed>
+      </morph>
+      <answered meta="𝑛·1·4">𝑛·1·3</answered>
+      <formed meta="𝑒·1·3" λ="L_hold"><meta attr="b">𝑒·1·1</meta></formed>
+      <evaluated meta="𝑛·1·5" of="𝑒·1·3">𝑛·1·4</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·1" of="𝑛·1·5.φ">𝑒·1·1</normalized>
+    <morphed meta="𝑛·0·2">𝑒·1·1</morphed>
+  </morph>
