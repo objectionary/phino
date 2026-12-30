@@ -152,10 +152,12 @@ protocol: |
           𝔼(L_fork):
             renamed 𝑛·1·24 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎12:λ ⟧  # from 𝑛·1·14, 𝜎1 as 𝜎2, 𝜎11 as 𝜎12
             𝑛·5·1 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎12:λ ⟧
+            remembered 𝑛·5·1 ≡ 𝑛·1·24
             evaluated 𝑛·5·2 ≔ 𝑛·5·1  # 𝑛·1·24
-          normalized 𝑛·1·25 ≔ ⟦ x ↦ ∅, λ ⤍ L_plus ⟧  # 𝑛·5·2.plus
+          remembered 𝑛·1·25 ≡ 𝑛·5·2.plus  # ⟦ x ↦ ∅, λ ⤍ L_plus ⟧
           𝑛·1·26 ≔ Φ.num( φ ↦ 𝜎12:λ ).plus( x ↦ 𝜎9:λ )
           𝑛·1·27 ≔ ⟦ λ ⤍ L_plus, x ↦ 𝜎9:λ ⟧
+          remembered 𝑛·1·27 ≡ 𝑛·1·25( x ↦ 𝜎9:λ )
           morphed 𝑛·1·28 ≔ 𝑛·1·27
         𝔼(L_plus):
           recalled 𝑛·1·6 ⇒ 𝜎10:λ
