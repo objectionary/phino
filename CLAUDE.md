@@ -517,11 +517,13 @@ holding the λ name under `λ` and the names of the parts under `on`, `left`
 and `right`, each optional and ending with 🌵, which `forked` takes from
 `Fabric` of `Forks.hs`, so a copy fires the same entry and finds its
 operands where the first firing found them (#2483). A copy leaves void
-every void of the formations the sides bind its attribute to, the left
-side's first, and asks a side binding the attribute to a formation for it
-applied to the voids of that formation alone, as
-`ρ.left🌵.a( x ↦ ξ.x )`, and any other side for it applied to every void, so
-a method of the fabricated formation takes its arguments (#2031). Before
+every void of the formations the attribute comes to on the sides, the left
+side's first, and asks a side for it applied to the voids of its own formation
+alone, as `ρ.left🌵.a( x ↦ ξ.x )`, and a side where nobody knows that formation
+for it applied to every void, so a method of the fabricated formation takes its
+arguments (#2031). An attribute both sides bind to one term holding no ξ, such
+as a path or a name but no formation, gets no copy: the fabricated formation
+binds it to that term (#2790). Before
 that, `inlined` binds an attribute a side binds to `ξ.f`, where `f` is
 another attribute of that side, to what `f` binds, following a chain of
 such aliases and leaving a circle of them as it is, so `if ↦ ξ.fork` gets
@@ -553,8 +555,8 @@ as one of an `opaque` line, would count as read and stay with no owner, and the
 memo would hand it to a call that reads another value. A name it renames
 keeps its kind (`redubbed` of `Sides.hs`): the name of an argument stays one, so
 the result spells it back, and a late one stays late. A fabricated
-formation keeps the names, while `shaped` reads the voids of the terms behind
-them, without a record and without keeping what a late one came to.
+formation keeps the names, while `leading` reads the voids of the terms behind
+them, without a record and without normalizing a late one.
 Any other two sides make the firing write `diverged … vs …` (`EvDiverged`),
 naming each side by the line that bound it. Its comment tells the two steps
 apart (#2043, #2204): `cannot join:` says what each side binds where they
@@ -579,16 +581,29 @@ to whoever takes it there; the firing writes it as
 with the path `p.n`, where both sides bind `p` to a formation, one leaves `n`
 void there and the other one binds it, even if nobody reads `p` (#2779). No
 branch of `p` is right then: one leaving `n` void makes `p.n` ⊥, and one without
-that void makes `p( n ↦ … )` ⊥, both before the fork fires. Where a side is a
-fork a join fabricated, its branch of `p` names no such `n`, so `reached` looks
-for it in the sides that fork asks, each once. It tells such a fork by what
-`forked` builds and not by the entry firing now: a branch of `p` holding a λ
-and binding a name ending with 🌵 to that name taken off its ρ with `p` on top,
-as `a🌵 ↦ ξ.ρ.a🌵.p`. So it sees a fork any entry of the table made, whatever
+that void makes `p( n ↦ … )` ⊥, both before the fork fires.
+A side may not hold the formation in place, so `forked` asks `leading` of
+`Evaluate.hs` what `p` of that side comes to (#2790). It walks the term as 𝕄
+does, through paths of the normalized world, calls, `ξ`, ρ, names and φ, but
+fires nothing, normalizes nothing, mints nothing and writes nothing, so it
+costs no firing and shifts no name. An argument nobody reads is never looked
+at. A term met again on its own way ends the walk, so a circle of paths ends
+after one lap, and so do as many steps as `--max-steps` still leaves. `attached`
+looks for `n` behind the φ of `p` too, and the same check holds for a void of a
+side itself and an attribute the other side has only through its φ. Where the
+walk meets a fork a join fabricated, it goes into both sides that fork asks, so
+`p` may come to several formations. `asked` tells such a fork by what `forked`
+builds and not by the entry firing now: a formation holding a λ and binding a
+name ending with 🌵 to that name taken off its ρ with an attribute on top, as
+`a🌵 ↦ ξ.ρ.a🌵.p`. So it sees a fork any entry of the table made, whatever
 names `otherwise` gives its parts, and takes no object without such a binding
-for one. Only formations are compared: a path, a decorated object or an atom under
-`p` still hides an `n` (#2790, #2794). The firing then
-throws `Diverged`, which the
+for one. It leaves alone a fork whose voids are filled, such as the `if` of a
+fabricated bool, since following both of its arguments would unroll every loop.
+Where one side alone comes to a formation leaving `n` void and to another one
+binding it, `forked` answers `Torn`, and the firing writes `diverged`. An atom
+under `p` still hides an `n`, and so does a path through one or through a void
+nobody has filled, since only a firing or a call tells what they come to
+(#2794). The firing then throws `Diverged`, which the
 firing rethrows as `Stuck`, so `--partial` parks it and the firings around
 it write `stuck` as for a λ function no entry answers. A side or an operand
 whose morph throws fails the firing with what it threw, so a run never
