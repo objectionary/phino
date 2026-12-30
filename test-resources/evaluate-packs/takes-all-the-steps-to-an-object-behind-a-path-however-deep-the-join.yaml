@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The way to the object behind the path of the left side takes 12 of the 16
+# The way to the object behind the path of the left side takes 13 of the 16
 # steps '--max-steps' allows. The join takes them all, however many the frames
 # above it have spent, so it sees the void 'n' of that object. With only the
 # steps those frames had left it saw none, and the run answered ⊥ (#2790).

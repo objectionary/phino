@@ -589,15 +589,16 @@ that void makes `p( n ↦ … )` ⊥, both before the fork fires.
 A side may not hold the formation in place, so `forked` asks `leading` of
 `Evaluate.hs` what `p` of that side comes to (#2790). It walks the term as 𝕄
 does, through paths of the normalized world, calls, `ξ`, ρ, names and φ, but
-fires nothing, normalizes nothing, mints nothing and writes nothing, so it
-costs no firing and shifts no name. An argument nobody reads is never looked
-at. A term met again on its own way ends the walk, so a circle of paths ends
-after one lap. Every search may take as many steps as `--max-steps` allows,
-however many the frames above have spent, and counts every dispatch, while 𝕄
-counts only its depth. Where they run out, nobody knows whether `n` is void, and
-a branch made without knowing it may answer ⊥, so the run writes `starved` and
-stops, as `deeper` does, even if nobody reads `p`. So an object with an endless
-φ stops a join where the other side leaves void what that φ may bind. Only
+fires nothing, normalizes nothing, mints nothing and writes no record but the
+`starved` one below, so it costs no firing and shifts no name. An argument
+nobody reads is never looked at. A term met again on its own way ends the
+walk, so a circle of paths ends after one lap. Every search may take as many
+steps as `--max-steps` allows, however many the frames above have spent, and
+counts every dispatch, while 𝕄 counts only its depth. Where they run out,
+nobody knows whether `n` is void, and a branch made without knowing it may
+answer ⊥, so the run writes `starved` and stops, as `deeper` does, even if
+nobody reads `p`. So an object with an endless φ stops a join where the other
+side leaves void what that φ may bind. Only
 behind a name `barren` marked does the walk give up in silence, since a run
 reading a name with no normal form stops at a limit anyway (#2752). `attached`
 looks for `n` behind the φ of `p` too, and the same check holds for a void of a
