@@ -4,7 +4,7 @@
 # yamllint disable rule:line-length
 # The answer of 'L_next' reads 'cant' off 'q', whose void has a name since the
 # firing of 'L_first', and takes 'a' off 'p', which is equal to 'q' without 'a'.
-# Nobody knows which of them holds the void, so it gets no name (#2750).
+# The void of 'q' keeps its name and the one of 'p' gets another (#2759).
 symbolic: |
   - λ: L_hold
     morph:
@@ -67,17 +67,18 @@ protocol: |
         𝑛2·3 ≔ 𝑛·3·2  # 𝕄(ξ.q)
         𝑛·3·3 ≔ Φ.pair( l ↦ 𝑛·3·1.a, r ↦ 𝑛·3·2.cant )  # 𝑛 of L_next
         𝕄(𝑛·3·3):
-          remembered 𝑛·3·4 ≡ Φ.pair  # ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_pair ⟧
-          𝑛·3·5 ≔ Φ.pair( l ↦ Φ.keep( v ↦ ⊥ ) )
-          𝑛·3·6 ≔ ⟦ r ↦ ∅, λ ⤍ L_pair, l ↦ Φ.keep( v ↦ ⊥ ) ⟧
-          remembered 𝑛·3·6 ≡ 𝑛·3·4( l ↦ Φ.keep( v ↦ ⊥ ) )
-          𝑛·3·7 ≔ 𝑛·3·5( r ↦ ⊥ )
-          𝑛·3·8 ≔ ⟦ λ ⤍ L_pair, l ↦ Φ.keep( v ↦ ⊥ ), r ↦ ⊥ ⟧
-          remembered 𝑛·3·8 ≡ 𝑛·3·6( r ↦ ⊥ )
-          morphed 𝑛·3·9 ≔ 𝑛·3·8
-        𝑛·3·10 ≔ 𝑛·3·8  # 𝕄(𝑛·3·3)
-        evaluated 𝑛·3·11 ≔ 𝑛·3·8  # ⟦ λ ⤍ L_next, p ↦ 𝑛·3·1, q ↦ 𝑛·3·2 ⟧
-      𝑛4·1 ≔ 𝑛·3·8  # 𝔼(𝑛2 of L_hold)
+          emptied 𝑛·3·4 ≔ 𝑛·3·1.cant  # ⊥
+          remembered 𝑛·3·5 ≡ Φ.pair  # ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_pair ⟧
+          𝑛·3·6 ≔ Φ.pair( l ↦ Φ.keep( v ↦ ⊥ ) )
+          𝑛·3·7 ≔ ⟦ r ↦ ∅, λ ⤍ L_pair, l ↦ Φ.keep( v ↦ ⊥ ) ⟧
+          remembered 𝑛·3·7 ≡ 𝑛·3·5( l ↦ Φ.keep( v ↦ ⊥ ) )
+          𝑛·3·8 ≔ 𝑛·3·6( r ↦ 𝑛·2·3 )
+          𝑛·3·9 ≔ ⟦ λ ⤍ L_pair, l ↦ Φ.keep( v ↦ ⊥ ), r ↦ 𝑛·2·3 ⟧
+          remembered 𝑛·3·9 ≡ 𝑛·3·7( r ↦ 𝑛·2·3 )
+          morphed 𝑛·3·10 ≔ 𝑛·3·9
+        𝑛·3·11 ≔ 𝑛·3·9  # 𝕄(𝑛·3·3)
+        evaluated 𝑛·3·12 ≔ 𝑛·3·9  # ⟦ λ ⤍ L_next, p ↦ 𝑛·3·1, q ↦ 𝑛·3·2 ⟧
+      𝑛4·1 ≔ 𝑛·3·9  # 𝔼(𝑛2 of L_hold)
       𝑛·1·3 ≔ ⟦ λ ⤍ L_first, p ↦ 𝑛·3·2 ⟧:φ  # 𝑛 of L_hold
       𝕄(𝑛·1·3):
         morphed 𝑛·1·4 ≔ ⟦ λ ⤍ L_first, p ↦ 𝑛·3·2 ⟧:φ
@@ -134,22 +135,23 @@ markup: |
         <applied meta="𝑒·3·1" of="Φ.pair"><ref attr="l">𝑛·3·1.a</ref><ref attr="r">𝑛·3·2.cant</ref></applied>
         <built meta="𝑛·3·3">𝑒·3·1</built>
         <morph at="𝑛·3·3">
-          <remembered meta="𝑛·3·4" as="Φ.pair"/>
+          <emptied meta="𝑛·3·4" of="𝑛·3·1" attr="cant"/>
+          <remembered meta="𝑛·3·5" as="Φ.pair"/>
           <applied meta="𝑒·3·2" of="Φ.keep"><bottom attr="v"/><meta attr="ρ">𝑛·3·1</meta></applied>
-          <applied meta="𝑛·3·5" by="morph" at="𝑛·3·3" of="Φ.pair"><meta attr="l">𝑒·3·2</meta></applied>
-          <formed meta="𝑛·3·6" of="Φ.pair"><meta attr="l">𝑒·3·2</meta></formed>
-          <applied meta="𝑒·3·3" of="𝑛·3·4"><meta attr="l">𝑒·3·2</meta></applied>
-          <remembered of="𝑛·3·6" as="𝑒·3·3"/>
-          <applied meta="𝑛·3·7" by="morph" at="𝑛·3·3" of="𝑛·3·5"><bottom attr="r"/></applied>
-          <formed meta="𝑛·3·8" of="Φ.pair"><meta attr="l">𝑒·3·2</meta><bottom attr="r"/></formed>
-          <applied meta="𝑒·3·4" of="𝑛·3·6"><bottom attr="r"/></applied>
-          <remembered of="𝑛·3·8" as="𝑒·3·4"/>
-          <morphed meta="𝑛·3·9">𝑛·3·8</morphed>
+          <applied meta="𝑛·3·6" by="morph" at="𝑛·3·3" of="Φ.pair"><meta attr="l">𝑒·3·2</meta></applied>
+          <formed meta="𝑛·3·7" of="Φ.pair"><meta attr="l">𝑒·3·2</meta></formed>
+          <applied meta="𝑒·3·3" of="𝑛·3·5"><meta attr="l">𝑒·3·2</meta></applied>
+          <remembered of="𝑛·3·7" as="𝑒·3·3"/>
+          <applied meta="𝑛·3·8" by="morph" at="𝑛·3·3" of="𝑛·3·6"><meta attr="r">𝑛·2·3</meta></applied>
+          <formed meta="𝑛·3·9" of="Φ.pair"><meta attr="l">𝑒·3·2</meta><meta attr="r">𝑛·2·3</meta></formed>
+          <applied meta="𝑒·3·4" of="𝑛·3·7"><meta attr="r">𝑛·2·3</meta></applied>
+          <remembered of="𝑛·3·9" as="𝑒·3·4"/>
+          <morphed meta="𝑛·3·10">𝑛·3·9</morphed>
         </morph>
-        <answered meta="𝑛·3·10">𝑛·3·8</answered>
-        <evaluated meta="𝑛·3·11" of="𝑒·1·5">𝑛·3·8</evaluated>
+        <answered meta="𝑛·3·11">𝑛·3·9</answered>
+        <evaluated meta="𝑛·3·12" of="𝑒·1·5">𝑛·3·9</evaluated>
       </evaluate>
-      <bound meta="𝑛4·1">𝑛·3·8</bound>
+      <bound meta="𝑛4·1">𝑛·3·9</bound>
       <formed meta="𝑒·1·6"><meta attr="φ">𝑒·1·2</meta></formed>
       <built meta="𝑛·1·3">𝑒·1·6</built>
       <morph at="𝑛·1·3">

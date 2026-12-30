@@ -14,7 +14,7 @@ import AST
 import Builder (buildExpressionThrows)
 import Chains (follow, unfired)
 import Control.Exception (Exception, Handler (..), catch, catches, evaluate, throwIO, try)
-import Control.Monad (foldM, forM_, unless, when)
+import Control.Monad (foldM, forM_, unless, when, (>=>))
 import Data.Bool (bool)
 import Data.Either (fromRight)
 import Data.IORef (readIORef, writeIORef)
@@ -26,9 +26,9 @@ import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined')
-import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
+import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, retained, retracing, rewriting, settled, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rewriter (RewriteException)
 import Rule (RuleContext (RuleContext))
@@ -326,6 +326,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     ruled :: ReduceContext -> [Y.Rule] -> State -> Expression -> IO (Expression, State)
     ruled ctx rules state' term = do
       (made, trace) <- awaited ctx (rewritten context rules term)
+      forM_ trace (rebuilt >=> shedded ctx)
       (made, if isJust trace then unblamed state' else state') <$ unless (bottomless made) (forM_ trace (\found -> retracing ctx (\plain -> awaited ctx . retraced context plain found term) term))
       where
         context :: RuleContext

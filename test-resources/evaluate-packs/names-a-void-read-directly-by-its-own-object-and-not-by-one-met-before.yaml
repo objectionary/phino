@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The void read as 'cant' off 'p' in 'L_next' takes the name kept by an object
-# that was equal to 'p' once 'g' was taken off it. The one read through 'c' was
-# read off 'p' itself, so it must not get that name too (#2750).
+# 'L_first' takes 'g' off an object and reads its void. Without 'g' it was equal
+# to the 'p' of 'L_next', which is another object. Both reads of 'L_next' are of
+# the void of 'p', so they get one name, and not the one of the void 'L_first'
+# read (#2759).
 symbolic: |
   - λ: L_hold
     morph:
@@ -65,11 +66,11 @@ protocol: |
         𝕄(𝑛·3·2):
           emptied 𝑛·3·3 ≔ 𝑛·3·1.cant  # ⊥
           remembered 𝑛·3·4 ≡ Φ.pair  # ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_pair ⟧
-          𝑛·3·5 ≔ Φ.pair( l ↦ 𝑛·2·3 )
-          𝑛·3·6 ≔ ⟦ r ↦ ∅, λ ⤍ L_pair, l ↦ 𝑛·2·3 ⟧
-          remembered 𝑛·3·6 ≡ 𝑛·3·4( l ↦ 𝑛·2·3 )
+          𝑛·3·5 ≔ Φ.pair( l ↦ 𝑛·3·3 )
+          𝑛·3·6 ≔ ⟦ r ↦ ∅, λ ⤍ L_pair, l ↦ 𝑛·3·3 ⟧
+          remembered 𝑛·3·6 ≡ 𝑛·3·4( l ↦ 𝑛·3·3 )
           𝑛·3·7 ≔ 𝑛·3·5( r ↦ 𝑛·3·3 )
-          𝑛·3·8 ≔ ⟦ λ ⤍ L_pair, l ↦ 𝑛·2·3, r ↦ 𝑛·3·3 ⟧
+          𝑛·3·8 ≔ ⟦ λ ⤍ L_pair, l ↦ 𝑛·3·3, r ↦ 𝑛·3·3 ⟧
           remembered 𝑛·3·8 ≡ 𝑛·3·6( r ↦ 𝑛·3·3 )
           morphed 𝑛·3·9 ≔ 𝑛·3·8
         𝑛·3·10 ≔ 𝑛·3·8  # 𝕄(𝑛·3·2)
@@ -128,12 +129,12 @@ markup: |
         <morph at="𝑛·3·2">
           <emptied meta="𝑛·3·3" of="𝑛·3·1" attr="cant"/>
           <remembered meta="𝑛·3·4" as="Φ.pair"/>
-          <applied meta="𝑛·3·5" by="morph" at="𝑛·3·2" of="Φ.pair"><meta attr="l">𝑛·2·3</meta></applied>
-          <formed meta="𝑛·3·6" of="Φ.pair"><meta attr="l">𝑛·2·3</meta></formed>
-          <applied meta="𝑒·3·2" of="𝑛·3·4"><meta attr="l">𝑛·2·3</meta></applied>
+          <applied meta="𝑛·3·5" by="morph" at="𝑛·3·2" of="Φ.pair"><meta attr="l">𝑛·3·3</meta></applied>
+          <formed meta="𝑛·3·6" of="Φ.pair"><meta attr="l">𝑛·3·3</meta></formed>
+          <applied meta="𝑒·3·2" of="𝑛·3·4"><meta attr="l">𝑛·3·3</meta></applied>
           <remembered of="𝑛·3·6" as="𝑒·3·2"/>
           <applied meta="𝑛·3·7" by="morph" at="𝑛·3·2" of="𝑛·3·5"><meta attr="r">𝑛·3·3</meta></applied>
-          <formed meta="𝑛·3·8" of="Φ.pair"><meta attr="l">𝑛·2·3</meta><meta attr="r">𝑛·3·3</meta></formed>
+          <formed meta="𝑛·3·8" of="Φ.pair"><meta attr="l">𝑛·3·3</meta><meta attr="r">𝑛·3·3</meta></formed>
           <applied meta="𝑒·3·3" of="𝑛·3·6"><meta attr="r">𝑛·3·3</meta></applied>
           <remembered of="𝑛·3·8" as="𝑒·3·3"/>
           <morphed meta="𝑛·3·9">𝑛·3·8</morphed>

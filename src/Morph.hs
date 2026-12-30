@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Yield (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Yield (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, shedded, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -48,7 +48,7 @@ import Rewriter (RewriteContext (RewriteContext), Rewritten, rewrite)
 import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, behind, late, minted, opened, postponed, redubbed, resolver, ripe, spelled, spelledBy, told)
 import Text.Printf (printf)
-import Voids (Trail (..), Voids, blamed, bottomed, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids, witnessed)
+import Voids (Marks, Voids, blamed, bottomed, brands, doored, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, marked, marks, namedBottom, novel, overlaid, revealed, revived, seeded, shed, shedding, silent, surviving, swapped, unprinted, vacated, version, voids, witnessed)
 import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
@@ -1557,6 +1557,9 @@ merging :: ReduceContext -> [Expression] -> Expression -> IO ()
 merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
   novel empties sources made >>= (`when` spreading ctx empties sources made)
 
+shedded :: ReduceContext -> [Expression] -> IO ()
+shedded ctx terms = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> shed empties terms)
+
 rewriting :: ReduceContext -> (Expression -> IO Expression) -> Expression -> Expression -> IO ()
 rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
   fresh <- novel empties [source] made
@@ -1625,6 +1628,8 @@ vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
 spreading :: ReduceContext -> Voids -> [Expression] -> Expression -> IO ()
 spreading ctx empties sources made = overlaid empties (nameIn ctx._universe) sources made >>= mapM_ (uncurry (holding ctx empties)) . holders
 
+data Shade = Shade Bool (IO Expression)
+
 normalized :: Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
 normalized expr seq ctx@ReduceContext{..} = do
   measured ctx expr
@@ -1632,51 +1637,74 @@ normalized expr seq ctx@ReduceContext{..} = do
   peeled <- newIORef Map.empty
   copies <- newIORef Map.empty
   shadow <- newIORef Nothing
-  trail <- newIORef (Trail [] [expr])
-  forM_ _facts $ \(Facts _ _ _ _ _ empties) -> revived empties (nameIn _universe) expr >>= mapM_ (shadowed shadow trail empties [])
-  go taken peeled copies shadow trail expr seq
+  table <- newIORef marks
+  forM_ _facts $ \(Facts _ _ _ _ _ empties) -> revived empties (nameIn _universe) expr >>= mapM_ (shadowed shadow table empties [])
+  go taken peeled copies shadow table expr seq
   where
-    shadowed :: IORef (Maybe Expression) -> IORef Trail -> Voids -> [Expression] -> Expression -> IO ()
-    shadowed shadow trail empties redexes term = do
-      trail' <- readIORef trail
-      (made', found) <- vacated empties trail' redexes term
+    shadowed :: IORef (Maybe Shade) -> IORef Marks -> Voids -> [Expression] -> Expression -> IO ()
+    shadowed shadow table empties redexes term = do
+      known <- readIORef table
+      (made', found) <- vacated empties known redexes term
       forM_ found $ \(name, source) -> do
         mapM_ (uncurry (holding ctx empties)) (holders source)
         _saveEval (EvEmptied _nesting name (bottomed source))
       cast shadow empties made'
-    cast :: IORef (Maybe Expression) -> Voids -> Expression -> IO ()
+    cast :: IORef (Maybe Shade) -> Voids -> Expression -> IO ()
     cast shadow empties made' = do
-      writeIORef shadow (Just made')
+      writeIORef shadow (Just (Shade True (pure made')))
       unprinted empties made' >>= mapM_ (uncurry (holding ctx empties))
-    shading :: IORef Trail -> IORef (Maybe Expression) -> Step -> Step
-    shading trail shadow step = Step step._name $ \rule term -> do
+    shading :: IORef Marks -> IORef (Maybe Shade) -> Step -> Step
+    shading table shadow step = Step step._name $ \rule term -> do
       reached <- step._applied rule term
       forM_ ((,) <$> reached <*> _facts) $ \((_, pairs), Facts _ _ _ _ _ empties) -> do
-        modifyIORef' trail (\past' -> past'{_moves = pairs : past'._moves})
         before <- readIORef shadow
+        shed empties =<< atomicModifyIORef' table (doored (nameIn _universe) (map fst pairs))
         let redexes = [redex | (redex, ExTermination) <- pairs, not (fallen redex)]
         if null redexes
-          then forM_ before (step._applied rule >=> mapM_ (shadowed shadow trail empties [] . fst))
-          else shadowed shadow trail empties redexes (fromMaybe term before)
-      traverse (\(made', pairs) -> (,pairs) <$> lazily shadow made') reached
-    lazily :: IORef (Maybe Expression) -> Expression -> IO Expression
-    lazily shadow made'
+          then case before of
+            Just (Shade True known) -> known >>= shadowing table step rule >>= shadowed shadow table empties []
+            Just (Shade False known) -> writeIORef shadow (Just (Shade False (known >>= shadowing table step rule)))
+            Nothing -> when (any (shedding . fst) pairs) (writeIORef shadow (Just (Shade False (shadowing table step rule term))))
+          else maybe (pure term) shaded before >>= shadowed shadow table empties redexes
+      traverse (\(made', pairs) -> (,pairs) <$> lazily shadow table made') reached
+    shadowing :: IORef Marks -> Step -> RuleContext -> Expression -> IO Expression
+    shadowing table step rule known =
+      step._applied rule known >>= \case
+        Nothing -> pure known
+        Just made' -> do
+          (after, table') <- marked _engine._contextualize known made' =<< readIORef table
+          after <$ writeIORef table table'
+    shaded :: Shade -> IO Expression
+    shaded (Shade _ known) = known
+    discarded :: IORef (Maybe Shade) -> IORef Marks -> Expression -> (Expression -> [Expression]) -> IO ()
+    discarded shadow table made' parts = do
+      before <- readIORef shadow
+      known' <- readIORef table
+      when (surviving known' (parts made')) $ forM_ ((,) <$> before <*> _facts) $ \(Shade live shade, Facts _ _ _ _ _ empties) -> do
+        known <- shade
+        writeIORef shadow (Just (Shade live (pure known)))
+        shed empties (brands (parts known))
+    lazily :: IORef (Maybe Shade) -> IORef Marks -> Expression -> IO Expression
+    lazily shadow table made'
       | _engine._cheats = do
           named' <- postponing ctx made'
           when (named' /= made') $ do
+            discarded shadow table made' (swapped made' named')
             before <- readIORef shadow
-            forM_ ((,) <$> before <*> _facts) (\(known, Facts _ _ _ _ _ empties) -> cast shadow empties (dubbed made' named' known))
+            forM_ ((,) <$> before <*> _facts) $ \(Shade live shade, Facts _ _ _ _ _ empties) -> do
+              let known = dubbed made' named' <$> shade
+              if live then known >>= cast shadow empties else writeIORef shadow (Just (Shade False known))
           pure named'
       | otherwise = pure made'
     fallen :: Expression -> Bool
     fallen (ExDispatch ExTermination _) = True
     fallen (ExApplication ExTermination _) = True
     fallen _ = False
-    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef (Maybe Expression) -> IORef Trail -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
-    go taken peeled copies shadow trail term chain = do
+    go :: IORef (Store Expression) -> IORef (Store Expression) -> IORef (Store Expression) -> IORef (Maybe Shade) -> IORef Marks -> Expression -> NonEmpty Rewritten -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
+    go taken peeled copies shadow table term chain = do
       whole <- withLocatedExpression _locator term (fst (NE.head chain))
       latest <- newIORef term
-      (rewrittens, exceeded) <- rewrite whole (map (shading trail shadow) _engine._normalization) (rewriteContext taken peeled copies latest ctx)
+      (rewrittens, exceeded) <- rewrite whole (map (shading table shadow) _engine._normalization) (rewriteContext taken peeled copies latest ctx)
       when exceeded $ do
         _saveEval (EvExceeded _nesting _maxCycles _judgment _site)
         throwIO (OutOfSteps (Cycles _maxCycles))
@@ -1688,15 +1716,19 @@ normalized expr seq ctx@ReduceContext{..} = do
       let unfolded = spined look False term'
       tracking ctx (\chains -> follow look chains term' unfolded)
       if unfolded == term'
-        then (term',chain',) <$> (evaluate . mfilter (const (term' == ExTermination)) . mfilter unfilled =<< readIORef shadow)
+        then do
+          discarded shadow table term' pure
+          (term',chain',) <$> if term' == ExTermination then evaluate . mfilter unfilled =<< traverse shaded =<< readIORef shadow else pure Nothing
         else do
           forM_ ((,) <$> side <*> _facts) $ \(opened', Facts _ _ _ _ _ empties) -> do
             shade <- revealed empties (nameIn _universe) opened'
             before <- readIORef shadow
-            let known = spined (const (Just shade)) False (fromMaybe term' before)
-            modifyIORef' trail (\past' -> past'{_origins = unfolded : past'._origins})
-            unless (isNothing before && known == unfolded) (shadowed shadow trail empties [] known)
-          go taken peeled copies shadow trail unfolded chain'
+            case before of
+              Just (Shade False known) | shade == opened' -> writeIORef shadow (Just (Shade False (spined (const (Just shade)) False <$> known)))
+              _ -> do
+                known <- spined (const (Just shade)) False <$> maybe (pure term') shaded before
+                unless (isNothing before && known == unfolded) (shadowed shadow table empties [] known)
+          go taken peeled copies shadow table unfolded chain'
     hidden :: Bool -> Expression -> Maybe Expression
     hidden _ (ExDispatch term _) = hidden True term
     hidden _ (ExApplication term _) = hidden True term

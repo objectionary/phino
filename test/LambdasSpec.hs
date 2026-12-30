@@ -15,7 +15,7 @@ import Data.Text qualified as T
 import Fixtures (withLambdasOf)
 import Forks (Fabric (..), fabric)
 import Functions (buildTerm)
-import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
+import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, rebuilt, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
 import Parser (parseExpressionThrows)
 import Rule (RuleContext (..), normal)
 import System.Mem.StableName (makeStableName)
@@ -743,6 +743,24 @@ spec = do
       rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
       (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
       isJust trace `shouldBe` True
+
+  describe "rebuilt" $ do
+    let whereby :: Y.Extra
+        whereby = Y.Extra (Y.ArgExpression (ExMeta "e2")) "contextualize" [Y.ArgExpression ExXi, Y.ArgExpression (ExFormation [BiMeta "B1"])]
+        built :: String -> [Y.Extra] -> IO (Maybe [Expression])
+        built shape extras = do
+          term <- parseExpressionThrows "⟦ ux ↦ ∅, ke ↦ Φ ⟧"
+          rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing (if null extras then Nothing else Just extras) Nothing) <$> parseExpressionThrows "⟦ ke ↦ Φ, 𝐵1 ⟧" <*> parseExpressionThrows shape
+          (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+          mapM rebuilt trace
+    it "finds the object a rule built with other attributes than it took apart" $ do
+      made <- parseExpressionThrows "⟦ ux ↦ ∅ ⟧"
+      built "⟦ 𝐵1 ⟧" [] >>= (`shouldBe` Just [made])
+    it "finds the object a rule built in its where part" $ do
+      made <- parseExpressionThrows "⟦ ux ↦ ∅ ⟧"
+      built "𝑒2" [whereby] >>= (`shouldBe` Just [made])
+    it "finds nothing where a rule kept all attributes" $
+      built "⟦ 𝐵1, ke ↦ ⟦⟧ ⟧" [] >>= (`shouldBe` Just [])
 
   describe "retraced" $ do
     it "moves the names of the shadow with the bottoms a blind rule swapped" $ do

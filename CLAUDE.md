@@ -846,37 +846,53 @@ made of (`faceless`, `doubtful` and `seeded`), so an equal term never takes
 names it does not hold. One void, the same attribute of an equal object,
 keeps one name for the whole run, and the first line that prints it writes
 its `emptied` record. The object is the whole one, before `dot` took an
-attribute off it: `vacated` puts the attribute back by the doors of the same
-normalization and keeps every named ⊥ the object holds, so two copies filled
-from two voids stay apart (#2750). The `Trail` it reads the doors from holds
-every redex of this normalization with its result, step by step, the newest
-first, and the terms it started from. A dispatch is a door only where the body
-it took holds a ξ, since any other body, such as `Φ.done`, hands on nothing of
-the object, so an object equal to what is left of it is another one. A door
-leads on only to one of an earlier step, since an object without its attribute
-first appears in what a step made, so an attribute taken off `r` in the same
-step as `a` off `l` was taken off `r` itself, even where `l` without `a` is
-equal to `r`. Such an `r` may also stand in the term beside a door that leads to
-it (`apart`): the term started with this very dispatch off it, or a step made
-it, other than by handing on what a door left. If its void has a name by then,
-as of a whole object or of a shortened one, either object may hold the void, so
-the read stays bare. If it has none, the void gets the name of the wider object,
-which may be wrong (#2759). A read that two different doors fit stays bare too.
-Whenever a read stays bare, the store keeps every object that may hold its void
-with no name, the one it was read off among them if that one stood in the term
-too, so a later read takes their voids for known. An object may still change
-once an attribute left it: a step reduces its inside or fills a void of it. So
-an object counts as `r` too (`becoming`) where every attribute of it binds the
-same as in `r`, a void `r` has filled, or a term that isn't `inert`. A door off
-such an object leads nowhere, since nobody knows whether it became `r`: a read
-no other door fits stays bare, and so does one another door fits, once the run
-knows the void of `r` or of the object the read started from.
-A read with no door, as of an argument `--cheat` postponed or of a ξ handed
-over, takes the name kept by the shortened object (`_aliases`), and stays bare
-where two whole objects shorten to it. A read through a door never takes such a
-borrowed name from a read beside it (`told`).
-So a rule that swaps two ⊥ into a term equal to the one
-it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
+attribute off it, and it keeps every named ⊥ it holds, so two copies filled
+from two voids stay apart (#2750). Nothing in the term tells a whole object from
+an equal one that lost an attribute, so the shadow does (#2759): `marked` of
+`Voids.hs` runs 𝒞 again for every dispatch `dot` resolved, over the object
+without the attribute but with one more binding, such as `n·∅ ↦ n·∅3`. Every ξ
+the body handed on then leads to an object holding that mark, and `Marks`, made
+anew for each normalization, knows the whole object the mark stands for. Only a
+dispatch `shedding` tells of leaves one: the body holds a ξ and the object has
+a void. An object already marked keeps its mark, so an object that lost two
+attributes is still known by its first shape. `owned` reads the mark at a void
+and `restored` puts the lost attributes back, unless the object bound something
+else since, as when a step reduced its inside or filled a void of it: then the
+void stays bare. An object with no mark is the very one its void is read off, so
+nothing is ever guessed from two equal terms. `bottomed`, `unmarked` and
+`holders` drop the marks, so no name, record or store holds one.
+Marks live as long as their normalization. What an object handed over later was
+before is lost, as where an entry answers what is left of one or `--cheat`
+postpones an argument holding it. So `discarded` of `Morph.hs` files every
+marked object the final shadow holds, and every one in an argument that got a
+name (`swapped`), in `_shed` of the store (`shed`). An object standing only in a
+ρ that `stay` or `skip` is about to drop (`parented`) isn't filed, since nobody
+can read it any more.
+The store files an object by the attributes it binds and nothing else, with the
+voids it had, leaving out the mark, its λ, which a firing drops, and its Δ, which
+a `symbolize` line turns into a λ. From then on, a void of any object binding
+the same attributes stays bare (`handed`), unless the object has a void the
+filed one had filled, since a filled void never opens again. What makes a
+new object of a filed one, such as a line of an entry, a join, a renamed answer
+of the memo or a later step, may change what an attribute binds but not which
+attributes there are, so none of them has to file anything. The price is that a
+whole object binding the attributes of a filed one gets no name, whatever they
+are bound to.
+Two places file an object that no mark would tell of. `dot` spells an object
+equal to one of the world by its path, as `Φ.g`, so the term doesn't show it any
+more: `doored` files it at once where its attributes are what some dispatch of
+the same normalization left. And a rule of a `rewrite` line may build an object
+with other attributes: `rebuilt` of `Lambdas.hs` builds every formation the rule
+spells in its result and in the arguments of its `where`, and `remade` keeps
+those that aren't covered by a formation of the pattern.
+Most normalizations read no void, so the shadow is a `Shade`, which a step only
+composes and never runs until a void is read. It runs at the end, or where an
+argument is postponed, only if the term may hold what is left of an object: a
+formation binding the attributes some dispatch left (`surviving`). It starts at
+the first dispatch that leaves a mark, and a `Shade` that has read a void is a
+live one, whose names the writers are told.
+A rule that swaps two ⊥ into a term equal to the one it read leaves bare the ⊥
+of both terms, wherever they stand (#2709).
 `revived` finds the shadow of a term by walking it down through the bindings
 of every formation, so a ⊥ of the program gets the mark of no name wherever it
 stands, as in `l ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ )`. It must get the mark before
