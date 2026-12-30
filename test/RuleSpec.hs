@@ -105,6 +105,45 @@ spec = do
     it "stays not met under 'not' when an item raises" $
       buildE1 (Yaml.Not (Yaml.Or [raising, unmatched])) `shouldReturn` []
 
+  describe "an 'and' condition does not depend on the order of its items" $ do
+    let ctx = RuleContext buildTerm Nothing (_normal linked) False
+        rule :: Yaml.Condition -> Yaml.Rule
+        rule cond =
+          Yaml.Rule
+            "and-order"
+            Nothing
+            Nothing
+            (ExFormation [BiTau (AtLabel "s") (ExMeta "e1")])
+            (ExFormation [BiTau (AtLabel "ok") (ExFormation [])])
+            (Just cond)
+            Nothing
+            Nothing
+        term = ExFormation [BiTau (AtLabel "s") (ExFormation [BiVoid (AtLabel "q")])]
+        inner = ExFormation [BiVoid (AtLabel "q")]
+        raising = Yaml.Matches "x" (ExMeta "e1")
+        met = Yaml.Eq (Yaml.CmpNum (Yaml.Literal 1)) (Yaml.CmpNum (Yaml.Literal 1))
+        unmatched = Yaml.Eq (Yaml.CmpNum (Yaml.Literal 1)) (Yaml.CmpNum (Yaml.Literal 2))
+        buildE1 cond = mapM (buildExpressionThrows (ExMeta "e1")) =<< matchExpressionWithRule term (rule cond) ctx
+    it "keeps the same binding in both orders under 'not'" $
+      traverse (buildE1 . Yaml.Not . Yaml.And) [[raising, unmatched], [unmatched, raising]]
+        `shouldReturn` [[inner], [inner]]
+    it "stays not met in both orders when an item is false" $
+      traverse (buildE1 . Yaml.And) [[raising, unmatched], [unmatched, raising]]
+        `shouldReturn` [[], []]
+    it "keeps the binding when every item is met" $
+      buildE1 (Yaml.And [met, met]) `shouldReturn` [inner]
+    it "stays not met under 'not' when every item is met" $
+      buildE1 (Yaml.Not (Yaml.And [met, met])) `shouldReturn` []
+    it "stays not met when an item raises and none is false" $
+      traverse (buildE1 . Yaml.And) [[raising, met], [met, raising]]
+        `shouldReturn` [[], []]
+    it "stays not met under 'not' when an item raises and none is false" $
+      traverse (buildE1 . Yaml.Not . Yaml.And) [[raising, met], [met, raising]]
+        `shouldReturn` [[], []]
+    it "stays not met when an item is false and none raises" $
+      traverse (buildE1 . Yaml.And) [[met, unmatched], [unmatched, met]]
+        `shouldReturn` [[], []]
+
   describe "a condition cut while it is asked" $ do
     let gated :: MVar Bool -> RuleContext
         gated gate = RuleContext buildTerm Nothing (const (unsafePerformIO (readMVar gate))) False
