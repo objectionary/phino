@@ -10,14 +10,19 @@
 
 module Lambdas
   ( Ending (..)
+  , Exhausted (..)
   , Lambda (..)
   , LambdaException (..)
   , Lambdas
   , Line (..)
   , Meta (..)
+  , Supply
+  , SymbolId
   , Trace
   , cast
+  , cursor
   , emptyLambdas
+  , freshSlots
   , ignored
   , matched
   , minted
@@ -29,6 +34,8 @@ module Lambdas
   , rewritten
   , sized
   , stayed
+  , supply
+  , symbolIndex
   , symbolized
   , taken
   , templates
@@ -528,11 +535,45 @@ ignored entry bds = [bd | bd@(BiTau attr _) <- bds, attr /= AtRho, Just attr /= 
     passed (ExDispatch inner _) = passed inner
     passed _ = []
 
-minted :: Expression -> Int -> ([(Slot, Function)], Int)
-minted answer spent = (zip fresh [FnSymbol idx | idx <- [spent + 1 ..]], spent + length fresh)
+newtype SymbolId = SymbolId Int
+  deriving stock (Eq, Show)
+
+symbolIndex :: SymbolId -> Int
+symbolIndex (SymbolId idx) = idx
+
+data Supply = Initial | After SymbolId
+  deriving stock (Eq, Show)
+
+data Exhausted = Exhausted
+  deriving stock (Eq)
+  deriving anyclass (Exception)
+
+instance Show Exhausted where
+  show Exhausted = "Symbol supply exhausted"
+
+supply :: Int -> Either Exhausted Supply
+supply spent
+  | spent < 0 = Left Exhausted
+  | spent == 0 = Right Initial
+  | otherwise = Right (After (SymbolId spent))
+
+cursor :: Supply -> Int
+cursor Initial = 0
+cursor (After idx) = symbolIndex idx
+
+freshSlots :: Expression -> [Slot]
+freshSlots answer = [slot | slot@(Slot "S" _) <- slots answer]
+
+minted :: Expression -> Supply -> Either Exhausted ([(Slot, SymbolId)], Supply)
+minted answer current
+  | count > maxBound - spent = Left Exhausted
+  | count == 0 = Right ([], current)
+  | otherwise = Right (zip fresh (map identifier [1 .. count]), After (identifier count))
   where
-    fresh :: [Slot]
-    fresh = [slot | slot@(Slot kind _) <- slots answer, kind == "S"]
+    fresh = freshSlots answer
+    count = length fresh
+    spent = cursor current
+    identifier offset = SymbolId (spent + offset)
 
 terminators :: Lambdas -> [Text]
 terminators (Lambdas registered) = nub (concatMap ((._terminators) . snd) registered)
