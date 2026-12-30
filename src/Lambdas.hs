@@ -3,6 +3,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TupleSections #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
@@ -21,6 +22,8 @@ module Lambdas
   , matched
   , minted
   , readLambdas
+  , readings
+  , rebuilt
   , retraced
   , sited
   , rewritten
@@ -60,7 +63,7 @@ import qualified Data.Yaml as Yaml
 import Forks (Fabric (Fabric), fabric)
 import Language (Language, language, shared)
 import Logger (logDebug)
-import Matcher (MetaValue (..), Subst (..), crowded, substEmpty)
+import Matcher (MetaValue (..), Subst (..), crowded, substEmpty, subterms)
 import qualified Matcher
 import Metas (Metas (metas))
 import Parser (parseBinding, parseBytes, parseExpression)
@@ -69,6 +72,7 @@ import Slots (Slots (slots))
 import Text.Printf (printf)
 import Text.Regex.PCRE (matchTest)
 import Text.Regex.PCRE.ByteString (Regex, compUTF8, compile, execBlank)
+import Voids (remade)
 import Yaml (referenceless)
 import qualified Yaml as Y
 
@@ -486,6 +490,16 @@ unread known bds = case [name | BiLambda (Function name) <- bds] of
   [name] | Just entry <- matched known name -> [body | BiTau _ body <- ignored entry bds]
   _ -> []
 
+readings :: [Either Int Bytes] -> Lambda -> [(Expression, Maybe Int)]
+readings operands entry = zip (map snd entry._dataized) (map (either Just (const Nothing)) operands ++ repeat Nothing) ++ map (,Nothing) (map snd (entry._morphed ++ entry._undressed) ++ sided entry._ending)
+  where
+    sided :: Ending -> [Expression]
+    sided (Answering _) = []
+    sided (Joining on left right _) = [side | side <- either (const id) (:) on [left, right], not (metal side)]
+    metal :: Expression -> Bool
+    metal (ExMeta _) = True
+    metal _ = False
+
 ignored :: Lambda -> [Binding] -> [Binding]
 ignored entry bds = [bd | bd@(BiTau attr _) <- bds, attr /= AtRho, Just attr /= entry._located, attr `notElem` used]
   where
@@ -630,6 +644,16 @@ rewritten ctx rules whole = do
     touched :: Spot -> Bool
     touched Untouched = False
     touched _ = True
+
+rebuilt :: Trace -> IO [Expression]
+rebuilt (Trace table) = concat <$> sequence [remade <$> spelled [rule.pattern] subst <*> spelled (rule.result : extras rule) subst | (_, (_, Fired rule subst)) <- concat (IntMap.elems table)]
+  where
+    spelled :: [Expression] -> Subst -> IO [Expression]
+    spelled shapes subst = mapM (`buildExpressionThrows` subst) [shape | shape@(ExFormation _) <- concatMap within shapes]
+    extras :: Y.Rule -> [Expression]
+    extras rule = [arg | extra <- fromMaybe [] rule.where_, Y.ArgExpression arg <- extra.args]
+    within :: Expression -> [Expression]
+    within shape = shape : concatMap within (subterms shape)
 
 retraced :: RuleContext -> (Expression -> Expression) -> Trace -> Expression -> Expression -> IO Expression
 retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow) IntMap.empty

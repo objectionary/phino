@@ -7,9 +7,14 @@ match: ⟦𝐵1⟧.𝜏1
 universe: 𝑒1
 conclusion: 𝑛3
 when:
-  in:
-    - λ
-    - 𝐵1
+  and:
+    - in:
+        - λ
+        - 𝐵1
+    - not:
+        in:
+          - 𝜏1
+          - 𝐵1
 premises:
   - n-result: 𝑛1
     evaluate:

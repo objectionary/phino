@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The left side has 'p' only through the object it decorates, and 'n' is bound
+# there, while the right side leaves 'n' void in its own 'p'. The firing
+# writes 'unripe', naming 'p.n' (#2790).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ obj ↦ ⟦ p ↦ ⟦ n ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧ ⟧ ⟧, pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎1 ⟧, left ↦ ⟦ φ ↦ Φ.obj ⟧, right ↦ ⟦ p ↦ ⟦ n ↦ ∅ ⟧ ⟧ ⟧, y ↦ Φ.pick.p.n.φ ⟧'
+fails: "No entry of --symbolic answers the λ function 'L_pick'"
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.obj:φ, right ↦ ⟦ p(n) ↦ ⟦⟧ ⟧ ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        morphed 𝑛·1·1 ≔ Φ.obj:φ
+      𝕄(ξ.right):
+        morphed 𝑛·1·2 ≔ ⟦ p(n) ↦ ⟦⟧ ⟧
+      unripe 𝑛·1·1 vs 𝑛·1·2  # p.n is void on the right and attached on the left
