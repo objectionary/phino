@@ -585,8 +585,8 @@ for it in the sides that fork asks, each once. It tells such a fork by what
 `forked` builds and not by the entry firing now: a branch of `p` holding a λ
 and binding a name ending with 🌵 to that name taken off its ρ with `p` on top,
 as `a🌵 ↦ ξ.ρ.a🌵.p`. So it sees a fork any entry of the table made, whatever
-names `otherwise` gives its parts, and takes no other object holding a λ for
-one. Only formations are compared: a path, a decorated object or an atom under
+names `otherwise` gives its parts, and takes no object without such a binding
+for one. Only formations are compared: a path, a decorated object or an atom under
 `p` still hides an `n` (#2790, #2794). The firing then
 throws `Diverged`, which the
 firing rethrows as `Stuck`, so `--partial` parks it and the firings around
