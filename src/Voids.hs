@@ -202,7 +202,7 @@ handed :: Shapes -> Expression -> Bool
 handed shapes term = maybe False (empties term `Set.isSubsetOf`) (Map.lookup (labels term) shapes)
 
 labels :: Expression -> Set.Set Attribute
-labels (ExFormation bds) = Set.fromList (filter (`notElem` [AtLambda, mark]) (mapMaybe attributeFromBinding bds))
+labels (ExFormation bds) = Set.fromList (filter (`notElem` [AtDelta, AtLambda, mark]) (mapMaybe attributeFromBinding bds))
 labels _ = Set.empty
 
 empties :: Expression -> Set.Set Attribute

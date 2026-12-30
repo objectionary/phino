@@ -869,9 +869,10 @@ name (`swapped`), in `_shed` of the store (`shed`). An object standing only in a
 ρ that `stay` or `skip` is about to drop (`parented`) isn't filed, since nobody
 can read it any more.
 The store files an object by the attributes it binds and nothing else, with the
-voids it had, leaving out its λ and the mark. From then on, a void of any object
-binding the same attributes stays bare (`handed`), unless the object has a void
-the filed one had filled, since a filled void never opens again. What makes a
+voids it had, leaving out the mark, its λ, which a firing drops, and its Δ, which
+a `symbolize` line turns into a λ. From then on, a void of any object binding
+the same attributes stays bare (`handed`), unless the object has a void the
+filed one had filled, since a filled void never opens again. What makes a
 new object of a filed one, such as a line of an entry, a join, a renamed answer
 of the memo or a later step, may change what an attribute binds but not which
 attributes there are, so none of them has to file anything. The price is that a

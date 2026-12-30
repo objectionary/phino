@@ -88,6 +88,13 @@ spec = do
       shed store [ExFormation [BiLambda (Function "Фу"), BiVoid (AtLabel "нора"), BiTau (AtLabel "ï") ExXi]]
       (made, _) <- vacated store marks [ExDispatch (hollowed ExRoot) (AtLabel "нора")] (taken (ExDispatch (hollowed ExRoot) (AtLabel "нора")))
       made `shouldBe` taken (ExMeta "n·⊥")
+    it "leaves bare a void of an object holding a symbol where one handed over holds a datum" $ do
+      store <- voids
+      shed store [ExFormation [BiDelta (BtOne "1F"), BiVoid (AtLabel "нора")]]
+      let masked :: Expression
+          masked = ExDispatch (ExFormation [BiVoid (AtLabel "нора"), BiLambda (FnSymbol 7)]) (AtLabel "нора")
+      (made, _) <- vacated store marks [masked] (taken masked)
+      made `shouldBe` taken (ExMeta "n·⊥")
     it "names a void of an object leaving void what one handed over has filled" $ do
       store <- voids
       shed store [hollowed ExRoot]
