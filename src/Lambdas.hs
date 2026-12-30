@@ -634,12 +634,12 @@ rewritten ctx rules whole = do
     touched _ = True
 
 rebuilt :: Trace -> IO [Expression]
-rebuilt (Trace table) = concat <$> sequence [remade <$> spelled [rule.pattern] subst <*> spelled (rule.result : wheres rule) subst | (_, (_, Fired rule subst)) <- concat (IntMap.elems table)]
+rebuilt (Trace table) = concat <$> sequence [remade <$> spelled [rule.pattern] subst <*> spelled (rule.result : extras rule) subst | (_, (_, Fired rule subst)) <- concat (IntMap.elems table)]
   where
     spelled :: [Expression] -> Subst -> IO [Expression]
     spelled shapes subst = mapM (`buildExpressionThrows` subst) [shape | shape@(ExFormation _) <- concatMap within shapes]
-    wheres :: Y.Rule -> [Expression]
-    wheres rule = [arg | extra <- fromMaybe [] rule.where_, Y.ArgExpression arg <- extra.args]
+    extras :: Y.Rule -> [Expression]
+    extras rule = [arg | extra <- fromMaybe [] rule.where_, Y.ArgExpression arg <- extra.args]
     within :: Expression -> [Expression]
     within shape = shape : concatMap within (subterms shape)
 
