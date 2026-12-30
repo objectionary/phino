@@ -38,7 +38,7 @@ import Deps (BuildTermFunc, BuildTermMethod, Duration (..), Evaluation (..), Jud
 import Engine (Engine (..), attached, dispatch, ready)
 import GHC.Clock (getMonotonicTime)
 import qualified Inference as In
-import Lambdas (Lambdas, matched, readings, sited, stayed, templates, terminators, thrown, unread)
+import Lambdas (Lambda (..), Lambdas, matched, readings, sited, stayed, templates, terminators, thrown, unread)
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty, subterms)
 import Must (Must (..))
@@ -525,6 +525,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           , kin@(Kindred before first firing answer kept) <- Map.findWithDefault [] (hashShape key) known
           , Just abstract <- [bijection' look before key]
           , Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]
+          , not (staticCollision look firing swaps)
           , Just pairing <- [widened look kin swaps abstract]
           , not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other])
           , let added = Map.filterWithKey (\idx other -> not (holds ctx._world idx) && not (same spelt idx other)) (Map.difference pairing abstract)
@@ -532,6 +533,41 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           ]
   awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
   where
+    staticCollision :: (T.Text -> Maybe Expression) -> Firing -> Store Expression -> Bool
+    staticCollision look (Firing func _ normals _) swaps =
+      maybe False collision (matched ctx._symbolic func)
+      where
+        collision :: Lambda -> Bool
+        collision entry =
+          any (held look independent) [left | (left, right) <- concat (Map.elems swaps), left /= right, not (bare left)]
+          where
+            independent = [normal | (source, normal) <- zip (map snd (entry._morphed ++ entry._undressed)) normals, closedSource source]
+        bare :: Expression -> Bool
+        bare (ExMeta name) = maybe False bareSymbol (look name)
+        bare term = bareSymbol term
+        bareSymbol :: Expression -> Bool
+        bareSymbol (ExFormation [BiLambda (FnSymbol _)]) = True
+        bareSymbol _ = False
+        closedSource :: Expression -> Bool
+        closedSource ExRoot = True
+        closedSource ExTermination = True
+        closedSource (ExBytes bytes) = literal bytes
+        closedSource (ExFormation bds) = all closedBinding bds
+        closedSource (ExApplication expr (ArTau attr arg)) = plainAttr attr && closedSource expr && closedSource arg
+        closedSource (ExDispatch expr attr) = plainAttr attr && closedSource expr
+        closedSource _ = False
+        closedBinding :: Binding -> Bool
+        closedBinding (BiDelta bytes) = literal bytes
+        closedBinding (BiTau attr term) = plainAttr attr && closedSource term
+        closedBinding _ = False
+        literal :: Bytes -> Bool
+        literal (BtMeta _) = False
+        literal (BtAny _) = False
+        literal _ = True
+        plainAttr :: Attribute -> Bool
+        plainAttr (AtMeta _) = False
+        plainAttr (AtAny _) = False
+        plainAttr _ = True
     same :: Map.Map Int Bytes -> Int -> Int -> Bool
     same spelt idx other = idx == other || any (`elem` Map.lookup other spelt) (Map.lookup idx spelt)
     sources :: (T.Text -> Maybe Expression) -> Map.Map Int Firing -> Ledger -> Map.Map Int Coin -> Int -> [Int]
