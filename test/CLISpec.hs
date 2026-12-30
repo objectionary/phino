@@ -5089,6 +5089,21 @@ spec = do
             ["morph", "--locator=Q.x(k -> Q.y)"]
             ["[ERROR]:", "Only dispatch expression started with Φ (or Q) can be used in --locator"]
 
+  describe "ebnf" $ do
+    it "prints a complete LaTeX grammar without an input program" $
+      testCLISucceeded ["ebnf"] ["\\begin{ebnf}", "<Head> := <Formation> | \"\\(\\xi\\)\" | \"\\(\\Phi\\)\" | \"\\(\\bot\\)\"", "<Byte> := /[0-9A-F]\\{2\\}/", "\\end{ebnf}\n"]
+
+    it "writes the same grammar to a file and to stdout" $
+      withTempFile "grammarXXXXXX.tex" $ \(path, h) -> do
+        hClose h
+        (console, _) <- withStdout (runCLI ["ebnf"])
+        (output, _) <- withStdout (runCLI ["ebnf", "--target", path])
+        content <- readFile path
+        (output, content) `shouldBe` ("", console)
+
+    it "rejects an input program" $
+      testCLIFailed ["ebnf", "program.phi"] ["Invalid argument", "program.phi"]
+
   describe "explain" $ do
     forM_
       ["--morph", "--dataize", "--contextualize"]
