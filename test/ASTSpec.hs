@@ -291,8 +291,18 @@ spec = do
       , ("bare bytes falls into the catch-all", ExBytes BtEmpty, 1)
       ]
       ( \(desc, expr, expected) ->
-          it desc $ countNodes expr `shouldBe` expected
+          it desc $ countNodes expr `shouldBe` NodeCount expected
       )
+
+  describe "countNodes counts shared terms without overflowing" $ do
+    let doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "qa") inner]
+        deep = iterate doubled (ExFormation [BiLambda (FnSymbol 3)]) !! 60
+    it "counts every occurrence in the shared structure" $
+      countNodes deep `shouldBe` NodeCount (12 * 2 ^ (60 :: Int) - 7)
+    it "exceeds a finite node limit" $
+      countNodes deep `shouldSatisfy` (> NodeCount 1000000)
+    it "counts a dispatch and an application over the large term" $
+      countNodes (ExDispatch (ExApplication deep (ArTau AtPhi deep)) AtRho) `shouldBe` NodeCount (24 * 2 ^ (60 :: Int) - 8)
 
   describe "hashExpression" $ do
     it "hashes every Expression/Binding/Bytes/Attribute/Argument/Function constructor without collisions" $
@@ -719,5 +729,5 @@ spelled :: Expression -> [Binding]
 spelled (ExFormation bds) = bds
 spelled _ = []
 
-facts :: Expression -> ((Int, Int, Int), (Bool, Bool, Bool, Bool))
+facts :: Expression -> ((Int, Int, NodeCount), (Bool, Bool, Bool, Bool))
 facts term = ((hashExpression term, hashShape term, countNodes term), (inert term, distinct term, xiFree term, ground term))

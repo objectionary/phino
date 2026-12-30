@@ -29,7 +29,7 @@ import Matcher (Order (..))
 import Must (Must (..))
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Printer (printExpression)
-import Rewriter (RewriteContext (RewriteContext), cheating, direct, every, fast, interpreted', reduce, rewrite)
+import Rewriter (RewriteContext (RewriteContext), cheating, direct, every, fast, interpreted', reduce, rewrite, stepHeaders)
 import Rule (RuleContext (RuleContext), Step (Step, _applied))
 import System.FilePath (makeRelative, replaceExtension, (</>))
 import Tau (seedTaus)
@@ -75,6 +75,13 @@ noSpaces = filter (not . isSpace)
 
 spec :: Spec
 spec = do
+  describe "stepHeaders" $
+    it "prints the exact size of a large shared expression" $ do
+      let doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "qa") inner]
+          deep = iterate doubled (ExFormation [BiVoid AtRho]) !! 60
+      stepHeaders [(deep, Just (Morphing, "large")), (ExRoot, Nothing)]
+        `shouldBe` ["=== Step #1", "=== Step #2, Rule 'large', 13835058055282163705t -> 1t"]
+
   describe "--max-cycles and --max-depth limits" $
     forM_
       [

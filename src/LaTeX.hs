@@ -86,7 +86,7 @@ meetInExpression expr len = meetIn expr
     meetIn (ExPhiMeet{}) _ = []
     meetIn (ExPhiAgain{}) _ = []
     meetIn ex target =
-      let matched = if countNodes ex >= len then map (const ex) (matchExpression ex target) else []
+      let matched = if toInteger (unNodeCount (countNodes ex)) >= toInteger len then map (const ex) (matchExpression ex target) else []
        in matched ++ case ex of
             ExDispatch ex' _ -> meetIn ex' target
             ExApplication ex' arg -> meetIn ex' target ++ meetIn (argExpr arg) target

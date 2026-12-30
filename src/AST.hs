@@ -43,6 +43,7 @@ module AST
   , symbols'
   , lifted
   , denoted
+  , NodeCount (..)
   , countNodes
   , matchBaseObject
   , matchDataObject
@@ -62,6 +63,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Word (Word64)
 import GHC.Generics (Generic)
+import Numeric.Natural (Natural)
 import Pointer (identical)
 
 data Slot = Slot Text Int
@@ -80,7 +82,10 @@ data Expression
   | ExPhiAgain (Maybe String) Int Expression
   | ExBytes Bytes
 
-data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool !Bool !Bool
+newtype NodeCount = NodeCount {unNodeCount :: Natural}
+  deriving (Eq, Ord, Show)
+
+data Facts = Facts !Int !Int Int !NodeCount !Bool !Bool !Bool !Bool !Bool !Bool
 
 {-# COMPLETE ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
 
@@ -532,23 +537,23 @@ denoted = goExpr
     goBinding (BiTau AtPhi expr) = maybe [] pure (goExpr expr)
     goBinding _ = []
 
-countNodes :: Expression -> Int
+countNodes :: Expression -> NodeCount
 countNodes term = case known term of
   Facts _ _ _ size _ _ _ _ _ _ -> size
 
-tally :: Expression -> Int
-tally (ExFormation bds) = 1 + sum (map nodesInBinding bds) + length bds
+tally :: Expression -> NodeCount
+tally (ExFormation bds) = NodeCount (1 + sum (map ((+ 1) . nodesInBinding) bds))
   where
-    nodesInBinding :: Binding -> Int
-    nodesInBinding (BiTau _ expr) = countNodes expr + 2
+    nodesInBinding :: Binding -> Natural
+    nodesInBinding (BiTau _ expr) = unNodeCount (countNodes expr) + 2
     nodesInBinding (BiMeta _) = 1
     nodesInBinding (BiAny _) = 1
     nodesInBinding _ = 3
-tally (ExApplication expr (ArTau _ expr')) = 4 + countNodes expr + countNodes expr'
-tally (ExDispatch expr' _) = 2 + countNodes expr'
+tally (ExApplication expr (ArTau _ expr')) = NodeCount (4 + unNodeCount (countNodes expr) + unNodeCount (countNodes expr'))
+tally (ExDispatch expr' _) = NodeCount (2 + unNodeCount (countNodes expr'))
 tally (ExPhiMeet _ _ expr) = countNodes expr
 tally (ExPhiAgain _ _ expr) = countNodes expr
-tally _ = 1
+tally _ = NodeCount 1
 
 inert :: Expression -> Bool
 inert term = case known term of

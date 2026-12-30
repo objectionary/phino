@@ -346,6 +346,14 @@ spec = do
       normalized expr ((expr, Nothing) :| []) ctx{_deadline = Just deadline}
         `shouldThrow` (\e -> "--max-seconds=19" `isInfixOf` show (e :: SomeException))
 
+  describe "stops a shared term by --max-nodes" $
+    it "rejects a term exceeding a million nodes even if the count exceeds a machine integer" $ do
+      let doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "qa") inner]
+          deep = iterate doubled (ExFormation [BiLambda (FnSymbol 3)]) !! 60
+      ctx <- defaultReduceContext ExRoot
+      timeout 10000000 (normalized deep ((deep, Nothing) :| []) ctx{_maxNodes = Just 1000000})
+        `shouldThrow` (\e -> "--max-nodes=1000000" `isInfixOf` show (e :: SomeException))
+
   describe "stops pure work by --max-memory" $
     it "fails a walk whose heap outgrows the limit before it finishes" $ do
       performMajorGC
@@ -366,7 +374,7 @@ spec = do
       (expr, residue) <- salvaging (const False)
       residue `shouldBe` Just expr
     it "leaves a residue as it is once the watch has cut the work that takes no step" $ do
-      (expr, residue) <- salvaging (\term -> even (length (show (product (map fromIntegral [countNodes term .. 3000000]) :: Integer))))
+      (expr, residue) <- salvaging (\term -> even (length (show (product (map fromIntegral [unNodeCount (countNodes term) .. 3000000]) :: Integer))))
       residue `shouldBe` Just expr
 
   describe "stops the bookkeeping of the places of copies" $

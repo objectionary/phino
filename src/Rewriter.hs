@@ -58,8 +58,8 @@ stepHeaders chain = zipWith3 header [1 ..] chain (Nothing : map Just chain)
         "=== Step #%d, Rule '%s', %dt -> %dt"
         step
         (maybe "?" snd rule)
-        (countNodes before)
-        (countNodes current)
+        (toInteger (unNodeCount (countNodes before)))
+        (toInteger (unNodeCount (countNodes current)))
 
 type ToReplace = (Expression, Expression, Expression, [Subst])
 
@@ -252,8 +252,8 @@ rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) judgmen
                                 ( printf
                                     "Applied '%s' (%d nodes -> %d nodes)\n%s"
                                     ruleName
-                                    (countNodes expression)
-                                    (countNodes expr)
+                                    (toInteger (unNodeCount (countNodes expression)))
+                                    (toInteger (unNodeCount (countNodes expr)))
                                     (printExpression expr)
                                 )
                               updated <- withLocatedExpression _locator expr current
