@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Each side binds 'p' to a path of its own, and both objects behind them leave
+# 'n' void, so the branch of 'p' leaves it void too and hands it on to both
+# sides. Without that void 'p( n ↦ … )' was ⊥ (#2790).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ one(n) ↦ ⟦ e ↦ ξ.n ⟧, two(n) ↦ ⟦ e ↦ ξ.n, w ↦ ⟦⟧ ⟧, pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎1 ⟧, left ↦ ⟦ p ↦ Φ.one ⟧, right ↦ ⟦ p ↦ Φ.two ⟧ ⟧, y ↦ Φ.pick.p( n ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧ ).e.φ ⟧'
+result: '𝜎2:λ'
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.one:p, right ↦ Φ.two:p ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        morphed 𝑛·1·1 ≔ Φ.one:p
+      𝕄(ξ.right):
+        morphed 𝑛·1·2 ≔ Φ.two:p
+      shared 𝑛·1 ≔ Φ.one:p
+      shared 𝑛·2 ≔ Φ.two:p
+      fabricated 𝑛·1·3 ≔ 𝑛·1·1 and 𝑛·1·2  # ⟦ left🌵 ↦ 𝑛·1·1, right🌵 ↦ 𝑛·1·2, p(n) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.p( n ↦ n ), right🌵 ↦ ρ.right🌵.p( n ↦ n ) ⟧ ⟧
+      remembered 𝑛·1·3 ≡ 𝑛·0·1
+      evaluated 𝑛·1·4 ≔ 𝑛·1·3  # 𝑛·0·1
+    remembered 𝑛·0·2 ≡ 𝑛·1·4.p  # ⟦ λ ⤍ L_fork, n ↦ ∅, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.p( n ↦ n ), right🌵 ↦ ρ.right🌵.p( n ↦ n ) ⟧
+    𝑛·0·3 ≔ 𝑛·0·2( n ↦ 𝜎2:λ:φ )
+    𝑛·0·4 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.p( n ↦ n ), right🌵 ↦ ρ.right🌵.p( n ↦ n ), n ↦ 𝜎2:λ:φ ⟧
+    remembered 𝑛·0·4 ≡ 𝑛·0·3
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·2·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on🌵)
+      𝕄(ξ.left🌵):
+        normalized 𝑛·2·1 ≔ ⟦ n ↦ ∅, e ↦ n ⟧  # Φ.one
+        𝑛·2·2 ≔ Φ.one( n ↦ 𝜎2:λ:φ )
+        𝑛·2·3 ≔ ⟦ e ↦ n, n ↦ 𝜎2:λ:φ ⟧
+        morphed 𝑛·2·4 ≔ 𝑛·2·3
+      𝕄(ξ.right🌵):
+        normalized 𝑛·2·5 ≔ ⟦ n ↦ ∅, e ↦ n, w ↦ ⟦⟧ ⟧  # Φ.two
+        𝑛·2·6 ≔ Φ.two( n ↦ 𝜎2:λ:φ )
+        𝑛·2·7 ≔ ⟦ e ↦ n, w ↦ ⟦⟧, n ↦ 𝜎2:λ:φ ⟧
+        morphed 𝑛·2·8 ≔ 𝑛·2·7
+      shared 𝑛·3 ≔ ⟦ e ↦ n, n ↦ 𝜎2:λ:φ ⟧
+      shared 𝑛·4 ≔ ⟦ e ↦ n, w ↦ ⟦⟧, n ↦ 𝜎2:λ:φ ⟧
+      fabricated 𝑛·2·9 ≔ 𝑛·2·4 and 𝑛·2·8  # ⟦ left🌵 ↦ 𝑛·2·4, right🌵 ↦ 𝑛·2·8, e ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.e, right🌵 ↦ ρ.right🌵.e ⟧, n ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.n, right🌵 ↦ ρ.right🌵.n ⟧, w ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧ ⟧
+      remembered 𝑛·2·9 ≡ 𝑛·0·4
+      evaluated 𝑛·2·10 ≔ 𝑛·2·9  # 𝑛·0·4
+    remembered 𝑛·0·5 ≡ 𝑛·2·10.e  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.e, right🌵 ↦ ρ.right🌵.e ⟧
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·3·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.on🌵)
+      𝕄(ξ.left🌵):
+        morphed 𝑛·3·1 ≔ 𝜎2:λ:φ
+      𝕄(ξ.right🌵):
+        morphed 𝑛·3·2 ≔ 𝑛·3·1
+      𝑛·3·3 ≔ 𝑛·3·1
+      remembered 𝑛·3·3 ≡ 𝑛·0·5
+      evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·0·5
+    normalized 𝑛·0·6 ≔ 𝜎2:λ  # 𝑛·3·4.φ
+    morphed 𝑛·0·7 ≔ 𝑛·0·6

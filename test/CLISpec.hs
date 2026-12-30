@@ -1651,6 +1651,17 @@ spec = do
         filter (\record -> any (`isPrefixOf` record) ["<minted ", "<joined "]) (map (dropWhile (== ' ')) (lines protocol))
           `shouldBe` ["<minted symbol=\"𝜎2\"/>", "<minted symbol=\"𝜎3\"/>", "<joined symbol=\"𝜎4\" on=\"𝛿1·1\" left=\"𝜎2\" right=\"𝜎3\"/>"]
 
+    it "prints a residue no longer after twelve rounds that hold their argument twice than after one" $
+      withLambdasOf (T.pack "- λ: L_pick\n  dataize: {𝛿1: $.on}\n  join: {'on': 𝛿1, left: $.left, right: $.right, otherwise: L_fork}\n") $ \file -> do
+        let rounds :: Int -> IO Int
+            rounds count =
+              length . lines . fst
+                <$> withStdin
+                  ("⟦ pair(l, r) ↦ ⟦ v ↦ ⟦⟧ ⟧, one(p) ↦ ⟦ u ↦ 01-:Δ ⟧, two(p) ↦ ⟦ u ↦ 02-:Δ ⟧, step(acc) ↦ ⟦ k ↦ Φ.step( acc ↦ Φ.pair( l ↦ ξ.acc, r ↦ ξ.acc ).v ), pick ↦ ⟦ λ ⤍ L_pick, ρ ↦ ∅, on ↦ 𝜎1:λ, left ↦ Φ.one( p ↦ ξ.ρ.acc ), right ↦ Φ.two( p ↦ ξ.ρ.acc ) ⟧ ⟧, app ↦ Φ.step( acc ↦ ⟦⟧ )" ++ concat (replicate count ".k") ++ ".pick.u ⟧")
+                  (withStdout (runCLI ["dataize", "--partial", "--sweet", "--max-memory=2G", "--symbolic=" ++ file, "--locator=Q.app"]))
+        short <- rounds 1
+        rounds 12 >>= (`shouldBe` short)
+
     it "keeps unread arguments lazy when the rule reads another argument" $
       withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
         hClose stream

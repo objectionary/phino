@@ -14,21 +14,23 @@ import AST
 import Builder (buildExpressionThrows)
 import Chains (follow, unfired)
 import Control.Exception (Exception, Handler (..), catch, catches, evaluate, throwIO, try)
-import Control.Monad (foldM, forM_, unless, when, (>=>))
+import Control.Monad (foldM, forM_, unless, void, when, (>=>))
 import Data.Bool (bool)
 import Data.Either (fromRight)
-import Data.IORef (readIORef, writeIORef)
-import Data.List (partition)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
+import Data.List (nub, partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Set (Set)
+import qualified Data.Set as Set
 import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
-import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined')
+import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), asked, bared, forked, joined')
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolving, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), Store, adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolving, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rewriter (RewriteException)
 import Rule (RuleContext (RuleContext))
@@ -489,10 +491,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           fabric <- case fallback of
             Nothing -> pure (Left Unnamed)
             Just names -> do
-              lefty <- shaped ctx one
-              righty <- shaped ctx two
-              known <- Sides.resolver ctx._sides
-              awaited ctx (evaluate (fabricated (forked known names (sited' form) condition (leftName, lefty) (rightName, righty))))
+              look <- leading ctx
+              awaited ctx (forked look names (sited' form) condition (leftName, one) (rightName, two) >>= evaluate . fabricated)
           case fabric of
             Right term -> do
               announced ctx leftName one
@@ -513,7 +513,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           worth <- Sides.worths ctx._engine._normal ctx._sides
           joint <- awaited ctx (evaluate (joined' worth one two spent))
           case joint of
-            Right (_, waiting@(_ : _), _) -> mapM_ (if rest > 0 then ripening else Sides.barren ctx._sides) waiting >> go (rest - 1)
+            Right (_, waiting@(_ : _), _) -> mapM_ (if rest > 0 then ripening else Sides.shelved ctx._sides) waiting >> go (rest - 1)
             Right (made, [], shown) -> Right (made, shown) <$ awaited ctx (evaluate (sealed made))
             Left path -> Left path <$ evaluate (length path)
         ripening :: T.Text -> IO ()
@@ -523,21 +523,62 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             given record@EvExceeded{} = resited ctx._site (ExMeta name) record
             given record@EvOversized{} = resited ctx._site (ExMeta name) record
             given record = record
-    shaped :: ReduceContext -> Expression -> IO Expression
-    shaped ctx side@(ExFormation bds) = do
-      worth <- Sides.worths ctx._engine._normal ctx._sides
-      quiet <- unstated (silenced dontSaveEval ctx)
-      intact bds side ExFormation <$> mapM (binding worth quiet{_engine = quiet._engine{_cheats = False}, _locator = ExRoot, _saveStep = dontSaveStep}) bds
+    leading :: ReduceContext -> IO ((Expression -> Bool) -> Expression -> IO [Expression])
+    leading ctx = sought <$> newIORef Map.empty <*> newIORef 0 <*> newIORef Set.empty
       where
-        binding :: (T.Text -> Maybe Sides.Worth) -> ReduceContext -> Binding -> IO Binding
-        binding worth quiet bd@(BiTau attr name@(ExMeta meta)) = case worth meta of
-          Just (Sides.Known term) -> pure (BiTau attr term)
-          Just Sides.Waiting -> do
-            raw <- Sides.opened ctx._sides name
-            maybe bd (\(term, _, _) -> BiTau attr term) <$> attempted (halted ctx) (resolving raw ((raw, Nothing) :| []) quiet)
-          Nothing -> pure bd
-        binding _ _ bd = pure bd
-    shaped _ side = pure side
+        sought :: IORef (Store ([Expression], Set Expression)) -> IORef Int -> IORef (Set Expression) -> (Expression -> Bool) -> Expression -> IO [Expression]
+        sought known rest rings wanted start = do
+          writeIORef rest ctx._steps._limit
+          goTerm Set.empty start >>= goChain Set.empty
+          where
+            goChain :: Set Expression -> [Expression] -> IO [Expression]
+            goChain _ [] = pure []
+            goChain seen (form : forms)
+              | form `Set.member` seen = goChain seen forms
+              | wanted form = (form :) <$> goChain (Set.insert form seen) forms
+              | otherwise = goTerm seen (ExDispatch form AtPhi) >>= \found -> goChain (Set.insert form seen) (found ++ forms)
+            goTerm :: Set Expression -> Expression -> IO [Expression]
+            goTerm _ form@(ExFormation _) = pure [form]
+            goTerm seen term
+              | term `Set.member` seen = [] <$ modifyIORef' rings (Set.insert term)
+              | otherwise = do
+                  kept <- Map.findWithDefault [] (hashExpression term) <$> readIORef known
+                  case [(found, heads) | (term', (found, heads)) <- kept, term' == term, heads `Set.isSubsetOf` seen] of
+                    ((found, heads) : _) -> found <$ modifyIORef' rings (Set.union heads)
+                    [] -> do
+                      outer <- atomicModifyIORef' rings (Set.empty,)
+                      found <- goParts (Set.insert term seen) term
+                      inner <- Set.delete term <$> readIORef rings
+                      left <- readIORef rest
+                      when (left >= 0) (modifyIORef' known (Map.insertWith (\fresh -> take 16 . (fresh ++)) (hashExpression term) [(term, (found, inner))]))
+                      found <$ writeIORef rings (Set.union outer inner)
+            goParts :: Set Expression -> Expression -> IO [Expression]
+            goParts _ ExRoot = pure [fromMaybe univ ctx._universe]
+            goParts seen name@(ExMeta _) = Sides.opened ctx._sides name >>= goTerm seen
+            goParts seen (ExDispatch (ExFormation bds) attr) = affordable seen >>= bool (pure []) (goAttribute seen attr bds)
+            goParts seen (ExDispatch base attr) = goTerm seen base >>= every (goTerm seen . (`ExDispatch` attr))
+            goParts seen (ExApplication base (ArTau attr body)) = concatMap (filled attr body) <$> goTerm seen base
+            goParts _ _ = pure []
+            goAttribute :: Set Expression -> Attribute -> [Binding] -> IO [Expression]
+            goAttribute seen attr bds
+              | (body : _) <- [body | BiTau label body <- bds, label == attr] = (if xiFree body then pure body else ctx._engine._contextualize body (ExFormation (filter (not . named attr) bds))) >>= goTerm seen >>= every (pure . filled AtRho (ExFormation bds))
+              | any isLambda bds = every (goTerm seen) (asked bds) >>= every (goTerm seen . (`ExDispatch` attr))
+              | attr /= AtPhi && BiVoid attr `notElem` bds && any (named AtPhi) bds = goTerm seen (ExDispatch (ExFormation bds) AtPhi) >>= every (goTerm seen . (`ExDispatch` attr))
+              | otherwise = pure []
+            affordable :: Set Expression -> IO Bool
+            affordable seen = do
+              left <- readIORef rest
+              writeIORef rest (left - 1)
+              bearable <- if left > 0 then pure True else or <$> mapM (Sides.hopeless ctx._sides) (Set.toList seen)
+              unless bearable (void (deeper ctx{_site = start, _steps = Steps ctx._steps._limit ctx._steps._limit}))
+              pure (left > 0)
+        filled :: Attribute -> Expression -> Expression -> [Expression]
+        filled attr body form@(ExFormation bds)
+          | BiVoid attr `elem` bds = [ExFormation (map (\bd -> if bd == BiVoid attr then BiTau attr body else bd) bds)]
+          | attr == AtRho = [form]
+        filled _ _ _ = []
+        every :: (Expression -> IO [Expression]) -> [Expression] -> IO [Expression]
+        every change terms = nub . concat <$> mapM change terms
     attempted :: (Budget -> IO (Maybe result)) -> IO result -> IO (Maybe result)
     attempted cut work = (Just <$> work) `catches` [Handler (maybe (pure Nothing) cut . fatal), Handler (\failure -> Nothing <$ evaluate (failure :: RewriteException))]
     culpable :: [Side] -> [(Int, (Int, Int))] -> Maybe Int -> Bool
