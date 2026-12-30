@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The 'rewrite' line makes a formation equal to 'Φ.cup' and binds '𝑛2·1' to it.
+# The fact about it later uses that name in both protocols and takes no number,
+# so the next step is '𝑛·0·4' in both (#2748).
+partial: true
+acyclic: true
+symbolic: |
+  - λ: L_rw
+    morph:
+      𝑛1: $.x
+    rewrite:
+      𝑛2:
+        of: 𝑛1
+        rules:
+          - name: move
+            pattern: ⟦ b ↦ 𝑒1, 𝐵1 ⟧
+            result: ⟦ c ↦ 𝑒1, 𝐵1 ⟧
+    𝑛: ⟦ φ ↦ 𝑛2, o ↦ 𝑛2 ⟧
+location: Q.app
+input: |-
+  ⟦
+    rw(x) ↦ ⟦ λ ⤍ L_rw ⟧,
+    cup ↦ ⟦ φ ↦ ⟦⟧, c ↦ ⟦⟧ ⟧,
+    app ↦ Φ.rw( x ↦ ⟦ φ ↦ ⟦⟧, b ↦ ⟦⟧ ⟧ ).o.c
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.rw  # ⟦ x ↦ ∅, λ ⤍ L_rw ⟧
+    𝑛·0·2 ≔ Φ.rw( x ↦ ⟦ φ ↦ ⟦⟧, b ↦ ⟦⟧ ⟧ )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_rw, x ↦ ⟦ φ ↦ ⟦⟧, b ↦ ⟦⟧ ⟧ ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ ⟦ φ ↦ ⟦⟧, b ↦ ⟦⟧ ⟧ )
+    𝔼(L_rw):
+      𝕄(ξ.x):
+        morphed 𝑛·1·1 ≔ ⟦ φ ↦ ⟦⟧, b ↦ ⟦⟧ ⟧
+      𝑛1·1 ≔ 𝑛·1·1  # 𝕄(ξ.x)
+      𝑛2·1 ≔ ⟦ c ↦ ⟦⟧, φ ↦ ⟦⟧ ⟧  # rewrite(𝑛1 of L_rw)
+      𝑛·1·2 ≔ ⟦ φ ↦ 𝑛2·1, o ↦ 𝑛2·1 ⟧  # 𝑛 of L_rw
+      𝕄(𝑛·1·2):
+        morphed 𝑛·1·3 ≔ ⟦ φ ↦ 𝑛2·1, o ↦ 𝑛2·1 ⟧
+      𝑛·1·4 ≔ 𝑛·1·3  # 𝕄(𝑛·1·2)
+      remembered 𝑛·1·4 ≡ 𝑛·0·3
+      memoized 𝑛·0·3 ⇛ 𝑛·1·4
+      evaluated 𝑛·1·5 ≔ 𝑛·1·4  # 𝑛·0·3
+    remembered 𝑛2·1 ≡ 𝑛·1·5.o
+    normalized 𝑛·0·4 ≔ ⟦⟧  # 𝑛2·1.c
+    morphed 𝑛·0·5 ≔ 𝑛·0·4
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.rw"/>
+    <formed meta="𝑒·0·1"/>
+    <formed meta="𝑒·0·2"><meta attr="φ">𝑒·0·1</meta><meta attr="b">𝑒·0·1</meta></formed>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.rw"><meta attr="x">𝑒·0·2</meta></applied>
+    <formed meta="𝑛·0·3" of="Φ.rw"><meta attr="x">𝑒·0·2</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·1"><meta attr="x">𝑒·0·2</meta></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·3"/>
+    <evaluate λ="L_rw" by="morph" at="Φ.app">
+      <morph at="ξ.x">
+        <morphed meta="𝑛·1·1">𝑒·0·2</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑛·1·1</bound>
+      <bound meta="𝑛2·1">Φ.cup</bound>
+      <formed meta="𝑒·1·1"><ref attr="φ">Φ.cup</ref><ref attr="o">Φ.cup</ref></formed>
+      <built meta="𝑛·1·2">𝑒·1·1</built>
+      <morph at="𝑛·1·2">
+        <morphed meta="𝑛·1·3">𝑒·1·1</morphed>
+      </morph>
+      <answered meta="𝑛·1·4">𝑛·1·3</answered>
+      <remembered of="𝑛·1·4" as="𝑛·0·3"/>
+      <memoized of="𝑛·0·3" as="𝑛·1·4"/>
+      <evaluated meta="𝑛·1·5" of="𝑛·0·3">𝑛·1·4</evaluated>
+    </evaluate>
+    <remembered of="𝑛2·1" as="𝑛·1·5.o"/>
+    <normalized meta="𝑛·0·4" of="Φ.cup.c">𝑒·0·1</normalized>
+    <morphed meta="𝑛·0·5">𝑛·0·4</morphed>
+  </morph>

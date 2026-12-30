@@ -15,7 +15,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Time (LocalTime (LocalTime), TimeOfDay (TimeOfDay), ZonedTime (ZonedTime), fromGregorian, hoursToTimeZone)
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import Deps (Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDispatched, EvDiverged, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvParented, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
+import Deps (Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDispatched, EvDiverged, EvEmptied, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvHeld, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvParented, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
 import Encoding (Encoding (UNICODE))
 import Fixtures (readUtf8, recorded, recordedWhole, recordedXml)
 import Forks (Refusal (..), Side (..))
@@ -35,7 +35,7 @@ import System.FilePath ((</>))
 import System.IO (IOMode (WriteMode), stderr, withFile)
 import System.IO.Silently (hCapture_, hSilence)
 import System.Timeout (timeout)
-import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldReturn, shouldSatisfy)
+import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldNotContain, shouldReturn, shouldSatisfy)
 
 withScratchDir :: (FilePath -> IO a) -> IO a
 withScratchDir =
@@ -140,7 +140,7 @@ spec = do
           forced text = length text `seq` text
       term <- evaluate (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "юр")), BiTau (AtLabel "жи") (nested 300000)])
       _ <- evaluate (hashExpression term)
-      timeout 300000 (evaluate (forced (printExpressionWith (const (abridged True 40)) (lettered names term) (SWEET, UNICODE, SINGLELINE, 80))))
+      timeout 300000 (evaluate (forced (printExpressionWith (const (abridged True 40)) (lettered names Map.empty term) (SWEET, UNICODE, SINGLELINE, 80))))
         `shouldReturn` Just "⟦ φ ↦ 𝑛·4·1, +1 ⟧"
   describe "resited" $ do
     it "moves an application made at one site to another" $
@@ -170,6 +170,15 @@ spec = do
     it "writes a symbol nothing can fire as opaque, with the attribute taken off it" $ do
       (_, written) <- recorded (\record -> record (EvOpaque 1 7 Morphing (ExDispatch (ExFormation [BiLambda (FnSymbol 7)]) (AtLabel "ёж"))))
       lines written `shouldBe` ["  opaque 𝜎7  # 𝕄(𝜎7:λ.ёж)"]
+    it "writes no emptied record for a terminator nobody named above" $ do
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥9") (ExApplication (ExMeta "n·⊥8") (ArTau (AtLabel "ю") ExRoot))])
+      written `shouldNotContain` "emptied"
+    it "writes no emptied element for a terminator nobody named above" $ do
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥6") (ExApplication (ExMeta "n·⊥5") (ArTau (AtLabel "я") ExRoot))])
+      written `shouldNotContain` "<emptied"
+    it "leaves bare a terminator whose name no emptied record gave" $ do
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "ёж")]) (AtLabel "ёж")), EvHeld (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") ExTermination)) (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") (ExMeta "n·⊥5"))), EvBoxed 1 (ExApplication (ExDispatch ExRoot (AtLabel "щ")) (ArTau (AtLabel "q") ExTermination))])
+      last (lines written) `shouldBe` "  boxed 𝑛·0·2 ≔ Φ.щ( q ↦ ⊥ )"
     it "writes the symbol a dispatch off a bare symbol gave" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvStarted 1 Morphing ExRoot, EvOpaqued 1 8 (ExDispatch (ExFormation [BiLambda (FnSymbol 7)]) (AtLabel "ёж"))])
       last (lines written) `shouldBe` "  opaque 𝜎8:λ ≔ 𝜎7:λ.ёж"
@@ -323,6 +332,18 @@ spec = do
     it "recalls a fact by the names its remembered line gave both sides, after a morphed line renamed the term" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvRemembered 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]) (ExDispatch ExRoot (AtLabel "пихта")), EvMorphed 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]), EvRecalled 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]) (ExDispatch ExRoot (AtLabel "пихта"))])
       last (lines written) `shouldBe` "  recalled 𝑛·0·1 ⇒ Φ.пихта"
+    it "keeps the name of a bottom a recalled line names for the copy it was remembered for" $ do
+      let object = ExFormation [BiTau (AtLabel "g") ExTermination, BiTau AtPhi ExRoot]
+          call = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") ExTermination)
+          named = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") (ExMeta "n·⊥4"))
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "cant")]) (AtLabel "cant")), EvHeld call named, EvRemembered 1 object call, EvRecalled 1 object call])
+      last (lines written) `shouldBe` "  recalled 𝑛·0·2 ⇒ ⟦ g ↦ ∅, φ ↦ Φ ⟧( g ↦ 𝑛·0·1 )"
+    it "leaves bare a bottom a recalled line names after an equal copy from another void faded it" $ do
+      let object = ExFormation [BiTau (AtLabel "g") ExTermination, BiTau AtPhi ExRoot]
+          call = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") ExTermination)
+          named = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") (ExMeta "n·⊥4"))
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "cant")]) (AtLabel "cant")), EvHeld call named, EvRemembered 1 object call, EvHeld call call, EvRecalled 1 object call])
+      last (lines written) `shouldBe` "  recalled 𝑛·0·2 ⇒ ⟦ g ↦ ∅, φ ↦ Φ ⟧( g ↦ ⊥ )"
     it "writes the answer the memo keeps for a formation as a memoized line" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvMemoized 2 (ExDispatch ExRoot (AtLabel "налим")) (ExFormation [BiLambda (FnSymbol 8)])])
       last (lines written) `shouldBe` "    memoized 𝑛·1·1 ⇛ 𝜎8:λ  # Φ.налим"
@@ -609,9 +630,12 @@ spec = do
     it "names a formation that copies an object of the world in another order by the object and the attributes it binds" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "уж") (ExFormation [BiVoid (AtLabel "kp"), BiTau (AtLabel "zv") ExRoot])]), EvAnswer 1 (ExFormation [BiTau (AtLabel "zv") ExRoot, BiTau (AtLabel "kp") (ExFormation [BiLambda (FnSymbol 9)])])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.уж\"><symbol attr=\"kp\">𝜎9</symbol></formed>"]
-    it "names a formation that replaced an attribute of an object of the world by the object and that attribute" $ do
+    it "spells out a formation that binds an attribute of an object of the world to another term" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "ёж") (ExFormation [BiVoid (AtLabel "q"), BiTau AtPhi (ExDispatch ExXi (AtLabel "q")), BiTau (AtLabel "w") ExRoot])]), EvAnswer 1 (ExFormation [BiTau (AtLabel "q") (ExFormation [BiLambda (FnSymbol 3)]), BiTau AtPhi (ExFormation [BiLambda (FnSymbol 5)]), BiTau (AtLabel "w") ExRoot])])
-      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.ёж\"><symbol attr=\"q\">𝜎3</symbol><symbol attr=\"φ\">𝜎5</symbol></formed>"]
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><symbol attr=\"q\">𝜎3</symbol><symbol attr=\"φ\">𝜎5</symbol><ref attr=\"w\">Φ</ref></formed>"]
+    it "names a method of a copy by itself and not by a sibling that filled its void with another term" $ do
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvAnswer 1 (ExFormation [BiTau AtRho (ExFormation [BiTau (AtLabel "чиж") (ExFormation [BiTau (AtLabel "z") (ExFormation [BiLambda (FnSymbol 9)]), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))]), BiTau (AtLabel "щегол") (ExFormation [BiVoid (AtLabel "z"), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))])]), BiTau (AtLabel "z") (ExFormation [BiLambda (FnSymbol 4)]), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))])])
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·4\" of=\"𝑒·0·3.щегол\"><symbol attr=\"z\">𝜎4</symbol></formed>"]
     it "writes a formation that keeps no binding of an object of the world as a formation of its own" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "ёж") (ExFormation [BiVoid AtPhi])]), EvAnswer 1 (ExFormation [BiTau AtPhi (ExFormation [BiLambda (FnSymbol 8)])])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><symbol attr=\"φ\">𝜎8</symbol></formed>"]
@@ -663,6 +687,38 @@ spec = do
     it "writes no element for a normalization that came to a term an earlier element named" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvMorphed 1 (ExFormation [BiTau (AtLabel "мох") (ExFormation [])]), EvNormalized 1 (ExApplication (ExFormation [BiTau (AtLabel "мох") (ExFormation [])]) (ArTau AtRho ExRoot)) (ExFormation [BiTau (AtLabel "мох") (ExFormation [])])])
       length [line | line <- lines written, "<normalized" `isInfixOf` line] `shouldBe` 0
+    it "keeps step numbers aligned by skipping only the bound symbol and retaining the first normalization of another" $ do
+      let one = ExFormation [BiLambda (FnSymbol 1)]
+          two = ExFormation [BiLambda (FnSymbol 2)]
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvTerm 1 "𝑛1" Morphing ExXi one, EvNormalized 1 ExRoot one, EvNormalized 1 ExRoot two, EvNormalized 1 ExRoot two, EvMorphed 1 two])
+      filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·1\" of=\"Φ\">𝜎2</normalized>"]
+      lines written `shouldContain` ["  <morphed meta=\"𝑛·0·2\">𝜎2</morphed>"]
+    it "normalizes a call ending in a symbol again once an empty void gave it its bottom" $ do
+      let call = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "щука")) (ArTau (AtLabel "v") ExTermination)) (ArTau AtPhi (ExFormation [BiLambda (FnSymbol 7)]))
+          named = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "щука")) (ArTau (AtLabel "v") (ExMeta "n·⊥4"))) (ArTau AtPhi (ExFormation [BiLambda (FnSymbol 7)]))
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "ёрш")]) (AtLabel "ёрш")), EvMorphed 1 call, EvHeld call named, EvNormalized 1 ExRoot call])
+      length [line | line <- lines written, "<normalized" `isInfixOf` line] `shouldBe` 1
+    it "keeps step numbers aligned when another world path has only appeared as a reference" $ do
+      let one = ExFormation [BiLambda (Function "L_one")]
+          two = ExFormation [BiLambda (Function "L_two")]
+          world = ExFormation [BiTau (AtLabel "one") one, BiTau (AtLabel "two") two]
+          path = ExDispatch ExRoot (AtLabel "one")
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld world, EvMorphed 1 (ExFormation [BiTau (AtLabel "x") one, BiTau (AtLabel "y") two]), EvRemembered 1 one path, EvNormalized 1 path one, EvNormalized 1 ExRoot two, EvRecalled 1 one path])
+      lines written `shouldContain` ["  <remembered meta=\"𝑛·0·2\" as=\"Φ.one\"/>"]
+      filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·3\" of=\"Φ\">Φ.two</normalized>"]
+      lines written `shouldContain` ["  <recalled of=\"𝑛·0·2\" as=\"Φ.one\"/>"]
+    it "numbers an expression once and recalls the step while keeping the root and a world path distinct" $ do
+      let inner = ExFormation [BiLambda (Function "L_inner")]
+          outer = ExFormation [BiLambda (Function "L_outer")]
+          world = ExFormation [BiTau (AtLabel "outer") outer]
+          path = ExDispatch ExRoot (AtLabel "outer")
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld world, EvBuilt 1 inner, EvRemembered 1 inner world, EvMemoized 1 inner world, EvRecalled 1 inner world, EvRemembered 1 world path, EvBuilt 1 outer, EvRemembered 1 outer path])
+      filter (isInfixOf "<remembered ") (lines written) `shouldBe` ["  <remembered meta=\"𝑛·0·2\" of=\"𝑒·0·1\" as=\"Φ\"/>", "  <remembered of=\"Φ\" as=\"Φ.outer\"/>", "  <remembered meta=\"𝑛·0·4\" as=\"Φ.outer\"/>"]
+      lines written `shouldContain` ["  <memoized of=\"𝑛·0·2\" as=\"Φ\"/>", "  <recalled of=\"𝑛·0·2\" as=\"Φ\"/>"]
+    it "reuses the first binding of a plain formation when remembering its expression" $ do
+      let term = ExFormation [BiTau (AtLabel "x") ExRoot]
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_f" Morphing ExRoot, EvTerm 2 "𝑛1" Morphing ExXi term, EvTerm 2 "𝑛2" Morphing ExXi term, EvRemembered 2 term ExRoot, EvRecalled 2 term ExRoot, EvBuilt 2 term])
+      lines written `shouldContain` ["    <remembered of=\"𝑛1·1\" as=\"Φ\"/>", "    <recalled of=\"𝑛1·1\" as=\"Φ\"/>", "    <built meta=\"𝑛·1·1\">𝑒·1·1</built>"]
     it "writes a morphing that came to a termination as an element holding it" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvMorphed 1 ExTermination])
       lines written `shouldContain` ["  <morphed meta=\"𝑛·0·1\">⊥</morphed>"]
@@ -711,6 +767,18 @@ spec = do
     it "names the answer of a firing by its meta in the element of the box after it" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_сова" Dataization ExRoot, EvAnswer 2 (ExFormation [BiTau (AtLabel "мох") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "мох"))]), EvBoxed 1 (ExDispatch (ExFormation [BiTau (AtLabel "мох") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "мох"))]) AtPhi)])
       lines written `shouldContain` ["  <boxed meta=\"𝑛·0·1\">𝑛·1·1.φ</boxed>"]
+    it "keeps the boxed dispatch apart from the formation at a world path" $ do
+      let term = ExFormation [BiLambda (Function "L_inner")]
+          world = ExFormation [BiTau AtPhi term]
+          path = ExDispatch ExRoot AtPhi
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvWorld world, EvBoxed 1 path, EvNormalized 1 path term, EvMemoized 1 term ExRoot, EvRecalled 1 term ExRoot])
+      lines written `shouldContain` ["  <boxed meta=\"𝑛·0·1\">Φ.φ</boxed>", "  <normalized meta=\"𝑛·0·2\" of=\"𝑛·0·1\">Φ.φ</normalized>", "  <memoized meta=\"𝑛·0·3\" as=\"Φ\"/>", "  <recalled of=\"𝑛·0·3\" as=\"Φ\"/>"]
+    it "keeps the boxed dispatch and its already numbered formation under separate names" $ do
+      let term = ExFormation [BiLambda (Function "L_inner")]
+          world = ExFormation [BiTau AtPhi term]
+          path = ExDispatch ExRoot AtPhi
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvWorld world, EvRemembered 1 term path, EvBoxed 1 path, EvNormalized 1 path term, EvMemoized 1 term path])
+      lines written `shouldContain` ["  <remembered meta=\"𝑛·0·1\" as=\"Φ.φ\"/>", "  <boxed meta=\"𝑛·0·2\">Φ.φ</boxed>", "  <memoized of=\"𝑛·0·1\" as=\"𝑛·0·2\"/>"]
     it "writes a pass of an undress line as an element naming the φ it took" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvMorphed 2 (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "чибис"))]), EvUndressed 2 (ExDispatch (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "чибис"))]) AtPhi)])
       lines written `shouldContain` ["    <undressed meta=\"𝑛·1·2\">𝑛·1·1.φ</undressed>"]
@@ -765,6 +833,13 @@ spec = do
     it "recalls a fact as an element naming both sides the way its remembered element did, after a morphed element renamed the term" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvRemembered 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]) (ExDispatch ExRoot (AtLabel "пихта")), EvMorphed 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]), EvRecalled 1 (ExFormation [BiTau (AtLabel "ель") (ExFormation []), BiTau AtPhi (ExDispatch ExXi (AtLabel "ель"))]) (ExDispatch ExRoot (AtLabel "пихта"))])
       lines written `shouldContain` ["  <recalled of=\"𝑛·0·1\" as=\"Φ.пихта\"/>"]
+    it "leaves bare a bottom a recalled element names after an equal copy from another void faded it" $ do
+      let object = ExFormation [BiTau (AtLabel "g") ExTermination, BiTau AtPhi ExRoot]
+          call = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") ExTermination)
+          named = ExApplication (ExFormation [BiVoid (AtLabel "g"), BiTau AtPhi ExRoot]) (ArTau (AtLabel "g") (ExMeta "n·⊥4"))
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvEmptied 1 (ExMeta "n·⊥4") (ExDispatch (ExFormation [BiVoid (AtLabel "cant")]) (AtLabel "cant")), EvHeld call named, EvRemembered 1 object call, EvHeld call call, EvRecalled 1 object call])
+      lines written `shouldContain` ["  <applied meta=\"𝑒·0·4\" of=\"𝑒·0·2\"><bottom attr=\"g\"/></applied>"]
+      lines written `shouldContain` ["  <recalled of=\"𝑛·0·2\" as=\"𝑒·0·4\"/>"]
     it "writes the answer the memo keeps for a formation as a memoized element" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Dataization "Φ", EvFiring 1 "L_ёрш" Dataization ExRoot, EvMemoized 2 (ExDispatch ExRoot (AtLabel "налим")) (ExFormation [BiLambda (FnSymbol 8)])])
       lines written `shouldContain` ["    <memoized meta=\"𝑛·1·1\" as=\"𝜎8\"/>"]
@@ -849,6 +924,17 @@ spec = do
     it "writes the formation a join fabricated as an element naming both sides in the markup" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvFabricated 2 (ExMeta "n3", ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "ёж"))]) (ExMeta "n4", ExFormation [BiTau (AtLabel "к") (ExDispatch ExRoot (AtLabel "щука"))]) [] (ExFormation [BiTau AtPhi (ExFormation [BiLambda (Function "L_ж"), BiTau (AtLabel "on") (ExFormation [BiDelta (BtOne "05")]), BiTau (AtLabel "left") (ExDispatch (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "ёж"))]) AtPhi), BiTau (AtLabel "right") (ExDispatch (ExFormation [BiTau (AtLabel "к") (ExDispatch ExRoot (AtLabel "щука"))]) AtPhi)]), BiTau (AtLabel "к") (ExFormation [BiLambda (Function "L_ж"), BiTau (AtLabel "on") (ExFormation [BiDelta (BtOne "05")]), BiTau (AtLabel "left") (ExDispatch (ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "ёж"))]) (AtLabel "к")), BiTau (AtLabel "right") (ExDispatch (ExFormation [BiTau (AtLabel "к") (ExDispatch ExRoot (AtLabel "щука"))]) (AtLabel "к"))])])])
       lines written `shouldContain` ["    <fabricated meta=\"𝑛·1·1\" left=\"𝑛3·1\" right=\"𝑛4·1\">𝑒·1·5</fabricated>"]
+    it "keeps the name of a fabricated formation with shared sides when it is remembered and evaluated" $ do
+      let side = ExMeta "n·1"
+          term = ExFormation [BiTau (AtLabel "left") side]
+          source = ExDispatch ExRoot (AtLabel "fork")
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_fork" Morphing ExRoot, EvFabricated 2 (ExMeta "n1", ExRoot) (ExMeta "n2", ExXi) [(side, ExRoot)] term, EvRemembered 2 term source, EvEvaluated 2 source term])
+      lines written `shouldContain` ["    <fabricated meta=\"𝑛·1·1\" left=\"𝑛1·1\" right=\"𝑛2·1\">𝑒·1·1</fabricated>", "    <remembered of=\"𝑛·1·1\" as=\"Φ.fork\"/>", "    <evaluated meta=\"𝑛·1·2\" of=\"Φ.fork\">𝑛·1·1</evaluated>"]
+    it "keeps the name of a fabricated formation distinct from another with the same attributes" $ do
+      let term = ExFormation [BiTau (AtLabel "left") ExRoot]
+          other = ExFormation [BiTau (AtLabel "left") ExXi]
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFabricated 1 (ExMeta "n1", ExRoot) (ExMeta "n2", ExXi) [] term, EvRemembered 1 other (ExDispatch ExRoot (AtLabel "other")), EvRemembered 1 term (ExDispatch ExRoot (AtLabel "fork"))])
+      lines written `shouldContain` ["  <remembered meta=\"𝑛·0·2\" as=\"Φ.other\"/>", "  <remembered of=\"𝑛·0·1\" as=\"Φ.fork\"/>"]
     it "writes the meta a cast bound as an element naming the meta it read and the meta whose shape it took" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvCast 2 "𝑛9" (ExMeta "n2") (ExMeta "n4") (ExFormation [BiTau AtPhi (ExFormation [BiTau AtPhi (ExFormation [BiLambda (FnSymbol 7)])]), BiTau (AtLabel "щ") ExRoot])])
       lines written `shouldContain` ["    <cast meta=\"𝑛9·1\" of=\"𝑛2·1\" up-to=\"𝑛4·1\">𝑒·1·2</cast>"]

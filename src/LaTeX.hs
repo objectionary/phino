@@ -31,7 +31,7 @@ import CST
 import Canonizer (canonize)
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, ord)
 import Data.List (intercalate, isInfixOf, nub, zipWith4)
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (isJust)
 import qualified Data.Text as T
 import Deps (Judgment (..))
 import Encoding
@@ -42,7 +42,7 @@ import Matcher
 import Metas (lonely)
 import Misc
 import Printer (printBytes, printExpression')
-import Render (Render (render))
+import Render (Render (render), pieces)
 import Replacer (replaceExpression)
 import Rewriter (Rewritten, Rewrittens', stepHeaders)
 import Sugar (SugarType (SWEET), ToSalty, withSugarType, withoutRho)
@@ -137,7 +137,7 @@ meetInExpressions exprs LatexContext{..} = go exprs 1
     popularity = toDouble _meetPopularity / 100.0
 
 renderToLatex :: (ToSalty a, ToASCII a, ToSingleLine a, ToLaTeX a, WithMargin a, Render a) => a -> LatexContext -> String
-renderToLatex renderable LatexContext{..} = T.unpack $ render (toLaTeX $ withLines _line _margin $ withEncoding ASCII $ withSugarType _sugar renderable)
+renderToLatex renderable LatexContext{..} = concatMap T.unpack $ pieces (toLaTeX $ withLines _line _margin $ withEncoding ASCII $ withSugarType _sugar renderable)
 
 phiquation :: LatexContext -> String
 phiquation LatexContext{_nonumber = True} = "phiquation*"
@@ -269,7 +269,7 @@ tersely shape ctx =
     told (Postponed call) = printf "\\phinoDeferred{%s}" call
     told (Same term) = term
     lambda :: T.Text -> String
-    lambda key = typed (T.replace "_" "." (fromMaybe key (T.stripPrefix "L_" key)))
+    lambda key = typed key
     typed :: T.Text -> String
     typed = printf "\\texttt{%s}" . toLaTeX
     operand :: Expression -> String
@@ -561,16 +561,16 @@ trrule macro label name lhs rhs cond extras =
     labelArg = maybe "" (\symbol -> "[" ++ symbol ++ "]") label
 
 phinoMorph :: String -> String -> String -> String -> String -> String
-phinoMorph input univ sIn sOut output = printf "\\phinoMorph{ %s }{ %s }{ %s }{ %s }{ %s }" input univ sIn output sOut
+phinoMorph input univ sIn sOut output = printf "\\phinoMorph{ %s }{ %s }{ %s }{ \\gamma }{ %s }{ %s }" input univ sIn output sOut
 
 phinoDataize :: String -> String -> String -> String -> String -> String
-phinoDataize input univ sIn sOut output = printf "\\phinoDataize{ %s }{ %s }{ %s }{ %s }{ %s }" input univ sIn output sOut
+phinoDataize input univ sIn sOut output = printf "\\phinoDataize{ %s }{ %s }{ %s }{ \\gamma }{ %s }{ %s }" input univ sIn output sOut
 
 phinoNormalize :: String -> String -> String
 phinoNormalize input = printf "\\phinoNormalize{ %s }{ %s }" input
 
 phinoEvaluate :: String -> String -> String -> String -> String -> String
-phinoEvaluate input univ sIn sOut output = printf "\\phinoEvaluate{ %s }{ %s }{ %s }{ %s }{ %s }" input univ sIn output sOut
+phinoEvaluate input univ sIn sOut output = printf "\\phinoEvaluate{ %s }{ %s }{ %s }{ \\gamma }{ %s }{ %s }" input univ sIn output sOut
 
 phinoContextualize :: String -> String -> String -> String
 phinoContextualize input context = printf "\\phinoContextualize{ %s }{ %s }{ %s }" input context

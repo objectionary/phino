@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The argument of 'Φ.take' has the voids of 'Φ.twin' but another φ. An
+# application only fills voids, so the argument is no copy of 'Φ.twin', which
+# nothing here touches, and no 'of' may say it is (#2679).
+symbolic: |
+  - λ: L_unused
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+location: 'Q.main'
+input: >
+  ⟦ twin(x, y) ↦ ⟦ φ ↦ x ⟧,
+    take(f) ↦ ⟦ r ↦ f( x ↦ 01-:Δ, y ↦ 02-:Δ ) ⟧,
+    main ↦ Φ.take( f ↦ ⟦ x ↦ ∅, y ↦ ∅, φ ↦ y ⟧ ).r ⟧
+protocol: |
+  𝕄(Φ.main):
+    normalized 𝑛·0·1 ≔ ⟦ f ↦ ∅, r ↦ f( x ↦ 01-:Δ, y ↦ 02-:Δ ) ⟧  # Φ.take
+    𝑛·0·2 ≔ Φ.take( f ↦ ⟦ x ↦ ∅, y ↦ ∅, φ ↦ y ⟧ )
+    𝑛·0·3 ≔ ⟦ r ↦ f( x ↦ 01-:Δ, y ↦ 02-:Δ ), f(x, y) ↦ y:φ ⟧
+    𝑛·0·4 ≔ ⟦ x ↦ ∅, y ↦ ∅, φ ↦ y ⟧( x ↦ 01-:Δ )
+    𝑛·0·5 ≔ ⟦ y ↦ ∅, φ ↦ y, x ↦ 01-:Δ ⟧
+    𝑛·0·6 ≔ 𝑛·0·5( y ↦ 02-:Δ )
+    𝑛·0·7 ≔ ⟦ φ ↦ y, x ↦ 01-:Δ, y ↦ 02-:Δ ⟧
+    morphed 𝑛·0·8 ≔ 𝑛·0·7
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.main">
+    <normalized meta="𝑛·0·1" of="Φ.take">Φ.take</normalized>
+    <formed meta="𝑒·0·1"><void attr="x"/><void attr="y"/><ref attr="φ">y</ref></formed>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.main" of="Φ.take"><meta attr="f">𝑒·0·1</meta></applied>
+    <formed meta="𝑛·0·3" of="Φ.take"><meta attr="f">𝑒·0·1</meta></formed>
+    <applied meta="𝑛·0·4" by="morph" at="Φ.main" of="𝑒·0·1"><datum attr="x">01-</datum></applied>
+    <formed meta="𝑛·0·5"><void attr="y"/><ref attr="φ">y</ref><datum attr="x">01-</datum></formed>
+    <applied meta="𝑛·0·6" by="morph" at="Φ.main" of="𝑛·0·5"><datum attr="y">02-</datum></applied>
+    <formed meta="𝑛·0·7"><ref attr="φ">y</ref><datum attr="x">01-</datum><datum attr="y">02-</datum></formed>
+    <morphed meta="𝑛·0·8">𝑛·0·7</morphed>
+  </morph>

@@ -11,7 +11,7 @@ module Terse
   , Dialect (..)
   , Terse
   , emptyTerse
-  , saveTerse
+  , draftTerse
   , endTerse
   , plainly
   ) where
@@ -19,6 +19,7 @@ module Terse
 import AST
 import Bytes (btsSize)
 import Control.Applicative ((<|>))
+import Control.Exception (evaluate)
 import Control.Monad (when)
 import Data.Bifunctor (second)
 import Data.Foldable (foldlM)
@@ -28,7 +29,8 @@ import Data.List (intercalate, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Text as T
-import Deps (Evaluation (..), Named, SaveEvalFunc, dispatched, namedInsert, namedLookup, standing, substituted, tier)
+import qualified Data.Text.IO as T
+import Deps (DraftEvalFunc, Evaluation (..), Named, dispatched, namedInsert, namedLookup, standing, substituted, tier)
 import System.IO (Handle, hPutStr)
 import Text.Printf (printf)
 
@@ -54,13 +56,17 @@ data Terse = Terse
   , _origins :: IntMap.IntMap (Origin Expression)
   , _sharing :: Named Expression
   , _firing :: [(Int, T.Text)]
+  , _drafted :: [String]
   }
 
 emptyTerse :: Terse
-emptyTerse = Terse False IntMap.empty IntMap.empty Map.empty []
+emptyTerse = Terse False IntMap.empty IntMap.empty Map.empty [] []
 
-saveTerse :: Handle -> IORef Terse -> Dialect -> SaveEvalFunc
-saveTerse handle cursor dialect report = readIORef cursor >>= written report . outer >>= writeIORef cursor
+draftTerse :: Handle -> IORef Terse -> Dialect -> DraftEvalFunc
+draftTerse handle cursor dialect report = do
+  terse <- written report . outer =<< readIORef cursor
+  text <- evaluate (T.pack (concat (reverse terse._drafted)))
+  pure (writeIORef cursor terse{_drafted = []} >> T.hPutStr handle text)
   where
     outer :: Terse -> Terse
     outer terse = terse{_firing = dropWhile ((>= tier report) . fst) terse._firing}
@@ -95,10 +101,7 @@ saveTerse handle cursor dialect report = readIORef cursor >>= written report . o
         numbers :: IntMap.IntMap Int
         numbers = numbered terse._numbers mentioned
     appended :: Terse -> String -> IO Terse
-    appended terse line = do
-      hPutStr handle (if terse._begun then dialect._separator else dialect._prologue)
-      hPutStr handle line
-      pure terse{_begun = True}
+    appended terse line = pure terse{_begun = True, _drafted = line : (if terse._begun then dialect._separator else dialect._prologue) : terse._drafted}
     numbered :: IntMap.IntMap Int -> [Int] -> IntMap.IntMap Int
     numbered = foldl (\known idx -> IntMap.insertWith (\_ old -> old) idx (IntMap.size known + 1) known)
     numeral :: IntMap.IntMap Int -> Int -> Expression

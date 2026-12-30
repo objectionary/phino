@@ -7,8 +7,8 @@ latex: |-
     \phinoName{ml}
     \phinoLabel{\uplambda}
     \phinoCondition{ L \in B }
-    \phinoPremise{ \phinoEvaluate{ [[ B ]] }{ e }{ s_1 }{ n_1 }{ s_2 } }
+    \phinoPremise{ \phinoEvaluate{ [[ B ]] }{ e }{ s_1 }{ \gamma }{ n_1 }{ s_2 } }
     \phinoPremise{ \phinoNormalize{ n_1 . \tau }{ n_2 } }
-    \phinoPremise{ \phinoMorph{ n_2 }{ e }{ s_2 }{ n_3 }{ s_3 } }
-    \phinoConclusion{ \phinoMorph{ [[ B ]] . \tau }{ e }{ s_1 }{ n_3 }{ s_3 } }
+    \phinoPremise{ \phinoMorph{ n_2 }{ e }{ s_2 }{ \gamma }{ n_3 }{ s_3 } }
+    \phinoConclusion{ \phinoMorph{ [[ B ]] . \tau }{ e }{ s_1 }{ \gamma }{ n_3 }{ s_3 } }
   \end{phinoMorphingInference}

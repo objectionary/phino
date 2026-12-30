@@ -13,8 +13,8 @@ module Evaluate (evaluation) where
 import AST
 import Builder (buildExpressionThrows)
 import Chains (follow, unfired)
-import Control.Exception (Exception, catch, evaluate, throwIO, try)
-import Control.Monad (foldM, unless, when)
+import Control.Exception (Exception, Handler (..), catch, catches, evaluate, throwIO, try)
+import Control.Monad (foldM, forM_, unless, when)
 import Data.Bool (bool)
 import Data.Either (fromRight)
 import Data.IORef (readIORef, writeIORef)
@@ -25,14 +25,16 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
-import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined)
-import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rewritten, sited, stayed, symbolized, thrown)
-import Matcher (MetaValue (..), Subst, combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, argued, awaited, called, charged, claim, coined, counted, declaring, deeper, echoed, ended, expired, fired, followed, isLambda, kindle, kindred, lambda, minting, morphing, normalized, noted, opening, placed, planting, recalled, remember, remembered, remembering, retained, settled, spell, starved, struck, tracking, unparked, unstated, voided)
+import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), bared, forked, joined')
+import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
+import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, normalized, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, retained, retracing, rewriting, settled, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
+import Rewriter (RewriteException)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
 import Text.Printf (printf)
+import qualified Yaml as Y
 
 evaluation :: ReduceContext -> State -> Expression -> Expression -> IO (Expression, State)
 evaluation asked state form univ = case form of
@@ -41,8 +43,8 @@ evaluation asked state form univ = case form of
     | otherwise -> case lambda bds of
         Just (func, args) -> do
           (raw, state') <- symbol func form worked args univ state ctx
-          (normal, _) <- normalized raw ((univ, Nothing) :| []) ctx
-          pure (normal, state')
+          (normal, _, raiser) <- normalized raw ((univ, Nothing) :| []) ctx
+          pure (normal, state'{_raiser = raiser})
         Nothing -> case unknown bds of
           Just idx -> opaque idx
           Nothing -> throwIO (userError "Function evaluate() expects a formation with a single λ binding naming a function")
@@ -71,6 +73,7 @@ data Raise = Raise
 symbol :: T.Text -> Expression -> Expression -> Expression -> Expression -> State -> ReduceContext -> IO (Expression, State)
 symbol func form whole self univ state caller = case matched caller._symbolic func of
   Nothing -> do
+    when (func `elem` caller._raising) (throwIO Raise)
     unless (func `elem` caller._parked) (caller._saveEval (EvStuck caller._nesting func caller._judgment whole))
     throwIO (Stuck func)
   Just entry -> do
@@ -94,15 +97,15 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       stamp <- counted caller._memo
       exhausted <- starved caller._memo
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
-      let ctx = caller{_nesting = caller._nesting + 1, _raising = entry._terminators}
-      outcome <- try $ raised ctx $ do
-        (bound, dataized, conditions) <- foldM (down ctx) (substEmpty, state, []) entry._dataized
+      let ctx = caller{_nesting = caller._nesting + 1, _raising = terminators caller._symbolic}
+      outcome <- try $ overseen ctx $ raised ctx $ do
+        (bound, dataized, conditions) <- foldM (down ctx) (substEmpty, state{_raisers = Map.empty}, []) entry._dataized
         (bound', morphed, normals) <- foldM (through ctx (joining entry._ending) "morph" (still pure)) (bound, dataized, []) entry._morphed
         (bound'', undressed, normals') <- foldM (through ctx (joining entry._ending) "undress" (peeled ctx)) (bound', morphed, normals) entry._undressed
         branches <- sides entry._ending
         let firing = Firing func (reverse conditions) (reverse normals' ++ branches) (unread entry)
         known <- remembered caller firing
-        (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first) known
+        (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ doubting caller (form : normals') (ended answer) <* maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first) known
         (answer, state') <$ kindle caller._sides caller._memo early form firing answer
       case outcome of
         Right (answer, state') -> do
@@ -110,7 +113,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           planting caller (case answer of Fabricated _ -> "*" <> func; _ -> func) form (ended answer) (ended answer)
           when (isJust caller._memo) (caller._saveEval (EvMemoized (caller._nesting + 1) form (ended answer)))
           closed answer
-          pure (ended answer, state')
+          pure (ended answer, state'{_raisers = state._raisers})
         Left failure -> do
           exhausted' <- starved caller._memo
           mapM_ (retained caller._memo form stamp) (kept (exhausted' /= exhausted) (escaped failure))
@@ -149,7 +152,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     passing ctx entry held@(bound, state') item = case sourced item of
       Just (meta, source) -> do
         term <- buildExpressionThrows (ExMeta source._name) bound
-        if thrown entry._terminators term
+        if thrown ctx._raising term
           then do
             ctx._saveEval (EvBound ctx._nesting (ExMeta meta._name) term)
             (,state') <$> bind meta (MvExpression term) bound
@@ -168,9 +171,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     line ctx _ held (Dataized meta source) = lowered ctx held meta source
     line ctx ending held (Morphed meta source) = reduced ctx (joining ending) held meta source
     line ctx ending held (Evaluated meta source) = evaluated ctx ending held meta source
-    line ctx ending (bound, state') (Deferred meta source) = (,state') <$> deferred ctx (joining ending) state' meta source bound
-    line ctx ending held (Stayed meta source) = reshaped ctx (joining ending) "stay" (still (awaited ctx . evaluate . built . stayed)) meta source held
-    line ctx ending held (Rewritten meta source rules) = reshaped ctx (joining ending) "rewrite" (still (awaited ctx . rewritten (RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False) rules)) meta source held
+    line ctx ending held (Deferred meta source) = deferred ctx (joining ending) held meta source
+    line ctx ending held (Stayed meta source) = reshaped ctx (joining ending) "stay" (still (\term -> staying term >>= \made -> made <$ rewriting ctx staying term made)) meta source held
+      where
+        staying :: Expression -> IO Expression
+        staying = awaited ctx . evaluate . built . stayed
+    line ctx ending held (Rewritten meta source rules) = reshaped ctx (joining ending) "rewrite" (ruled ctx rules) meta source held
     line ctx ending held (Symbolized meta source) = reshaped ctx (joining ending) "symbolize" (still (masked ctx)) meta source held
     line ctx ending held (Undressed meta source) = reshaped ctx (joining ending) "undress" (peeled ctx) meta source held
     line ctx _ held (Cast one first two second) = casting ctx held (one, first) (two, second)
@@ -203,6 +209,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     escaped failure = failure
     told :: Kept -> IO (Expression, State)
     told (Answered answer) = do
+      doubting caller [form] (ended answer)
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       recited (caller._nesting + 1) form answer
       closed answer
@@ -248,8 +255,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     through :: ReduceContext -> Bool -> T.Text -> (State -> Expression -> IO (Expression, State)) -> (Subst, State, [Expression]) -> (Meta, Expression) -> IO (Subst, State, [Expression])
     through ctx side block change (bound, state', normals) (meta, term) = do
       placed <- operand term
-      ((normal, shaped), state''') <- blanked side ((ExTermination, ExTermination), state') $ do
-        (normal, state'') <- morphing univ ctx{_site = term} placed state'
+      ((normal, shaped), state''') <- blanked side ((ExTermination, ExTermination), unblamed state') $ do
+        (normal, state'') <- morphing univ ctx{_site = term} placed (unblamed state')
         (shaped, state''') <- change state'' normal
         pure ((normal, shaped), state''')
       ctx._saveEval
@@ -257,43 +264,42 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             then EvTerm ctx._nesting meta._spelling Morphing term normal
             else EvReshaped ctx._nesting meta._spelling block term shaped
         )
-      bound' <- bind meta (MvExpression shaped) bound
-      pure (bound', state''', shaped : normals)
+      (bound', state'''') <- hold meta shaped (bound, state''')
+      pure (bound', state'''', shaped : normals)
     reduced :: ReduceContext -> Bool -> (Subst, State) -> Meta -> Meta -> IO (Subst, State)
     reduced ctx side (bound, state') meta source = do
       term <- buildExpressionThrows (ExMeta source._name) bound
-      (normal, state'') <- blanked side (ExTermination, state') (morphing univ ctx{_site = ExMeta source._name} term state')
+      (normal, state'') <- blanked side (ExTermination, unblamed state') (morphing univ ctx{_site = ExMeta source._name} term (blaming source state'))
       ctx._saveEval (EvTerm ctx._nesting meta._spelling Morphing (ExMeta source._name) normal)
-      bound' <- bind meta (MvExpression normal) bound
-      pure (bound', state'')
+      hold meta normal (bound, state'')
     reshaped :: ReduceContext -> Bool -> T.Text -> (State -> Expression -> IO (Expression, State)) -> Meta -> Meta -> (Subst, State) -> IO (Subst, State)
     reshaped ctx side block change meta source (bound, state') = do
       kept <- buildExpressionThrows (ExMeta source._name) bound
-      (term, state'') <- blanked side (ExTermination, state') (change state' kept)
+      (term, state'') <- blanked side (ExTermination, unblamed state') (change (blaming source state') kept)
       tracking ctx (\chains -> follow (const Nothing) chains kept term)
       ctx._saveEval
         ( if term == kept
             then EvBound ctx._nesting (ExMeta meta._name) term
             else EvReshaped ctx._nesting meta._spelling block (ExMeta source._name) term
         )
-      (,state'') <$> bind meta (MvExpression term) bound
+      hold meta term (bound, state'')
     casting :: ReduceContext -> (Subst, State) -> (Meta, Meta) -> (Meta, Meta) -> IO (Subst, State)
     casting ctx (bound, state') (one, first) (two, second) = do
       left <- buildExpressionThrows (ExMeta first._name) bound
       right <- buildExpressionThrows (ExMeta second._name) bound
-      (,state') <$> case (cast left right, cast right left) of
-        (Just made, _) -> molded one first second made bound >>= kept two right
-        (_, Just made) -> kept one left bound >>= molded two second first made
-        _ -> kept one left bound >>= kept two right
+      case (cast left right, cast right left) of
+        (Just made, _) -> merging ctx [right] made >> molded one first second made (bound, state') >>= kept two second right
+        (_, Just made) -> merging ctx [left] made >> kept one first left (bound, state') >>= molded two second first made
+        _ -> kept one first left (bound, state') >>= kept two second right
       where
-        kept :: Meta -> Expression -> Subst -> IO Subst
-        kept meta term held = do
+        kept :: Meta -> Meta -> Expression -> (Subst, State) -> IO (Subst, State)
+        kept meta source term (held, state'') = do
           ctx._saveEval (EvBound ctx._nesting (ExMeta meta._name) term)
-          bind meta (MvExpression term) held
-        molded :: Meta -> Meta -> Meta -> Expression -> Subst -> IO Subst
+          hold meta term (held, blaming source state'')
+        molded :: Meta -> Meta -> Meta -> Expression -> (Subst, State) -> IO (Subst, State)
         molded meta source shape made held = do
           ctx._saveEval (EvCast ctx._nesting meta._spelling (ExMeta source._name) (ExMeta shape._name) made)
-          bind meta (MvExpression made) held
+          hold meta made held
     still :: (Expression -> IO Expression) -> State -> Expression -> IO (Expression, State)
     still change state' term = (,state') <$> change term
     peeled :: ReduceContext -> State -> Expression -> IO (Expression, State)
@@ -316,18 +322,24 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       writeIORef ctx._minted spent
       mapM_ (\(fresh, bytes) -> ctx._saveEval (EvSymbolized ctx._nesting fresh bytes)) known
       spell ctx._memo known
-      pure stood
+      stood <$ merging ctx [term] stood
+    ruled :: ReduceContext -> [Y.Rule] -> State -> Expression -> IO (Expression, State)
+    ruled ctx rules state' term = do
+      (made, trace) <- awaited ctx (rewritten context rules term)
+      (made, if isJust trace then unblamed state' else state') <$ unless (bottomless made) (forM_ trace (\found -> retracing ctx (\plain -> awaited ctx . retraced context plain found term) term))
+      where
+        context :: RuleContext
+        context = RuleContext ctx._buildTerm ctx._universe ctx._engine._normal False
     evaluated :: ReduceContext -> Ending -> (Subst, State) -> Meta -> Meta -> IO (Subst, State)
     evaluated ctx ending (bound, state') meta source = do
       term <- buildExpressionThrows (ExMeta source._name) bound
-      (answer, state'') <- blanked (joining ending) (ExTermination, state') (kindled ctx ending (ExMeta source._name) state' term)
+      (answer, state'') <- blanked (joining ending) (ExTermination, unblamed state') (kindled ctx ending (ExMeta source._name) (blaming source state') term)
       ctx._saveEval
         ( if answer == term
             then EvBound ctx._nesting (ExMeta meta._name) term
             else EvTerm ctx._nesting meta._spelling Evaluation (ExMeta source._name) answer
         )
-      bound' <- bind meta (MvExpression answer) bound
-      pure (bound', state'')
+      hold meta answer (bound, state'')
     kindled :: ReduceContext -> Ending -> Expression -> State -> Expression -> IO (Expression, State)
     kindled _ _ _ state' term@(ExFormation [BiLambda (FnSymbol _)]) = pure (term, state')
     kindled ctx _ site state' term@(ExFormation bds) = do
@@ -347,18 +359,18 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     named :: Attribute -> Binding -> Bool
     named attr (BiTau attr' _) = attr == attr'
     named _ _ = False
-    deferred :: ReduceContext -> Bool -> State -> Meta -> Meta -> Subst -> IO Subst
-    deferred ctx side state' meta source bound = do
+    deferred :: ReduceContext -> Bool -> (Subst, State) -> Meta -> Meta -> IO (Subst, State)
+    deferred ctx side (bound, state') meta source = do
       term <- buildExpressionThrows (ExMeta source._name) bound
       answer <- blanked side ExTermination (postponing ctx state' (ExMeta source._name) term >>= maybe (kept term) pure)
-      bind meta (MvExpression answer) bound
+      hold meta answer (bound, blaming source state')
       where
         kept :: Expression -> IO Expression
         kept term = term <$ ctx._saveEval (EvBound ctx._nesting (ExMeta meta._name) term)
     postponing :: ReduceContext -> State -> Expression -> Expression -> IO (Maybe Expression)
     postponing ctx state' site (ExFormation bds)
       | copied bds = do
-          voids <- voided ctx{_saveEval = dontSaveEval} (ExFormation bds)
+          voids <- voided (silenced dontSaveEval ctx) (ExFormation bds)
           known <- mapM (\bd -> if argument voids bd then resolved bd else pure bd) bds
           if any bare known then bool (Just <$> postponed known) (pure Nothing) =<< recursive else pure Nothing
       where
@@ -369,8 +381,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
               outcome <- try (settled (ExDispatch (ExFormation bds) AtPhi) univ state' quiet)
               case outcome of
                 Right (body, _) | atomic body -> isJust <$> echoed body ctx{_maxLoops = 0}
-                Left (OutOfSteps (Seconds cap)) -> expired ctx cap
-                Left (OutOfStepsAt (Seconds cap) _ _) -> expired ctx cap
+                Left failure | Just budget <- fatal failure -> halted ctx budget
                 _ -> pure False
           | otherwise = pure False
         atomic :: Expression -> Bool
@@ -396,11 +407,11 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         resolved bd@(BiTau attr body)
           | attr /= AtPhi && attr /= AtRho && reducible body = do
               placed <- ctx._engine._contextualize body (ExFormation (filter (not . named attr) bds))
-              outcome <- try (settled placed univ state' reading)
+              quiet <- unstated reading
+              outcome <- try (settled placed univ state' quiet)
               case outcome of
                 Right (sole@(ExFormation [BiLambda (FnSymbol _)]), _) -> pure (BiTau attr sole)
-                Left (OutOfSteps (Seconds cap)) -> expired ctx cap
-                Left (OutOfStepsAt (Seconds cap) _ _) -> expired ctx cap
+                Left failure | Just budget <- fatal failure -> halted ctx budget
                 _ -> pure bd
         resolved bd = pure bd
         reducible :: Expression -> Bool
@@ -408,13 +419,14 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         reducible (ExApplication _ _) = True
         reducible _ = False
         reading :: ReduceContext
-        reading = ctx{_symbolic = emptyLambdas, _memo = Nothing, _tally = Nothing, _acyclic = False, _saveStep = dontSaveStep, _saveEval = sharing}
+        reading = silenced sharing ctx{_symbolic = emptyLambdas, _memo = Nothing, _tally = Nothing, _acyclic = False, _saveStep = dontSaveStep}
         sharing :: Evaluation -> IO ()
         sharing (EvShared _ name value) = ctx._saveEval (EvShared ctx._nesting name value)
+        sharing record@EvHeld{} = ctx._saveEval record
         sharing _ = pure ()
         postponed :: [Binding] -> IO Expression
         postponed known = do
-          call <- called univ ctx (ExFormation bds) known >>= traverse (argued univ ctx state' site known)
+          call <- called univ ctx (ExFormation bds) known >>= traverse (argued univ ctx state' site (ExFormation bds) known)
           fresh <- coined caller
           ctx._saveEval (EvDeferred ctx._nesting fresh Morphing (ExFormation known) call (ExDispatch site AtPhi))
           pure (ExFormation [BiLambda (FnSymbol fresh)])
@@ -422,7 +434,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     concluded :: ReduceContext -> Lambda -> [Either Int Bytes] -> Subst -> State -> IO (Answer, State)
     concluded ctx entry operands bound state' = case entry._ending of
       Answering template -> answered ctx template operands bound state'
-      Joining on left right fallback -> merged ctx entry._terminators bound (zip (map (_name . fst) entry._dataized) operands) on left right fallback state'
+      Joining on left right fallback -> merged ctx bound (zip (map (_name . fst) entry._dataized) operands) on left right fallback state'
     answered :: ReduceContext -> Expression -> [Either Int Bytes] -> Subst -> State -> IO (Answer, State)
     answered ctx template operands bound state' = do
       (fresh, spent) <- minted template <$> readIORef ctx._minted
@@ -431,38 +443,54 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       struck ctx._memo [(idx, Stamped) | (_, FnSymbol idx) <- fresh]
       symbolic <- foldM mint bound fresh
       built <- buildExpressionThrows template symbolic
+      answering ctx [term | let { Subst known = symbolic }, MvExpression term <- Map.elems known] built
       planting caller func form built built
       ctx._saveEval (EvBuilt ctx._nesting built)
       (normal, state'') <- settled built univ state' =<< opening Morphing ctx{_saveEval = ctx._saveEval . resited ctx._site built}
       ctx._saveEval (EvAnswer ctx._nesting normal)
       pure (Answer built normal, state'')
-    merged :: ReduceContext -> [T.Text] -> Subst -> [(T.Text, Either Int Bytes)] -> Either Meta Expression -> Expression -> Expression -> Maybe Fabric -> State -> IO (Answer, State)
-    merged ctx terminators bound operands on left right fallback state' = do
+    merged :: ReduceContext -> Subst -> [(T.Text, Either Int Bytes)] -> Either Meta Expression -> Expression -> Expression -> Maybe Fabric -> State -> IO (Answer, State)
+    merged ctx bound operands on left right fallback state' = do
       condition <- weighed operands on
       (one, state'') <- reached ctx bound left state'
       (two, state''') <- reached ctx bound right state''
       spent <- readIORef ctx._minted
-      let raised = case filter (thrown terminators) [one, two] of
+      let raised = case filter (thrown ctx._raising) [one, two] of
             [side] -> Just side
             _ -> Nothing
           stopped :: Expression -> Expression
           stopped side
             | Just side == raised = ExTermination
             | otherwise = side
-      joint <- awaited ctx (evaluate (sealed (joined (stopped one) (stopped two) spent)))
+      joint <- compared ctx (stopped one) (stopped two) spent
       case joint of
-        Right (term, made, bottom, spent') -> do
+        Right ((spelt, made, bottom, spent'), shown) -> do
           writeIORef ctx._minted spent'
-          mapM_ (\(fresh, pair) -> ctx._saveEval (EvJoined ctx._nesting (either (Left . _spelling) Right on) condition fresh pair bottom raised)) made
-          struck ctx._memo [(fresh, Joint (fromRight (ExFormation [either (BiLambda . FnSymbol) BiDelta condition]) on) condition pair bottom raised) | (fresh, pair) <- made]
+          (term, names) <- Sides.veiled ctx._sides shown spelt
+          mapM_ (effacing ctx [] . snd) names
+          merging ctx [stopped one, stopped two] term
+          let guarding = [side | null made, term /= ExTermination, (side, ExTermination) <- [(Lefthand, stopped one), (Righthand, stopped two)]]
+          blame <- case raised of
+            Just side -> pure (Just side)
+            Nothing
+              | culpable guarding made bottom -> culprit ctx (stopped one, state''._raiser) (stopped two, state'''._raiser)
+              | otherwise -> pure Nothing
+          mapM_ (\(fresh, pair) -> ctx._saveEval (EvJoined ctx._nesting (either (Left . _spelling) Right on) condition fresh pair bottom blame)) made
+          struck ctx._memo [(fresh, Joint (fromRight (ExFormation [either (BiLambda . FnSymbol) BiDelta condition]) on) condition pair bottom blame) | (fresh, pair) <- made]
+          mapM_ (uncurry (announced ctx)) names
           mapM_ (\side -> ctx._saveEval (if side == Lefthand then EvAssumed ctx._nesting (left, one) (right, two) else EvAssumed ctx._nesting (right, two) (left, one))) (bared (stopped one) (stopped two))
-          mapM_ (\side -> ctx._saveEval (EvGuarded ctx._nesting (either (Left . _spelling) Right on) (left, one) (right, two) side raised)) [side | null made, term /= ExTermination, (side, ExTermination) <- [(Lefthand, stopped one), (Righthand, stopped two)]]
+          mapM_ (\side -> ctx._saveEval (EvGuarded ctx._nesting (either (Left . _spelling) Right on) (left, one) (right, two) side blame)) guarding
           ctx._saveEval (EvTaken ctx._nesting term)
           pure (Joined term, state''')
         Left path -> do
           leftName <- Sides.named ctx._sides one
           rightName <- Sides.named ctx._sides two
-          fabric <- awaited ctx (evaluate (fabricated (maybe (Left Unnamed) (\names -> forked names (sited' form) condition (leftName, one) (rightName, two)) fallback)))
+          fabric <- case fallback of
+            Nothing -> pure (Left Unnamed)
+            Just names -> do
+              lefty <- shaped ctx one
+              righty <- shaped ctx two
+              awaited ctx (evaluate (fabricated (forked names (sited' form) condition (leftName, lefty) (rightName, righty))))
           case fabric of
             Right term -> do
               announced ctx leftName one
@@ -475,9 +503,45 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             Left refusal -> do
               ctx._saveEval (EvDiverged ctx._nesting (left, one) (right, two) path refusal)
               throwIO (Diverged func)
-    sealed :: Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int) -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
-    sealed result@(Right (term, made, _, _)) = built term `seq` length made `seq` result
-    sealed result@(Left path) = length path `seq` result
+    compared :: ReduceContext -> Expression -> Expression -> Int -> IO (Either [Attribute] ((Expression, [(Int, (Int, Int))], Maybe Int, Int), [Expression]))
+    compared ctx one two spent = go ctx._maxCycles
+      where
+        go :: Int -> IO (Either [Attribute] ((Expression, [(Int, (Int, Int))], Maybe Int, Int), [Expression]))
+        go rest = do
+          worth <- Sides.worths ctx._engine._normal ctx._sides
+          joint <- awaited ctx (evaluate (joined' worth one two spent))
+          case joint of
+            Right (_, waiting@(_ : _), _) -> mapM_ (if rest > 0 then ripening else Sides.barren ctx._sides) waiting >> go (rest - 1)
+            Right (made, [], shown) -> Right (made, shown) <$ awaited ctx (evaluate (sealed made))
+            Left path -> Left path <$ evaluate (length path)
+        ripening :: T.Text -> IO ()
+        ripening name = attempted (throwIO . OutOfSteps) (forced ctx{_saveEval = ctx._saveEval . given} (ExMeta name)) >>= maybe (Sides.barren ctx._sides name) (const (pure ()))
+          where
+            given :: Evaluation -> Evaluation
+            given record@EvExceeded{} = resited ctx._site (ExMeta name) record
+            given record@EvOversized{} = resited ctx._site (ExMeta name) record
+            given record = record
+    shaped :: ReduceContext -> Expression -> IO Expression
+    shaped ctx side@(ExFormation bds) = do
+      worth <- Sides.worths ctx._engine._normal ctx._sides
+      quiet <- unstated (silenced dontSaveEval ctx)
+      intact bds side ExFormation <$> mapM (binding worth quiet{_engine = quiet._engine{_cheats = False}, _locator = ExRoot, _saveStep = dontSaveStep}) bds
+      where
+        binding :: (T.Text -> Maybe Sides.Worth) -> ReduceContext -> Binding -> IO Binding
+        binding worth quiet bd@(BiTau attr name@(ExMeta meta)) = case worth meta of
+          Just (Sides.Known term) -> pure (BiTau attr term)
+          Just Sides.Waiting -> do
+            raw <- Sides.opened ctx._sides name
+            maybe bd (\(term, _, _) -> BiTau attr term) <$> attempted (halted ctx) (normalized raw ((raw, Nothing) :| []) quiet)
+          Nothing -> pure bd
+        binding _ _ bd = pure bd
+    shaped _ side = pure side
+    attempted :: (Budget -> IO (Maybe result)) -> IO result -> IO (Maybe result)
+    attempted cut work = (Just <$> work) `catches` [Handler (maybe (pure Nothing) cut . fatal), Handler (\failure -> Nothing <$ evaluate (failure :: RewriteException))]
+    culpable :: [Side] -> [(Int, (Int, Int))] -> Maybe Int -> Bool
+    culpable guarding made bottom = not (null guarding) || or [Just idx == bottom | (_, (lhs, rhs)) <- made, idx <- [lhs, rhs]]
+    sealed :: (Expression, [(Int, (Int, Int))], Maybe Int, Int) -> Int
+    sealed (term, made, _, _) = built term `seq` length made
     fabricated :: Either Refusal Expression -> Either Refusal Expression
     fabricated result@(Right term) = built term `seq` result
     fabricated result = result
@@ -502,8 +566,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       _ -> Nothing
     walked term = Just term
     reached :: ReduceContext -> Subst -> Expression -> State -> IO (Expression, State)
-    reached _ bound (ExMeta name) state' = (,state') <$> buildExpressionThrows (ExMeta name) bound
-    reached ctx _ side state' = (\placed -> blanked True (ExTermination, state') (morphing univ ctx{_site = side} placed state')) =<< operand side
+    reached _ bound (ExMeta name) state' = (,state'{_raiser = Map.lookup name state'._raisers}) <$> buildExpressionThrows (ExMeta name) bound
+    reached ctx _ side state' = (\placed -> blanked True (ExTermination, unblamed state') (morphing univ ctx{_site = side} placed (unblamed state'))) =<< operand side
     joining :: Ending -> Bool
     joining Joining{} = True
     joining _ = False
@@ -520,8 +584,18 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       Nothing -> throwIO (userError (printf "A fresh symbol of λ function '%s' clashes with an existing binding" (T.unpack func)))
     operand :: Expression -> IO Expression
     operand term = do
+      unveiled caller form
       made <- caller._engine._contextualize term self
       made <$ planting caller (func <> ":" <> T.pack (printExpression term)) form term made
+    hold :: Meta -> Expression -> (Subst, State) -> IO (Subst, State)
+    hold meta term (bound, state') = (,state'{_raisers = Map.alter (const raiser) meta._name state'._raisers}) <$> bind meta (MvExpression term) bound
+      where
+        raiser :: Maybe Expression
+        raiser = if term == ExTermination then state'._raiser else Nothing
+    blaming :: Meta -> State -> State
+    blaming source state' = state'{_raiser = Map.lookup source._name state'._raisers}
+    unblamed :: State -> State
+    unblamed state' = state'{_raiser = Nothing}
     bind :: Meta -> MetaValue -> Subst -> IO Subst
     bind meta (MvExpression term) _
       | not (caller._engine._normal term) =
@@ -531,6 +605,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       Nothing ->
         throwIO
           (userError (printf "The meta '%s' of λ function '%s' clashes with an existing binding" (T.unpack meta._spelling) (T.unpack func)))
+
+fatal :: ReduceException -> Maybe Budget
+fatal (OutOfSteps budget@(Seconds _)) = Just budget
+fatal (OutOfSteps budget@(Memory _)) = Just budget
+fatal (OutOfStepsAt budget _ _) = fatal (OutOfSteps budget)
+fatal _ = Nothing
 
 built :: Expression -> Expression
 built term = hashExpression term `seq` term

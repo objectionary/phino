@@ -8,6 +8,6 @@ latex: |-
     \phinoLabel{\upvarphi}
     \phinoCondition{ @ \in B \phiText{and} [ \tau \char44{} L ] \cap B = \emptyset }
     \phinoPremise{ \phinoNormalize{ [[ B ]] . @ . \tau }{ n_1 } }
-    \phinoPremise{ \phinoMorph{ n_1 }{ e }{ s_1 }{ n_2 }{ s_2 } }
-    \phinoConclusion{ \phinoMorph{ [[ B ]] . \tau }{ e }{ s_1 }{ n_2 }{ s_2 } }
+    \phinoPremise{ \phinoMorph{ n_1 }{ e }{ s_1 }{ \gamma }{ n_2 }{ s_2 } }
+    \phinoConclusion{ \phinoMorph{ [[ B ]] . \tau }{ e }{ s_1 }{ \gamma }{ n_2 }{ s_2 } }
   \end{phinoMorphingInference}

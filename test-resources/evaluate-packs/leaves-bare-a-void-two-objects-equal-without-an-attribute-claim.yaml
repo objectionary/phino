@@ -1,0 +1,113 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Without 'a' the object 'd' is equal to 'e' without 'i', and both read 'cant'.
+# What 'i' hands over is such a shortened object, so nobody knows whose void
+# 'both' reads there, and it gets no name (#2750).
+symbolic: |
+  - λ: L_hold
+    morph:
+      𝑛1: $.b
+      𝑛2: $.k
+    𝑛: ⟦ φ ↦ 𝑛1 ⟧
+location: Q.y
+input: |-
+  ⟦
+    keep(v) ↦ ⟦ λ ⤍ L_keep ⟧,
+    wrap(w) ↦ ⟦ λ ⤍ L_wrap ⟧,
+    both(z, x) ↦ ⟦ φ ↦ Φ.keep( v ↦ ξ.z.cant ) ⟧,
+    d(cant) ↦ ⟦ a ↦ Φ.wrap( w ↦ ξ.cant ) ⟧,
+    e(cant) ↦ ⟦ i ↦ Φ.both( z ↦ ξ, x ↦ ξ.cant ) ⟧,
+    y ↦ ⟦ b ↦ Φ.d.a, k ↦ Φ.e.i.φ, λ ⤍ L_hold ⟧.φ
+  ⟧
+protocol: |
+  𝕄(Φ.y):
+    𝔼(L_hold):
+      𝕄(ξ.b):
+        normalized 𝑛·1·1 ≔ ⟦ cant ↦ ∅, a ↦ Φ.wrap( w ↦ cant ) ⟧  # Φ.d
+        emptied 𝑛·1·2 ≔ 𝑛·1·1.cant  # ⊥
+        normalized 𝑛·1·3 ≔ Φ.wrap( w ↦ 𝑛·1·2 )  # 𝑛·1·1.a
+        remembered 𝑛·1·4 ≡ Φ.wrap  # ⟦ w ↦ ∅, λ ⤍ L_wrap ⟧
+        𝑛·1·5 ≔ Φ.wrap( w ↦ 𝑛·1·2 )
+        𝑛·1·6 ≔ ⟦ λ ⤍ L_wrap, w ↦ 𝑛·1·2 ⟧
+        remembered 𝑛·1·6 ≡ 𝑛·1·4( w ↦ 𝑛·1·2 )
+        morphed 𝑛·1·7 ≔ 𝑛·1·6
+      𝑛1·1 ≔ 𝑛·1·6  # 𝕄(ξ.b)
+      𝕄(ξ.k):
+        normalized 𝑛·1·8 ≔ ⟦ cant ↦ ∅, i ↦ Φ.both( z ↦ ξ, x ↦ cant ) ⟧  # Φ.e
+        emptied 𝑛·1·9 ≔ 𝑛·1·8.cant  # ⊥
+        normalized 𝑛·1·10 ≔ Φ.both( z ↦ ∅:cant, x ↦ 𝑛·1·9 )  # 𝑛·1·8.i
+        remembered 𝑛·1·11 ≡ Φ.both  # ⟦ z ↦ ∅, x ↦ ∅, φ ↦ Φ.keep( v ↦ z.cant ) ⟧
+        𝑛·1·12 ≔ Φ.both( z ↦ ∅:cant )
+        𝑛·1·13 ≔ ⟦ x ↦ ∅, φ ↦ Φ.keep( v ↦ z.cant ), z(cant) ↦ ⟦⟧ ⟧
+        remembered 𝑛·1·13 ≡ 𝑛·1·11( z ↦ ∅:cant )
+        𝑛·1·14 ≔ 𝑛·1·12( x ↦ 𝑛·1·9 )
+        𝑛·1·15 ≔ ⟦ φ ↦ Φ.keep( v ↦ z.cant ), z(cant) ↦ ⟦⟧, x ↦ 𝑛·1·9 ⟧
+        remembered 𝑛·1·15 ≡ 𝑛·1·13( x ↦ 𝑛·1·9 )
+        normalized 𝑛·1·16 ≔ Φ.keep( v ↦ ⊥ )  # 𝑛·1·15.φ
+        remembered 𝑛·1·17 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
+        𝑛·1·18 ≔ Φ.keep( v ↦ ⊥ )
+        𝑛·1·19 ≔ ⟦ λ ⤍ L_keep, v ↦ ⊥ ⟧
+        remembered 𝑛·1·19 ≡ 𝑛·1·17( v ↦ ⊥ )
+        morphed 𝑛·1·20 ≔ 𝑛·1·19
+      𝑛2·1 ≔ 𝑛·1·19  # 𝕄(ξ.k)
+      𝑛·1·21 ≔ 𝑛·1·6:φ  # 𝑛 of L_hold
+      𝕄(𝑛·1·21):
+        morphed 𝑛·1·22 ≔ 𝑛·1·6:φ
+      𝑛·1·23 ≔ 𝑛·1·22  # 𝕄(𝑛·1·21)
+      evaluated 𝑛·1·24 ≔ 𝑛·1·23  # ⟦ b ↦ Φ.d.a, k ↦ Φ.e.i.φ, λ ⤍ L_hold ⟧
+    morphed 𝑛·0·1 ≔ 𝑛·1·6
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.y">
+    <evaluate λ="L_hold" by="morph" at="Φ.y">
+      <morph at="ξ.b">
+        <normalized meta="𝑛·1·1" of="Φ.d">Φ.d</normalized>
+        <emptied meta="𝑛·1·2" of="𝑛·1·1" attr="cant"/>
+        <applied meta="𝑒·1·1" of="Φ.wrap"><meta attr="w">𝑛·1·2</meta><ref attr="ρ">Φ.d</ref></applied>
+        <normalized meta="𝑛·1·3" of="𝑛·1·1.a">𝑒·1·1</normalized>
+        <remembered meta="𝑛·1·4" as="Φ.wrap"/>
+        <applied meta="𝑛·1·5" by="morph" at="ξ.b" of="Φ.wrap"><meta attr="w">𝑛·1·2</meta></applied>
+        <formed meta="𝑛·1·6" of="Φ.wrap"><meta attr="w">𝑛·1·2</meta></formed>
+        <applied meta="𝑒·1·2" of="𝑛·1·4"><meta attr="w">𝑛·1·2</meta></applied>
+        <remembered of="𝑛·1·6" as="𝑒·1·2"/>
+        <morphed meta="𝑛·1·7">𝑛·1·6</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑛·1·6</bound>
+      <morph at="ξ.k">
+        <normalized meta="𝑛·1·8" of="Φ.e">Φ.e</normalized>
+        <emptied meta="𝑛·1·9" of="𝑛·1·8" attr="cant"/>
+        <formed meta="𝑒·1·3"><void attr="cant"/></formed>
+        <applied meta="𝑒·1·4" of="Φ.both"><meta attr="z">𝑒·1·3</meta><meta attr="x">𝑛·1·9</meta><ref attr="ρ">Φ.e</ref></applied>
+        <normalized meta="𝑛·1·10" of="𝑛·1·8.i">𝑒·1·4</normalized>
+        <remembered meta="𝑛·1·11" as="Φ.both"/>
+        <applied meta="𝑛·1·12" by="morph" at="ξ.k" of="Φ.both"><meta attr="z">𝑒·1·3</meta></applied>
+        <formed meta="𝑛·1·13" of="Φ.both"><meta attr="z">𝑒·1·3</meta></formed>
+        <applied meta="𝑒·1·5" of="𝑛·1·11"><meta attr="z">𝑒·1·3</meta></applied>
+        <remembered of="𝑛·1·13" as="𝑒·1·5"/>
+        <applied meta="𝑛·1·14" by="morph" at="ξ.k" of="𝑛·1·12"><meta attr="x">𝑛·1·9</meta></applied>
+        <formed meta="𝑛·1·15" of="Φ.both"><meta attr="x">𝑛·1·9</meta><meta attr="z">𝑒·1·3</meta></formed>
+        <applied meta="𝑒·1·6" of="𝑛·1·13"><meta attr="x">𝑛·1·9</meta></applied>
+        <remembered of="𝑛·1·15" as="𝑒·1·6"/>
+        <applied meta="𝑒·1·7" of="Φ.keep"><bottom attr="v"/><meta attr="ρ">𝑛·1·14</meta></applied>
+        <normalized meta="𝑛·1·16" of="𝑛·1·15.φ">𝑒·1·7</normalized>
+        <remembered meta="𝑛·1·17" as="Φ.keep"/>
+        <applied meta="𝑛·1·18" by="morph" at="ξ.k" of="Φ.keep"><bottom attr="v"/></applied>
+        <formed meta="𝑛·1·19" of="Φ.keep"><bottom attr="v"/></formed>
+        <applied meta="𝑒·1·8" of="𝑛·1·17"><bottom attr="v"/></applied>
+        <remembered of="𝑛·1·19" as="𝑒·1·8"/>
+        <morphed meta="𝑛·1·20">𝑛·1·19</morphed>
+      </morph>
+      <bound meta="𝑛2·1">𝑛·1·19</bound>
+      <formed meta="𝑒·1·9"><meta attr="φ">𝑛·1·6</meta></formed>
+      <built meta="𝑛·1·21">𝑒·1·9</built>
+      <morph at="𝑛·1·21">
+        <morphed meta="𝑛·1·22">𝑒·1·9</morphed>
+      </morph>
+      <answered meta="𝑛·1·23">𝑛·1·22</answered>
+      <formed meta="𝑒·1·10" λ="L_hold"><ref attr="b">Φ.d.a</ref><ref attr="k">Φ.e.i.φ</ref></formed>
+      <evaluated meta="𝑛·1·24" of="𝑒·1·10">𝑛·1·23</evaluated>
+    </evaluate>
+    <morphed meta="𝑛·0·1">𝑛·1·6</morphed>
+  </morph>

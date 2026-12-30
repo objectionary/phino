@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The answer of the firing of 'L_e' is memoized, and its object is known
+# by the path 'Φ.e' of the world while the source of the record is the
+# answer itself. The 'memoized' element still gets the number '𝑛·2·4' of
+# the text, and the 'evaluated' element after it keeps '𝑛·2·5' (#2739).
+symbolic: |
+  - λ: L_e
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_wrap
+    morph:
+      𝑛1: $.x
+    evaluate:
+      𝑛2: 𝑛1
+    𝑛: ⟦ φ ↦ 𝑛2, q ↦ 𝑛2 ⟧
+location: Q.app
+partial: true
+acyclic: true
+input: >
+  ⟦
+    e ↦ ⟦ λ ⤍ L_e ⟧,
+    wrap(x) ↦ ⟦ λ ⤍ L_wrap ⟧,
+    app ↦ Φ.wrap( x ↦ ⟦ λ ⤍ L_e ⟧ ).φ
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.wrap  # ⟦ x ↦ ∅, λ ⤍ L_wrap ⟧
+    𝑛·0·2 ≔ Φ.wrap( x ↦ L_e:λ )
+    𝑛·0·3 ≔ ⟦ λ ⤍ L_wrap, x ↦ L_e:λ ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ L_e:λ )
+    𝔼(L_wrap):
+      𝕄(ξ.x):
+        morphed 𝑛·1·1 ≔ L_e:λ
+      𝑛1·1 ≔ L_e:λ  # 𝕄(ξ.x)
+      𝔼(L_e):  # 𝔼(𝑛1 of L_wrap)
+        𝑛·2·1 ≔ 𝜎1:λ  # 𝑛 of L_e
+        𝕄(𝑛·2·1):
+          morphed 𝑛·2·2 ≔ 𝜎1:λ
+        𝑛·2·3 ≔ 𝑛·2·2  # 𝕄(𝑛·2·1)
+        memoized 𝑛·2·4 ⇛ 𝜎1:λ  # L_e:λ
+        evaluated 𝑛·2·5 ≔ 𝑛·2·3  # 𝑛·2·4
+      𝑛2·1 ≔ 𝑛·2·3  # 𝔼(𝑛1 of L_wrap)
+      𝑛·1·2 ≔ ⟦ φ ↦ 𝜎1:λ, q ↦ 𝜎1:λ ⟧  # 𝑛 of L_wrap
+      𝕄(𝑛·1·2):
+        morphed 𝑛·1·3 ≔ ⟦ φ ↦ 𝜎1:λ, q ↦ 𝜎1:λ ⟧
+      𝑛·1·4 ≔ 𝑛·1·3  # 𝕄(𝑛·1·2)
+      remembered 𝑛·1·4 ≡ 𝑛·0·3
+      memoized 𝑛·0·3 ⇛ 𝑛·1·4
+      evaluated 𝑛·1·5 ≔ 𝑛·1·4  # 𝑛·0·3
+    morphed 𝑛·0·4 ≔ 𝑛2·1
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.wrap"/>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.wrap"><ref attr="x">Φ.e</ref></applied>
+    <formed meta="𝑛·0·3" of="Φ.wrap"><ref attr="x">Φ.e</ref></formed>
+    <applied meta="𝑒·0·1" of="𝑛·0·1"><ref attr="x">Φ.e</ref></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·1"/>
+    <evaluate λ="L_wrap" by="morph" at="Φ.app">
+      <morph at="ξ.x">
+        <morphed meta="𝑛·1·1">Φ.e</morphed>
+      </morph>
+      <bound meta="𝑛1·1">Φ.e</bound>
+      <evaluate λ="L_e" by="evaluate" at="𝑛1">
+        <minted symbol="𝜎1"/>
+        <built meta="𝑛·2·1">𝜎1</built>
+        <morph at="𝑛·2·1">
+          <morphed meta="𝑛·2·2">𝜎1</morphed>
+        </morph>
+        <answered meta="𝑛·2·3">𝜎1</answered>
+        <memoized meta="𝑛·2·4" as="𝜎1"/>
+        <evaluated meta="𝑛·2·5" of="𝑛·2·4">𝜎1</evaluated>
+      </evaluate>
+      <bound meta="𝑛2·1">𝜎1</bound>
+      <formed meta="𝑒·1·1"><symbol attr="φ">𝜎1</symbol><symbol attr="q">𝜎1</symbol></formed>
+      <built meta="𝑛·1·2">𝑒·1·1</built>
+      <morph at="𝑛·1·2">
+        <morphed meta="𝑛·1·3">𝑒·1·1</morphed>
+      </morph>
+      <answered meta="𝑛·1·4">𝑛·1·3</answered>
+      <remembered of="𝑛·1·4" as="𝑛·0·3"/>
+      <memoized of="𝑛·0·3" as="𝑛·1·4"/>
+      <evaluated meta="𝑛·1·5" of="𝑛·0·3">𝑛·1·4</evaluated>
+    </evaluate>
+    <morphed meta="𝑛·0·4">𝜎1</morphed>
+  </morph>
