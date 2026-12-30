@@ -4,9 +4,12 @@
 # yamllint disable rule:line-length
 # 'L_give' hands over a whole object, and the memo answers the second call of
 # 'give' with that object, its symbol renamed. Nothing was taken off it, so
-# its void keeps its name (#2759).
+# its void keeps its name. Another object, binding 'w' to something else, did
+# lose its 'b' before, and that must change nothing (#2759).
 acyclic: true
 symbolic: |
+  - λ: L_other
+    𝑛: "⟦ cant ↦ ∅, w ↦ Φ, b ↦ ξ ⟧.b"
   - λ: L_one
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
   - λ: L_two
@@ -26,14 +29,16 @@ symbolic: |
       𝛿1: $.p
       𝛿2: $.q
     morph:
-      𝑛1: $.g
-      𝑛2: $.h
-      𝑛3: $.q
+      𝑛1: $.s
+      𝑛2: $.g
+      𝑛3: $.h
+      𝑛4: $.q
     evaluate:
-      𝑛4: 𝑛1
-      𝑛5: 𝑛2
-      𝑛6: 𝑛3
-    𝑛: Φ.trio( l ↦ 𝑛5.cant, m ↦ ⟦ cant ↦ ∅, w ↦ 𝑛6 ⟧.cant, r ↦ ⟦ cant ↦ ∅, w ↦ 𝑛6 ⟧.cant )
+      𝑛5: 𝑛1
+      𝑛6: 𝑛2
+      𝑛7: 𝑛3
+      𝑛8: 𝑛4
+    𝑛: Φ.trio( l ↦ 𝑛7.cant, m ↦ ⟦ cant ↦ ∅, w ↦ 𝑛8 ⟧.cant, r ↦ ⟦ cant ↦ ∅, w ↦ 𝑛8 ⟧.cant )
 location: Q.y
 input: |-
   ⟦
@@ -42,6 +47,7 @@ input: |-
     y ↦ ⟦
       p ↦ ⟦ λ ⤍ L_one ⟧,
       q ↦ ⟦ λ ⤍ L_two ⟧,
+      s ↦ ⟦ λ ⤍ L_other ⟧,
       g ↦ Φ.give( v ↦ ⟦ λ ⤍ L_one ⟧ ),
       h ↦ Φ.give( v ↦ ⟦ λ ⤍ L_two ⟧ ),
       λ ⤍ L_hold
@@ -70,90 +76,101 @@ protocol: |
           evaluated 𝑛·3·5 ≔ 𝑛·3·3  # 𝑛·3·4
         𝛿·1·2 ≔ 𝔻(𝜎2:λ)
       𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.q)
+      𝕄(ξ.s):
+        morphed 𝑛·1·1 ≔ L_other:λ
+      𝑛1·1 ≔ L_other:λ  # 𝕄(ξ.s)
       𝕄(ξ.g):
-        remembered 𝑛·1·1 ≡ Φ.give  # ⟦ v ↦ ∅, λ ⤍ L_give ⟧
-        𝑛·1·2 ≔ Φ.give( v ↦ 𝑛·2·4 )
-        𝑛·1·3 ≔ ⟦ λ ⤍ L_give, v ↦ 𝑛·2·4 ⟧
-        remembered 𝑛·1·3 ≡ 𝑛·1·1( v ↦ 𝑛·2·4 )
-        morphed 𝑛·1·4 ≔ 𝑛·1·3
-      𝑛1·1 ≔ 𝑛·1·3  # 𝕄(ξ.g)
+        remembered 𝑛·1·2 ≡ Φ.give  # ⟦ v ↦ ∅, λ ⤍ L_give ⟧
+        𝑛·1·3 ≔ Φ.give( v ↦ 𝑛·2·4 )
+        𝑛·1·4 ≔ ⟦ λ ⤍ L_give, v ↦ 𝑛·2·4 ⟧
+        remembered 𝑛·1·4 ≡ 𝑛·1·2( v ↦ 𝑛·2·4 )
+        morphed 𝑛·1·5 ≔ 𝑛·1·4
+      𝑛2·1 ≔ 𝑛·1·4  # 𝕄(ξ.g)
       𝕄(ξ.h):
-        𝑛·1·5 ≔ Φ.give( v ↦ 𝑛·3·4 )
-        𝑛·1·6 ≔ ⟦ λ ⤍ L_give, v ↦ 𝑛·3·4 ⟧
-        remembered 𝑛·1·6 ≡ 𝑛·1·1( v ↦ 𝑛·3·4 )
-        morphed 𝑛·1·7 ≔ 𝑛·1·6
-      𝑛2·1 ≔ 𝑛·1·6  # 𝕄(ξ.h)
+        𝑛·1·6 ≔ Φ.give( v ↦ 𝑛·3·4 )
+        𝑛·1·7 ≔ ⟦ λ ⤍ L_give, v ↦ 𝑛·3·4 ⟧
+        remembered 𝑛·1·7 ≡ 𝑛·1·2( v ↦ 𝑛·3·4 )
+        morphed 𝑛·1·8 ≔ 𝑛·1·7
+      𝑛3·1 ≔ 𝑛·1·7  # 𝕄(ξ.h)
       𝕄(ξ.q):
-        morphed 𝑛·1·8 ≔ 𝑛·3·4
-      𝑛3·1 ≔ 𝑛·3·4  # 𝕄(ξ.q)
-      recalled 𝑛·1·3 ⇒ 𝑛·1·1( v ↦ 𝑛·2·4 )
-      recalled 𝑛·1·1 ⇒ Φ.give
-      𝔼(L_give):  # 𝔼(𝑛1 of L_hold)
+        morphed 𝑛·1·9 ≔ 𝑛·3·4
+      𝑛4·1 ≔ 𝑛·3·4  # 𝕄(ξ.q)
+      𝔼(L_other):  # 𝔼(𝑛1 of L_hold)
+        𝑛·4·1 ≔ ⟦ cant ↦ ∅, w ↦ Φ, b ↦ ξ ⟧.b  # 𝑛 of L_other
+        𝕄(𝑛·4·1):
+          morphed 𝑛·4·2 ≔ ⟦ cant ↦ ∅, w ↦ Φ ⟧
+        𝑛·4·3 ≔ 𝑛·4·2  # 𝕄(𝑛·4·1)
+        memoized 𝑛·4·4 ⇛ 𝑛·4·3  # L_other:λ
+        evaluated 𝑛·4·5 ≔ 𝑛·4·3  # 𝑛·4·4
+      𝑛5·1 ≔ 𝑛·4·5  # 𝔼(𝑛1 of L_hold)
+      recalled 𝑛·1·4 ⇒ 𝑛·1·2( v ↦ 𝑛·2·4 )
+      recalled 𝑛·1·2 ⇒ Φ.give
+      𝔼(L_give):  # 𝔼(𝑛2 of L_hold)
         𝔻(ξ.v):
           𝔼(L_one):
             recalled 𝑛·2·4 ⇒ 𝜎1:λ
-            𝑛·5·1 ≔ 𝑛·2·3  # 𝑛 of L_one
-            𝑛·5·2 ≔ 𝑛·2·3  # 𝕄(𝑛·5·1)
-            evaluated 𝑛·5·3 ≔ 𝑛·5·2  # 𝑛·2·4
-          𝛿·4·1 ≔ 𝔻(𝜎1:λ)
-        𝛿1·4 ≔ 𝛿·4·1  # 𝔻(ξ.v)
+            𝑛·6·1 ≔ 𝑛·2·3  # 𝑛 of L_one
+            𝑛·6·2 ≔ 𝑛·2·3  # 𝕄(𝑛·6·1)
+            evaluated 𝑛·6·3 ≔ 𝑛·6·2  # 𝑛·2·4
+          𝛿·5·1 ≔ 𝔻(𝜎1:λ)
+        𝛿1·5 ≔ 𝛿·5·1  # 𝔻(ξ.v)
         𝕄(ξ.v):
-          morphed 𝑛·4·1 ≔ 𝑛·2·4
-        𝑛1·4 ≔ 𝑛·2·4  # 𝕄(ξ.v)
+          morphed 𝑛·5·1 ≔ 𝑛·2·4
+        𝑛1·5 ≔ 𝑛·2·4  # 𝕄(ξ.v)
         𝔼(L_one):  # 𝔼(𝑛1 of L_give)
           recalled 𝑛·2·4 ⇒ 𝜎1:λ
-          𝑛·6·1 ≔ 𝑛·5·2  # 𝑛 of L_one
-          𝑛·6·2 ≔ 𝑛·5·2  # 𝕄(𝑛·6·1)
-          evaluated 𝑛·6·3 ≔ 𝑛·6·2  # 𝑛·2·4
-        𝑛2·4 ≔ 𝑛·6·2  # 𝔼(𝑛1 of L_give)
-        𝑛·4·2 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎1:λ ⟧  # 𝑛 of L_give
-        𝕄(𝑛·4·2):
-          morphed 𝑛·4·3 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎1:λ ⟧
-        𝑛·4·4 ≔ 𝑛·4·3  # 𝕄(𝑛·4·2)
-        remembered 𝑛·4·4 ≡ 𝑛·1·3
-        memoized 𝑛·1·3 ⇛ 𝑛·4·4
-        evaluated 𝑛·4·5 ≔ 𝑛·4·4  # 𝑛·1·3
-      𝑛4·1 ≔ 𝑛·4·5  # 𝔼(𝑛1 of L_hold)
-      recalled 𝑛·1·6 ⇒ 𝑛·1·1( v ↦ 𝑛·3·4 )
-      recalled 𝑛·1·1 ⇒ Φ.give
-      𝔼(L_give):  # 𝔼(𝑛2 of L_hold)
-        renamed 𝑛·1·6 ⇛ ⟦ cant ↦ ∅, w ↦ 𝜎2:λ ⟧  # from 𝑛·1·3, 𝜎1 as 𝜎2
-        𝑛·7·1 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎2:λ ⟧  # 𝑛 of L_give
-        𝑛·7·2 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎2:λ ⟧  # 𝕄(𝑛·7·1)
-        evaluated 𝑛·7·3 ≔ 𝑛·7·2  # 𝑛·1·6
-      𝑛5·1 ≔ 𝑛·7·3  # 𝔼(𝑛2 of L_hold)
-      𝔼(L_two):  # 𝔼(𝑛3 of L_hold)
+          𝑛·7·1 ≔ 𝑛·6·2  # 𝑛 of L_one
+          𝑛·7·2 ≔ 𝑛·6·2  # 𝕄(𝑛·7·1)
+          evaluated 𝑛·7·3 ≔ 𝑛·7·2  # 𝑛·2·4
+        𝑛2·5 ≔ 𝑛·7·2  # 𝔼(𝑛1 of L_give)
+        𝑛·5·2 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎1:λ ⟧  # 𝑛 of L_give
+        𝕄(𝑛·5·2):
+          morphed 𝑛·5·3 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎1:λ ⟧
+        𝑛·5·4 ≔ 𝑛·5·3  # 𝕄(𝑛·5·2)
+        remembered 𝑛·5·4 ≡ 𝑛·1·4
+        memoized 𝑛·1·4 ⇛ 𝑛·5·4
+        evaluated 𝑛·5·5 ≔ 𝑛·5·4  # 𝑛·1·4
+      𝑛6·1 ≔ 𝑛·5·5  # 𝔼(𝑛2 of L_hold)
+      recalled 𝑛·1·7 ⇒ 𝑛·1·2( v ↦ 𝑛·3·4 )
+      recalled 𝑛·1·2 ⇒ Φ.give
+      𝔼(L_give):  # 𝔼(𝑛3 of L_hold)
+        renamed 𝑛·1·7 ⇛ ⟦ cant ↦ ∅, w ↦ 𝜎2:λ ⟧  # from 𝑛·1·4, 𝜎1 as 𝜎2
+        𝑛·8·1 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎2:λ ⟧  # 𝑛 of L_give
+        𝑛·8·2 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎2:λ ⟧  # 𝕄(𝑛·8·1)
+        evaluated 𝑛·8·3 ≔ 𝑛·8·2  # 𝑛·1·7
+      𝑛7·1 ≔ 𝑛·8·3  # 𝔼(𝑛3 of L_hold)
+      𝔼(L_two):  # 𝔼(𝑛4 of L_hold)
         recalled 𝑛·3·4 ⇒ 𝜎2:λ
-        𝑛·8·1 ≔ 𝑛·3·3  # 𝑛 of L_two
-        𝑛·8·2 ≔ 𝑛·3·3  # 𝕄(𝑛·8·1)
-        evaluated 𝑛·8·3 ≔ 𝑛·8·2  # 𝑛·3·4
-      𝑛6·1 ≔ 𝑛·8·2  # 𝔼(𝑛3 of L_hold)
-      𝑛·1·9 ≔ Φ.trio( l ↦ 𝑛·7·3.cant, m ↦ 𝑛·7·3.cant, r ↦ 𝑛·7·3.cant )  # 𝑛 of L_hold
-      𝕄(𝑛·1·9):
-        emptied 𝑛·1·10 ≔ 𝑛·7·3.cant  # ⊥
-        remembered 𝑛·1·11 ≡ Φ.trio  # ⟦ l ↦ ∅, m ↦ ∅, r ↦ ∅, λ ⤍ L_trio ⟧
-        𝑛·1·12 ≔ Φ.trio( l ↦ 𝑛·1·10 )
-        𝑛·1·13 ≔ ⟦ m ↦ ∅, r ↦ ∅, λ ⤍ L_trio, l ↦ 𝑛·1·10 ⟧
-        remembered 𝑛·1·13 ≡ 𝑛·1·11( l ↦ 𝑛·1·10 )
-        𝑛·1·14 ≔ 𝑛·1·12( m ↦ 𝑛·1·10 )
-        𝑛·1·15 ≔ ⟦ r ↦ ∅, λ ⤍ L_trio, l ↦ 𝑛·1·10, m ↦ 𝑛·1·10 ⟧
-        remembered 𝑛·1·15 ≡ 𝑛·1·13( m ↦ 𝑛·1·10 )
-        𝑛·1·16 ≔ 𝑛·1·14( r ↦ 𝑛·1·10 )
-        𝑛·1·17 ≔ ⟦ λ ⤍ L_trio, l ↦ 𝑛·1·10, m ↦ 𝑛·1·10, r ↦ 𝑛·1·10 ⟧
-        remembered 𝑛·1·17 ≡ 𝑛·1·15( r ↦ 𝑛·1·10 )
-        morphed 𝑛·1·18 ≔ 𝑛·1·17
-      𝑛·1·19 ≔ 𝑛·1·17  # 𝕄(𝑛·1·9)
-      memoized 𝑛·1·20 ⇛ 𝑛·1·17  # ⟦ p ↦ 𝑛·2·4, q ↦ 𝑛·3·4, g ↦ 𝑛·1·2, h ↦ 𝑛·1·5, λ ⤍ L_hold ⟧
-      evaluated 𝑛·1·21 ≔ 𝑛·1·17  # 𝑛·1·20
+        𝑛·9·1 ≔ 𝑛·3·3  # 𝑛 of L_two
+        𝑛·9·2 ≔ 𝑛·3·3  # 𝕄(𝑛·9·1)
+        evaluated 𝑛·9·3 ≔ 𝑛·9·2  # 𝑛·3·4
+      𝑛8·1 ≔ 𝑛·9·2  # 𝔼(𝑛4 of L_hold)
+      𝑛·1·10 ≔ Φ.trio( l ↦ 𝑛·8·3.cant, m ↦ 𝑛·8·3.cant, r ↦ 𝑛·8·3.cant )  # 𝑛 of L_hold
+      𝕄(𝑛·1·10):
+        emptied 𝑛·1·11 ≔ 𝑛·8·3.cant  # ⊥
+        remembered 𝑛·1·12 ≡ Φ.trio  # ⟦ l ↦ ∅, m ↦ ∅, r ↦ ∅, λ ⤍ L_trio ⟧
+        𝑛·1·13 ≔ Φ.trio( l ↦ 𝑛·1·11 )
+        𝑛·1·14 ≔ ⟦ m ↦ ∅, r ↦ ∅, λ ⤍ L_trio, l ↦ 𝑛·1·11 ⟧
+        remembered 𝑛·1·14 ≡ 𝑛·1·12( l ↦ 𝑛·1·11 )
+        𝑛·1·15 ≔ 𝑛·1·13( m ↦ 𝑛·1·11 )
+        𝑛·1·16 ≔ ⟦ r ↦ ∅, λ ⤍ L_trio, l ↦ 𝑛·1·11, m ↦ 𝑛·1·11 ⟧
+        remembered 𝑛·1·16 ≡ 𝑛·1·14( m ↦ 𝑛·1·11 )
+        𝑛·1·17 ≔ 𝑛·1·15( r ↦ 𝑛·1·11 )
+        𝑛·1·18 ≔ ⟦ λ ⤍ L_trio, l ↦ 𝑛·1·11, m ↦ 𝑛·1·11, r ↦ 𝑛·1·11 ⟧
+        remembered 𝑛·1·18 ≡ 𝑛·1·16( r ↦ 𝑛·1·11 )
+        morphed 𝑛·1·19 ≔ 𝑛·1·18
+      𝑛·1·20 ≔ 𝑛·1·18  # 𝕄(𝑛·1·10)
+      memoized 𝑛·1·21 ⇛ 𝑛·1·18  # ⟦ p ↦ 𝑛·2·4, q ↦ 𝑛·3·4, s ↦ 𝑛·4·4, g ↦ 𝑛·1·3, h ↦ 𝑛·1·6, λ ⤍ L_hold ⟧
+      evaluated 𝑛·1·22 ≔ 𝑛·1·18  # 𝑛·1·21
     𝔼(L_trio):
-      𝑛·9·1 ≔ ⟦⟧  # 𝑛 of L_trio
-      𝕄(𝑛·9·1):
-        morphed 𝑛·9·2 ≔ ⟦⟧
-      𝑛·9·3 ≔ 𝑛·9·2  # 𝕄(𝑛·9·1)
-      remembered 𝑛·9·3 ≡ 𝑛·1·17
-      memoized 𝑛·1·17 ⇛ 𝑛·9·3
-      evaluated 𝑛·9·4 ≔ 𝑛·9·3  # 𝑛·1·17
-    normalized 𝑛·0·1 ≔ ⊥  # 𝑛·9·4.φ
+      𝑛·10·1 ≔ ⟦⟧  # 𝑛 of L_trio
+      𝕄(𝑛·10·1):
+        morphed 𝑛·10·2 ≔ ⟦⟧
+      𝑛·10·3 ≔ 𝑛·10·2  # 𝕄(𝑛·10·1)
+      remembered 𝑛·10·3 ≡ 𝑛·1·18
+      memoized 𝑛·1·18 ⇛ 𝑛·10·3
+      evaluated 𝑛·10·4 ≔ 𝑛·10·3  # 𝑛·1·18
+    normalized 𝑛·0·1 ≔ ⊥  # 𝑛·10·4.φ
     morphed 𝑛·0·2 ≔ ⊥
 markup: |
   <?xml version="1.0" encoding="UTF-8"?>
@@ -187,113 +204,130 @@ markup: |
         <manufactured meta="𝛿·1·2">𝜎2</manufactured>
       </dataize>
       <bound meta="𝛿2·1">𝛿·1·2</bound>
+      <morph at="ξ.s">
+        <formed meta="𝑒·1·1" λ="L_other"/>
+        <morphed meta="𝑛·1·1">𝑒·1·1</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑒·1·1</bound>
       <morph at="ξ.g">
-        <remembered meta="𝑛·1·1" as="Φ.give"/>
-        <applied meta="𝑛·1·2" by="morph" at="ξ.g" of="Φ.give"><meta attr="v">𝑛·2·4</meta></applied>
-        <formed meta="𝑛·1·3" of="Φ.give"><meta attr="v">𝑛·2·4</meta></formed>
-        <applied meta="𝑒·1·1" of="𝑛·1·1"><meta attr="v">𝑛·2·4</meta></applied>
-        <remembered of="𝑛·1·3" as="𝑒·1·1"/>
-        <morphed meta="𝑛·1·4">𝑛·1·3</morphed>
+        <remembered meta="𝑛·1·2" as="Φ.give"/>
+        <applied meta="𝑛·1·3" by="morph" at="ξ.g" of="Φ.give"><meta attr="v">𝑛·2·4</meta></applied>
+        <formed meta="𝑛·1·4" of="Φ.give"><meta attr="v">𝑛·2·4</meta></formed>
+        <applied meta="𝑒·1·2" of="𝑛·1·2"><meta attr="v">𝑛·2·4</meta></applied>
+        <remembered of="𝑛·1·4" as="𝑒·1·2"/>
+        <morphed meta="𝑛·1·5">𝑛·1·4</morphed>
       </morph>
-      <bound meta="𝑛1·1">𝑛·1·3</bound>
+      <bound meta="𝑛2·1">𝑛·1·4</bound>
       <morph at="ξ.h">
-        <applied meta="𝑛·1·5" by="morph" at="ξ.h" of="Φ.give"><meta attr="v">𝑛·3·4</meta></applied>
-        <formed meta="𝑛·1·6" of="Φ.give"><meta attr="v">𝑛·3·4</meta></formed>
-        <applied meta="𝑒·1·2" of="𝑛·1·1"><meta attr="v">𝑛·3·4</meta></applied>
-        <remembered of="𝑛·1·6" as="𝑒·1·2"/>
-        <morphed meta="𝑛·1·7">𝑛·1·6</morphed>
+        <applied meta="𝑛·1·6" by="morph" at="ξ.h" of="Φ.give"><meta attr="v">𝑛·3·4</meta></applied>
+        <formed meta="𝑛·1·7" of="Φ.give"><meta attr="v">𝑛·3·4</meta></formed>
+        <applied meta="𝑒·1·3" of="𝑛·1·2"><meta attr="v">𝑛·3·4</meta></applied>
+        <remembered of="𝑛·1·7" as="𝑒·1·3"/>
+        <morphed meta="𝑛·1·8">𝑛·1·7</morphed>
       </morph>
-      <bound meta="𝑛2·1">𝑛·1·6</bound>
+      <bound meta="𝑛3·1">𝑛·1·7</bound>
       <morph at="ξ.q">
-        <morphed meta="𝑛·1·8">𝑛·3·4</morphed>
+        <morphed meta="𝑛·1·9">𝑛·3·4</morphed>
       </morph>
-      <bound meta="𝑛3·1">𝑛·3·4</bound>
-      <recalled of="𝑛·1·3" as="𝑒·1·1"/>
-      <recalled of="𝑛·1·1" as="Φ.give"/>
-      <evaluate λ="L_give" by="evaluate" at="𝑛1">
+      <bound meta="𝑛4·1">𝑛·3·4</bound>
+      <evaluate λ="L_other" by="evaluate" at="𝑛1">
+        <formed meta="𝑒·4·1"><void attr="cant"/><ref attr="w">Φ</ref><ref attr="b">ξ</ref></formed>
+        <built meta="𝑛·4·1">𝑒·4·1.b</built>
+        <morph at="𝑛·4·1">
+          <formed meta="𝑒·4·2"><void attr="cant"/><ref attr="w">Φ</ref></formed>
+          <morphed meta="𝑛·4·2">𝑒·4·2</morphed>
+        </morph>
+        <answered meta="𝑛·4·3">𝑛·4·2</answered>
+        <memoized meta="𝑛·4·4" of="𝑒·1·1" as="𝑛·4·3"/>
+        <evaluated meta="𝑛·4·5" of="𝑛·4·4">𝑛·4·3</evaluated>
+      </evaluate>
+      <bound meta="𝑛5·1">𝑛·4·5</bound>
+      <recalled of="𝑛·1·4" as="𝑒·1·2"/>
+      <recalled of="𝑛·1·2" as="Φ.give"/>
+      <evaluate λ="L_give" by="evaluate" at="𝑛2">
         <dataize at="ξ.v">
           <evaluate λ="L_one" by="dataize" at="ξ.v">
             <recalled of="𝑛·2·4" as="𝜎1"/>
-            <built meta="𝑛·5·1">𝜎1</built>
-            <answered meta="𝑛·5·2">𝜎1</answered>
-            <evaluated meta="𝑛·5·3" of="𝑛·2·4">𝜎1</evaluated>
+            <built meta="𝑛·6·1">𝜎1</built>
+            <answered meta="𝑛·6·2">𝜎1</answered>
+            <evaluated meta="𝑛·6·3" of="𝑛·2·4">𝜎1</evaluated>
           </evaluate>
-          <manufactured meta="𝛿·4·1">𝜎1</manufactured>
+          <manufactured meta="𝛿·5·1">𝜎1</manufactured>
         </dataize>
-        <bound meta="𝛿1·4">𝛿·4·1</bound>
+        <bound meta="𝛿1·5">𝛿·5·1</bound>
         <morph at="ξ.v">
-          <morphed meta="𝑛·4·1">𝑛·2·4</morphed>
+          <morphed meta="𝑛·5·1">𝑛·2·4</morphed>
         </morph>
-        <bound meta="𝑛1·4">𝑛·2·4</bound>
+        <bound meta="𝑛1·5">𝑛·2·4</bound>
         <evaluate λ="L_one" by="evaluate" at="𝑛1">
           <recalled of="𝑛·2·4" as="𝜎1"/>
-          <built meta="𝑛·6·1">𝜎1</built>
-          <answered meta="𝑛·6·2">𝜎1</answered>
-          <evaluated meta="𝑛·6·3" of="𝑛·2·4">𝜎1</evaluated>
+          <built meta="𝑛·7·1">𝜎1</built>
+          <answered meta="𝑛·7·2">𝜎1</answered>
+          <evaluated meta="𝑛·7·3" of="𝑛·2·4">𝜎1</evaluated>
         </evaluate>
-        <bound meta="𝑛2·4">𝜎1</bound>
-        <formed meta="𝑒·4·1"><void attr="cant"/><symbol attr="w">𝜎1</symbol></formed>
-        <built meta="𝑛·4·2">𝑒·4·1</built>
-        <morph at="𝑛·4·2">
-          <morphed meta="𝑛·4·3">𝑒·4·1</morphed>
+        <bound meta="𝑛2·5">𝜎1</bound>
+        <formed meta="𝑒·5·1"><void attr="cant"/><symbol attr="w">𝜎1</symbol></formed>
+        <built meta="𝑛·5·2">𝑒·5·1</built>
+        <morph at="𝑛·5·2">
+          <morphed meta="𝑛·5·3">𝑒·5·1</morphed>
         </morph>
-        <answered meta="𝑛·4·4">𝑛·4·3</answered>
-        <remembered of="𝑛·4·4" as="𝑛·1·3"/>
-        <memoized of="𝑛·1·3" as="𝑛·4·4"/>
-        <evaluated meta="𝑛·4·5" of="𝑛·1·3">𝑛·4·4</evaluated>
+        <answered meta="𝑛·5·4">𝑛·5·3</answered>
+        <remembered of="𝑛·5·4" as="𝑛·1·4"/>
+        <memoized of="𝑛·1·4" as="𝑛·5·4"/>
+        <evaluated meta="𝑛·5·5" of="𝑛·1·4">𝑛·5·4</evaluated>
       </evaluate>
-      <bound meta="𝑛4·1">𝑛·4·5</bound>
-      <recalled of="𝑛·1·6" as="𝑒·1·2"/>
-      <recalled of="𝑛·1·1" as="Φ.give"/>
-      <evaluate λ="L_give" by="evaluate" at="𝑛2">
-        <formed meta="𝑒·7·1"><void attr="cant"/><symbol attr="w">𝜎2</symbol></formed>
-        <renamed of="𝑛·1·6" as="𝑒·7·1" from="𝑛·1·3"><as symbol="𝜎1" by="𝜎2"/></renamed>
-        <built meta="𝑛·7·1">𝑒·7·1</built>
-        <answered meta="𝑛·7·2">𝑒·7·1</answered>
-        <evaluated meta="𝑛·7·3" of="𝑛·1·6">𝑛·7·2</evaluated>
+      <bound meta="𝑛6·1">𝑛·5·5</bound>
+      <recalled of="𝑛·1·7" as="𝑒·1·3"/>
+      <recalled of="𝑛·1·2" as="Φ.give"/>
+      <evaluate λ="L_give" by="evaluate" at="𝑛3">
+        <formed meta="𝑒·8·1"><void attr="cant"/><symbol attr="w">𝜎2</symbol></formed>
+        <renamed of="𝑛·1·7" as="𝑒·8·1" from="𝑛·1·4"><as symbol="𝜎1" by="𝜎2"/></renamed>
+        <built meta="𝑛·8·1">𝑒·8·1</built>
+        <answered meta="𝑛·8·2">𝑒·8·1</answered>
+        <evaluated meta="𝑛·8·3" of="𝑛·1·7">𝑛·8·2</evaluated>
       </evaluate>
-      <bound meta="𝑛5·1">𝑛·7·3</bound>
-      <evaluate λ="L_two" by="evaluate" at="𝑛3">
+      <bound meta="𝑛7·1">𝑛·8·3</bound>
+      <evaluate λ="L_two" by="evaluate" at="𝑛4">
         <recalled of="𝑛·3·4" as="𝜎2"/>
-        <built meta="𝑛·8·1">𝜎2</built>
-        <answered meta="𝑛·8·2">𝜎2</answered>
-        <evaluated meta="𝑛·8·3" of="𝑛·3·4">𝜎2</evaluated>
+        <built meta="𝑛·9·1">𝜎2</built>
+        <answered meta="𝑛·9·2">𝜎2</answered>
+        <evaluated meta="𝑛·9·3" of="𝑛·3·4">𝜎2</evaluated>
       </evaluate>
-      <bound meta="𝑛6·1">𝜎2</bound>
-      <applied meta="𝑒·1·3" of="Φ.trio"><ref attr="l">𝑛·7·3.cant</ref><ref attr="m">𝑛·7·3.cant</ref><ref attr="r">𝑛·7·3.cant</ref></applied>
-      <built meta="𝑛·1·9">𝑒·1·3</built>
-      <morph at="𝑛·1·9">
-        <emptied meta="𝑛·1·10" of="𝑛·7·3" attr="cant"/>
-        <remembered meta="𝑛·1·11" as="Φ.trio"/>
-        <applied meta="𝑛·1·12" by="morph" at="𝑛·1·9" of="Φ.trio"><meta attr="l">𝑛·1·10</meta></applied>
-        <formed meta="𝑛·1·13" of="Φ.trio"><meta attr="l">𝑛·1·10</meta></formed>
-        <applied meta="𝑒·1·4" of="𝑛·1·11"><meta attr="l">𝑛·1·10</meta></applied>
-        <remembered of="𝑛·1·13" as="𝑒·1·4"/>
-        <applied meta="𝑛·1·14" by="morph" at="𝑛·1·9" of="𝑛·1·12"><meta attr="m">𝑛·1·10</meta></applied>
-        <formed meta="𝑛·1·15" of="Φ.trio"><meta attr="l">𝑛·1·10</meta><meta attr="m">𝑛·1·10</meta></formed>
-        <applied meta="𝑒·1·5" of="𝑛·1·13"><meta attr="m">𝑛·1·10</meta></applied>
-        <remembered of="𝑛·1·15" as="𝑒·1·5"/>
-        <applied meta="𝑛·1·16" by="morph" at="𝑛·1·9" of="𝑛·1·14"><meta attr="r">𝑛·1·10</meta></applied>
-        <formed meta="𝑛·1·17" of="Φ.trio"><meta attr="l">𝑛·1·10</meta><meta attr="m">𝑛·1·10</meta><meta attr="r">𝑛·1·10</meta></formed>
-        <applied meta="𝑒·1·6" of="𝑛·1·15"><meta attr="r">𝑛·1·10</meta></applied>
-        <remembered of="𝑛·1·17" as="𝑒·1·6"/>
-        <morphed meta="𝑛·1·18">𝑛·1·17</morphed>
+      <bound meta="𝑛8·1">𝜎2</bound>
+      <applied meta="𝑒·1·4" of="Φ.trio"><ref attr="l">𝑛·8·3.cant</ref><ref attr="m">𝑛·8·3.cant</ref><ref attr="r">𝑛·8·3.cant</ref></applied>
+      <built meta="𝑛·1·10">𝑒·1·4</built>
+      <morph at="𝑛·1·10">
+        <emptied meta="𝑛·1·11" of="𝑛·8·3" attr="cant"/>
+        <remembered meta="𝑛·1·12" as="Φ.trio"/>
+        <applied meta="𝑛·1·13" by="morph" at="𝑛·1·10" of="Φ.trio"><meta attr="l">𝑛·1·11</meta></applied>
+        <formed meta="𝑛·1·14" of="Φ.trio"><meta attr="l">𝑛·1·11</meta></formed>
+        <applied meta="𝑒·1·5" of="𝑛·1·12"><meta attr="l">𝑛·1·11</meta></applied>
+        <remembered of="𝑛·1·14" as="𝑒·1·5"/>
+        <applied meta="𝑛·1·15" by="morph" at="𝑛·1·10" of="𝑛·1·13"><meta attr="m">𝑛·1·11</meta></applied>
+        <formed meta="𝑛·1·16" of="Φ.trio"><meta attr="l">𝑛·1·11</meta><meta attr="m">𝑛·1·11</meta></formed>
+        <applied meta="𝑒·1·6" of="𝑛·1·14"><meta attr="m">𝑛·1·11</meta></applied>
+        <remembered of="𝑛·1·16" as="𝑒·1·6"/>
+        <applied meta="𝑛·1·17" by="morph" at="𝑛·1·10" of="𝑛·1·15"><meta attr="r">𝑛·1·11</meta></applied>
+        <formed meta="𝑛·1·18" of="Φ.trio"><meta attr="l">𝑛·1·11</meta><meta attr="m">𝑛·1·11</meta><meta attr="r">𝑛·1·11</meta></formed>
+        <applied meta="𝑒·1·7" of="𝑛·1·16"><meta attr="r">𝑛·1·11</meta></applied>
+        <remembered of="𝑛·1·18" as="𝑒·1·7"/>
+        <morphed meta="𝑛·1·19">𝑛·1·18</morphed>
       </morph>
-      <answered meta="𝑛·1·19">𝑛·1·17</answered>
-      <memoized meta="𝑛·1·20" as="𝑛·1·17"/>
-      <evaluated meta="𝑛·1·21" of="𝑛·1·20">𝑛·1·17</evaluated>
+      <answered meta="𝑛·1·20">𝑛·1·18</answered>
+      <memoized meta="𝑛·1·21" as="𝑛·1·18"/>
+      <evaluated meta="𝑛·1·22" of="𝑛·1·21">𝑛·1·18</evaluated>
     </evaluate>
     <evaluate λ="L_trio" by="morph" at="Φ.y">
-      <formed meta="𝑒·9·1"/>
-      <built meta="𝑛·9·1">𝑒·9·1</built>
-      <morph at="𝑛·9·1">
-        <morphed meta="𝑛·9·2">𝑒·9·1</morphed>
+      <formed meta="𝑒·10·1"/>
+      <built meta="𝑛·10·1">𝑒·10·1</built>
+      <morph at="𝑛·10·1">
+        <morphed meta="𝑛·10·2">𝑒·10·1</morphed>
       </morph>
-      <answered meta="𝑛·9·3">𝑛·9·2</answered>
-      <remembered of="𝑛·9·3" as="𝑛·1·17"/>
-      <memoized of="𝑛·1·17" as="𝑛·9·3"/>
-      <evaluated meta="𝑛·9·4" of="𝑛·1·17">𝑛·9·3</evaluated>
+      <answered meta="𝑛·10·3">𝑛·10·2</answered>
+      <remembered of="𝑛·10·3" as="𝑛·1·18"/>
+      <memoized of="𝑛·1·18" as="𝑛·10·3"/>
+      <evaluated meta="𝑛·10·4" of="𝑛·1·18">𝑛·10·3</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·1" of="𝑛·9·4.φ">⊥</normalized>
+    <normalized meta="𝑛·0·1" of="𝑛·10·4.φ">⊥</normalized>
     <morphed meta="𝑛·0·2">⊥</morphed>
   </morph>
