@@ -4,12 +4,12 @@
 # yamllint disable rule:line-length
 # 'L_give' hands over a whole object, and the memo answers the second call of
 # 'give' with that object, its symbol renamed. Nothing was taken off it, so
-# its void keeps its name. Another object, binding 'w' to something else, did
-# lose its 'b' before, and that must change nothing (#2759).
+# its void keeps its name. Another object, binding 'u' too, did lose its 'b'
+# before, and that must change nothing (#2759).
 acyclic: true
 symbolic: |
   - λ: L_other
-    𝑛: "⟦ cant ↦ ∅, w ↦ Φ, b ↦ ξ ⟧.b"
+    𝑛: "⟦ cant ↦ ∅, w ↦ Φ, u ↦ Φ, b ↦ ξ ⟧.b"
   - λ: L_one
     𝑛: ⟦ λ ⤍ 𝜎 ⟧
   - λ: L_two
@@ -96,9 +96,9 @@ protocol: |
         morphed 𝑛·1·9 ≔ 𝑛·3·4
       𝑛4·1 ≔ 𝑛·3·4  # 𝕄(ξ.q)
       𝔼(L_other):  # 𝔼(𝑛1 of L_hold)
-        𝑛·4·1 ≔ ⟦ cant ↦ ∅, w ↦ Φ, b ↦ ξ ⟧.b  # 𝑛 of L_other
+        𝑛·4·1 ≔ ⟦ cant ↦ ∅, w ↦ Φ, u ↦ Φ, b ↦ ξ ⟧.b  # 𝑛 of L_other
         𝕄(𝑛·4·1):
-          morphed 𝑛·4·2 ≔ ⟦ cant ↦ ∅, w ↦ Φ ⟧
+          morphed 𝑛·4·2 ≔ ⟦ cant ↦ ∅, w ↦ Φ, u ↦ Φ ⟧
         𝑛·4·3 ≔ 𝑛·4·2  # 𝕄(𝑛·4·1)
         memoized 𝑛·4·4 ⇛ 𝑛·4·3  # L_other:λ
         evaluated 𝑛·4·5 ≔ 𝑛·4·3  # 𝑛·4·4
@@ -231,10 +231,10 @@ markup: |
       </morph>
       <bound meta="𝑛4·1">𝑛·3·4</bound>
       <evaluate λ="L_other" by="evaluate" at="𝑛1">
-        <formed meta="𝑒·4·1"><void attr="cant"/><ref attr="w">Φ</ref><ref attr="b">ξ</ref></formed>
+        <formed meta="𝑒·4·1"><void attr="cant"/><ref attr="w">Φ</ref><ref attr="u">Φ</ref><ref attr="b">ξ</ref></formed>
         <built meta="𝑛·4·1">𝑒·4·1.b</built>
         <morph at="𝑛·4·1">
-          <formed meta="𝑒·4·2"><void attr="cant"/><ref attr="w">Φ</ref></formed>
+          <formed meta="𝑒·4·2"><void attr="cant"/><ref attr="w">Φ</ref><ref attr="u">Φ</ref></formed>
           <morphed meta="𝑛·4·2">𝑒·4·2</morphed>
         </morph>
         <answered meta="𝑛·4·3">𝑛·4·2</answered>

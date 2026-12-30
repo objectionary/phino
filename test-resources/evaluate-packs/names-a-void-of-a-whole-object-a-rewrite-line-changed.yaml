@@ -4,11 +4,11 @@
 # yamllint disable rule:line-length
 # A rule of the 'rewrite' line takes apart a whole object and builds another
 # one of its parts, held in 'k', so the void of the new object keeps its name.
-# Another object, binding 'w' to something else, did lose its 'b' before, and
-# that must change nothing (#2759).
+# Another object, binding 'u' too, did lose its 'b' before, and that must
+# change nothing (#2759).
 symbolic: |
   - λ: L_other
-    𝑛: "⟦ cant ↦ ∅, w ↦ Φ.trio, b ↦ ξ ⟧.b"
+    𝑛: "⟦ cant ↦ ∅, w ↦ Φ, u ↦ Φ, b ↦ ξ ⟧.b"
   - λ: L_trio
     𝑛: ⟦⟧
   - λ: L_give
@@ -51,9 +51,9 @@ protocol: |
         evaluated 𝑛·2·4 ≔ 𝑛·2·3  # L_give:λ
       𝑛2·1 ≔ 𝑛·2·4  # 𝔼(𝑛1 of L_hold)
       𝔼(L_other):  # 𝔼(𝑛7 of L_hold)
-        𝑛·3·1 ≔ ⟦ cant ↦ ∅, w ↦ Φ.trio, b ↦ ξ ⟧.b  # 𝑛 of L_other
+        𝑛·3·1 ≔ ⟦ cant ↦ ∅, w ↦ Φ, u ↦ Φ, b ↦ ξ ⟧.b  # 𝑛 of L_other
         𝕄(𝑛·3·1):
-          morphed 𝑛·3·2 ≔ ⟦ cant ↦ ∅, w ↦ Φ.trio ⟧
+          morphed 𝑛·3·2 ≔ ⟦ cant ↦ ∅, w ↦ Φ, u ↦ Φ ⟧
         𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
         evaluated 𝑛·3·4 ≔ 𝑛·3·3  # L_other:λ
       𝑛8·1 ≔ 𝑛·3·4  # 𝔼(𝑛7 of L_hold)
@@ -108,10 +108,10 @@ markup: |
       </evaluate>
       <bound meta="𝑛2·1">𝑛·2·4</bound>
       <evaluate λ="L_other" by="evaluate" at="𝑛7">
-        <formed meta="𝑒·3·1"><void attr="cant"/><ref attr="w">Φ.trio</ref><ref attr="b">ξ</ref></formed>
+        <formed meta="𝑒·3·1"><void attr="cant"/><ref attr="w">Φ</ref><ref attr="u">Φ</ref><ref attr="b">ξ</ref></formed>
         <built meta="𝑛·3·1">𝑒·3·1.b</built>
         <morph at="𝑛·3·1">
-          <formed meta="𝑒·3·2"><void attr="cant"/><ref attr="w">Φ.trio</ref></formed>
+          <formed meta="𝑒·3·2"><void attr="cant"/><ref attr="w">Φ</ref><ref attr="u">Φ</ref></formed>
           <morphed meta="𝑛·3·2">𝑒·3·2</morphed>
         </morph>
         <answered meta="𝑛·3·3">𝑛·3·2</answered>

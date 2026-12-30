@@ -744,14 +744,23 @@ spec = do
       (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
       isJust trace `shouldBe` True
 
-  describe "rebuilt" $
-    it "pairs the object a rule took apart with the one it built" $ do
-      term <- parseExpressionThrows "⟦ ux ↦ ∅, ke ↦ Φ ⟧"
-      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ ke ↦ Φ, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ 𝐵1 ⟧"
+  describe "rebuilt" $ do
+    let whereby :: Y.Extra
+        whereby = Y.Extra (Y.ArgExpression (ExMeta "e2")) "contextualize" [Y.ArgExpression ExXi, Y.ArgExpression (ExFormation [BiMeta "B1"])]
+        built :: String -> [Y.Extra] -> IO (Maybe [Expression])
+        built shape extras = do
+          term <- parseExpressionThrows "⟦ ux ↦ ∅, ke ↦ Φ ⟧"
+          rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing (if null extras then Nothing else Just extras) Nothing) <$> parseExpressionThrows "⟦ ke ↦ Φ, 𝐵1 ⟧" <*> parseExpressionThrows shape
+          (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+          mapM rebuilt trace
+    it "finds the object a rule built with other attributes than it took apart" $ do
       made <- parseExpressionThrows "⟦ ux ↦ ∅ ⟧"
-      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-      pairs <- mapM rebuilt trace
-      pairs `shouldBe` Just [([term], [made])]
+      built "⟦ 𝐵1 ⟧" [] >>= (`shouldBe` Just [made])
+    it "finds the object a rule built in its where part" $ do
+      made <- parseExpressionThrows "⟦ ux ↦ ∅ ⟧"
+      built "𝑒2" [whereby] >>= (`shouldBe` Just [made])
+    it "finds nothing where a rule kept all attributes" $
+      built "⟦ 𝐵1, ke ↦ ⟦⟧ ⟧" [] >>= (`shouldBe` Just [])
 
   describe "retraced" $ do
     it "moves the names of the shadow with the bottoms a blind rule swapped" $ do

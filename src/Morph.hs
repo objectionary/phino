@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Yield (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parked, parking, primed, recalled, refiling, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Yield (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, shedded, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -48,7 +48,7 @@ import Rewriter (RewriteContext (RewriteContext), Rewritten, rewrite)
 import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, behind, late, minted, opened, postponed, redubbed, resolver, ripe, spelled, spelledBy, told)
 import Text.Printf (printf)
-import Voids (Marks, Voids, blamed, bottomed, doored, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, marked, marks, namedBottom, novel, overlaid, paired, refiled, revealed, revived, seeded, shed, shedding, silent, surviving, swapped, unprinted, vacated, version, voids, witnessed)
+import Voids (Marks, Voids, blamed, bottomed, brands, doored, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, marked, marks, namedBottom, novel, overlaid, revealed, revived, seeded, shed, shedding, silent, surviving, swapped, unprinted, vacated, version, voids, witnessed)
 import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
@@ -685,9 +685,7 @@ renamedTerm ctx renaming@(Renaming _ _ renamed _) = goExpr
       | isName name = do
           side <- opened ctx._sides expr
           if side == expr then pure expr else redubbed ctx._sides expr =<< goExpr side
-    nested whole@(ExFormation bds) = do
-      made <- intact bds whole ExFormation <$> suffixed goBinding bds
-      made <$ refiling ctx [([whole], [made])]
+    nested whole@(ExFormation bds) = intact bds whole ExFormation <$> suffixed goBinding bds
     nested whole@(ExApplication expr arg) = intact (expr, arg) whole (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
     nested whole@(ExDispatch expr attr) = intact expr whole (`ExDispatch` attr) <$> goExpr expr
     nested expr = pure expr
@@ -1556,26 +1554,20 @@ inherited ctx (Just before) (Just after) answer answer' =
 inherited ctx _ after _ answer' = join (effacing ctx <$> unfolded ctx (maybeToList after) <*> unfolded ctx (phrased answer'))
 
 merging :: ReduceContext -> [Expression] -> Expression -> IO ()
-merging ctx sources made = do
-  turned ctx sources made
-  forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> novel empties sources made >>= (`when` spreading ctx empties sources made))
+merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
+  novel empties sources made >>= (`when` spreading ctx empties sources made)
 
-turned :: ReduceContext -> [Expression] -> Expression -> IO ()
-turned ctx sources made = resolver ctx._sides >>= \look -> refiling ctx (paired look sources made)
-
-refiling :: ReduceContext -> [([Expression], [Expression])] -> IO ()
-refiling ctx shapes = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> refiled empties shapes)
+shedded :: ReduceContext -> [Expression] -> IO ()
+shedded ctx terms = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> shed empties terms)
 
 rewriting :: ReduceContext -> (Expression -> IO Expression) -> Expression -> Expression -> IO ()
-rewriting ctx change source made = do
-  turned ctx [source] made
-  forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
-    fresh <- novel empties [source] made
-    when fresh $ do
-      shadow <- change =<< overlaid empties (nameIn ctx._universe) [source] source
-      if bottomed shadow == made
-        then spreading ctx empties [] shadow
-        else mapM_ (uncurry (holding ctx empties)) (faceless [source] [made])
+rewriting ctx change source made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+  fresh <- novel empties [source] made
+  when fresh $ do
+    shadow <- change =<< overlaid empties (nameIn ctx._universe) [source] source
+    if bottomed shadow == made
+      then spreading ctx empties [] shadow
+      else mapM_ (uncurry (holding ctx empties)) (faceless [source] [made])
 
 retracing :: ReduceContext -> ((Expression -> Expression) -> Expression -> IO Expression) -> Expression -> IO ()
 retracing ctx retrace source = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
@@ -1666,7 +1658,7 @@ normalized expr seq ctx@ReduceContext{..} = do
       reached <- step._applied rule term
       forM_ ((,) <$> reached <*> _facts) $ \((_, pairs), Facts _ _ _ _ _ empties) -> do
         before <- readIORef shadow
-        modifyIORef' table (doored (map fst pairs))
+        shed empties =<< atomicModifyIORef' table (doored (nameIn _universe) (map fst pairs))
         let redexes = [redex | (redex, ExTermination) <- pairs, not (fallen redex)]
         if null redexes
           then case before of
@@ -1691,7 +1683,7 @@ normalized expr seq ctx@ReduceContext{..} = do
       when (surviving known' (parts made')) $ forM_ ((,) <$> before <*> _facts) $ \(Shade live shade, Facts _ _ _ _ _ empties) -> do
         known <- shade
         writeIORef shadow (Just (Shade live (pure known)))
-        shed empties (parts known)
+        shed empties (brands (parts known))
     lazily :: IORef (Maybe Shade) -> IORef Marks -> Expression -> IO Expression
     lazily shadow table made'
       | _engine._cheats = do
@@ -1941,7 +1933,6 @@ finished ctx named' = do
   if not ctx._engine._cheats || ctx._engine._normal whole
     then pure whole
     else do
-      turned ctx [named'] whole
       unless (bottomless whole) (forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> respelled empties))
       (\(normal, _, _) -> normal) <$> normalized whole ((whole, Nothing) :| []) (eager ctx){_locator = ExRoot, _saveStep = dontSaveStep}
   where

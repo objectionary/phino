@@ -61,7 +61,7 @@ import qualified Data.Yaml as Yaml
 import Forks (Fabric (Fabric), fabric)
 import Language (Language, language, shared)
 import Logger (logDebug)
-import Matcher (MetaValue (..), Subst (..), crowded, substEmpty)
+import Matcher (MetaValue (..), Subst (..), crowded, substEmpty, subterms)
 import qualified Matcher
 import Metas (Metas (metas))
 import Parser (parseBinding, parseBytes, parseExpression)
@@ -70,7 +70,7 @@ import Slots (Slots (slots))
 import Text.Printf (printf)
 import Text.Regex.PCRE (matchTest)
 import Text.Regex.PCRE.ByteString (Regex, compUTF8, compile, execBlank)
-import Voids (branded, brands)
+import Voids (remade)
 import Yaml (referenceless)
 import qualified Yaml as Y
 
@@ -633,15 +633,15 @@ rewritten ctx rules whole = do
     touched Untouched = False
     touched _ = True
 
-rebuilt :: Trace -> IO [([Expression], [Expression])]
-rebuilt (Trace table) = concat <$> mapM shapes (concat (IntMap.elems table))
+rebuilt :: Trace -> IO [Expression]
+rebuilt (Trace table) = concat <$> sequence [remade <$> spelled [rule.pattern] subst <*> spelled (rule.result : wheres rule) subst | (_, (_, Fired rule subst)) <- concat (IntMap.elems table)]
   where
-    shapes :: (Expression, (Expression, Spot)) -> IO [([Expression], [Expression])]
-    shapes (term@(ExFormation _), (made, Below)) = pure [([term], [made])]
-    shapes (_, (_, Fired rule subst)) = (\olds news -> [(olds, news)]) <$> parted rule.pattern subst <*> parted rule.result subst
-    shapes _ = pure []
-    parted :: Expression -> Subst -> IO [Expression]
-    parted shape subst = brands . pure <$> buildExpressionThrows (branded shape) subst
+    spelled :: [Expression] -> Subst -> IO [Expression]
+    spelled shapes subst = mapM (`buildExpressionThrows` subst) [shape | shape@(ExFormation _) <- concatMap within shapes]
+    wheres :: Y.Rule -> [Expression]
+    wheres rule = [arg | extra <- fromMaybe [] rule.where_, Y.ArgExpression arg <- extra.args]
+    within :: Expression -> [Expression]
+    within shape = shape : concatMap within (subterms shape)
 
 retraced :: RuleContext -> (Expression -> Expression) -> Trace -> Expression -> Expression -> IO Expression
 retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow) IntMap.empty

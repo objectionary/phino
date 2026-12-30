@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Marks, Voids, bottomed, doored, doubtful, dubbed, faded, holders, imprinted, kept, legible, marked, marks, novel, overlaid, paired, refiled, revealed, revived, shed, silent, surviving, swapped, unprinted, vacated, voids)
+import Voids (Marks, Voids, bottomed, doored, doubtful, dubbed, faded, holders, imprinted, kept, legible, marked, marks, novel, overlaid, remade, revealed, revived, shed, silent, surviving, swapped, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -65,7 +65,7 @@ spec = do
     it "leaves bare a void of an object equal to one handed over without an attribute" $ do
       store <- voids
       (part, _) <- opened wide (AtLabel "a") marks
-      shed store [taken part]
+      shed store [part]
       (made, _) <- vacated store marks [ExDispatch small (AtLabel "ёж")] (taken (ExDispatch small (AtLabel "ёж")))
       made `shouldBe` taken (ExMeta "n·⊥")
     it "leaves bare a void of an object filled after it was handed over without an attribute" $ do
@@ -75,27 +75,30 @@ spec = do
           filled :: Expression
           filled = ExFormation [BiTau (AtLabel "уж") ExRoot, BiVoid (AtLabel "ёж")]
       (part, _) <- opened whole (AtLabel "a") marks
-      shed store [taken part]
+      shed store [part]
       (made, _) <- vacated store marks [ExDispatch filled (AtLabel "ёж")] (taken (ExDispatch filled (AtLabel "ёж")))
       made `shouldBe` taken (ExMeta "n·⊥")
-    it "leaves bare a void of the shape a line made of an object handed over without an attribute" $ do
+    it "leaves bare a void of an object binding otherwise what one handed over binds" $ do
       store <- voids
-      (part, _) <- opened wide (AtLabel "a") marks
-      shed store [taken part]
-      refiled store [([small], [hollowed ExRoot])]
+      shed store [hollowed ExXi]
       (made, _) <- vacated store marks [ExDispatch (hollowed ExRoot) (AtLabel "нора")] (taken (ExDispatch (hollowed ExRoot) (AtLabel "нора")))
       made `shouldBe` taken (ExMeta "n·⊥")
-    it "names a void of the shape a line made of a whole object" $ do
+    it "leaves bare a void of an atom handed over without an attribute, read without its lambda" $ do
       store <- voids
-      (part, _) <- opened wide (AtLabel "a") marks
-      shed store [taken part]
-      refiled store [([wide], [hollowed ExRoot])]
-      (_, found) <- vacated store marks [ExDispatch (hollowed ExRoot) (AtLabel "нора")] (taken (ExDispatch (hollowed ExRoot) (AtLabel "нора")))
-      map snd found `shouldBe` [ExDispatch (hollowed ExRoot) (AtLabel "нора")]
+      shed store [ExFormation [BiLambda (Function "Фу"), BiVoid (AtLabel "нора"), BiTau (AtLabel "ï") ExXi]]
+      (made, _) <- vacated store marks [ExDispatch (hollowed ExRoot) (AtLabel "нора")] (taken (ExDispatch (hollowed ExRoot) (AtLabel "нора")))
+      made `shouldBe` taken (ExMeta "n·⊥")
+    it "names a void of an object leaving void what one handed over has filled" $ do
+      store <- voids
+      shed store [hollowed ExRoot]
+      let empty' :: Expression
+          empty' = ExDispatch (ExFormation [BiVoid (AtLabel "нора"), BiVoid (AtLabel "ï")]) (AtLabel "нора")
+      (_, found) <- vacated store marks [empty'] (taken empty')
+      map snd found `shouldBe` [empty']
     it "names a void of an object equal to none that was handed over" $ do
       store <- voids
       (part, _) <- opened wide (AtLabel "a") marks
-      shed store [taken part]
+      shed store [part]
       (_, found) <- vacated store marks [ExDispatch wide (AtLabel "ёж")] (taken (ExDispatch wide (AtLabel "ёж")))
       map snd found `shouldBe` [ExDispatch wide (AtLabel "ёж")]
     it "tells of no read where the attribute is absent" $ do
@@ -156,24 +159,31 @@ spec = do
           left = ExFormation [BiVoid (AtLabel "нора")]
       (made, _) <- marked (const pure) (taken (ExDispatch (hollowed ExXi) (AtLabel "ï"))) (taken left, [(ExDispatch (hollowed ExXi) (AtLabel "ï"), left)]) marks
       (made == taken left, bottomed made) `shouldBe` (False, taken left)
-  describe "paired" $ do
-    it "pairs an object with the one standing at its place behind a name" $
-      paired (\name -> if name == "щ·4" then Just (hollowed ExXi) else Nothing) [taken (ExMeta "щ·4")] (taken (hollowed ExRoot)) `shouldBe` [([hollowed ExXi], [hollowed ExRoot])]
-    it "pairs an object with the one a dead parent was dropped off" $
-      paired (const Nothing) [ExApplication (hollowed ExXi) (ArTau AtRho ExRoot)] (hollowed ExRoot) `shouldBe` [([hollowed ExXi], [hollowed ExRoot])]
-    it "walks a part held twice at every level once" $ do
-      let doubled :: Expression -> Expression
-          doubled body = ExFormation [BiTau (AtLabel "ю") body, BiTau (AtLabel "я") body]
-          grown :: Expression -> Expression
-          grown = (!! 60) . iterate doubled
-      timeout 5000000 (evaluate (length (paired (const Nothing) [grown ExXi] (grown ExRoot)))) >>= (`shouldBe` Just 60)
+  describe "remade" $ do
+    it "tells of an object binding other attributes than the one it was made of" $
+      remade [hollowed ExXi] [hollow] `shouldBe` [hollow]
+    it "tells of no object binding the attributes it was made of" $
+      remade [hollowed ExXi] [hollowed ExRoot] `shouldBe` []
+    it "tells of no object made of one with no void" $
+      remade [ExFormation [BiTau (AtLabel "ю") ExXi]] [hollow] `shouldBe` []
   describe "surviving" $ do
     let door :: Expression
         door = ExDispatch (ExFormation [BiVoid (AtLabel "нора"), BiTau (AtLabel "ï") ExRoot, BiTau (AtLabel "ъ") ExXi]) (AtLabel "ъ")
     it "finds what may be left of an object that lost an attribute" $
-      surviving (doored [door] marks) [taken (hollowed ExXi)] `shouldBe` True
+      surviving (fst (doored id [door] marks)) [taken (hollowed ExXi)] `shouldBe` True
     it "finds nothing left where every object binds other attributes" $
-      surviving (doored [door] marks) [taken hollow] `shouldBe` False
+      surviving (fst (doored id [door] marks)) [taken hollow] `shouldBe` False
+  describe "doored" $ do
+    let worldly :: Expression -> Expression
+        worldly term
+          | term == hollowed ExXi = ExDispatch ExRoot (AtLabel "мир")
+          | otherwise = term
+        behind :: Marks
+        behind = fst (doored worldly [ExDispatch (ExFormation [BiVoid (AtLabel "нора"), BiTau (AtLabel "ï") ExXi, BiTau (AtLabel "ъ") ExXi]) (AtLabel "ъ")] marks)
+    it "tells of what is left of an object that is spelled as a path" $
+      snd (doored worldly [ExDispatch (hollowed ExXi) (AtLabel "ï")] behind) `shouldBe` [hollowed ExXi]
+    it "tells of no object of the world where nothing lost an attribute" $
+      snd (doored worldly [ExDispatch (hollowed ExXi) (AtLabel "ï")] marks) `shouldBe` []
   describe "swapped" $ do
     it "tells the part of the shadow a name took the place of" $
       swapped (taken hollow) (taken (ExMeta "n·9")) (taken hollow) `shouldBe` [hollow]

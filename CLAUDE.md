@@ -865,23 +865,25 @@ Marks live as long as their normalization. What an object handed over later was
 before is lost, as where an entry answers what is left of one or `--cheat`
 postpones an argument holding it. So `discarded` of `Morph.hs` files every
 marked object the final shadow holds, and every one in an argument that got a
-name (`swapped`), in `_shed` of the store (`shed`). From then on, a void of an
-object equal to one filed there stays bare, since it may be the void of a wider
-one. So does a void of an object a filed one may have become (`becoming`): it
-binds the same attributes the same way, but for a void it has filled or a term
-that isn't `inert`, which a step may have reduced since. An object standing only
-in a ρ that `stay` or `skip` is about to drop (`parented`) isn't filed, since
-nobody can read it any more.
-A new shape of a filed object lost its attribute too, so it is filed as well,
-wherever something other than normalization makes one. `refiled` is the one
-place for that: handed pairs of old objects and those made of them, it files
-the new ones where an old one is filed or came from a filed one. `renamedTerm`
-hands it every formation it renamed, and `symbol` the formation fired without
-its λ. For `stay`, `symbolize` and `cast` lines, a join and the names `finished`
-spells back, `paired` finds the pairs, walking the new term beside those it was
-made of. For a `rewrite` line `rebuilt` of `Lambdas.hs` pairs the formations a
-rule took apart with those it built. A formation a join fabricates is a whole
-object of its own.
+name (`swapped`), in `_shed` of the store (`shed`). An object standing only in a
+ρ that `stay` or `skip` is about to drop (`parented`) isn't filed, since nobody
+can read it any more.
+The store files an object by the attributes it binds and nothing else, with the
+voids it had, leaving out its λ and the mark. From then on, a void of any object
+binding the same attributes stays bare (`handed`), unless the object has a void
+the filed one had filled, since a filled void never opens again. What makes a
+new object of a filed one, such as a line of an entry, a join, a renamed answer
+of the memo or a later step, may change what an attribute binds but not which
+attributes there are, so none of them has to file anything. The price is that a
+whole object binding the attributes of a filed one gets no name, whatever they
+are bound to.
+Two places file an object that no mark would tell of. `dot` spells an object
+equal to one of the world by its path, as `Φ.g`, so the term doesn't show it any
+more: `doored` files it at once where its attributes are what some dispatch of
+the same normalization left. And a rule of a `rewrite` line may build an object
+with other attributes: `rebuilt` of `Lambdas.hs` builds every formation the rule
+spells in its result and in the arguments of its `where`, and `remade` keeps
+those that aren't covered by a formation of the pattern.
 Most normalizations read no void, so the shadow is a `Shade`, which a step only
 composes and never runs until a void is read. It runs at the end, or where an
 argument is postponed, only if the term may hold what is left of an object: a
