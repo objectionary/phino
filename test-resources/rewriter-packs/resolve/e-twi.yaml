@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 # SPDX-License-Identifier: MIT
 ---
-normalize: true
+resolve: true
 input: |
-  ⟦ m ↦ ⟦ x ↦ ξ.t (k ↦ ξ.f).k, t ↦ ⟦ k ↦ ∅ ⟧, f ↦ ⟦⟧ ⟧.x ⟧
+  ⟦ m ↦ ⟦ x ↦ ⟦ t ↦ ξ.ρ.k.ρ.t, ρ ↦ ∅ ⟧, k ↦ ⟦ ρ ↦ ∅ ⟧, t ↦ ⟦⟧ ⟧.x.t ⟧
 output: |-
   ⟦⟧:m
