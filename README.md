@@ -637,6 +637,28 @@ A binary built this way refuses to run once the built-in rules changed after
 the last `compile`.
 To test the whole suite against the compiled rules, run `make compiled`.
 
+## EBNF
+
+`phino ebnf` prints the canonical Unicode (SALTY) grammar as a LaTeX
+`ebnf` environment. It reads no input program. The productions come from
+the same rules as the parser and omit ASCII aliases, syntactic sugar,
+and rule-pattern variables. Slashes enclose the regular expressions for
+labels, function names, and bytes.
+
+```bash
+phino ebnf --target grammar.tex
+```
+
+Include the file in a LaTeX document as follows.
+
+```latex
+\documentclass{article}
+\usepackage{naive-ebnf,amssymb,stmaryrd}
+\begin{document}
+\input{grammar.tex}
+\end{document}
+```
+
 ## Explain
 
 You can _explain_ the built-in rules by printing them in [LaTeX][latex]
