@@ -300,7 +300,13 @@ attribute other than ρ, a name ending with 🌵 or a void of the first object
 the facts lead it back to (`voided` of `Morph.hs`), such as the `tag` of a
 copy of `box(v) ↦ ⟦ tag ↦ ξ.v, λ ⤍ L_box ⟧`, since its λ stands for its φ
 alone and a later dispatch on `tag` must find it (`owned` of
-`Evaluate.hs`, #2265). A formation no fact holds, such as one written in place
+`Evaluate.hs`, #2265). When the facts know a call, `attributed` records its
+answer against that call in both `worked` and `adopting`, provided the
+answer is a formation other than a bare λ. This lets `owned` trace an atom
+inside a renamed answer through the new call, so an `evaluate` line
+leaves it alone when it owns an attribute (#2792).
+
+A formation no fact holds, such as one written in place
 as `⟦ v ↦ ∅, λ ⤍ L_box ⟧( v ↦ 𝜎2 )`, holds no attribute of its own, so the line
 fires it (#2267). One formation may hold several facts, so `voided` reads them
 all: one saying it is an application comes first, since it leads to the object
