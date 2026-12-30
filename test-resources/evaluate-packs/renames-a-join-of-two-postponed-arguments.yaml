@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The second call of 'pick' differs from the first one in its symbols alone,
+# so the memo renames the join of the postponed arguments (#2752).
+cheat: true
+acyclic: true
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      'on': 𝛿1
+      left: $.l
+      right: $.r
+  - λ: L_duo
+    morph:
+      𝑛1: $.m
+      𝑛2: $.k
+    𝑛: ⟦ q ↦ 𝑛1, w ↦ 𝑛2 ⟧
+location: Q.app
+input: |-
+  ⟦
+    wrap(v) ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧,
+    top(z) ↦ ⟦ m ↦ Φ.wrap( v ↦ ξ.z.k ) ⟧,
+    duo(m, k) ↦ ⟦ λ ⤍ L_duo ⟧,
+    pick(on, x, y) ↦ ⟦ λ ⤍ L_pick, l ↦ Φ.top( z ↦ ξ.x ).m, r ↦ Φ.top( z ↦ ξ.y ).m ⟧,
+    app ↦ Φ.duo( m ↦ Φ.pick( on ↦ ⟦ λ ⤍ 𝜎2 ⟧, x ↦ ⟦ k ↦ ⟦ λ ⤍ 𝜎3 ⟧ ⟧, y ↦ ⟦ k ↦ ⟦ λ ⤍ 𝜎4 ⟧ ⟧ ).v, k ↦ Φ.pick( on ↦ ⟦ λ ⤍ 𝜎5 ⟧, x ↦ ⟦ k ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧, y ↦ ⟦ k ↦ ⟦ λ ⤍ 𝜎7 ⟧ ⟧ ).v ).w
+  ⟧
+result: '𝜎9:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.duo  # ⟦ m ↦ ∅, k ↦ ∅, λ ⤍ L_duo ⟧
+    shared 𝑛·1 ≔ Φ.pick( on ↦ 𝜎2:λ, x ↦ 𝜎3:λ:k, y ↦ 𝜎4:λ:k ).v
+    𝑛·0·2 ≔ Φ.duo( m ↦ 𝑛·1 )
+    𝑛·0·3 ≔ ⟦ k ↦ ∅, λ ⤍ L_duo, m ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( m ↦ 𝑛·1 )
+    shared 𝑛·2 ≔ Φ.pick( on ↦ 𝜎5:λ, x ↦ 𝜎6:λ:k, y ↦ 𝜎7:λ:k ).v
+    𝑛·0·4 ≔ 𝑛·0·3( k ↦ 𝑛·2 )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_duo, m ↦ 𝑛·1, k ↦ 𝑛·2 ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·4
+    𝔼(L_duo):
+      𝕄(ξ.m):
+        remembered 𝑛·1·1 ≡ Φ.pick  # ⟦ on ↦ ∅, x ↦ ∅, y ↦ ∅, λ ⤍ L_pick, l ↦ Φ.top( z ↦ x ).m, r ↦ Φ.top( z ↦ y ).m ⟧
+        𝑛·1·2 ≔ Φ.pick( on ↦ 𝜎2:λ )
+        𝑛·1·3 ≔ ⟦ x ↦ ∅, y ↦ ∅, λ ⤍ L_pick, l ↦ Φ.top( z ↦ x ).m, r ↦ Φ.top( z ↦ y ).m, on ↦ 𝜎2:λ ⟧
+        remembered 𝑛·1·3 ≡ 𝑛·1·1( on ↦ 𝜎2:λ )
+        𝑛·1·4 ≔ 𝑛·1·2( x ↦ 𝜎3:λ:k )
+        𝑛·1·5 ≔ ⟦ y ↦ ∅, λ ⤍ L_pick, l ↦ Φ.top( z ↦ x ).m, r ↦ Φ.top( z ↦ y ).m, on ↦ 𝜎2:λ, x ↦ 𝜎3:λ:k ⟧
+        remembered 𝑛·1·5 ≡ 𝑛·1·3( x ↦ 𝜎3:λ:k )
+        𝑛·1·6 ≔ 𝑛·1·4( y ↦ 𝜎4:λ:k )
+        𝑛·1·7 ≔ ⟦ λ ⤍ L_pick, l ↦ Φ.top( z ↦ x ).m, r ↦ Φ.top( z ↦ y ).m, on ↦ 𝜎2:λ, x ↦ 𝜎3:λ:k, y ↦ 𝜎4:λ:k ⟧
+        remembered 𝑛·1·7 ≡ 𝑛·1·5( y ↦ 𝜎4:λ:k )
+        𝔼(L_pick):
+          𝔻(ξ.on):
+            𝛿·2·1 ≔ 𝔻(𝜎2:λ)
+          𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on)
+          𝕄(ξ.l):
+            normalized 𝑛·2·1 ≔ ⟦ z ↦ ∅, m ↦ Φ.wrap( v ↦ z.k ) ⟧  # Φ.top
+            𝑛·2·2 ≔ Φ.top( z ↦ 𝜎3:λ:k )
+            𝑛·2·3 ≔ ⟦ m ↦ Φ.wrap( v ↦ z.k ), z ↦ 𝜎3:λ:k ⟧
+            shared 𝑛·3 ≔ 𝜎3:λ:k:z.z.k
+            normalized 𝑛·2·4 ≔ Φ.wrap( v ↦ 𝑛·3 )  # 𝑛·2·3.m
+            remembered 𝑛·2·5 ≡ Φ.wrap  # ⟦ v ↦ ∅, φ ↦ 𝜎1:λ ⟧
+            𝑛·2·6 ≔ Φ.wrap( v ↦ 𝑛·3 )
+            𝑛·2·7 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·3 ⟧
+            remembered 𝑛·2·7 ≡ 𝑛·2·5( v ↦ 𝑛·3 )
+            morphed 𝑛·2·8 ≔ 𝑛·2·7
+          𝕄(ξ.r):
+            𝑛·2·9 ≔ Φ.top( z ↦ 𝜎4:λ:k )
+            𝑛·2·10 ≔ ⟦ m ↦ Φ.wrap( v ↦ z.k ), z ↦ 𝜎4:λ:k ⟧
+            shared 𝑛·4 ≔ 𝜎4:λ:k:z.z.k
+            normalized 𝑛·2·11 ≔ Φ.wrap( v ↦ 𝑛·4 )  # 𝑛·2·10.m
+            𝑛·2·12 ≔ Φ.wrap( v ↦ 𝑛·4 )
+            𝑛·2·13 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·4 ⟧
+            remembered 𝑛·2·13 ≡ 𝑛·2·5( v ↦ 𝑛·4 )
+            morphed 𝑛·2·14 ≔ 𝑛·2·13
+          joined 𝜎8 ≔ 𝛿1·2 ? 𝜎3 : 𝜎4
+          𝑛·2·15 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝜎8:λ ⟧
+          remembered 𝑛·2·15 ≡ 𝑛·1·7
+          memoized 𝑛·1·7 ⇛ 𝑛·2·15
+          evaluated 𝑛·2·16 ≔ 𝑛·2·15  # 𝑛·1·7
+        normalized 𝑛·1·8 ≔ 𝜎8:λ  # 𝑛·2·16.v
+        morphed 𝑛·1·9 ≔ 𝑛·1·8
+      𝑛1·1 ≔ 𝑛·1·8  # 𝕄(ξ.m)
+      𝕄(ξ.k):
+        𝑛·1·10 ≔ Φ.pick( on ↦ 𝜎5:λ )
+        𝑛·1·11 ≔ ⟦ x ↦ ∅, y ↦ ∅, λ ⤍ L_pick, l ↦ Φ.top( z ↦ x ).m, r ↦ Φ.top( z ↦ y ).m, on ↦ 𝜎5:λ ⟧
+        remembered 𝑛·1·11 ≡ 𝑛·1·1( on ↦ 𝜎5:λ )
+        𝑛·1·12 ≔ 𝑛·1·10( x ↦ 𝜎6:λ:k )
+        𝑛·1·13 ≔ ⟦ y ↦ ∅, λ ⤍ L_pick, l ↦ Φ.top( z ↦ x ).m, r ↦ Φ.top( z ↦ y ).m, on ↦ 𝜎5:λ, x ↦ 𝜎6:λ:k ⟧
+        remembered 𝑛·1·13 ≡ 𝑛·1·11( x ↦ 𝜎6:λ:k )
+        𝑛·1·14 ≔ 𝑛·1·12( y ↦ 𝜎7:λ:k )
+        𝑛·1·15 ≔ ⟦ λ ⤍ L_pick, l ↦ Φ.top( z ↦ x ).m, r ↦ Φ.top( z ↦ y ).m, on ↦ 𝜎5:λ, x ↦ 𝜎6:λ:k, y ↦ 𝜎7:λ:k ⟧
+        remembered 𝑛·1·15 ≡ 𝑛·1·13( y ↦ 𝜎7:λ:k )
+        𝔼(L_pick):
+          joined 𝜎9 ≔ 𝜎5 ? 𝜎6 : 𝜎7
+          renamed 𝑛·1·15 ⇛ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝜎9:λ ⟧  # from 𝑛·1·7, 𝜎2 as 𝜎5, 𝜎3 as 𝜎6, 𝜎4 as 𝜎7, 𝜎8 as 𝜎9
+          𝑛·3·1 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝜎9:λ ⟧
+          evaluated 𝑛·3·2 ≔ 𝑛·3·1  # 𝑛·1·15
+        normalized 𝑛·1·16 ≔ 𝜎9:λ  # 𝑛·3·2.v
+        morphed 𝑛·1·17 ≔ 𝑛·1·16
+      𝑛2·1 ≔ 𝑛·1·16  # 𝕄(ξ.k)
+      𝑛·1·18 ≔ ⟦ q ↦ 𝜎8:λ, w ↦ 𝜎9:λ ⟧  # 𝑛 of L_duo
+      𝕄(𝑛·1·18):
+        morphed 𝑛·1·19 ≔ ⟦ q ↦ 𝜎8:λ, w ↦ 𝜎9:λ ⟧
+      𝑛·1·20 ≔ 𝑛·1·19  # 𝕄(𝑛·1·18)
+      remembered 𝑛·1·20 ≡ 𝑛·0·5
+      memoized 𝑛·0·5 ⇛ 𝑛·1·20
+      evaluated 𝑛·1·21 ≔ 𝑛·1·20  # 𝑛·0·5
+    morphed 𝑛·0·6 ≔ 𝑛2·1
