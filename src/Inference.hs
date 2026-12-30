@@ -14,7 +14,7 @@ import Data.Maybe (listToMaybe)
 import qualified Data.Text as T
 import Deps (Judgment (..))
 import Matcher (MetaValue (..), Subst, combine, matchExpression', substSingle)
-import Rule (RuleContext, matchExpressionWithRule')
+import Rule (RuleContext, matchFirst)
 import Text.Printf (printf)
 import qualified Yaml as Y
 
@@ -93,11 +93,11 @@ dataizationOf rule = interpreted buildBytesThrows (Y.Rule rule.name Nothing Noth
 
 interpreted :: forall value. (value -> Subst -> IO value) -> Y.Rule -> Expression -> Either String ([Y.Premise], Conclusion value) -> Inference value
 interpreted build rule ematch spine ctx term univ = do
-  matched <- matchExpressionWithRule' (matchExpression' ematch univ) term rule ctx
+  matched <- matchFirst (matchExpression' ematch univ) term rule ctx
   case (matched, spine) of
-    ([], _) -> pure Nothing
+    (Nothing, _) -> pure Nothing
     (_, Left reason) -> refuse reason
-    (subst : _, Right (sides, conclusion)) -> Just <$> premised sides conclusion subst
+    (Just subst, Right (sides, conclusion)) -> Just <$> premised sides conclusion subst
   where
     premised :: [Y.Premise] -> Conclusion value -> Subst -> IO (Premises value)
     premised [] conclusion subst = Concludes <$> concluded conclusion subst

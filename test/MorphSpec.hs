@@ -23,7 +23,7 @@ import Data.Int (Int64)
 import Data.List (find, isInfixOf, nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
@@ -42,7 +42,7 @@ import Matcher (substEmpty)
 import Morph (Answer (..), Coin (..), Deadline (..), Firing (..), ReduceContext (..), Yield (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, salvaged, shared, spell, starting, struck, supervised, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
-import Rule (RuleContext (RuleContext), matchExpressionWithRule')
+import Rule (RuleContext (RuleContext), matchFirst)
 import Sides (named)
 import System.FilePath (makeRelative)
 import System.Mem (performMajorGC)
@@ -307,11 +307,11 @@ spec = do
         asRule r = Yaml.Rule r.name Nothing Nothing r.match ExRoot r.when Nothing Nothing
         lambdaFormation = ExFormation [BiLambda (Function "L_dummy"), BiVoid AtRho]
     it "does not fire on a λ-bearing formation dispatch" $ do
-      substs <- matchExpressionWithRule' [substEmpty] (ExDispatch lambdaFormation (AtLabel "x")) (asRule (morphRule "md")) rctx
-      substs `shouldBe` []
+      subst <- matchFirst [substEmpty] (ExDispatch lambdaFormation (AtLabel "x")) (asRule (morphRule "md")) rctx
+      subst `shouldBe` Nothing
     it "still fires on a non-λ-formation dispatch" $ do
-      substs <- matchExpressionWithRule' [substEmpty] (ExDispatch ExXi (AtLabel "x")) (asRule (morphRule "md")) rctx
-      null substs `shouldBe` False
+      subst <- matchFirst [substEmpty] (ExDispatch ExXi (AtLabel "x")) (asRule (morphRule "md")) rctx
+      isJust subst `shouldBe` True
     it "drills a chained λ-formation dispatch down to the base 'ml'" $ do
       let base = ExFormation [BiLambda (Function "F")]
           chain = ExDispatch (ExDispatch (ExDispatch base (AtLabel "a")) (AtLabel "b")) (AtLabel "c")

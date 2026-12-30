@@ -12,6 +12,7 @@ import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (filterM, (>=>))
 import Data.Aeson (FromJSON)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Yaml qualified as Yaml
@@ -27,7 +28,7 @@ import Morph (ReduceContext (..), Steps (..), emptyState, morph')
 import Must (Must (MtDisabled))
 import Parser (Form (MONOFORM), parseExpressionThrows')
 import Rewriter (RewriteContext (RewriteContext), rewrite)
-import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, matchExpressionWithRule')
+import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, matchFirst)
 import System.Random (StdGen, mkStdGen, randomR)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
@@ -108,7 +109,7 @@ spec =
     nested :: Expression -> Bool
     nested expr = isNF expr (RuleContext (building yaml) Nothing nested False)
     exhaustive :: Expression -> IO (Set.Set Int)
-    exhaustive expr = Set.fromList . map fst <$> filterM (\(_, rule) -> or <$> mapM (\(part, _) -> not . null <$> matchExpressionWithRule' [substEmpty] part rule (RuleContext (building yaml) Nothing (_normal yaml) False)) (sites False (const [()]) expr)) (zip [0 ..] Y.normalizationRules)
+    exhaustive expr = Set.fromList . map fst <$> filterM (\(_, rule) -> or <$> mapM (\(part, _) -> isJust <$> matchFirst [substEmpty] part rule (RuleContext (building yaml) Nothing (_normal yaml) False)) (sites False (const [()]) expr)) (zip [0 ..] Y.normalizationRules)
     matched :: Expression -> IO (Set.Set Int)
     matched expr = Set.fromList . map fst <$> filterM (\(_, rule) -> not . null <$> matchExpressionWithRule expr rule (RuleContext (building yaml) Nothing (_normal yaml) False)) (zip [0 ..] Y.normalizationRules)
     morphed :: Lambdas -> Engine -> Expression -> IO (Either String String)

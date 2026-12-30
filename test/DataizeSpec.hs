@@ -17,7 +17,7 @@ import Data.Aeson (FromJSON)
 import Data.IORef (newIORef)
 import Data.List (find, isInfixOf, isPrefixOf, nub)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize, dataize', reduction)
 import Deps (Duration (..), Judgment (..), State, dontSaveEval, dontSaveStep)
@@ -33,7 +33,7 @@ import Matcher (substEmpty)
 import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBuildTerm, timed)
 import Parser (Form (MONOFORM), parseBytes, parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten)
-import Rule (RuleContext (RuleContext), matchExpressionWithRule')
+import Rule (RuleContext (RuleContext), matchFirst)
 import Sides (sides)
 import System.FilePath (makeRelative)
 import Tau (seedTaus)
@@ -107,20 +107,20 @@ spec = do
         asRule :: Yaml.DataizeRule -> Yaml.Rule
         asRule r = Yaml.Rule r.name Nothing Nothing r.match ExRoot r.when Nothing Nothing
     it "does not fire on a formation" $ do
-      substs <- matchExpressionWithRule' [substEmpty] (ExFormation [BiDelta (BtOne "00")]) (asRule (dataizeRule "norm")) rctx
-      substs `shouldBe` []
+      subst <- matchFirst [substEmpty] (ExFormation [BiDelta (BtOne "00")]) (asRule (dataizeRule "norm")) rctx
+      subst `shouldBe` Nothing
     it "does not fire on the termination ⊥" $ do
-      substs <- matchExpressionWithRule' [substEmpty] ExTermination (asRule (dataizeRule "norm")) rctx
-      substs `shouldBe` []
+      subst <- matchFirst [substEmpty] ExTermination (asRule (dataizeRule "norm")) rctx
+      subst `shouldBe` Nothing
     it "still fires on a non-formation, non-termination normal form" $ do
-      substs <- matchExpressionWithRule' [substEmpty] (ExDispatch ExXi (AtLabel "x")) (asRule (dataizeRule "norm")) rctx
-      null substs `shouldBe` False
+      subst <- matchFirst [substEmpty] (ExDispatch ExXi (AtLabel "x")) (asRule (dataizeRule "norm")) rctx
+      isJust subst `shouldBe` True
     forM_
       ["delta", "fire"]
       ( \name ->
           it ("leaves '" ++ name ++ "' off a formation holding both Δ and λ") $ do
-            substs <- matchExpressionWithRule' [substEmpty] (ExFormation [BiDelta (BtOne "01"), BiLambda (Function "Foo")]) (asRule (dataizeRule name)) rctx
-            substs `shouldBe` []
+            subst <- matchFirst [substEmpty] (ExFormation [BiDelta (BtOne "01"), BiLambda (Function "Foo")]) (asRule (dataizeRule name)) rctx
+            subst `shouldBe` Nothing
       )
 
   describe "dataize" $ do
