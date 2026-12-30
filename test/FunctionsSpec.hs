@@ -17,7 +17,7 @@ import Logger (logDebug)
 import Matcher (Meta (Named), MetaValue (MvBindings), Subst (Subst), substEmpty)
 import Misc (uniqueBindings')
 import Printer (printExpression)
-import Tau (freshTau, seedTaus)
+import Tau (seedTaus)
 import Test.Hspec (Expectation, Spec, describe, it, shouldBe, shouldNotBe, shouldThrow)
 import Text.Printf (printf)
 import Yaml (ExtraArgument (ArgAttribute, ArgBinding, ArgBytes, ArgExpression))
@@ -129,8 +129,8 @@ spec = describe "Functions" $ do
       (\(desc, name, args, message) -> it desc (buildTerm name args substEmpty `throwsWith` message))
   where
     buildTerm name args subst = do
-      seedTaus ExRoot
-      Functions.buildTerm freshTau name args subst
+      fresh <- seedTaus ExRoot
+      Functions.buildTerm fresh name args subst
     successCases :: [(String, String, [ExtraArgument], Term -> Expectation)]
     successCases =
       [

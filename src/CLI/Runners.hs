@@ -29,7 +29,7 @@ import Deps (Judgment (..), dontSaveMade)
 import Ebnf (ebnf)
 import Emit (emitted)
 import Encoding
-import Engine (Engine (..), building, cheat, current, stepOf)
+import Engine (Engine (..), builder, cheat, current, stepOf)
 import Evaluate (evaluation)
 import Files (overwrite)
 import qualified Filter as F
@@ -53,7 +53,6 @@ import System.Directory (canonicalizePath, doesFileExist, getModificationTime)
 import System.Exit (exitSuccess)
 import System.FilePath (takeDirectory, (</>))
 import System.Random (mkStdGen, setStdGen)
-import Tau (seedTaus)
 import Text.Printf (printf)
 import Watch (Overrun (..), roomy, watch, watched)
 import World (barren)
@@ -76,7 +75,6 @@ runRewrite OptsRewrite{..} = do
   input <- readInput _inputFile
   (expr, atoms) <- parseInputWithAtoms input _inputFormat _monoform
   validateXmirTopLevel _outputFormat expr
-  seedTaus expr
   logDebug (printf "Amount of rewriting cycles across all the rules: %d, per rule: %d" _maxCycles _maxDepth)
   let listing = case (rules, _inputFormat) of
         ([], PHI) -> (\_ -> escapeXMLText input)
@@ -86,8 +84,9 @@ runRewrite OptsRewrite{..} = do
       exclude = (`F.exclude` excluded)
       include = (`F.include` included)
   save <- saveStepFunc _stepsDir printCtx included excluded expr
+  build <- builder linked expr
   let steps = map ((if _cheat then cheating else id) . (if _preserveOrder then interpreted' Ordered else stepOf linked)) rules
-  (rewrittens, exceeded) <- rewrite expr steps (RewriteContext loc _maxDepth _maxCycles _depthSensitive Nothing (building linked) linked._normal (every steps) _must _breakpoint save dontSaveMade)
+  (rewrittens, exceeded) <- rewrite expr steps (RewriteContext loc _maxDepth _maxCycles _depthSensitive Nothing build linked._normal (every steps) _must _breakpoint save dontSaveMade)
   when (isJust _breakpoint && NE.length rewrittens == 1) (clearedStepsDir _stepsDir)
   rewrittens' <- exclude (if _sequence then NE.toList rewrittens else [NE.last rewrittens]) >>= include
   logDebug (printf "Printing rewritten 𝜑-expression as %s" (show _outputFormat))
@@ -198,7 +197,6 @@ runDataize args OptsDataize{..} = do
   validateNoOverlap "show" included "hide" excluded
   (input, expr, atoms) <- bounded deadline (Just _maxMemory) (loaded _inputFile _inputFormat _monoform)
   setStdGen (mkStdGen _seed)
-  seedTaus expr
   let printCtx = toPrintCtx atoms foc
       exclude = (`F.exclude` excluded)
       include = (`F.include` included)
@@ -209,6 +207,7 @@ runDataize args OptsDataize{..} = do
   memo <- memoized _acyclic
   facts <- factual _acyclic
   linked <- (if _cheat then cheat else id) <$> engine
+  build <- builder linked expr
   header <- headerOf args _inputFile input expr _symbolic lambdas
   ((outcome, chain, _), universe, aim) <-
     withEvalFunc
@@ -218,7 +217,7 @@ runDataize args OptsDataize{..} = do
       _terse
       printCtx
       ( \record -> do
-          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
+          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] [] [] (Just facts) lambdas [] False Nothing build reduction evaluation save record linked
           (announcement, universe, aiming) <- aimed printCtx Dataization header _inside expr ctx
           (,universe,aiming._locator) <$> embarked aiming universe Residual (announcement >> started universe aiming) (dataize universe emptyState aiming)
       )
@@ -292,7 +291,6 @@ runMorph args OptsMorph{..} = do
   validateNoOverlap "show" included "hide" excluded
   (input, expr, atoms) <- bounded deadline (Just _maxMemory) (loaded _inputFile _inputFormat _monoform)
   setStdGen (mkStdGen _seed)
-  seedTaus expr
   let printCtx = toPrintCtx atoms foc
       exclude = (`F.exclude` excluded)
       include = (`F.include` included)
@@ -303,6 +301,7 @@ runMorph args OptsMorph{..} = do
   memo <- memoized _acyclic
   facts <- factual _acyclic
   linked <- (if _cheat then cheat else id) <$> engine
+  build <- builder linked expr
   header <- headerOf args _inputFile input expr _symbolic lambdas
   ((yielded, chain, _), universe, aim) <-
     withEvalFunc
@@ -312,7 +311,7 @@ runMorph args OptsMorph{..} = do
       _terse
       printCtx
       ( \record -> do
-          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] [] [] (Just facts) lambdas [] False Nothing (building linked) reduction evaluation save record linked
+          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] [] [] (Just facts) lambdas [] False Nothing build reduction evaluation save record linked
           (announcement, universe, aiming) <- aimed printCtx Morphing header _inside expr ctx
           (,universe,aiming._locator) <$> embarked aiming universe Unfinished (announcement >> started universe aiming) (morph universe emptyState aiming)
       )
@@ -452,7 +451,8 @@ runMatch OptsMatch{..} = do
       traverse_ (throwIO . AnonymousMetaInCondition . T.unpack) (anonymous condition)
       traverse_ (throwIO . UnboundMetaInCondition . T.unpack) (listToMaybe (unboundMetas ptn condition))
       linked <- engine
-      substs <- matchExpressionInOrder (if _preserveOrder then Ordered else Unordered) expr (rule ptn condition) (RuleContext (building linked) Nothing linked._normal False)
+      build <- builder linked expr
+      substs <- matchExpressionInOrder (if _preserveOrder then Ordered else Unordered) expr (rule ptn condition) (RuleContext build Nothing linked._normal False)
       if null substs
         then throwIO EmptySubstsOnMatch
         else putStrLn (P.printSubsts' substs (_sugarType, UNICODE, _flat, defaultMargin))
