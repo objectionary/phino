@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Marks, Voids, bottomed, doubtful, dubbed, faded, holders, imprinted, kept, legible, marked, marks, novel, overlaid, revealed, revived, shed, silent, swapped, unprinted, vacated, voids)
+import Voids (Marks, Voids, bottomed, doored, doubtful, dubbed, faded, holders, imprinted, kept, legible, marked, marks, novel, overlaid, paired, refiled, revealed, revived, shed, silent, surviving, swapped, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -78,6 +78,20 @@ spec = do
       shed store [taken part]
       (made, _) <- vacated store marks [ExDispatch filled (AtLabel "ёж")] (taken (ExDispatch filled (AtLabel "ёж")))
       made `shouldBe` taken (ExMeta "n·⊥")
+    it "leaves bare a void of the shape a line made of an object handed over without an attribute" $ do
+      store <- voids
+      (part, _) <- opened wide (AtLabel "a") marks
+      shed store [taken part]
+      refiled store [([small], [hollowed ExRoot])]
+      (made, _) <- vacated store marks [ExDispatch (hollowed ExRoot) (AtLabel "нора")] (taken (ExDispatch (hollowed ExRoot) (AtLabel "нора")))
+      made `shouldBe` taken (ExMeta "n·⊥")
+    it "names a void of the shape a line made of a whole object" $ do
+      store <- voids
+      (part, _) <- opened wide (AtLabel "a") marks
+      shed store [taken part]
+      refiled store [([wide], [hollowed ExRoot])]
+      (_, found) <- vacated store marks [ExDispatch (hollowed ExRoot) (AtLabel "нора")] (taken (ExDispatch (hollowed ExRoot) (AtLabel "нора")))
+      map snd found `shouldBe` [ExDispatch (hollowed ExRoot) (AtLabel "нора")]
     it "names a void of an object equal to none that was handed over" $ do
       store <- voids
       (part, _) <- opened wide (AtLabel "a") marks
@@ -142,6 +156,24 @@ spec = do
           left = ExFormation [BiVoid (AtLabel "нора")]
       (made, _) <- marked (const pure) (taken (ExDispatch (hollowed ExXi) (AtLabel "ï"))) (taken left, [(ExDispatch (hollowed ExXi) (AtLabel "ï"), left)]) marks
       (made == taken left, bottomed made) `shouldBe` (False, taken left)
+  describe "paired" $ do
+    it "pairs an object with the one standing at its place behind a name" $
+      paired (\name -> if name == "щ·4" then Just (hollowed ExXi) else Nothing) [taken (ExMeta "щ·4")] (taken (hollowed ExRoot)) `shouldBe` [([hollowed ExXi], [hollowed ExRoot])]
+    it "pairs an object with the one a dead parent was dropped off" $
+      paired (const Nothing) [ExApplication (hollowed ExXi) (ArTau AtRho ExRoot)] (hollowed ExRoot) `shouldBe` [([hollowed ExXi], [hollowed ExRoot])]
+    it "walks a part held twice at every level once" $ do
+      let doubled :: Expression -> Expression
+          doubled body = ExFormation [BiTau (AtLabel "ю") body, BiTau (AtLabel "я") body]
+          grown :: Expression -> Expression
+          grown = (!! 60) . iterate doubled
+      timeout 5000000 (evaluate (length (paired (const Nothing) [grown ExXi] (grown ExRoot)))) >>= (`shouldBe` Just 60)
+  describe "surviving" $ do
+    let door :: Expression
+        door = ExDispatch (ExFormation [BiVoid (AtLabel "нора"), BiTau (AtLabel "ï") ExRoot, BiTau (AtLabel "ъ") ExXi]) (AtLabel "ъ")
+    it "finds what may be left of an object that lost an attribute" $
+      surviving (doored [door] marks) [taken (hollowed ExXi)] `shouldBe` True
+    it "finds nothing left where every object binds other attributes" $
+      surviving (doored [door] marks) [taken hollow] `shouldBe` False
   describe "swapped" $ do
     it "tells the part of the shadow a name took the place of" $
       swapped (taken hollow) (taken (ExMeta "n·9")) (taken hollow) `shouldBe` [hollow]
@@ -299,14 +331,14 @@ spec = do
         named = do
           store <- voids
           store <$ kept store (taken ExTermination) (taken (ExMeta "n·⊥6"))
-        paired :: Expression -> Expression -> Expression
-        paired left right = ExFormation [BiTau (AtLabel "лес") left, BiTau (AtLabel "ñ") right]
+        coupled :: Expression -> Expression -> Expression
+        coupled left right = ExFormation [BiTau (AtLabel "лес") left, BiTau (AtLabel "ñ") right]
     it "tells of a terminator in a part no source holds" $ do
       store <- named
-      novel store [paired (taken ExTermination) ExXi] (paired (taken ExTermination) (taken ExTermination)) >>= (`shouldBe` True)
+      novel store [coupled (taken ExTermination) ExXi] (coupled (taken ExTermination) (taken ExTermination)) >>= (`shouldBe` True)
     it "tells of no terminator in a part a source holds at the same place" $ do
       store <- named
-      novel store [paired (taken ExTermination) ExXi] (paired (taken ExTermination) ExRoot) >>= (`shouldBe` False)
+      novel store [coupled (taken ExTermination) ExXi] (coupled (taken ExTermination) ExRoot) >>= (`shouldBe` False)
     it "tells of nothing before any void was named" $ do
       store <- voids
       novel store [ExXi] (taken ExTermination) >>= (`shouldBe` False)

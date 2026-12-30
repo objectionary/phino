@@ -872,10 +872,22 @@ binds the same attributes the same way, but for a void it has filled or a term
 that isn't `inert`, which a step may have reduced since. An object standing only
 in a ρ that `stay` or `skip` is about to drop (`parented`) isn't filed, since
 nobody can read it any more.
+A new shape of a filed object lost its attribute too, so it is filed as well,
+wherever something other than normalization makes one. `refiled` is the one
+place for that: handed pairs of old objects and those made of them, it files
+the new ones where an old one is filed or came from a filed one. `renamedTerm`
+hands it every formation it renamed, and `symbol` the formation fired without
+its λ. For `stay`, `symbolize` and `cast` lines, a join and the names `finished`
+spells back, `paired` finds the pairs, walking the new term beside those it was
+made of. For a `rewrite` line `rebuilt` of `Lambdas.hs` pairs the formations a
+rule took apart with those it built. A formation a join fabricates is a whole
+object of its own.
 Most normalizations read no void, so the shadow is a `Shade`, which a step only
-composes and never runs until a void is read, an argument is postponed or the
-normalization ends. It starts at the first dispatch that leaves a mark, and a
-`Shade` that has read a void is a live one, whose names the writers are told.
+composes and never runs until a void is read. It runs at the end, or where an
+argument is postponed, only if the term may hold what is left of an object: a
+formation binding the attributes some dispatch left (`surviving`). It starts at
+the first dispatch that leaves a mark, and a `Shade` that has read a void is a
+live one, whose names the writers are told.
 A rule that swaps two ⊥ into a term equal to the one it read leaves bare the ⊥
 of both terms, wherever they stand (#2709).
 `revived` finds the shadow of a term by walking it down through the bindings

@@ -21,6 +21,7 @@ module Lambdas
   , matched
   , minted
   , readLambdas
+  , rebuilt
   , retraced
   , sited
   , rewritten
@@ -69,6 +70,7 @@ import Slots (Slots (slots))
 import Text.Printf (printf)
 import Text.Regex.PCRE (matchTest)
 import Text.Regex.PCRE.ByteString (Regex, compUTF8, compile, execBlank)
+import Voids (branded, brands)
 import Yaml (referenceless)
 import qualified Yaml as Y
 
@@ -630,6 +632,16 @@ rewritten ctx rules whole = do
     touched :: Spot -> Bool
     touched Untouched = False
     touched _ = True
+
+rebuilt :: Trace -> IO [([Expression], [Expression])]
+rebuilt (Trace table) = concat <$> mapM shapes (concat (IntMap.elems table))
+  where
+    shapes :: (Expression, (Expression, Spot)) -> IO [([Expression], [Expression])]
+    shapes (term@(ExFormation _), (made, Below)) = pure [([term], [made])]
+    shapes (_, (_, Fired rule subst)) = (\olds news -> [(olds, news)]) <$> parted rule.pattern subst <*> parted rule.result subst
+    shapes _ = pure []
+    parted :: Expression -> Subst -> IO [Expression]
+    parted shape subst = brands . pure <$> buildExpressionThrows (branded shape) subst
 
 retraced :: RuleContext -> (Expression -> Expression) -> Trace -> Expression -> Expression -> IO Expression
 retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow) IntMap.empty

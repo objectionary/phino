@@ -15,7 +15,7 @@ import Data.Text qualified as T
 import Fixtures (withLambdasOf)
 import Forks (Fabric (..), fabric)
 import Functions (buildTerm)
-import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
+import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, rebuilt, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
 import Parser (parseExpressionThrows)
 import Rule (RuleContext (..), normal)
 import System.Mem.StableName (makeStableName)
@@ -743,6 +743,15 @@ spec = do
       rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
       (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
       isJust trace `shouldBe` True
+
+  describe "rebuilt" $
+    it "pairs the object a rule took apart with the one it built" $ do
+      term <- parseExpressionThrows "⟦ ux ↦ ∅, ke ↦ Φ ⟧"
+      rule <- (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing) <$> parseExpressionThrows "⟦ ke ↦ Φ, 𝐵1 ⟧" <*> parseExpressionThrows "⟦ 𝐵1 ⟧"
+      made <- parseExpressionThrows "⟦ ux ↦ ∅ ⟧"
+      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+      pairs <- mapM rebuilt trace
+      pairs `shouldBe` Just [([term], [made])]
 
   describe "retraced" $ do
     it "moves the names of the shadow with the bottoms a blind rule swapped" $ do

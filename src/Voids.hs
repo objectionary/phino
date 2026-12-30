@@ -5,7 +5,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, Marks, version, faded, holders, imprinted, kept, legible, marked, marks, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, shed, shedding, silent, swapped, unprinted, vacated, voids, witnessed) where
+module Voids (Voids, Marks, version, faded, holders, imprinted, kept, legible, marked, marks, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, paired, doored, refiled, revealed, revived, blamed, bottomed, branded, brands, shed, shedding, silent, surviving, swapped, unprinted, vacated, voids, witnessed) where
 
 import AST
 import Control.Monad (mfilter, unless, when)
@@ -46,7 +46,7 @@ data Vacating = Vacating
   , _steady :: ![Expression]
   }
 
-data Marks = Marks Table Int
+data Marks = Marks Table Int [Expression]
 
 type Overlay = IntMap.IntMap [(([Expression], Expression), Expression)]
 
@@ -59,7 +59,7 @@ namedBottom :: Expression -> Bool
 namedBottom term = unfilled term && term /= anonymous
 
 marks :: Marks
-marks = Marks IntMap.empty 0
+marks = Marks IntMap.empty 0 []
 
 mark :: Attribute
 mark = AtLabel "n·∅"
@@ -193,10 +193,12 @@ owned known table = fmap unmarked . go
   where
     go :: Expression -> Maybe Expression
     go (ExApplication inner arg) = (`ExApplication` arg) <$> go inner
-    go (ExDispatch target attr) = (`ExDispatch` attr) <$> mfilter (not . handed . bottomed) (maybe (Just target) (widened table target) (markOf target))
+    go (ExDispatch target attr) = (`ExDispatch` attr) <$> mfilter (not . handed known . bottomed) (maybe (Just target) (widened table target) (markOf target))
     go term = Just term
-    handed :: Expression -> Bool
-    handed term = or [becoming part term | part <- concatMap (map fst) (IntMap.elems (Map.findWithDefault IntMap.empty (labels term) known._shed))]
+
+handed :: Store -> Expression -> Bool
+handed known term = or [becoming part term | part <- concatMap (map fst) (IntMap.elems (Map.findWithDefault IntMap.empty (labels term) known._shed))]
+  where
     becoming :: Expression -> Expression -> Bool
     becoming (ExFormation bds) (ExFormation bds') = and (uncurry (zipWith turned) (aligned bds bds'))
     becoming _ _ = False
@@ -214,7 +216,7 @@ markOf (ExFormation bds) = listToMaybe [name | BiTau attr name <- bds, attr == m
 markOf _ = Nothing
 
 widened :: Marks -> Expression -> Expression -> Maybe Expression
-widened (Marks table _) target name = seek name table >>= (`restored` target)
+widened (Marks table _ _) target name = seek name table >>= (`restored` target)
 
 restored :: Expression -> Expression -> Maybe Expression
 restored (ExFormation wide) (ExFormation bds)
@@ -252,23 +254,92 @@ marked placing before (after, pairs) table = do
       | inner == plain = ExApplication made arg
     replanted _ _ object = object
     titled :: Marks -> Expression -> (Expression, Marks)
-    titled known@(Marks names count) whole = maybe (name, Marks (put name whole (put whole name names)) (count + 1)) (,known) (seek whole names)
+    titled known@(Marks names count doors) whole = maybe (name, Marks (put name whole (put whole name names)) (count + 1) doors) (,known) (seek whole names)
       where
         name :: Expression
         name = ExMeta (T.pack ("n·∅" ++ show count))
 
 shedding :: Expression -> Bool
-shedding (ExDispatch (ExFormation bds) attr) = or [not (xiFree body) | BiTau attr' body <- bds, attr' == attr] && not (null [() | BiVoid _ <- bds])
+shedding (ExDispatch (ExFormation bds) attr) = or [not (xiFree body) | BiTau attr' body <- bds, attr' == attr] && hollow (ExFormation bds)
 shedding _ = False
 
 shed :: Voids -> [Expression] -> IO ()
-shed (Voids store _) terms = unless (null found) (atomicModifyIORef' store (\known -> (known{_shed = foldr (\part -> Map.insertWith (const (put part part)) (labels part) (put part part IntMap.empty)) known._shed found}, ())))
+shed (Voids store _) terms = unless (null found) (atomicModifyIORef' store (\known -> (shelved found known, ())))
   where
     found :: [Expression]
-    found = [bottomed part | part <- concatMap (map fst) (IntMap.elems (execState (mapM_ go terms) IntMap.empty)), isJust (markOf part)]
+    found = brands terms
+
+shelved :: [Expression] -> Store -> Store
+shelved found known = known{_shed = foldr (\part -> Map.insertWith (const (put part part)) (labels part) (put part part IntMap.empty)) known._shed found}
+
+refiled :: Voids -> [([Expression], [Expression])] -> IO ()
+refiled (Voids store _) shapes = do
+  known <- readIORef store
+  unless (Map.null known._shed) $ do
+    let found = [made | (olds, news) <- shapes, made <- news, hollow made, made `notElem` olds, any (handed known) olds]
+    unless (null found) (atomicModifyIORef' store (\known' -> (shelved found known', ())))
+
+paired :: (T.Text -> Maybe Expression) -> [Expression] -> Expression -> [([Expression], [Expression])]
+paired look sources whole = snd (execState (go sources whole) (IntMap.empty, []))
+  where
+    go :: [Expression] -> Expression -> State (IntMap.IntMap [([Expression], Expression)], [([Expression], [Expression])]) ()
+    go olds new = unless (null olds || new `elem` olds) $ do
+      seen <- gets (elem (olds, new) . IntMap.findWithDefault [] (hashExpression new) . fst)
+      unless seen (modify' (first (IntMap.insertWith (++) (hashExpression new) [(olds, new)])) >> nested (map opened olds) new)
+    nested :: [Expression] -> Expression -> State (IntMap.IntMap [([Expression], Expression)], [([Expression], [Expression])]) ()
+    nested olds (ExMeta name) = mapM_ (go olds) (look name)
+    nested olds new@(ExFormation bds) = do
+      let shapes = [old | old@(ExFormation _) <- map peeled olds]
+          bodies = Map.fromListWith (++) [(attr, [body]) | ExFormation bds' <- shapes, BiTau attr body <- bds']
+      unless (null shapes) (modify' (second ((shapes, [new]) :)))
+      sequence_ [go (Map.findWithDefault [] attr bodies) body | BiTau attr body <- bds]
+    nested olds (ExApplication inner (ArTau AtRho body))
+      | null calls = go olds inner
+      | otherwise = go (map fst calls) inner >> go (map snd calls) body
+      where
+        calls :: [(Expression, Expression)]
+        calls = [(inner', body') | ExApplication inner' (ArTau AtRho body') <- olds]
+    nested olds (ExApplication inner (ArTau attr body)) = go (map fst calls) inner >> go (map snd calls) body
+      where
+        calls :: [(Expression, Expression)]
+        calls = [(inner', body') | ExApplication inner' (ArTau attr' body') <- map peeled olds, attr' == attr]
+    nested olds (ExDispatch inner attr) = go [inner' | ExDispatch inner' attr' <- map peeled olds, attr' == attr] inner
+    nested _ _ = pure ()
+    opened :: Expression -> Expression
+    opened term@(ExMeta name) = maybe term opened (look name)
+    opened term = term
+    peeled :: Expression -> Expression
+    peeled (ExApplication inner (ArTau AtRho _)) = peeled (opened inner)
+    peeled term = term
+
+hollow :: Expression -> Bool
+hollow (ExFormation bds) = not (null [() | BiVoid _ <- bds])
+hollow _ = False
+
+branded :: Expression -> Expression
+branded (ExFormation bds) = ExFormation (BiTau mark (ExFormation [BiLambda (FnSymbol 0)]) : [case bd of BiTau attr body -> BiTau attr (branded body); _ -> bd | bd <- bds])
+branded (ExApplication inner (ArTau attr body)) = ExApplication (branded inner) (ArTau attr (branded body))
+branded (ExDispatch inner attr) = ExDispatch (branded inner) attr
+branded term = term
+
+brands :: [Expression] -> [Expression]
+brands terms = [bottomed part | part <- gathered mute terms, isJust (markOf part)]
+
+doored :: [Expression] -> Marks -> Marks
+doored redexes (Marks names count doors) = Marks names count (filter shedding redexes ++ doors)
+
+surviving :: Marks -> [Expression] -> Bool
+surviving (Marks _ _ doors) terms = not (Set.null rests) && or [labels part `Set.member` rests | part <- gathered (const False) terms, hollow part]
+  where
+    rests :: Set.Set [Attribute]
+    rests = Set.fromList [filter (/= attr) (labels whole) | ExDispatch whole attr <- doors]
+
+gathered :: (Expression -> Bool) -> [Expression] -> [Expression]
+gathered barren terms = concatMap (map fst) (IntMap.elems (execState (mapM_ go terms) IntMap.empty))
+  where
     go :: Expression -> State Table ()
     go term
-      | mute term = pure ()
+      | barren term = pure ()
       | otherwise = do
           seen <- gets (isJust . seek term)
           unless seen (modify' (put term term) >> mapM_ go (alive term))
