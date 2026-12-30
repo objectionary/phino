@@ -522,14 +522,13 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _))} fo
     place _ (ExFormation [BiLambda (FnSymbol _)]) = True
     place spots term = isJust (spotted spots term)
     widened :: (T.Text -> Maybe Expression) -> Kindred -> Store Expression -> Map.Map Int Int -> Maybe (Map.Map Int Int)
-    widened look kin swaps pairing = pairing' <$ guard (not (any (held' inner look (learned look kin)) strange))
+    widened look kin swaps pairing = List.foldl' joined (Just pairing) [pair | pair@(left, _) <- concat (Map.elems swaps), held' inner look (learned look kin) left]
       where
         inner :: Expression -> [Expression]
         inner (ExMeta name) = maybeToList (look name)
         inner term = subterms term
-        (pairing', strange) = List.foldl' joined (pairing, []) [pair | pair@(left, right) <- concat (Map.elems swaps), left /= right]
-        joined :: (Map.Map Int Int, [Expression]) -> (Expression, Expression) -> (Map.Map Int Int, [Expression])
-        joined (known, others) (left, right) = maybe (known, left : others) (,others) (united known =<< bijection' look left right)
+        joined :: Maybe (Map.Map Int Int) -> (Expression, Expression) -> Maybe (Map.Map Int Int)
+        joined known (left, right) = known >>= \sofar -> united sofar =<< bijection' look left right
     united :: Map.Map Int Int -> Map.Map Int Int -> Maybe (Map.Map Int Int)
     united one two = whole <$ guard (and (Map.elems (Map.intersectionWith (==) one two)) && Set.size (Set.fromList (Map.elems whole)) == Map.size whole)
       where
@@ -540,7 +539,9 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _))} fo
       where
         known :: (Expression, Maybe Int) -> [Expression]
         known (ExDispatch ExXi attr, Just idx) | Just body <- bound attr before, symbolic body == Just idx, Just _ <- closed attr = []
-        known (path, _) = [fromMaybe first (closed =<< headed path)]
+        known (path, _)
+          | xiFree path = []
+          | otherwise = [fromMaybe first (closed =<< headed path)]
         headed :: Expression -> Maybe Attribute
         headed (ExDispatch ExXi attr) = Just attr
         headed (ExDispatch inner _) = headed inner

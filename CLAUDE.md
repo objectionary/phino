@@ -1485,14 +1485,20 @@ world spells for one a firing minted, even where no operand of the firing shows
 it (#2640). Any other term is renamed inside, so a `Φ.bits( φ ↦ 𝜎2 )` brought
 down after the answer was kept, or one an entry put around a bare `𝜎2`, becomes
 `Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom taken off it still fires (#2544). So a
-mutual recursion whose rounds differ only in the symbols of their positions
-costs firings linear in its depth, not exponential, while the cut still
-counts every round that is running (#2374).
-Two terms of a pair that are the same up to symbols add their symbols to the
-renaming. Any other pair says nothing of what 𝕄 made of the first term, which
-the kept answer may hold. So a firing takes no kin where the kept one may have
-read such a term in another way than as a whole operand of `dataize` that came
-down to a symbol (`readings` of `Lambdas.hs`, `learned` of `Morph.hs`, #2781).
+mutual recursion whose rounds hold the same terms up to symbols costs firings
+linear in its depth, while the cut still counts every round that is running
+(#2374).
+A pair the kept firing may have read says how its symbols are renamed, and a
+pair of two equal terms says that its symbols stay. Where such a pair doesnt
+fit the renaming, since its terms differ in more than symbols or another pair
+renames a symbol another way, the firing takes no kin: the answer may hold what
+𝕄 made of the first term, and no renaming turns that into the second one. A
+pair counts as read (`learned` of `Morph.hs`, `readings` of `Lambdas.hs`) unless
+it stands only in a whole operand of `dataize` that came down to a symbol, and an
+operand with no `$` reads nothing of the formation (#2781). The price is that a
+recursion whose rounds spell one argument in different ways fires anew every
+round again, as the program of #2374 does, and its firings grow some 2.4 times
+per level.
 `abstracted` of `Morph.hs`,
 which makes the key of both, walks every distinct term once, keeping what
 it made of it by `hashExpression`, and a node keeps its `hashShape` beside
