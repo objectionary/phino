@@ -59,6 +59,7 @@ data SymbolPack = SymbolPack
   , steps :: Maybe Int
   , firings :: Maybe Int
   , nodes :: Maybe Int
+  , cycles :: Maybe Int
   , protocol :: String
   , markup :: Maybe String
   , terse :: Maybe String
@@ -187,6 +188,7 @@ contextOf SymbolPack{..} loc known record = do
       , _steps = Steps (fromMaybe 250 steps) 0
       , _tally = tally
       , _maxNodes = nodes
+      , _maxCycles = fromMaybe base._maxCycles cycles
       , _symbolic = known
       , _saveEval = record
       , _opened = Just (1, Morphing, loc)

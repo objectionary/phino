@@ -120,6 +120,8 @@ refused refusal = case refusal of
   Holding side attr -> printf "the %s side has %s" (handed side) (printAttribute attr)
   Unripe Lefthand path -> printf "%s is void on the left and attached on the right" (pathway path)
   Unripe Righthand path -> printf "%s is void on the right and attached on the left" (pathway path)
+  Torn Lefthand path -> printf "%s is both void and attached on the left" (pathway path)
+  Torn Righthand path -> printf "%s is both void and attached on the right" (pathway path)
   where
     handed :: Side -> String
     handed Lefthand = "left"

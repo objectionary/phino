@@ -163,7 +163,35 @@ spec = do
 
   describe "forked" $ do
     let fork :: Text -> Either Int Bytes -> String -> String -> IO (Either Refusal Expression)
-        fork func condition left right = forked (const Nothing) (fabric (Function func)) Nothing condition <$> fmap twice (parseExpressionThrows left) <*> fmap twice (parseExpressionThrows right)
+        fork func condition left right = do
+          left' <- parseExpressionThrows left
+          right' <- parseExpressionThrows right
+          forked (leading (const Nothing) []) (fabric (Function func)) Nothing condition (twice left') (twice right')
+        among :: [String] -> String -> String -> IO (Either Refusal Expression)
+        among objects left right = do
+          known <- mapM parseExpressionThrows objects
+          left' <- parseExpressionThrows left
+          right' <- parseExpressionThrows right
+          forked (leading (const Nothing) [BiTau attr term | ExFormation bds <- known, BiTau attr term <- bds]) (fabric (Function "L_bi")) Nothing (Left 7) (twice left') (twice right')
+        leading :: (Text -> Maybe Expression) -> [Binding] -> (Expression -> Bool) -> Expression -> IO [Expression]
+        leading known world wanted term = pure (go 9 [] term >>= chained)
+          where
+            chained :: Expression -> [Expression]
+            chained form
+              | wanted form = [form]
+              | otherwise = go 9 [] (ExDispatch form AtPhi) >>= chained
+            go :: Int -> [Binding] -> Expression -> [Expression]
+            go 0 _ _ = []
+            go _ _ ExRoot = [ExFormation world]
+            go _ scope ExXi = [ExFormation scope]
+            go left scope (ExMeta name) = maybe [] (go (left - 1) scope) (known name)
+            go left scope (ExApplication base _) = go left scope base
+            go left scope (ExDispatch base attr) = [made | form@(ExFormation bds) <- go left scope base, let bound = [body | BiTau label body <- bds, label == attr], made <- if null bound && attr /= AtPhi then go (left - 1) bds (ExDispatch (ExDispatch form AtPhi) attr) else rooted form <$> concatMap (go (left - 1) bds) bound]
+            go _ _ form@(ExFormation _) = [form]
+            go _ _ _ = []
+        rooted :: Expression -> Expression -> Expression
+        rooted whole (ExFormation bds) = ExFormation (map (\bd -> if bd == BiVoid AtRho then BiTau AtRho whole else bd) bds)
+        rooted _ term = term
         twice :: Expression -> (Expression, Expression)
         twice side = (side, side)
     it "asks the copies of both sides for an attribute the λ it is given picks between" $ do
@@ -188,17 +216,17 @@ spec = do
       expected <- parseExpressionThrows "⟦ ab🌵 ↦ ⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧, cd🌵 ↦ ⟦ ke ↦ Φ.ri ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_xu, ef🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, ab🌵 ↦ ξ.ρ.ab🌵.ke, cd🌵 ↦ ξ.ρ.cd🌵.ke ⟧, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_xu, ef🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, ab🌵 ↦ ξ.ρ.ab🌵.ty, cd🌵 ↦ ξ.ρ.cd🌵.ty ⟧ ⟧"
       left <- parseExpressionThrows "⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧"
       right <- parseExpressionThrows "⟦ ke ↦ Φ.ri ⟧"
-      forked (const Nothing) (Fabric (Function "L_xu") (AtLabel "ef🌵") (AtLabel "ab🌵") (AtLabel "cd🌵")) Nothing (Left 5) (left, left) (right, right) `shouldBe` Right expected
+      forked (leading (const Nothing) []) (Fabric (Function "L_xu") (AtLabel "ef🌵") (AtLabel "ab🌵") (AtLabel "cd🌵")) Nothing (Left 5) (left, left) (right, right) >>= (`shouldBe` Right expected)
     it "gives every branch the site of the fork it fabricates from" $ do
       expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧, right🌵 ↦ ⟦ ke ↦ Φ.ri ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ke, right🌵 ↦ ξ.ρ.right🌵.ke ⟧, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ty, right🌵 ↦ ξ.ρ.right🌵.ty ⟧ ⟧"
       left <- parseExpressionThrows "⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧"
       right <- parseExpressionThrows "⟦ ke ↦ Φ.ri ⟧"
-      forked (const Nothing) (fabric (Function "L_mo")) (Just (BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtMany ["3A", "91"])]))) (Left 5) (left, left) (right, right) `shouldBe` Right expected
+      forked (leading (const Nothing) []) (fabric (Function "L_mo")) (Just (BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtMany ["3A", "91"])]))) (Left 5) (left, left) (right, right) >>= (`shouldBe` Right expected)
     it "leaves the site void in a branch whose side waits for a site of its own and hands it on" $ do
       expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.qo ⟧, ty ↦ Φ.wa ⟧, right🌵 ↦ ⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.ri ⟧ ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, vo ↦ ∅, site🌵 ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ke( vo ↦ ξ.vo, site🌵 ↦ ξ.site🌵 ), right🌵 ↦ ξ.ρ.right🌵.ke( vo ↦ ξ.vo, site🌵 ↦ ξ.site🌵 ) ⟧, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_mo, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ty, right🌵 ↦ ξ.ρ.right🌵.ty ⟧ ⟧"
       left <- parseExpressionThrows "⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.qo ⟧, ty ↦ Φ.wa ⟧"
       right <- parseExpressionThrows "⟦ ke ↦ ⟦ vo ↦ ∅, site🌵 ↦ ∅, φ ↦ Φ.ri ⟧ ⟧"
-      forked (const Nothing) (fabric (Function "L_mo")) (Just (BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtMany ["3A", "91"])]))) (Left 5) (left, left) (right, right) `shouldBe` Right expected
+      forked (leading (const Nothing) []) (fabric (Function "L_mo")) (Just (BiTau (AtLabel "site🌵") (ExFormation [BiDelta (BtMany ["3A", "91"])]))) (Left 5) (left, left) (right, right) >>= (`shouldBe` Right expected)
     it "tells that the left side leaves void an attribute the right side binds" $
       fork "L_oh" (Right (BtOne "52")) "⟦ ws ↦ ∅ ⟧" "⟦ ws ↦ Φ.ug ⟧" >>= (`shouldBe` Left (Unripe Lefthand [AtLabel "ws"]))
     it "tells that the right side leaves void an attribute the left side binds" $
@@ -217,43 +245,58 @@ spec = do
       void <- parseExpressionThrows "⟦ ru ↦ ⟦ ya ↦ ∅ ⟧ ⟧"
       let known name = lookup name [("n·1", inner), ("n·2", other)]
           names = fabric (Function "L_zo")
-      (forked known names Nothing (Left 6) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= \made -> forked known names Nothing (Left 9) (made, made) (void, void))
-        `shouldBe` Left (Unripe Righthand [AtLabel "ru", AtLabel "ya"])
+      forked (leading known []) names Nothing (Left 6) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= either (pure . Left) (\made -> forked (leading known []) names Nothing (Left 9) (made, made) (void, void)) >>= (`shouldBe` Left (Unripe Righthand [AtLabel "ru", AtLabel "ya"]))
     it "fabricates of a fork no side of which has what the other side leaves void" $ do
       inner <- parseExpressionThrows "⟦ ru ↦ ⟦ ya ↦ Φ.ge ⟧ ⟧"
       other <- parseExpressionThrows "⟦ ce ↦ Φ.pu ⟧"
       void <- parseExpressionThrows "⟦ ru ↦ ⟦ ce ↦ ∅ ⟧, ce ↦ Φ.la ⟧"
       let known name = lookup name [("n·1", inner), ("n·2", other)]
           names = fabric (Function "L_ib")
-      (forked known names Nothing (Left 14) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= \made -> forked known names Nothing (Left 3) (made, made) (void, void))
-        `shouldSatisfy` isRight
+      forked (leading known []) names Nothing (Left 14) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= either (pure . Left) (\made -> forked (leading known []) names Nothing (Left 3) (made, made) (void, void)) >>= (`shouldSatisfy` isRight)
     it "looks into the sides of a fork another entry made" $ do
       inner <- parseExpressionThrows "⟦ ho ↦ ⟦ ze ↦ Φ.ge ⟧ ⟧"
       other <- parseExpressionThrows "⟦ ho ↦ ⟦ ze ↦ Φ.ho, ce ↦ Φ.pu ⟧ ⟧"
       void <- parseExpressionThrows "⟦ ho ↦ ⟦ ze ↦ ∅ ⟧ ⟧"
       let known name = lookup name [("n·1", inner), ("n·2", other)]
-      (forked known (fabric (Function "L_gu")) Nothing (Left 12) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= \made -> forked known (fabric (Function "L_ny")) Nothing (Left 31) (made, made) (void, void))
-        `shouldBe` Left (Unripe Righthand [AtLabel "ho", AtLabel "ze"])
+      forked (leading known []) (fabric (Function "L_gu")) Nothing (Left 12) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= either (pure . Left) (\made -> forked (leading known []) (fabric (Function "L_ny")) Nothing (Left 31) (made, made) (void, void)) >>= (`shouldBe` Left (Unripe Righthand [AtLabel "ho", AtLabel "ze"]))
     it "looks into the sides of a fork whose parts have names of their own" $ do
       inner <- parseExpressionThrows "⟦ ti ↦ ⟦ jo ↦ Φ.ge ⟧ ⟧"
       other <- parseExpressionThrows "⟦ ti ↦ ⟦ jo ↦ Φ.ho, ce ↦ Φ.pu ⟧ ⟧"
       void <- parseExpressionThrows "⟦ ti ↦ ⟦ jo ↦ ∅ ⟧ ⟧"
       let known name = lookup name [("n·1", inner), ("n·2", other)]
-      (forked known (Fabric (Function "L_ek") (AtLabel "uv🌵") (AtLabel "wx🌵") (AtLabel "yz🌵")) Nothing (Left 27) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= \made -> forked known (fabric (Function "L_va")) Nothing (Left 4) (made, made) (void, void))
-        `shouldBe` Left (Unripe Righthand [AtLabel "ti", AtLabel "jo"])
+      forked (leading known []) (Fabric (Function "L_ek") (AtLabel "uv🌵") (AtLabel "wx🌵") (AtLabel "yz🌵")) Nothing (Left 27) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= either (pure . Left) (\made -> forked (leading known []) (fabric (Function "L_va")) Nothing (Left 4) (made, made) (void, void)) >>= (`shouldBe` Left (Unripe Righthand [AtLabel "ti", AtLabel "jo"]))
     it "looks into the sides of a fork with default names while its own parts have other ones" $ do
       inner <- parseExpressionThrows "⟦ ny ↦ ⟦ ex ↦ Φ.ge ⟧ ⟧"
       other <- parseExpressionThrows "⟦ ny ↦ ⟦ ex ↦ Φ.ho, ce ↦ Φ.pu ⟧ ⟧"
       void <- parseExpressionThrows "⟦ ny ↦ ⟦ ex ↦ ∅ ⟧ ⟧"
       let known name = lookup name [("n·1", inner), ("n·2", other)]
-      (forked known (fabric (Function "L_ur")) Nothing (Left 19) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= \made -> forked known (Fabric (Function "L_cy") (AtLabel "uv🌵") (AtLabel "wx🌵") (AtLabel "yz🌵")) Nothing (Left 44) (made, made) (void, void))
-        `shouldBe` Left (Unripe Righthand [AtLabel "ny", AtLabel "ex"])
+      forked (leading known []) (fabric (Function "L_ur")) Nothing (Left 19) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= either (pure . Left) (\made -> forked (leading known []) (Fabric (Function "L_cy") (AtLabel "uv🌵") (AtLabel "wx🌵") (AtLabel "yz🌵")) Nothing (Left 44) (made, made) (void, void)) >>= (`shouldBe` Left (Unripe Righthand [AtLabel "ny", AtLabel "ex"]))
     it "takes no object beside a part of a fork for a side that fork asks" $
       fork "L_hi" (Left 35) "⟦ left🌵 ↦ ⟦ do ↦ ⟦ ke ↦ Φ.su ⟧ ⟧, do ↦ ⟦ λ ⤍ L_plus, ag ↦ Φ.mi ⟧ ⟧" "⟦ do ↦ ⟦ ke ↦ ∅ ⟧ ⟧" >>= (`shouldSatisfy` isRight)
     it "takes no atom reading a neighbour by the name of its own attribute for a fork" $
       fork "L_pu" (Left 58) "⟦ ag ↦ ⟦ do ↦ ⟦ ke ↦ Φ.su ⟧ ⟧, do ↦ ⟦ λ ⤍ L_plus, ag ↦ ξ.ρ.ag.do ⟧ ⟧" "⟦ do ↦ ⟦ ke ↦ ∅ ⟧ ⟧" >>= (`shouldSatisfy` isRight)
     it "tells about a void behind an alias of an attribute the other side binds in full" $
       fork "L_ok" (Left 41) "⟦ fe ↦ ξ.ha, ha ↦ ⟦ iq ↦ ∅ ⟧ ⟧" "⟦ fe ↦ ⟦ iq ↦ Φ.vu ⟧ ⟧" >>= (`shouldBe` Left (Unripe Lefthand [AtLabel "fe", AtLabel "iq"]))
+    it "keeps a path both sides bind an attribute to" $ do
+      expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧, right🌵 ↦ ⟦ ke ↦ Φ.qo ⟧, ke ↦ Φ.qo, ty ↦ ⟦ ρ ↦ ∅, λ ⤍ L_xe, on🌵 ↦ ⟦ λ ⤍ 𝜎5 ⟧, left🌵 ↦ ξ.ρ.left🌵.ty, right🌵 ↦ ξ.ρ.right🌵.ty ⟧ ⟧"
+      fork "L_xe" (Left 5) "⟦ ke ↦ Φ.qo, ty ↦ Φ.wa ⟧" "⟦ ke ↦ Φ.qo ⟧" >>= (`shouldBe` Right expected)
+    it "takes as voids of a branch the voids of the objects two paths lead to" $ do
+      expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ke ↦ Φ.qo ⟧, right🌵 ↦ ⟦ ke ↦ Φ.wa ⟧, ke ↦ ⟦ ρ ↦ ∅, λ ⤍ L_bi, zu ↦ ∅, ed ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎7 ⟧, left🌵 ↦ ξ.ρ.left🌵.ke( zu ↦ ξ.zu ), right🌵 ↦ ξ.ρ.right🌵.ke( ed ↦ ξ.ed ) ⟧ ⟧"
+      among ["⟦ qo ↦ ⟦ zu ↦ ∅ ⟧, wa ↦ ⟦ ed ↦ ∅ ⟧ ⟧"] "⟦ ke ↦ Φ.qo ⟧" "⟦ ke ↦ Φ.wa ⟧" >>= (`shouldBe` Right expected)
+    it "tells about a void the object behind a path binds" $
+      among ["⟦ qo ↦ Φ.wa, wa ↦ ⟦ zu ↦ Φ.om ⟧ ⟧"] "⟦ ke ↦ Φ.qo ⟧" "⟦ ke ↦ ⟦ zu ↦ ∅ ⟧ ⟧" >>= (`shouldBe` Left (Unripe Righthand [AtLabel "ke", AtLabel "zu"]))
+    it "tells about a void the object behind a path leaves" $
+      among ["⟦ qo ↦ ⟦ zu ↦ ∅ ⟧ ⟧"] "⟦ ke ↦ Φ.qo ⟧" "⟦ ke ↦ ⟦ zu ↦ Φ.om ⟧ ⟧" >>= (`shouldBe` Left (Unripe Lefthand [AtLabel "ke", AtLabel "zu"]))
+    it "tells about a void of an attribute the other side decorates an object binding it with" $
+      among ["⟦ qo ↦ ⟦ φ ↦ Φ.wa ⟧, wa ↦ ⟦ zu ↦ Φ.om ⟧ ⟧"] "⟦ ke ↦ ⟦ φ ↦ Φ.qo ⟧ ⟧" "⟦ ke ↦ ⟦ zu ↦ ∅ ⟧ ⟧" >>= (`shouldBe` Left (Unripe Righthand [AtLabel "ke", AtLabel "zu"]))
+    it "fabricates over a void the object the other side decorates leaves too" $
+      among ["⟦ wa ↦ ⟦ zu ↦ ∅ ⟧ ⟧"] "⟦ ke ↦ ⟦ φ ↦ Φ.wa ⟧ ⟧" "⟦ ke ↦ ⟦ zu ↦ ∅ ⟧ ⟧" >>= (`shouldSatisfy` isRight)
+    it "tells about a void of a side the object the other side decorates binds" $
+      among ["⟦ wa ↦ ⟦ zu ↦ Φ.om ⟧ ⟧"] "⟦ zu ↦ ∅ ⟧" "⟦ φ ↦ Φ.wa ⟧" >>= (`shouldBe` Left (Unripe Lefthand [AtLabel "zu"]))
+    it "tells about a void of an attribute the other side has only behind its φ" $
+      among ["⟦ wa ↦ ⟦ ke ↦ ⟦ zu ↦ Φ.om ⟧ ⟧ ⟧"] "⟦ ke ↦ ⟦ zu ↦ ∅ ⟧ ⟧" "⟦ φ ↦ Φ.wa ⟧" >>= (`shouldBe` Left (Unripe Lefthand [AtLabel "ke", AtLabel "zu"]))
+    it "tells about a void one side of a fork leaves and the other one binds" $
+      forked (\_ term -> pure [form | term == ExDispatch (ExFormation [BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "qo"))]) (AtLabel "ke"), form <- [ExFormation [BiVoid (AtLabel "zu")], ExFormation [BiTau (AtLabel "zu") ExRoot]]]) (fabric (Function "L_gy")) Nothing (Left 9) (twice (ExFormation [BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "qo"))])) (twice (ExFormation [])) >>= (`shouldBe` Left (Torn Lefthand [AtLabel "ke", AtLabel "zu"]))
     it "fabricates a formation of a side leaving its ρ void and a side binding it" $ do
       expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ρ ↦ ∅, φ ↦ Φ.ah ⟧, right🌵 ↦ ⟦ ρ ↦ Φ.nu, φ ↦ Φ.ek ⟧, φ ↦ ⟦ ρ ↦ ∅, λ ⤍ L_sa, on🌵 ↦ ⟦ Δ ⤍ 0D- ⟧, left🌵 ↦ ξ.ρ.left🌵.φ, right🌵 ↦ ξ.ρ.right🌵.φ ⟧ ⟧"
       fork "L_sa" (Right (BtOne "0D")) "⟦ ρ ↦ ∅, φ ↦ Φ.ah ⟧" "⟦ ρ ↦ Φ.nu, φ ↦ Φ.ek ⟧" >>= (`shouldBe` Right expected)
@@ -303,7 +346,7 @@ spec = do
       expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ky ↦ ξ.ub ⟧, right🌵 ↦ ⟦ ky ↦ ξ.ub ⟧, ky ↦ ⟦ ρ ↦ ∅, λ ⤍ L_ex, on🌵 ↦ ⟦ Δ ⤍ 2A- ⟧, left🌵 ↦ ξ.ρ.left🌵.ky, right🌵 ↦ ξ.ρ.right🌵.ky ⟧ ⟧"
       fork "L_ex" (Right (BtOne "2A")) "⟦ ky ↦ ξ.ub ⟧" "⟦ ky ↦ ξ.ub ⟧" >>= (`shouldBe` Right expected)
     it "asks the copies of both sides for an attribute they bind to two other attributes" $ do
-      expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ma ⟧, right🌵 ↦ ⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ni ⟧, ma ↦ ⟦ ρ ↦ ∅, λ ⤍ L_ud, on🌵 ↦ ⟦ Δ ⤍ 3B- ⟧, left🌵 ↦ ξ.ρ.left🌵.ma, right🌵 ↦ ξ.ρ.right🌵.ma ⟧, ni ↦ ⟦ ρ ↦ ∅, λ ⤍ L_ud, on🌵 ↦ ⟦ Δ ⤍ 3B- ⟧, left🌵 ↦ ξ.ρ.left🌵.ni, right🌵 ↦ ξ.ρ.right🌵.ni ⟧, ky ↦ ⟦ ρ ↦ ∅, λ ⤍ L_ud, on🌵 ↦ ⟦ Δ ⤍ 3B- ⟧, left🌵 ↦ ξ.ρ.left🌵.ky, right🌵 ↦ ξ.ρ.right🌵.ky ⟧ ⟧"
+      expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ma ⟧, right🌵 ↦ ⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ni ⟧, ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ⟦ ρ ↦ ∅, λ ⤍ L_ud, on🌵 ↦ ⟦ Δ ⤍ 3B- ⟧, left🌵 ↦ ξ.ρ.left🌵.ky, right🌵 ↦ ξ.ρ.right🌵.ky ⟧ ⟧"
       fork "L_ud" (Right (BtOne "3B")) "⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ma ⟧" "⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ni ⟧" >>= (`shouldBe` Right expected)
     it "refuses a handwritten atom even when both paths forward its empty argument" $
       fork "L_fork" (Left 1) "⟦ λ ⤍ L_fork, n ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎2 ⟧, left🌵 ↦ ξ.ρ.left🌵.p( n ↦ ξ.n ), right🌵 ↦ ξ.ρ.right🌵.p( n ↦ ξ.n ) ⟧" "⟦ n ↦ ∅ ⟧" >>= (`shouldBe` Left (Holding Lefthand AtLambda))

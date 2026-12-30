@@ -35,7 +35,7 @@ import System.FilePath ((</>))
 import System.IO (IOMode (WriteMode), stderr, withFile)
 import System.IO.Silently (hCapture_, hSilence)
 import System.Timeout (timeout)
-import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldNotContain, shouldReturn, shouldSatisfy)
+import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldEndWith, shouldNotContain, shouldReturn, shouldSatisfy)
 
 withScratchDir :: (FilePath -> IO a) -> IO a
 withScratchDir =
@@ -479,6 +479,9 @@ spec = do
     it "writes that a side of a join binds nothing where the other one binds a λ" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvDiverged 2 (ExMeta "n5", ExFormation [BiLambda (FnSymbol 8)]) (ExMeta "n6", ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "ёрш"))]) [AtLambda] (Holding Lefthand AtLambda)])
       last (lines written) `shouldBe` "    diverged 𝜎8:λ vs 𝑛6·1  # cannot join: at .λ the left side has λ ⤍ 𝜎8 and the right side has no λ; cannot fabricate: the left side is an atom"
+    it "writes that one side of a join both leaves an attribute void and binds it" $ do
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvDiverged 2 (ExMeta "n8", ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "сом"))]) (ExMeta "n3", ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "язь"))]) [] (Torn Lefthand [AtLabel "ус", AtLabel "ил"])])
+      last (lines written) `shouldEndWith` "; cannot fabricate: ус.ил is both void and attached on the left"
     it "writes the void a side of a join leaves where the two sides differ" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvDiverged 2 (ExMeta "n3", ExFormation [BiVoid (AtLabel "щи")]) (ExMeta "n4", ExFormation [BiTau (AtLabel "щи") (ExDispatch ExRoot (AtLabel "ёж"))]) [AtLabel "щи"] Unnamed])
       last (lines written) `shouldBe` "    diverged 𝑛3·1 vs 𝑛4·1  # cannot join: at .щи the left side has щи ↦ ∅ and the right side has щи ↦ Φ.ёж; cannot fabricate: the join names no otherwise"

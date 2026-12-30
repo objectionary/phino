@@ -3,6 +3,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TupleSections #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
@@ -21,6 +22,7 @@ module Lambdas
   , matched
   , minted
   , readLambdas
+  , readings
   , rebuilt
   , retraced
   , sited
@@ -487,6 +489,16 @@ unread :: Lambdas -> [Binding] -> [Expression]
 unread known bds = case [name | BiLambda (Function name) <- bds] of
   [name] | Just entry <- matched known name -> [body | BiTau _ body <- ignored entry bds]
   _ -> []
+
+readings :: [Either Int Bytes] -> Lambda -> [(Expression, Maybe Int)]
+readings operands entry = zip (map snd entry._dataized) (map (either Just (const Nothing)) operands ++ repeat Nothing) ++ map (,Nothing) (map snd (entry._morphed ++ entry._undressed) ++ sided entry._ending)
+  where
+    sided :: Ending -> [Expression]
+    sided (Answering _) = []
+    sided (Joining on left right _) = [side | side <- either (const id) (:) on [left, right], not (metal side)]
+    metal :: Expression -> Bool
+    metal (ExMeta _) = True
+    metal _ = False
 
 ignored :: Lambda -> [Binding] -> [Binding]
 ignored entry bds = [bd | bd@(BiTau attr _) <- bds, attr /= AtRho, Just attr /= entry._located, attr `notElem` used]
