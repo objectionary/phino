@@ -352,6 +352,9 @@ abbreviated names term
 substituted :: (Expression -> Maybe Expression) -> Expression -> Expression
 substituted chosen term = evalState (shortened chosen term) IntMap.empty
 
+substitutedAll :: (Expression -> Maybe Expression) -> [Expression] -> [Expression]
+substitutedAll chosen terms = evalState (mapM (shortened chosen) terms) IntMap.empty
+
 lettered :: Named Expression -> Named Expression -> Expression -> Expression
 lettered names voids term
   | Map.null names = term

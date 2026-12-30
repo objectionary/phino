@@ -1535,8 +1535,15 @@ it, where a ⊥ of a void read in silence alone is bare (`legible` of `Voids.hs`
 Once an equal term gets the name while a void the line names has faded
 (`faded`), the run writes the `shared` line again with that ⊥ bare (#2756).
 A name is thus read by its latest line above, even inside the term of another
-name, whose own line isn't written again. A name in an answer the memo recalls
-may still lead to the void of the first call (#2761).
+name, whose own line isn't written again. An answer the memo hands over may
+hold a name leading to the void of the first call, so `doubting` and `inherited`
+of `Morph.hs` look behind every name of the answer and of the call (`unfolded`,
+over `behind` of `Sides.hs`), at the term its line shows and at the one it came
+to, and `announcing` writes the `shared` lines that no longer hold before the
+record of the answer (#2761). They walk every distinct term once and look behind
+no name until the run read a void (`witnessed` of `Voids.hs`). A name only a
+renamed answer brings gets its line once the names of its ⊥ are settled, and
+none where the answer doesn't hold it.
 Unlike the name of a side, the name of an argument is spelled back
 in what `morph` and `dataize` print, the result and the residue of `--partial`
 alike (`spelled` of `Sides.hs`), so the output parses again. The firings stay as

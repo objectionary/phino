@@ -6,7 +6,8 @@
 module SidesSpec where
 
 import AST
-import Sides (late, minted, postponed, ripe, sides, spelled, spelledBy)
+import Control.Exception (evaluate)
+import Sides (Sides, behind, late, minted, postponed, ripe, sides, spelled, spelledBy, told)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
@@ -51,3 +52,25 @@ spec = do
       name <- minted store arg
       found <- timeout 10000000 (hashExpression <$> spelled store (deep name))
       found `shouldBe` Just (hashExpression (deep arg))
+  describe "behind" $ do
+    it "tells of the name behind another name before that other one" $ do
+      store <- sides
+      inner <- minted store (ExDispatch ExXi (AtLabel "ящ"))
+      outer <- minted store (ExDispatch inner (AtLabel "ö"))
+      found <- behind id store [ExFormation [BiTau (AtLabel "wé") outer]]
+      found `shouldBe` [(inner, ExDispatch ExXi (AtLabel "ящ"), ExDispatch ExXi (AtLabel "ящ")), (outer, ExDispatch inner (AtLabel "ö"), ExDispatch inner (AtLabel "ö"))]
+    it "keeps the term a line spelled apart from the one the name came to" $ do
+      store <- sides
+      name <- postponed store (ExDispatch ExXi (AtLabel "йk"))
+      _ <- told (\_ _ -> False) store name (ExDispatch ExXi (AtLabel "йk"))
+      ripe store name (ExFormation [BiVoid (AtLabel "ûm")])
+      found <- behind id store [name]
+      found `shouldBe` [(name, ExDispatch ExXi (AtLabel "йk"), ExFormation [BiVoid (AtLabel "ûm")])]
+    it "walks every distinct term once in names holding the one before twice" $ do
+      let wrapped :: Sides -> Int -> Expression -> IO Expression
+          wrapped _ 0 inner = pure inner
+          wrapped store left inner = minted store (ExFormation [BiTau AtRho inner, BiTau (AtLabel "ґ") inner]) >>= wrapped store (left - 1)
+      store <- sides
+      whole <- wrapped store 60 (ExDispatch ExXi (AtLabel "ç"))
+      found <- timeout 10000000 (behind id store [whole] >>= evaluate . length)
+      found `shouldBe` Just 60

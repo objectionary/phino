@@ -4,10 +4,12 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, late, minted, opened, named, postponed, resolver, ripe, sides, spelled, spelledBy, told) where
+module Sides (Sides, behind, late, minted, opened, named, postponed, resolver, ripe, sides, spelled, spelledBy, told) where
 
 import AST
-import Control.Monad ((>=>))
+import Control.Monad (forM_, unless, (>=>))
+import Control.Monad.Trans.State.Strict (State, execState, gets, modify')
+import Data.Bifunctor (first, second)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
@@ -15,6 +17,7 @@ import Data.Maybe (fromMaybe)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
+import Matcher (subterms)
 
 data Store = Store
   { _terms :: !(Map.Map Text Expression)
@@ -124,3 +127,21 @@ told faded (Sides store) (ExMeta name) shadow = atomicModifyIORef' store announc
       Just said | not (faded said shadow) -> (known, False)
       _ -> (known{_told = Map.insert name shadow known._told}, True)
 told _ _ _ _ = pure False
+
+behind :: (Expression -> Expression) -> Sides -> [Expression] -> IO [(Expression, Expression, Expression)]
+behind bare (Sides store) whole = (\known -> reverse (snd (execState (mapM_ (go known) whole) (IntMap.empty, [])))) <$> readIORef store
+  where
+    go :: Store -> Expression -> State (IntMap.IntMap [Expression], [(Expression, Expression, Expression)]) ()
+    go known term
+      | mute term = pure ()
+      | otherwise = do
+          seen <- gets (elem term . IntMap.findWithDefault [] (hashExpression term) . fst)
+          unless seen $ do
+            modify' (first (IntMap.insertWith (++) (hashExpression term) [term]))
+            nested known term
+    nested :: Store -> Expression -> State (IntMap.IntMap [Expression], [(Expression, Expression, Expression)]) ()
+    nested known name@(ExMeta meta) = forM_ (Map.lookup meta known._terms) $ \term -> do
+      let said = maybe term bare (Map.lookup meta known._told)
+      mapM_ (go known) [said, term]
+      modify' (second ((name, said, term) :))
+    nested known term = mapM_ (go known) (subterms term)
