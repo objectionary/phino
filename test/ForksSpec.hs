@@ -8,8 +8,10 @@ module ForksSpec (spec) where
 import AST
 import Control.Exception (evaluate)
 import Data.Text (Text)
-import Forks (Fabric (..), Refusal (..), Side (..), fabric, forked, joined)
+import Data.Text qualified as T
+import Forks (Fabric (..), Refusal (..), Side (..), fabric, forked, joined, joined')
 import Parser (parseExpressionThrows)
+import Sides (Worth (..))
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
@@ -135,6 +137,85 @@ spec = do
           side idx = iterate doubled (ExFormation [BiTau (AtLabel "lu") (ExFormation [BiLambda (FnSymbol idx)])]) !! 60
       answer <- timeout 10000000 (evaluate (joined ExTermination (side 5) 9 == Right (side 11, [(11, (10, 5))], Just 10, 11)))
       answer `shouldBe` Just True
+
+  describe "joined'" $ do
+    let symbol :: Int -> Expression
+        symbol idx = ExFormation [BiLambda (FnSymbol idx)]
+        holding :: Expression -> Expression
+        holding inner = ExFormation [BiTau (AtLabel "uñ") inner]
+        shadow :: Int -> Expression
+        shadow idx = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau AtRho (symbol idx))
+        rhoName :: Text -> Expression
+        rhoName name = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau AtRho (ExMeta name))
+        worth :: Text -> Maybe Worth
+        worth "qa" = Just (Known (symbol 3))
+        worth "zb" = Just (Known (symbol 8))
+        worth "vw" = Just (Known (ExDispatch (symbol 3) (AtLabel "ю")))
+        worth "hr" = Just (Known (shadow 3))
+        worth "hw" = Just (Known (rhoName "n·7"))
+        worth "fr" = Just (Known (ExApplication (ExFormation [BiVoid AtRho]) (ArTau AtRho (symbol 3))))
+        worth "wa" = Just Waiting
+        worth "n·7" = Just Waiting
+        worth "n·8" = Just (Known (symbol 3))
+        worth _ = Nothing
+        answer :: Expression -> Expression -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
+        answer left right = (\(result, _, _) -> result) <$> joined' worth left right 11
+        waiting :: Expression -> Expression -> Either [Attribute] [Text]
+        waiting left right = (\(_, names, _) -> names) <$> joined' worth left right 11
+    it "joins the terms two names stand for" $
+      answer (holding (ExMeta "qa")) (holding (ExMeta "zb")) `shouldBe` Right (holding (symbol 12), [(12, (3, 8))], Nothing, 12)
+    it "joins the term a name stands for with a term that has no name" $
+      answer (holding (symbol 9)) (holding (ExMeta "zb")) `shouldBe` Right (holding (symbol 12), [(12, (9, 8))], Nothing, 12)
+    it "keeps the name of a term the other side holds with no name" $
+      answer (holding (ExMeta "qa")) (holding (symbol 3)) `shouldBe` Right (holding (ExMeta "qa"), [], Nothing, 11)
+    it "opens a name that faces ⊥ where no symbol is seen beside it" $
+      answer (holding ExTermination) (holding (ExMeta "vw")) `shouldBe` Right (holding (ExDispatch (symbol 13) (AtLabel "ю")), [(13, (12, 3))], Just 12, 13)
+    it "refuses a name whose term holds a symbol only in the ρ of a dispatch" $ do
+      answer (holding (ExMeta "hr")) (holding ExTermination) `shouldBe` Left [AtLabel "uñ"]
+      answer (holding ExTermination) (holding (ExMeta "hr")) `shouldBe` Left [AtLabel "uñ"]
+    it "waits for a late name beside a symbol hidden in the ρ of a dispatch" $ do
+      let side = holding (ExFormation [BiTau (AtLabel "pa") (shadow 3), BiTau (AtLabel "qu") (ExMeta "n·7")])
+      waiting side (holding ExTermination) `shouldBe` Right ["n·7"]
+      waiting (holding ExTermination) side `shouldBe` Right ["n·7"]
+    it "opens a known name beside a symbol hidden in the ρ of a dispatch" $ do
+      let side = holding (ExFormation [BiTau (AtLabel "pa") (shadow 3), BiTau (AtLabel "qu") (ExMeta "n·8")])
+          made = holding (ExFormation [BiTau (AtLabel "pa") (shadow 13), BiTau (AtLabel "qu") (symbol 13)])
+      answer side (holding ExTermination) `shouldBe` Right (made, [(13, (3, 12))], Just 12, 13)
+    it "waits for no late name hidden in the ρ of a dispatch" $ do
+      waiting (holding (rhoName "n·7")) (holding ExTermination) `shouldBe` Left [AtLabel "uñ"]
+      waiting (holding ExTermination) (holding (rhoName "n·7")) `shouldBe` Left [AtLabel "uñ"]
+    it "refuses a known name hidden in the ρ of a dispatch" $
+      answer (holding (rhoName "n·8")) (holding ExTermination) `shouldBe` Left [AtLabel "uñ"]
+    it "waits for no late name a known term hides in the ρ of a dispatch" $
+      waiting (holding (ExMeta "hw")) (holding ExTermination) `shouldBe` Left [AtLabel "uñ"]
+    it "joins a symbol a name holds in the ρ of a formation" $ do
+      let applied = ExApplication (ExFormation [BiVoid AtRho]) (ArTau AtRho (symbol 13))
+      answer (holding ExTermination) (holding (ExMeta "fr")) `shouldBe` Right (holding applied, [(13, (12, 3))], Just 12, 13)
+    it "keeps a late name closed beside a visible symbol facing ⊥" $ do
+      let side = holding (ExFormation [BiTau (AtLabel "pa") (symbol 3), BiTau (AtLabel "qu") (ExMeta "wa")])
+          made = holding (ExFormation [BiTau (AtLabel "pa") (symbol 13), BiTau (AtLabel "qu") (ExMeta "wa")])
+      answer side (holding ExTermination) `shouldBe` Right (made, [(13, (3, 12))], Just 12, 13)
+      waiting side (holding ExTermination) `shouldBe` Right []
+    it "tells the names it waits for" $
+      waiting (holding (ExMeta "wa")) (holding (ExMeta "zb")) `shouldBe` Right ["wa"]
+    it "waits for no name where the sides differ elsewhere" $
+      waiting (ExFormation [BiTau (AtLabel "uñ") (ExMeta "wa"), BiDelta (BtOne "01")]) (ExFormation [BiTau (AtLabel "uñ") (ExMeta "zb"), BiDelta (BtOne "02")]) `shouldBe` Left [AtDelta]
+    it "tells the attribute bound to names of terms that do not join and nothing inside them" $
+      waiting (holding (ExMeta "vw")) (holding (ExMeta "zb")) `shouldBe` Left [AtLabel "uñ"]
+    it "leaves apart two names it knows nothing of" $
+      waiting (holding (ExMeta "no")) (holding (ExMeta "yo")) `shouldBe` Left [AtLabel "uñ"]
+    it "walks once a part held twice behind a name at every level" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "mu") inner, BiTau (AtLabel "ri") inner]
+          tall :: Text -> Maybe Worth
+          tall name = case T.breakOn "·" name of
+            (idx, rest) | T.length rest > 1 -> Just (Known (doubled (ExMeta (idx <> "·" <> T.drop 2 rest))))
+            ("a", _) -> Just (Known (symbol 3))
+            _ -> Just (Known (symbol 8))
+          name' :: Text -> Expression
+          name' side = ExMeta (side <> "·" <> T.replicate 60 "i")
+      found <- timeout 10000000 (evaluate ((\((_, made, _, _), _, _) -> made) <$> joined' tall (name' "a") (name' "b") 11))
+      found `shouldBe` Just (Right [(12, (3, 8))])
 
   describe "forked" $ do
     let fork :: Text -> Either Int Bytes -> String -> String -> IO (Either Refusal Expression)

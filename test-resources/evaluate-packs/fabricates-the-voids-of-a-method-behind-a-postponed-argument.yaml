@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Both sides bind 'v' to a postponed name of a method taking 'a'. The join
+# fabricates a formation of them and has to read the voids of the methods behind
+# the names, or the call of 'v' has no void to give 'a' to and comes to ⊥ (#2752).
+cheat: true
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      'on': 𝛿1
+      left: $.l
+      right: $.r
+      otherwise:
+        λ: L_fork
+        'on': on🌵
+        left: left🌵
+        right: right🌵
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      'on': 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: Q.app
+input: |-
+  ⟦
+    wrap(v) ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧,
+    top(z) ↦ ⟦ m ↦ Φ.wrap( v ↦ ξ.z.k ) ⟧,
+    pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, l ↦ Φ.top( z ↦ ⟦ k ↦ ⟦ a ↦ ∅, b ↦ ⟦ Δ ⤍ 01- ⟧ ⟧ ⟧ ).m, r ↦ Φ.top( z ↦ ⟦ k ↦ ⟦ a ↦ ∅, c ↦ ⟦ Δ ⤍ 02- ⟧ ⟧ ⟧ ).m ⟧,
+    app ↦ Φ.pick.v( a ↦ ⟦ Δ ⤍ 05- ⟧ ).a
+  ⟧
+result: '05-:Δ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, l ↦ Φ.top( z ↦ ⟦ k(a) ↦ 01-:Δ:b ⟧ ).m, r ↦ Φ.top( z ↦ ⟦ k(a) ↦ 02-:Δ:c ⟧ ).m ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.l):
+        normalized 𝑛·1·1 ≔ ⟦ z ↦ ∅, m ↦ Φ.wrap( v ↦ z.k ) ⟧  # Φ.top
+        𝑛·1·2 ≔ Φ.top( z ↦ ⟦ k(a) ↦ 01-:Δ:b ⟧ )
+        𝑛·1·3 ≔ ⟦ m ↦ Φ.wrap( v ↦ z.k ), z ↦ ⟦ k(a) ↦ 01-:Δ:b ⟧ ⟧
+        shared 𝑛·1 ≔ ⟦ k(a) ↦ 01-:Δ:b ⟧:z.z.k
+        normalized 𝑛·1·4 ≔ Φ.wrap( v ↦ 𝑛·1 )  # 𝑛·1·3.m
+        remembered 𝑛·1·5 ≡ Φ.wrap  # ⟦ v ↦ ∅, φ ↦ 𝜎1:λ ⟧
+        𝑛·1·6 ≔ Φ.wrap( v ↦ 𝑛·1 )
+        𝑛·1·7 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·1 ⟧
+        remembered 𝑛·1·7 ≡ 𝑛·1·5( v ↦ 𝑛·1 )
+        morphed 𝑛·1·8 ≔ 𝑛·1·7
+      𝕄(ξ.r):
+        𝑛·1·9 ≔ Φ.top( z ↦ ⟦ k(a) ↦ 02-:Δ:c ⟧ )
+        𝑛·1·10 ≔ ⟦ m ↦ Φ.wrap( v ↦ z.k ), z ↦ ⟦ k(a) ↦ 02-:Δ:c ⟧ ⟧
+        shared 𝑛·2 ≔ ⟦ k(a) ↦ 02-:Δ:c ⟧:z.z.k
+        normalized 𝑛·1·11 ≔ Φ.wrap( v ↦ 𝑛·2 )  # 𝑛·1·10.m
+        𝑛·1·12 ≔ Φ.wrap( v ↦ 𝑛·2 )
+        𝑛·1·13 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·2 ⟧
+        remembered 𝑛·1·13 ≡ 𝑛·1·5( v ↦ 𝑛·2 )
+        morphed 𝑛·1·14 ≔ 𝑛·1·13
+      shared 𝑛·3 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·1 ⟧
+      shared 𝑛·4 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·2 ⟧
+      fabricated 𝑛·1·15 ≔ 𝑛·1·8 and 𝑛·1·14  # ⟦ left🌵 ↦ 𝑛·1·8, right🌵 ↦ 𝑛·1·14, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, v(a) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.v( a ↦ a ), right🌵 ↦ ρ.right🌵.v( a ↦ a ) ⟧ ⟧
+      remembered 𝑛·1·15 ≡ 𝑛·0·1
+      evaluated 𝑛·1·16 ≔ 𝑛·1·15  # 𝑛·0·1
+    remembered 𝑛·0·2 ≡ 𝑛·1·16.v  # ⟦ λ ⤍ L_fork, a ↦ ∅, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.v( a ↦ a ), right🌵 ↦ ρ.right🌵.v( a ↦ a ) ⟧
+    𝑛·0·3 ≔ 𝑛·0·2( a ↦ 05-:Δ )
+    𝑛·0·4 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.v( a ↦ a ), right🌵 ↦ ρ.right🌵.v( a ↦ a ), a ↦ 05-:Δ ⟧
+    remembered 𝑛·0·4 ≡ 𝑛·0·3
+    normalized 𝑛·0·5 ≔ 05-:Δ  # 𝑛·0·4.a
+    morphed 𝑛·0·6 ≔ 05-:Δ

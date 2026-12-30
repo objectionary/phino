@@ -12,7 +12,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Yield (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, emptyState, ended, enter, execBuildTerm, fired, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Yield (..), Tally (..), admitting, argued, awaited, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -46,7 +46,7 @@ import Printer (printExpression)
 import Random (shuffle)
 import Rewriter (RewriteContext (RewriteContext), Rewritten, rewrite)
 import Rule (RuleContext (RuleContext), Step (..))
-import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, spelledBy, told)
+import Sides (Sides, late, minted, opened, postponed, redubbed, resolver, ripe, spelled, spelledBy, told)
 import Text.Printf (printf)
 import Voids (Trail (..), Voids, blamed, bottomed, doubtful, dubbed, faceless, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
 import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
@@ -465,7 +465,7 @@ abstracted store places form = do
             then pure (term, Map.empty)
             else do
               (side', posed) <- goExpr side
-              if side' == side then pure (term, posed) else (,posed) <$> named store side'
+              if side' == side then pure (term, posed) else (,posed) <$> redubbed store term side'
     nested term@(ExFormation bds) = do
       parts <- mapM goBinding bds
       pure (intact bds term ExFormation (map fst parts), Map.unions (map snd parts))
@@ -488,22 +488,23 @@ kindle store (Just (Memo _ _ _ _ (Kin places likes _ _))) early form firing answ
 kindle _ _ _ _ _ _ = pure ()
 
 minting :: ReduceContext -> Firing -> Answer -> IO ()
-minting ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin _ _ minters _))} firing@(Firing _ operands normals bindings) answer =
-  modifyIORef' minters (\known -> List.foldl' (\held idx -> Map.insertWith (\_ old -> old) idx firing held) known [idx | idx <- answered answer, idx `notElem` inputs, not (holds ctx._world idx)])
+minting ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin _ _ minters _))} firing@(Firing _ operands normals bindings) answer = do
+  look <- resolver ctx._sides
+  modifyIORef' minters (\known -> List.foldl' (\held idx -> Map.insertWith (\_ old -> old) idx firing held) known [idx | idx <- answered look answer, IntSet.notMember idx inputs, not (holds ctx._world idx)])
   where
-    inputs :: [Int]
-    inputs = lefts operands ++ concatMap symbols normals ++ foldMap symbols bindings
+    inputs :: IntSet.IntSet
+    inputs = IntSet.fromList (lefts operands ++ concatMap symbols normals ++ foldMap symbols bindings)
 minting _ _ _ = pure ()
 
 struck :: Maybe Memo -> [(Int, Coin)] -> IO ()
 struck (Just (Memo _ _ _ _ (Kin _ _ _ coins))) fresh = modifyIORef' coins (Map.union (Map.fromList fresh))
 struck Nothing _ = pure ()
 
-answered :: Answer -> [Int]
-answered (Answer built normal) = List.nub (symbols built ++ symbols normal)
-answered (Joined normal) = List.nub (symbols normal)
-answered (Fabricated normal) = List.nub (symbols normal)
-answered Raised = []
+answered :: (T.Text -> Maybe Expression) -> Answer -> [Int]
+answered look (Answer built normal) = List.nub (symbols' look built ++ symbols' look normal)
+answered look (Joined normal) = symbols' look normal
+answered look (Fabricated normal) = symbols' look normal
+answered _ Raised = []
 
 kindred :: ReduceContext -> Expression -> IO (Either (Maybe Expression) (Kindred, Map.Map Int Int, Store Expression))
 kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _))} form = do
@@ -530,7 +531,8 @@ adopted ctx@ReduceContext{_memo = Just memo} (Kindred key form firing answer _, 
   visiting <- newIORef Set.empty
   renamed <- newIORef swaps
   stable <- unchanged ctx memo table swaps
-  adopt ctx (Renaming table visiting renamed stable) firing (symbols key) (Just form) answer (Just target)
+  look <- resolver ctx._sides
+  adopt ctx (Renaming table visiting renamed stable) firing (symbols' look key) (Just form) answer (Just target)
 adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic")
 
 unchanged :: ReduceContext -> Memo -> IORef (Map.Map Int Int) -> Store Expression -> IO (Int -> IO Bool)
@@ -599,7 +601,8 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
     Nothing -> do
       minters <- held ctx._memo
       known <- readIORef table
-      let own = [idx | idx <- answered answer, Map.lookup idx minters == Just firing, Map.notMember idx known]
+      let shown = answered look answer
+          own = [idx | idx <- shown, Map.lookup idx minters == Just firing, Map.notMember idx known]
       stamps <- coins ctx._memo
       forM_ own $ \idx -> do
         fresh <- coined ctx
@@ -613,7 +616,7 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
       stamp <- counted ctx._memo
       forM_ target (\call -> retained ctx._memo call stamp (Answered answer'))
       inherited ctx form target answer answer'
-      ctx._saveEval (EvRenamed (ctx._nesting + 1) target (ended answer') form [(idx, idx') | idx <- List.nub (inputs ++ answered answer), Just idx' <- [Map.lookup idx table'], idx' /= idx])
+      ctx._saveEval (EvRenamed (ctx._nesting + 1) target (ended answer') form [(idx, idx') | idx <- List.nub (inputs ++ shown), Just idx' <- [Map.lookup idx table'], idx' /= idx])
       pure answer'
   where
     reanswered :: Answer -> IO Answer
@@ -675,7 +678,7 @@ renamedTerm ctx renaming@(Renaming _ _ renamed _) = goExpr
     nested expr@(ExMeta name)
       | isName name = do
           side <- opened ctx._sides expr
-          if side == expr then pure expr else dubbed =<< goExpr side
+          if side == expr then pure expr else dubbed expr =<< goExpr side
     nested whole@(ExFormation bds) = intact bds whole ExFormation <$> suffixed goBinding bds
     nested whole@(ExApplication expr arg) = intact (expr, arg) whole (uncurry ExApplication) <$> ((,) <$> goExpr expr <*> goArgument arg)
     nested whole@(ExDispatch expr attr) = intact expr whole (`ExDispatch` attr) <$> goExpr expr
@@ -686,9 +689,9 @@ renamedTerm ctx renaming@(Renaming _ _ renamed _) = goExpr
     goBinding bd = pure bd
     goArgument :: Argument -> IO Argument
     goArgument arg@(ArTau attr expr) = intact expr arg (ArTau attr) <$> goExpr expr
-    dubbed :: Expression -> IO Expression
-    dubbed side = do
-      name <- named ctx._sides side
+    dubbed :: Expression -> Expression -> IO Expression
+    dubbed before side = do
+      name <- redubbed ctx._sides before side
       name <$ announced ctx{_nesting = ctx._nesting + 1} name side
 
 announced :: ReduceContext -> Expression -> Expression -> IO ()
@@ -726,7 +729,8 @@ renamedSymbol ctx renaming@(Renaming table visiting _ stable) idx = do
     inner :: Firing -> (Maybe Expression, Answer) -> IO Answer
     inner firing@(Firing func operands normals bindings) (form, answer) = do
       shut <- newIORef True
-      adopt ctx{_nesting = ctx._nesting + 1, _saveEval = framed shut func} renaming firing (maybe (lefts operands ++ concatMap symbols normals ++ foldMap symbols bindings) symbols form) form answer Nothing
+      look <- resolver ctx._sides
+      adopt ctx{_nesting = ctx._nesting + 1, _saveEval = framed shut func} renaming firing (maybe (lefts operands ++ concatMap (symbols' look) normals ++ foldMap (symbols' look) bindings) (symbols' look) form) form answer Nothing
     framed :: IORef Bool -> T.Text -> SaveEvalFunc
     framed shut func record = do
       closed <- atomicModifyIORef' shut (False,)
@@ -1585,7 +1589,7 @@ culprit ctx left right = case ctx._facts of
       evaluate (blamed one two)
     veiled :: Voids -> (Expression, Maybe Expression) -> IO Expression
     veiled _ (ExTermination, raiser) = pure (fromMaybe ExTermination raiser)
-    veiled empties (side, _) = revealed empties (nameIn ctx._universe) side
+    veiled empties (side, _) = revealed empties (nameIn ctx._universe) side >>= spelledBy (revealed empties (nameIn ctx._universe)) ctx._sides
 
 vouched :: ReduceContext -> Expression -> Expression -> IO ()
 vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
