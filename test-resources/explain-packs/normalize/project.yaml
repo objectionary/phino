@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+# yamllint disable rule:line-length
+---
+latex: |-
+  \phinoNormalizationRule{project}
+    { [[ B_1, \tau -> [[ B_2 ]] ]] . \tau }
+    { [[ B_2 ]] }
+    { [ D \char44{} L ] \not\subseteq B_1 \phiText{and} \phiTerminal{\rho} \notin B_2 \phiText{and} [ D \char44{} L ] \not\subseteq B_2 }
+    { }

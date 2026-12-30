@@ -283,6 +283,16 @@ compiled one, and `inferred` and `onward` of `Morph.hs` run either, so the
 chain is the same with either engine. A rule running anything else beside its
 spine, or concluding with no `morph` or `dataize` premise, is refused.
 
+The `project` rule takes a literal formation without ρ directly. The `dot`
+rule belongs to 𝕄. Standalone normalization and preparation of the world
+leave general dispatches in place, so an unused self-application cannot
+keep either one running. During evaluation, `resolving` in `Morph.hs`
+alternates dispatch and normalization on the active term. `dispatch` in
+`Engine.hs` runs the same morphing inference on nested dispatches, including
+those in symbolic arguments, and records the replacements for voids and
+loop detection. `ready` checks whether an argument can be copied without
+carrying a pending dispatch into the copy.
+
 ### λ functions live outside the binary
 
 `phino` implements no λ function. `Lambdas.hs` reads them from the YAML file

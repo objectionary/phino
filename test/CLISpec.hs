@@ -271,10 +271,10 @@ spec = do
   describe "--cheat" $ do
     it "drops a ρ applied to a term that already ends with one" $
       withStdin "[[ a -> Q(^ -> [[ ]]), b -> [[ ]] ]].a" $
-        testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet", "--cheat"] ["Φ( ρ ↦ ⟦⟧ )"]
+        testCLISucceeded ["morph", "--partial", "--max-steps=5", "--flat", "--sweet", "--cheat"] ["Φ( ρ ↦ ⟦⟧ )"]
     it "keeps every ρ the rules prescribe without it" $
       withStdin "[[ a -> Q.x(^ -> [[ ]]), b -> [[ ]] ]].a" $
-        testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet"] ["Φ.x( ρ ↦ ⟦⟧, ρ ↦ ⟦ b ↦ ⟦⟧, a ↦ Φ.x( ρ ↦ ⟦⟧ ) ⟧ )"]
+        testCLISucceeded ["morph", "--partial", "--max-steps=5", "--flat", "--sweet"] ["Φ.x( ρ ↦ ⟦⟧, ρ ↦ ⟦ b ↦ ⟦⟧, a ↦ Φ.x( ρ ↦ ⟦⟧ ) ⟧ )"]
     it "fires a call read directly and through a sibling once" $
       withTempFileContent "cheat-atomsXXXXXX.yaml" "---\n- λ: L_fork\n  site: $.site🌵\n  dataize:\n    𝛿1: $.on🌵\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  symbolize:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  defer:\n    𝑛7: 𝑛5\n    𝑛8: 𝑛6\n  join:\n    'on': 𝛿1\n    left: 𝑛7\n    right: 𝑛8\n    otherwise: L_fork\n- λ: L_plus\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n- λ: L_at\n  dataize:\n    𝛿1: $.i\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_two\n  dataize:\n    𝛿1: $.a\n    𝛿2: $.b\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_one\n  dataize:\n    𝛿1: $.a\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" $ \atoms ->
         withStdin "⟦ if(on🌵, left🌵, right🌵, site🌵) ↦ ⟦ λ ⤍ L_fork ⟧, num(φ) ↦ ⟦ plus(ρ, x) ↦ L_plus:λ ⟧, at(i) ↦ ⟦ λ ⤍ L_at ⟧, one(a) ↦ ⟦ λ ⤍ L_one ⟧, two(a, b) ↦ ⟦ λ ⤍ L_two ⟧, r ↦ ⟦ skip(ρ, i) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ ρ.skip( i ↦ i.plus( x ↦ Φ.num( φ ↦ 01-:Δ ) ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ) ⟧, p(ρ, j) ↦ ⟦ h ↦ ρ.skip( i ↦ j ), q ↦ Φ.one( a ↦ h ), φ ↦ Φ.two( a ↦ h, b ↦ q ) ⟧ ⟧, e ↦ Φ.r.p( j ↦ Φ.num( φ ↦ 𝜎1:λ ) ) ⟧" $
@@ -424,7 +424,7 @@ spec = do
         , ("with a --max-cycles value above maxBound Int", "", ["rewrite", "--max-cycles=18446744073709551617"], ["value must be between", "9223372036854775807"])
         ,
           ( "with --normalize and --must=1"
-          , "[[ x -> [[ y -> 5 ]].y ]].x"
+          , "[[ x -> [[ y -> [[ D> 3F- ]] ]].y ]].x"
           , ["rewrite", "--max-cycles=2", "--max-depth=1", "--normalize", "--must=1"]
           , ["it's expected rewriting cycles to be in range [1], but rewriting has already reached 2"]
           )
@@ -723,7 +723,7 @@ spec = do
 
     it "gives the saved steps the --canonize and --hide of the printed ones" $
       withTempDirectory "phino-steps-filtered" $ \dir ->
-        withStdin "[[ m -> [[ x -> [[ L> Plus ]], y -> $.x ]].y, k -> [[ L> Minus ]] ]]" $ do
+        withStdin "[[ m -> [[ x -> [[ L> Plus ]], y -> $.x ]].x, k -> [[ L> Minus ]] ]]" $ do
           testCLISucceeded
             ["rewrite", "--normalize", "--hide=Q.k", "--canonize", "--steps-dir=" ++ dir, "--flat"]
             ["Fn1"]
@@ -739,10 +739,9 @@ spec = do
           testCLISucceeded
             ["rewrite", "--normalize", "--sequence", "--canonize", "--flat", "--steps-dir=" ++ dir]
             ["⟦ a ↦ ⊥, b ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧"]
-          saved <- traverse (readUtf8 . (dir </>)) ["00001.phi", "00002.phi", "00003.phi"]
+          saved <- traverse (readUtf8 . (dir </>)) ["00001.phi", "00002.phi"]
           map (filter (/= '\n')) saved
-            `shouldBe` [ "⟦ a ↦ ⟦ x ↦ ⟦ λ ⤍ Fn1 ⟧ ⟧.q, b ↦ ⟦ λ ⤍ Fn2 ⟧( ρ ↦ ⟦ y ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧ ) ⟧"
-                       , "⟦ a ↦ ⟦ x ↦ ⟦ λ ⤍ Fn1 ⟧ ⟧.q, b ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧"
+            `shouldBe` [ "⟦ a ↦ ⟦ x ↦ ⟦ λ ⤍ Fn1 ⟧ ⟧.q, b ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧"
                        , "⟦ a ↦ ⊥, b ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧"
                        ]
 
@@ -872,9 +871,7 @@ spec = do
         ["rewrite", "--normalize", resource "normalize.phi", "--margin=25"]
         [ unlines
             [ "⟦"
-            , "  x ↦ ⟦"
-            , "    ρ ↦ ⟦ y ↦ ⟦ ρ ↦ ∅ ⟧ ⟧"
-            , "  ⟧"
+            , "  x ↦ ⟦ y ↦ ⟦ ρ ↦ ∅ ⟧ ⟧.y"
             , "⟧"
             ]
         ]
@@ -1133,33 +1130,27 @@ spec = do
           ]
 
     it "prints meet prefix with --meet-prefix=foo in LaTeX" $
-      withStdin "[[ x -> ?, y -> $.x ]](x -> [[ D> 42- ]]).y" $
+      withStdin "[[ x -> ?, y -> [[ a -> [[ D> 12- ]], b -> [[ D> 34- ]] ]] ]](x -> [[ D> 42- ]]).y" $
         testCLISucceeded
           ["rewrite", "--normalize", "--sweet", "--sequence", "--output=latex", "--flat", "--compress", "--meet-prefix=foo"]
           [ unlines
               [ "\\begin{phiquation}"
-              , "[[ |x| -> ?, |y| -> |x| ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize \\phinoMeet{foo:1}{ [[ |y| -> |x|, |x| -> |42-| : D ]] } . |y| \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |42-| : D : |x| . |x| ( \\phiTerminal{\\rho} -> \\phinoAgain{foo:1} ) \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> |42-| : D : |x|, \\phiTerminal{\\rho} -> \\phinoAgain{foo:1} ) \\phiNormalize[\\nameref{r:skip}]"
-              , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> \\phinoAgain{foo:1} ) \\phiNormalize[\\nameref{r:skip}]"
-              , "  \\phiNormalize |42-| : D{.}"
+              , "[[ |x| -> ?, |y| -> \\phinoMeet{foo:1}{ [[ |a| -> |12-| : D, |b| -> |34-| : D ]] } ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{foo:1}, |x| -> |42-| : D ]] . |y| \\phiNormalize[\\nameref{r:project}]"
+              , "  \\phiNormalize \\phinoAgain{foo:1}{.}"
               , "\\end{phiquation}"
               ]
           ]
 
     it "prints with compressed expressions in LaTeX" $
-      withStdin "[[ x -> ?, y -> $.x ]](x -> [[ D> 42- ]]).y" $
+      withStdin "[[ x -> ?, y -> [[ a -> [[ D> 12- ]], b -> [[ D> 34- ]] ]] ]](x -> [[ D> 42- ]]).y" $
         testCLISucceeded
           ["rewrite", "--normalize", "--sweet", "--sequence", "--output=latex", "--flat", "--compress"]
           [ unlines
               [ "\\begin{phiquation}"
-              , "[[ |x| -> ?, |y| -> |x| ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize \\phinoMeet{1}{ [[ |y| -> |x|, |x| -> |42-| : D ]] } . |y| \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |42-| : D : |x| . |x| ( \\phiTerminal{\\rho} -> \\phinoAgain{1} ) \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> |42-| : D : |x|, \\phiTerminal{\\rho} -> \\phinoAgain{1} ) \\phiNormalize[\\nameref{r:skip}]"
-              , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> \\phinoAgain{1} ) \\phiNormalize[\\nameref{r:skip}]"
-              , "  \\phiNormalize |42-| : D{.}"
+              , "[[ |x| -> ?, |y| -> \\phinoMeet{1}{ [[ |a| -> |12-| : D, |b| -> |34-| : D ]] } ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{1}, |x| -> |42-| : D ]] . |y| \\phiNormalize[\\nameref{r:project}]"
+              , "  \\phiNormalize \\phinoAgain{1}{.}"
               , "\\end{phiquation}"
               ]
           ]
@@ -1228,13 +1219,13 @@ spec = do
           ]
 
     it "shows exceeding of limits in latex" $
-      withStdin "[[ x -> $.y, y -> $.x ]].x" $
+      withStdin "[[ x -> [[ y -> [[ D> 3F- ]] ]].y ]].x" $
         testCLISucceeded
           ["rewrite", "--normalize", "--flat", "--sequence", "--output=latex", "--sweet", "--max-depth=1", "--max-cycles=1"]
           [ unlines
               [ "\\begin{phiquation}"
-              , "[[ |x| -> |y|, |y| -> |x| ]] . |x| \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |x| : |y| . |y| ( \\phiTerminal{\\rho} -> [[ |y| -> |x|, |x| -> |y| ]] ) \\phiNormalize"
+              , "|3F-| : D : |y| . |y| : |x| . |x| \\phiNormalize[\\nameref{r:project}]"
+              , "  \\phiNormalize |3F-| : D : |x| . |x| \\phiNormalize"
               , "  \\phiNormalize \\dots"
               , "\\end{phiquation}"
               ]
@@ -1278,7 +1269,7 @@ spec = do
     describe "must range tests" $ do
       describe "fails" $ do
         it "when cycles exceed range ..1" $
-          withStdin "[[ x -> [[ y -> 5 ]].y ]].x" $
+          withStdin "[[ x -> [[ y -> [[ D> 3F- ]] ]].y ]].x" $
             testCLIFailed
               ["rewrite", "--max-depth=1", "--max-cycles=2", "--normalize", "--must=..1"]
               ["it's expected rewriting cycles to be in range [..1], but rewriting has already reached 2"]
@@ -1482,7 +1473,7 @@ spec = do
           ["rewrite", "--sweet", "--flat"]
           ["⟦ x ↦ 5.0, y ↦ \"hey\", z ↦ ⟦⟧:w ⟧"]
 
-    it "removes unnecessary rho bindings in primitive applications" $
+    it "defers dispatch of a primitive application" $
       withStdin
         ( unlines
             [ "[["
@@ -1493,7 +1484,7 @@ spec = do
         )
         ( testCLISucceeded
             ["rewrite", "--sweet", "--normalize", "--flat"]
-            ["⟦ z ↦ 42.0, org ↦ ⟦ bytes(data) ↦ ⟦⟧, number(as-bytes) ↦ ⟦⟧ ⟧:eolang ⟧"]
+            ["⟦ z ↦ 42.0:t.t:x.x, org ↦ ⟦ bytes(data) ↦ ⟦⟧, number(as-bytes) ↦ ⟦⟧ ⟧:eolang ⟧"]
         )
 
     it "reduces log message" $
@@ -1530,10 +1521,10 @@ spec = do
           ]
 
     it "rewrites by locator" $
-      withStdin "[[ ex -> [[ x -> [[ y -> 5 ]].y ]], abc -> [[ x -> ? ]](x -> 5) ]]" $
+      withStdin "[[ ex -> [[ x -> [[ y -> [[ D> 05- ]] ]].y ]], abc -> [[ x -> ? ]](x -> 5) ]]" $
         testCLISucceeded
           ["rewrite", "--sweet", "--flat", "--locator=Q.ex", "--normalize"]
-          ["⟦ ex ↦ 5.0:x, abc ↦ ∅:x( x ↦ 5.0 ) ⟧"]
+          ["⟦ ex ↦ 05-:Δ:x, abc ↦ ∅:x( x ↦ 5.0 ) ⟧"]
 
     it "returns original expression on --breakpoint" $
       withStdin "[[ x -> ?, y -> $.x ]](x -> [[ D> 42- ]]).y" $
@@ -1558,18 +1549,18 @@ spec = do
           testCLISucceeded ["rewrite", "--rule=" ++ fix, "--max-depth=1", "--depth-sensitive", "--flat"] ["⟦ x ↦ Φ ⟧"]
 
     it "keeps the rewritten expression when the --breakpoint rule fired" $
-      withStdin "⟦ a ↦ ⟦ b ↦ Φ ⟧.b ⟧" $
+      withStdin "⟦ a ↦ ⟦ b ↦ ⟦⟧ ⟧.b ⟧" $
         testCLISucceeded
-          ["rewrite", "--flat", "--normalize", "--breakpoint=dot"]
-          ["⟦ a ↦ Φ( ρ ↦ ⟦ b ↦ Φ ⟧ ) ⟧"]
+          ["rewrite", "--flat", "--normalize", "--breakpoint=project"]
+          ["⟦ a ↦ ⟦⟧ ⟧"]
 
     it "reads back an application of ξ as it is" $
       withStdin "[[ a -> [[ x -> ∅ ]], b -> $(x -> [[ ]]) ]]" $
         testCLISucceeded ["rewrite", "--flat"] ["⟦ a ↦ ⟦ x ↦ ∅ ⟧, b ↦ ξ( x ↦ ⟦⟧ ) ⟧"]
 
-    it "keeps the ρ that dot applies to Φ, and reads it back" $ do
+    it "defers dispatch of Φ and reads back Φ with a parent" $ do
       withStdin "[[ x -> [[ y -> Q ]].y ]]" $
-        testCLISucceeded ["rewrite", "--normalize", "--flat"] ["⟦ x ↦ Φ( ρ ↦ ⟦ y ↦ Φ ⟧ ) ⟧"]
+        testCLISucceeded ["rewrite", "--normalize", "--flat"] ["⟦ x ↦ ⟦ y ↦ Φ ⟧.y ⟧"]
       withStdin "⟦ x ↦ Φ( ρ ↦ ⟦ y ↦ Φ ⟧ ) ⟧" $
         testCLISucceeded ["rewrite", "--flat"] ["⟦ x ↦ Φ( ρ ↦ ⟦ y ↦ Φ ⟧ ) ⟧"]
 
@@ -1598,10 +1589,10 @@ spec = do
     let heavy = "⟦ simple ↦ ⟦ Δ ⤍ 01- ⟧, heavy ↦ ⟦ a ↦ ⟦ b ↦ ⟦ c ↦ ⟦ Δ ⤍ 02- ⟧ ⟧ ⟧ ⟧.a.b.c ⟧"
     it "in dataize" $
       withStdin heavy $
-        testCLISucceeded ["dataize", "--locator=Q.simple", "--max-cycles=1", "--partial", "--flat"] ["⟦ Δ ⤍ 01- ⟧"]
+        testCLISucceeded ["dataize", "--locator=Q.simple", "--max-cycles=1", "--max-depth=1", "--partial", "--flat"] ["⟦ Δ ⤍ 01- ⟧"]
     it "in morph" $
       withStdin heavy $
-        testCLISucceeded ["morph", "--locator=Q.simple", "--max-cycles=1", "--partial", "--flat"] ["⟦ Δ ⤍ 01- ⟧"]
+        testCLISucceeded ["morph", "--locator=Q.simple", "--max-cycles=1", "--max-depth=1", "--partial", "--flat"] ["⟦ Δ ⤍ 01- ⟧"]
 
   describe "dataize" $ do
     it "prints help" $
@@ -2370,9 +2361,9 @@ spec = do
               "\n"
               [ "\\begin{phiquation}"
               , "[[ @ -> |f| ( |y| -> [[]] ), |f|(|y|) -> |00-| : D ]] \\phiDataize[\\nameref{r:box}]"
-              , "  \\phiDataize [[ @ -> |f| ( |y| -> [[]] ), |f|(|y|) -> |00-| : D ]] . @ \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize [[ |f|(|y|) -> |00-| : D ]] . |f| ( |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize [[ D> |00-|, |y| -> ? ]] ( \\phiTerminal{\\rho} -> [[ |f|(|y|) -> |00-| : D ]], |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:skip}]"
+              , "  \\phiDataize [[ @ -> |f| ( |y| -> [[]] ), |f|(|y|) -> |00-| : D ]] . @ \\phiMorph[\\nameref{r:dot}]"
+              , "  \\phiMorph [[ |f|(|y|) -> |00-| : D ]] . |f| ( |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiMorph[\\nameref{r:dot}]"
+              , "  \\phiMorph [[ D> |00-|, |y| -> ? ]] ( \\phiTerminal{\\rho} -> [[ |f|(|y|) -> |00-| : D ]], |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:skip}]"
               , "  \\phiNormalize [[ D> |00-|, |y| -> ? ]] ( |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:copy}]"
               , "  \\phiNormalize [[ D> |00-|, |y| -> [[]] ]] ( \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:skip}]"
               , "  \\phiNormalize [[ D> |00-|, |y| -> [[]] ]] \\phiDataize[\\nameref{r:delta}]"
@@ -4549,8 +4540,8 @@ spec = do
               "\n"
               [ "\\begin{phiquation}"
               , "[[ |q| -> [[]], |k| -> Q . |q| ]] \\phiMorph[\\nameref{r:md}]"
-              , "  \\phiMorph [[ |q| -> [[]], |k| -> [[ |q| -> [[]], |k| -> Q . |q| ]] . |q| ]] \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize [[ |q| -> [[]], |k| -> [[]] ( \\phiTerminal{\\rho} -> Q ) ]] \\phiNormalize[\\nameref{r:skip}]"
+              , "  \\phiMorph [[ |q| -> [[]], |k| -> [[ |q| -> [[]], |k| -> Q . |q| ]] . |q| ]] \\phiMorph[\\nameref{r:dot}]"
+              , "  \\phiMorph [[ |q| -> [[]], |k| -> [[]] ( \\phiTerminal{\\rho} -> Q ) ]] \\phiNormalize[\\nameref{r:skip}]"
               , "  \\phiNormalize [[ |q| -> [[]], |k| -> [[]] ]] \\phiMorph[\\nameref{r:mf}]"
               , "  \\phiMorph [[ |q| -> [[]], |k| -> [[]] ]]{.}"
               , "\\end{phiquation}"
@@ -5294,7 +5285,7 @@ spec = do
         createDirectoryIfMissing True dir
         simple <- makeAbsolute "test-resources/cli/rules/simple.yaml"
         withCurrentDirectory dir (runCLI ["compile", "--rule=" ++ simple, "--target=Compiled.hs"])
-        readFile' (dir </> "Compiled.hs") >>= (`shouldSatisfy` ("R.direct \"foo\"" `isInfixOf`))
+        readFile' (dir </> "Compiled.hs") >>= (`shouldSatisfy` ("R.directed \"foo\"" `isInfixOf`))
     it "turns the flag on in a new cabal.project.local" $
       withTempDirectory "phino-compile" $ \dir -> do
         createDirectoryIfMissing True dir

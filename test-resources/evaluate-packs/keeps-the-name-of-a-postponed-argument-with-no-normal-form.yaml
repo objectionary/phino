@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The postponed argument of the left side has no normal form, so the join
+# The postponed argument of the left side repeats in morphing, so the join
 # cannot open it. It writes that the cycles ran out, keeps the name as it is and
 # fabricates a formation, since nothing asked for that argument (#2752).
 cheat: true
@@ -67,18 +67,6 @@ protocol: |
         morphed 𝑛·1·15 ≔ 𝑛·1·14
       𝑛·1·16 ≔ ⟦ x ↦ ∅, r ↦ x( x ↦ x ).r.q ⟧( x ↦ ⟦ x ↦ ∅, r ↦ x( x ↦ x ).r.q ⟧ )  # 𝕄(Φ.app)
       𝑛·1·17 ≔ ⟦ r ↦ x( x ↦ x ).r.q, x(x) ↦ x( x ↦ x ).r.q:r ⟧
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
-      recalled 𝑛·1·16 ⇒ 𝑛·1·17
       recalled 𝑛·1·16 ⇒ 𝑛·1·17
       recalled 𝑛·1·16 ⇒ 𝑛·1·17
       recalled 𝑛·1·16 ⇒ 𝑛·1·17

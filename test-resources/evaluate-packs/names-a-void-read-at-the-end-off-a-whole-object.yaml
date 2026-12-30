@@ -117,6 +117,8 @@ markup: |
     <applied meta="𝑛·0·5" by="morph" at="Φ.y" of="𝑛·0·4"><meta attr="m">𝑒·0·3</meta></applied>
     <formed meta="𝑛·0·6"><meta attr="l">𝑛·2</meta><meta attr="m">𝑒·0·3</meta></formed>
     <morphed meta="𝑛·0·7">𝑛·0·6</morphed>
-    <formed meta="𝑒·0·5" of="Φ.wide"><meta attr="x">𝑒·2·1</meta></formed>
-    <emptied meta="𝑛·0·8" of="𝑒·0·5" attr="cant"/>
+    <formed meta="𝑒·0·5"><meta attr="u">𝑒·2·1</meta></formed>
+    <applied meta="𝑒·0·6" of="𝑒·2·1"><meta attr="ρ">𝑒·0·5</meta></applied>
+    <formed meta="𝑒·0·7" of="Φ.wide"><meta attr="x">𝑒·0·6</meta></formed>
+    <emptied meta="𝑛·0·8" of="𝑒·0·7" attr="cant"/>
   </morph>

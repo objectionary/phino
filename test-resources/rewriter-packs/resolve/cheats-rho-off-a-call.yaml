@@ -4,7 +4,7 @@
 # A call of a dispatch holds the ρ of the dispatch, so the ρ that 'dot'
 # applies to a body calling Φ.num is never read, and a cheating run drops
 # it (#2593).
-normalize: true
+resolve: true
 cheat: true
 input: |
   ⟦ k ↦ ⟦ w ↦ Φ.num( φ ↦ Φ.z ), u ↦ ⟦⟧ ⟧.w ⟧
