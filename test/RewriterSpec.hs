@@ -20,7 +20,7 @@ import Data.List.NonEmpty qualified as NE
 import Data.Set qualified as Set
 import Data.Yaml qualified as Yaml
 import Deps (Judgment (..), dontSaveMade, dontSaveStep)
-import Engine (Engine (_matching, _normal), building, stepOf)
+import Engine (Engine (_matching, _normal), building, dispatch, stepOf)
 import Files (allPathsIn, ensuredFile)
 import Fixtures (linked)
 import Functions (buildTerm)
@@ -29,8 +29,8 @@ import Matcher (Order (..))
 import Must (Must (..))
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Printer (printExpression)
-import Rewriter (RewriteContext (RewriteContext), cheating, direct, every, fast, interpreted', rewrite)
-import Rule (RuleContext (RuleContext), Step (Step, _applied, _name))
+import Rewriter (RewriteContext (RewriteContext), cheating, direct, every, fast, interpreted', reduce, rewrite)
+import Rule (RuleContext (RuleContext), Step (Step, _applied))
 import System.FilePath (makeRelative, replaceExtension, (</>))
 import Tau (seedTaus)
 import Test.Hspec (Spec, describe, expectationFailure, it, pending, runIO, shouldBe, shouldReturn, shouldSatisfy, shouldThrow)
@@ -51,6 +51,7 @@ data YamlPack = YamlPack
   , repeat_ :: Maybe Int
   , must :: Maybe Int
   , normalize :: Maybe Bool
+  , resolve :: Maybe Bool
   , preserveOrder :: Maybe Bool
   , cheat :: Maybe Bool
   }
@@ -124,6 +125,12 @@ spec = do
         , (5, 1, False)
         , Right (\(_, exceeded) -> not exceeded)
         )
+      ,
+        ( "stops after copying the argument of a self-application"
+        , "⟦ ex ↦ ⟦ x ↦ ∅, r ↦ ξ.x(x ↦ ξ.x).r ⟧(x ↦ ⟦ x ↦ ∅, r ↦ ξ.x(x ↦ ξ.x).r ⟧).r ⟧"
+        , (4, 2, True)
+        , Right (\(steps, _) -> NE.length steps == 2)
+        )
       ]
       ( \(desc, input', (maxDepth, maxCycles, depthSensitive), expected) -> it desc $ do
           expr <- parseExpressionThrows input'
@@ -189,7 +196,7 @@ spec = do
 
   describe "judges the steps it takes" $
     it "takes every step by normalization" $ do
-      expr <- parseExpressionThrows "⟦ k ↦ ⟦ w ↦ ⟦ Δ ⤍ 1F- ⟧ ⟧.w ⟧"
+      expr <- parseExpressionThrows "⟦ k ↦ ⟦ w ↦ ∅ ⟧(w ↦ ⟦ Δ ⤍ 1F- ⟧) ⟧"
       (rewrittens, _) <- rewrite expr (map (stepOf linked) normalizationRules) (RewriteContext ExRoot 25 25 False Nothing (building linked) (_normal linked) (_matching linked) MtDisabled Nothing dontSaveStep dontSaveMade)
       nub [judgment | (_, Just (judgment, _)) <- NE.toList rewrittens] `shouldBe` [Normalization]
 
@@ -208,7 +215,7 @@ spec = do
       readIORef made `shouldReturn` [(ExApplication (ExFormation [BiVoid AtRho, BiVoid (AtLabel "щ")]) (ArTau AtRho (ExFormation [BiTau (AtLabel "ё") (ExFormation [])])), ExFormation [BiTau AtRho (ExFormation [BiTau (AtLabel "ё") (ExFormation [])]), BiVoid (AtLabel "щ")])]
     it "tells the dispatch a step took into an object" $ do
       made <- newIORef []
-      _ <- rewrite (ExDispatch (ExFormation [BiTau (AtLabel "ыж") (ExFormation [BiVoid (AtLabel "ю")])]) (AtLabel "ыж")) (map (stepOf linked) normalizationRules) (RewriteContext ExRoot 25 25 False Nothing (building linked) (_normal linked) (_matching linked) MtDisabled Nothing dontSaveStep (\redex copy -> modifyIORef' made ((redex, copy) :)))
+      _ <- reduce [dispatch linked] (ExDispatch (ExFormation [BiTau (AtLabel "ыж") (ExFormation [BiVoid (AtLabel "ю")])]) (AtLabel "ыж")) (map (stepOf linked) normalizationRules) (RewriteContext ExRoot 25 25 False Nothing (building linked) (_normal linked) (_matching linked) MtDisabled Nothing dontSaveStep (\redex copy -> modifyIORef' made ((redex, copy) :)))
       readIORef made >>= (`shouldSatisfy` elem (ExDispatch (ExFormation [BiTau (AtLabel "ыж") (ExFormation [BiVoid (AtLabel "ю")])]) (AtLabel "ыж")) . map fst)
 
   describe "rewrites by a locator" $ do
@@ -245,14 +252,16 @@ spec = do
 
   describe "rewrite packs" $ do
     let resources = "test-resources/rewriter-packs"
+        basicStep "dot" = pure (dispatch linked)
+        basicStep name = stepOf linked <$> (ensuredFile ("resources/normalize" </> replaceExtension name ".yaml") >>= Y.yamlRule)
     packs <- runIO (allPathsIn resources)
     forM_
       packs
       ( \pth -> it (makeRelative resources pth) $ do
           pack <- yamlPack pth
-          let normalize' = case normalize pack of
-                Just _ -> True
-                _ -> False
+          let normalize' = normalize pack == Just True || resolve pack == Just True
+              shortcut = if cheat pack == Just True then cheating else id
+              step = if preserveOrder pack == Just True then interpreted' Ordered else stepOf linked
               repeat' =
                 if normalize'
                   then 50
@@ -267,27 +276,15 @@ spec = do
             _ -> do
               expr <- parseExpressionThrows' MONOFORM (input pack)
               seedTaus expr
-              rules' <- case rules pack of
-                Just _rules -> case custom _rules of
-                  Just custom' -> pure custom'
-                  _ -> case basic _rules of
-                    Just basic' ->
-                      mapM
-                        ( \name -> do
-                            yaml <- ensuredFile ("resources/normalize" </> replaceExtension name ".yaml")
-                            Y.yamlRule yaml
-                        )
-                        basic'
-                    _ -> pure []
-                Nothing ->
-                  if normalize'
-                    then pure normalizationRules
-                    else pure []
-              let steps = map ((if cheat pack == Just True then cheating else id) . (if preserveOrder pack == Just True then interpreted' Ordered else stepOf linked)) rules'
+              steps <- case rules pack of
+                Just (Rules _ (Just custom')) -> pure (map step custom')
+                Just (Rules (Just names) _) -> mapM basicStep names
+                _ -> pure (if normalize' then map step normalizationRules else [])
               (rewrittens, _) <-
-                rewrite
+                reduce
+                  [shortcut (dispatch linked) | resolve pack == Just True]
                   expr
-                  steps
+                  (map shortcut steps)
                   ( RewriteContext
                       ExRoot
                       repeat'
@@ -345,14 +342,12 @@ spec = do
         `shouldReturn` Just ExTermination
   describe "cheating" $ do
     it "drops the ρ a rule applies to a term that already ends with one" $ do
-      dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
       term <- parseExpressionThrows "⟦ a ↦ Φ( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
-      fmap fst <$> _applied (cheating dot) (RuleContext buildTerm Nothing (const True) False) term
+      fmap fst <$> _applied (cheating (dispatch linked)) (RuleContext buildTerm Nothing (const True) False) term
         `shouldReturn` Just (ExApplication ExRoot (ArTau AtRho (ExFormation [])))
     it "keeps both ρ when it is not asked to cheat" $ do
-      dot <- maybe (fail "no rule dot") pure (lookup "dot" [(_name step, step) | step <- map (stepOf linked) normalizationRules])
       term <- parseExpressionThrows "⟦ a ↦ Φ.x( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"
-      fmap fst <$> _applied dot (RuleContext buildTerm Nothing (const True) False) term
+      fmap fst <$> _applied (dispatch linked) (RuleContext buildTerm Nothing (const True) False) term
         `shouldReturn` Just (ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau AtRho (ExFormation []))) (ArTau AtRho (ExFormation [BiTau (AtLabel "a") (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau AtRho (ExFormation []))), BiTau (AtLabel "b") (ExFormation [])])))
     it "drops the ρ a compiled step applies to a term that already ends with one" $
       fmap snd <$> _applied (cheating (direct "rr" False (\_ expr -> [ExApplication (ExApplication ExRoot (ArTau AtRho ExXi)) (ArTau AtRho ExRoot) | ExXi <- [expr]]))) (RuleContext buildTerm Nothing (const True) False) ExXi

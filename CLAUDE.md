@@ -283,6 +283,16 @@ compiled one, and `inferred` and `onward` of `Morph.hs` run either, so the
 chain is the same with either engine. A rule running anything else beside its
 spine, or concluding with no `morph` or `dataize` premise, is refused.
 
+The `dot` rule belongs to 𝕄. Standalone normalization and preparation of the
+world leave dispatches of bound attributes in place, even when the binding
+holds a literal formation. This keeps unused self-applications from
+running. During evaluation, `resolving` in `Morph.hs`
+alternates dispatch and normalization on the active term. `dispatch` in
+`Engine.hs` runs the same morphing inference on nested dispatches, including
+those in symbolic arguments, and records the replacements for voids and
+loop detection. `ready` checks whether an argument can be copied without
+carrying a pending dispatch into the copy.
+
 ### λ functions live outside the binary
 
 `phino` implements no λ function. `Lambdas.hs` reads them from the YAML file
@@ -517,11 +527,17 @@ holding the λ name under `λ` and the names of the parts under `on`, `left`
 and `right`, each optional and ending with 🌵, which `forked` takes from
 `Fabric` of `Forks.hs`, so a copy fires the same entry and finds its
 operands where the first firing found them (#2483). A copy leaves void
-every void of the formations the sides bind its attribute to, the left
-side's first, and asks a side binding the attribute to a formation for it
-applied to the voids of that formation alone, as
-`ρ.left🌵.a( x ↦ ξ.x )`, and any other side for it applied to every void, so
-a method of the fabricated formation takes its arguments (#2031). Before
+every void of the formations the attribute comes to on the sides, the left
+side's first, and asks a side for it applied to the voids of its own formation
+alone, as `ρ.left🌵.a( x ↦ ξ.x )`, and a side where nobody knows that formation
+for it applied to every void, so a method of the fabricated formation takes its
+arguments (#2031). An attribute both sides bind to one path of `Φ`, such as
+`Φ.one`, gets no copy: the fabricated formation binds it to that path. Any other
+term gets one, even where both sides hold the same call or name, since the
+result would spell that term as a tree. A recursion using its argument twice
+doubles that tree every round, while a copy costs the same. `ground` does not
+tell such terms apart, since it never looks inside a formation, where a call may
+hold a name (#2790). Before
 that, `inlined` binds an attribute a side binds to `ξ.f`, where `f` is
 another attribute of that side, to what `f` binds, following a chain of
 such aliases and leaving a circle of them as it is, so `if ↦ ξ.fork` gets
@@ -541,9 +557,9 @@ else keeps the sides apart. A name whose term has no normal form, or outgrows
 `--max-nodes`, stays a name (`barren`), so the run ends as it did, after an
 `exceeded` or `oversized` line naming the argument, as `exceeded 25  # 𝕄(𝑛·4)`.
 A name still late after `--max-cycles` such rounds, each opening one level of
-names, stays a name too, but writes no line. Names of sides, which a join
-fabricated, stay closed, and so do names beside a symbol in a side facing ⊥,
-since a new term there would miss the memo. `veiled` of `Sides.hs` names the
+names, stays a name too (`shelved`), but writes no line. Names of sides, which a
+join fabricated, stay closed, and so do names beside a symbol in a side facing
+⊥, since a new term there would miss the memo. `veiled` of `Sides.hs` names the
 parts the join made of named terms again, so an answer never doubles per level.
 A symbol such a join minted may stand behind a name alone, so the memo looks
 behind every name when it asks which symbols a firing answered or renames
@@ -553,8 +569,8 @@ as one of an `opaque` line, would count as read and stay with no owner, and the
 memo would hand it to a call that reads another value. A name it renames
 keeps its kind (`redubbed` of `Sides.hs`): the name of an argument stays one, so
 the result spells it back, and a late one stays late. A fabricated
-formation keeps the names, while `shaped` reads the voids of the terms behind
-them, without a record and without keeping what a late one came to.
+formation keeps the names, while `leading` reads the voids of the terms behind
+them, without a record and without normalizing a late one.
 Any other two sides make the firing write `diverged … vs …` (`EvDiverged`),
 naming each side by the line that bound it. Its comment tells the two steps
 apart (#2043, #2204): `cannot join:` says what each side binds where they
@@ -575,8 +591,54 @@ applied further and a formation leaving the attribute void would hand a void
 to whoever takes it there; the firing writes it as
 `unripe 𝑛1·2 vs 𝑛2·2  # k is void on the left and attached on the right`
 (`EvUnripe`) in place of `diverged`, and the markup as
-`<unripe left="𝑛·2·1" right="𝑛·2·2" at="k"/>` (#2202). The firing then
-throws `Diverged`, which the
+`<unripe left="𝑛·2·1" right="𝑛·2·2" at="k"/>` (#2202). It answers the same,
+with the path `p.n`, where both sides bind `p` to a formation, one leaves `n`
+void there and the other one binds it, even if nobody reads `p` (#2779). No
+branch of `p` is right then: one leaving `n` void makes `p.n` ⊥, and one without
+that void makes `p( n ↦ … )` ⊥, both before the fork fires.
+A side may not hold the formation in place, so `forked` asks `leading` of
+`Evaluate.hs` what `p` of that side comes to (#2790). It walks the term as 𝕄
+does, through paths of the normalized world, calls, `ξ`, ρ, names and φ, but
+fires nothing, normalizes nothing, mints nothing and writes no record but the
+`starved` one below, so it costs no firing and shifts no name. An argument
+nobody reads is never looked at. A term met again on its own way ends the
+walk, so a circle of paths ends after one lap. What a term inside a circle came
+to is kept together with the terms its circles close at, and is used again only
+while all of these are still on the way, since another search may start inside
+the circle. A term keeps its 16 newest answers, and one dropped is only walked
+again. Where the circles close at other terms on every way, no answer fits and
+the search still grows as 2^n, up to `--max-steps` (#2811).
+Every search may take as many steps as `--max-steps` allows, however many the
+frames above have spent, and counts every dispatch, while 𝕄 counts only its
+depth. Where they run out, nobody knows whether `n` is void, and a branch made
+without knowing it may answer ⊥, so the run writes `starved` and stops, as
+`deeper` does, even if nobody reads `p`. The record names the term the search
+started from, as `starved 17  # 𝕄(𝑛·1·1.p)`. So an object with an endless φ
+stops a join where the other side leaves void what that φ may bind. Only behind
+a name `barren` marked, whose normalization failed, does the walk give up in
+silence, or an argument nobody reads would stop the run (#2752). A side reading
+it stops at a limit when taken alone, but the join does not always: where
+neither side showed a void, a call of that attribute is ⊥ before anything fires.
+A name `shelved` marked, since the rounds of a join ran out, may well have a
+normal form, so there the walk writes `starved` as anywhere else. A walk whose
+steps ran out keeps nothing of the terms it was still inside, so another
+attribute never takes such an answer for a real one. `attached`
+looks for `n` behind the φ of `p` too, and the same check holds for a void of a
+side itself and an attribute the other side has only through its φ. Where the
+walk meets a fork a join fabricated, it goes into both sides that fork asks, so
+`p` may come to several formations. `asked` tells such a fork by what `forked`
+builds and not by the entry firing now: a formation holding a λ and binding a
+name ending with 🌵 to that name taken off its ρ with an attribute on top, as
+`a🌵 ↦ ξ.ρ.a🌵.p`. So it sees a fork any entry of the table made, whatever
+names `otherwise` gives its parts, and takes no object without such a binding
+for one. It leaves alone a fork whose voids are filled, such as the `if` of a
+fabricated bool, since following both of its arguments would unroll every loop.
+Where one side alone comes to a formation leaving `n` void and to another one
+binding it, `forked` answers `Torn`, and the firing writes `diverged`. An atom
+under `p` still hides an `n`, and so does a path through one or through a void
+nobody has filled, since only a firing or a call tells what they come to
+(#2794). An attribute the atom binds is read with no firing, as `dot` of 𝕄 does.
+The firing then throws `Diverged`, which the
 firing rethrows as `Stuck`, so `--partial` parks it and the firings around
 it write `stuck` as for a λ function no entry answers. A side or an operand
 whose morph throws fails the firing with what it threw, so a run never
@@ -841,37 +903,53 @@ made of (`faceless`, `doubtful` and `seeded`), so an equal term never takes
 names it does not hold. One void, the same attribute of an equal object,
 keeps one name for the whole run, and the first line that prints it writes
 its `emptied` record. The object is the whole one, before `dot` took an
-attribute off it: `vacated` puts the attribute back by the doors of the same
-normalization and keeps every named ⊥ the object holds, so two copies filled
-from two voids stay apart (#2750). The `Trail` it reads the doors from holds
-every redex of this normalization with its result, step by step, the newest
-first, and the terms it started from. A dispatch is a door only where the body
-it took holds a ξ, since any other body, such as `Φ.done`, hands on nothing of
-the object, so an object equal to what is left of it is another one. A door
-leads on only to one of an earlier step, since an object without its attribute
-first appears in what a step made, so an attribute taken off `r` in the same
-step as `a` off `l` was taken off `r` itself, even where `l` without `a` is
-equal to `r`. Such an `r` may also stand in the term beside a door that leads to
-it (`apart`): the term started with this very dispatch off it, or a step made
-it, other than by handing on what a door left. If its void has a name by then,
-as of a whole object or of a shortened one, either object may hold the void, so
-the read stays bare. If it has none, the void gets the name of the wider object,
-which may be wrong (#2759). A read that two different doors fit stays bare too.
-Whenever a read stays bare, the store keeps every object that may hold its void
-with no name, the one it was read off among them if that one stood in the term
-too, so a later read takes their voids for known. An object may still change
-once an attribute left it: a step reduces its inside or fills a void of it. So
-an object counts as `r` too (`becoming`) where every attribute of it binds the
-same as in `r`, a void `r` has filled, or a term that isn't `inert`. A door off
-such an object leads nowhere, since nobody knows whether it became `r`: a read
-no other door fits stays bare, and so does one another door fits, once the run
-knows the void of `r` or of the object the read started from.
-A read with no door, as of an argument `--cheat` postponed or of a ξ handed
-over, takes the name kept by the shortened object (`_aliases`), and stays bare
-where two whole objects shorten to it. A read through a door never takes such a
-borrowed name from a read beside it (`told`).
-So a rule that swaps two ⊥ into a term equal to the one
-it read leaves bare the ⊥ of both terms, wherever they stand (#2709).
+attribute off it, and it keeps every named ⊥ it holds, so two copies filled
+from two voids stay apart (#2750). Nothing in the term tells a whole object from
+an equal one that lost an attribute, so the shadow does (#2759): `marked` of
+`Voids.hs` runs 𝒞 again for every dispatch `dot` resolved, over the object
+without the attribute but with one more binding, such as `n·∅ ↦ n·∅3`. Every ξ
+the body handed on then leads to an object holding that mark, and `Marks`, made
+anew for each normalization, knows the whole object the mark stands for. Only a
+dispatch `shedding` tells of leaves one: the body holds a ξ and the object has
+a void. An object already marked keeps its mark, so an object that lost two
+attributes is still known by its first shape. `owned` reads the mark at a void
+and `restored` puts the lost attributes back, unless the object bound something
+else since, as when a step reduced its inside or filled a void of it: then the
+void stays bare. An object with no mark is the very one its void is read off, so
+nothing is ever guessed from two equal terms. `bottomed`, `unmarked` and
+`holders` drop the marks, so no name, record or store holds one.
+Marks live as long as their normalization. What an object handed over later was
+before is lost, as where an entry answers what is left of one or `--cheat`
+postpones an argument holding it. So `discarded` of `Morph.hs` files every
+marked object the final shadow holds, and every one in an argument that got a
+name (`swapped`), in `_shed` of the store (`shed`). An object standing only in a
+ρ that `stay` or `skip` is about to drop (`parented`) isn't filed, since nobody
+can read it any more.
+The store files an object by the attributes it binds and nothing else, with the
+voids it had, leaving out the mark, its λ, which a firing drops, and its Δ, which
+a `symbolize` line turns into a λ. From then on, a void of any object binding
+the same attributes stays bare (`handed`), unless the object has a void the
+filed one had filled, since a filled void never opens again. What makes a
+new object of a filed one, such as a line of an entry, a join, a renamed answer
+of the memo or a later step, may change what an attribute binds but not which
+attributes there are, so none of them has to file anything. The price is that a
+whole object binding the attributes of a filed one gets no name, whatever they
+are bound to.
+Two places file an object that no mark would tell of. `dot` spells an object
+equal to one of the world by its path, as `Φ.g`, so the term doesn't show it any
+more: `doored` files it at once where its attributes are what some dispatch of
+the same normalization left. And a rule of a `rewrite` line may build an object
+with other attributes: `rebuilt` of `Lambdas.hs` builds every formation the rule
+spells in its result and in the arguments of its `where`, and `remade` keeps
+those that aren't covered by a formation of the pattern.
+Most normalizations read no void, so the shadow is a `Shade`, which a step only
+composes and never runs until a void is read. It runs at the end, or where an
+argument is postponed, only if the term may hold what is left of an object: a
+formation binding the attributes some dispatch left (`surviving`). It starts at
+the first dispatch that leaves a mark, and a `Shade` that has read a void is a
+live one, whose names the writers are told.
+A rule that swaps two ⊥ into a term equal to the one it read leaves bare the ⊥
+of both terms, wherever they stand (#2709).
 `revived` finds the shadow of a term by walking it down through the bindings
 of every formation, so a ⊥ of the program gets the mark of no name wherever it
 stands, as in `l ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ )`. It must get the mark before
@@ -1480,9 +1558,44 @@ world spells for one a firing minted, even where no operand of the firing shows
 it (#2640). Any other term is renamed inside, so a `Φ.bits( φ ↦ 𝜎2 )` brought
 down after the answer was kept, or one an entry put around a bare `𝜎2`, becomes
 `Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom taken off it still fires (#2544). So a
-mutual recursion whose rounds differ only in the symbols of their positions
-costs firings linear in its depth, not exponential, while the cut still
-counts every round that is running (#2374). `abstracted` of `Morph.hs`,
+mutual recursion whose rounds hold the same terms up to symbols costs firings
+linear in its depth, while the cut still counts every round that is running
+(#2374).
+A pair the kept firing may have read says how its symbols are renamed, and a
+pair of two equal terms says that its symbols stay. Where such a pair doesnt
+fit the renaming, since its terms differ in more than symbols or another pair
+renames a symbol another way, the firing takes no kin: the answer may hold what
+𝕄 made of the first term, and no renaming turns that into the second one. A
+pair counts as read (`learned` of `Morph.hs`, `readings` of `Lambdas.hs`) only
+where an operand of the entry reads the attribute it stands in, and everywhere
+once an operand reads something other than an argument, such as a method. An
+argument no operand names doesnt count, and neither does a whole operand of
+`dataize` that came down to a symbol. An operand with no `$` reads nothing of
+the formation (#2781).
+A pair of two terms may rename a symbol the keys dont pair, such as the `𝜎1` of
+`Φ.mul( x ↦ 𝜎1 )` where both keys hold the symbol that call came down to. The
+kept answer may hold the same `𝜎1` because the memo recalled it for a call of
+its own, such as `Φ.new( x ↦ 01- )`, and nothing tells one from the other. So
+`kindred` takes no kin where the kept firing leads to such a symbol, whether a
+firing made it or an `opaque` or a `fed` line did, which no firing owns. Only a
+symbol the world spells is left to `spells`. It looks for one in all that a
+renaming rewrites (`touched`): the operands of `dataize`, `morph` and `undress`
+the firing came down to, its two sides if it joins, the attributes it leaves
+unread, and its answer. From there it goes on to the firings and the joins that
+made the symbols found, looks at the same parts of those, and at the condition
+and the sides of a join too (`reached` and `sources`). Names are opened, and it
+stops at every symbol the renaming already knows, as the renaming itself does.
+An operand the answer drops counts too: the protocol writes the ones of
+`dataize`, and the memo finds a later call by all of them. So a call whose entry
+morphs an argument holding such a symbol always fires anew. Two symbols that
+`symbolize` lines minted for the same bytes stand for one value, so such a
+renaming harms nothing (`same`). A symbol the keys pair themselves isnt checked
+(#2797), and neither is a whole argument the kept answer holds for a reason of
+its own (#2810).
+The price is that a recursion whose rounds spell one argument in different ways
+fires anew every round again, as the program of #2374 does, and its firings grow
+some 2.4 times per level (#2802).
+`abstracted` of `Morph.hs`,
 which makes the key of both, walks every distinct term once, keeping what
 it made of it by `hashExpression`, and a node keeps its `hashShape` beside
 its hash once asked, since a term reaching the value below it twice through

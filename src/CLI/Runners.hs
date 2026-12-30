@@ -26,6 +26,7 @@ import qualified Data.Text.Lazy as L
 import qualified Data.Text.Lazy.IO as L
 import Dataize
 import Deps (Judgment (..), dontSaveMade)
+import Ebnf (ebnf)
 import Emit (emitted)
 import Encoding
 import Engine (Engine (..), building, cheat, current, stepOf)
@@ -40,7 +41,7 @@ import Matcher (Order (..), crowded)
 import Merge (merge)
 import Metas (Metas (..))
 import Morph
-import Parser (Form (POLYFORM), parseExpressionThrows)
+import Parser (Form (POLYFORM), expression, parseExpressionThrows)
 import qualified Printer as P
 import qualified Random as R
 import Rewriter
@@ -367,6 +368,9 @@ runMorph args OptsMorph{..} = do
         _outputFormat
     listing :: Expression -> String
     listing e = escapeXMLText (P.printExpression' e (_sugarType, UNICODE, _flat, _margin))
+
+runEbnf :: OptsEbnf -> IO ()
+runEbnf OptsEbnf{..} = printOut _targetFile (ebnf expression)
 
 runExplain :: OptsExplain -> IO ()
 runExplain OptsExplain{..} = do

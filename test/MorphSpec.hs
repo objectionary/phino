@@ -178,7 +178,7 @@ spec = do
       map fst chain `shouldBe` [expr, expr]
 
     it "resolves Φ to the world it has already normalized" $ do
-      expr <- parseExpressionThrows "[[ w -> [[ k -> [[ ]] ]].k, y -> Q.w ]]"
+      expr <- parseExpressionThrows "[[ w -> [[ ]](^ -> [[ ]]), y -> Q.w ]]"
       loc <- parseExpressionThrows "Q.y"
       saved <- newIORef (0 :: Int)
       ctx <- defaultReduceContext loc
@@ -230,7 +230,15 @@ spec = do
       records <- readIORef told
       [source | EvNormalized _ source@(ExApplication _ _) _ <- records] `shouldBe` []
 
-    it "tells the protocol every attribute normalization took off a formation" $ do
+    it "counts both the initial dispatch and the sibling it reads" $ do
+      expr <- parseExpressionThrows "[[ v -> [[ D> 3F- ]], r -> $.v ]].r"
+      told <- newIORef []
+      ctx <- defaultReduceContext ExRoot
+      _ <- morph expr emptyState ctx{_saveEval = \record -> modifyIORef' told (record :)}
+      records <- readIORef told
+      length [() | EvDispatched <- records] `shouldBe` 2
+
+    it "tells the protocol every attribute morphing took off a formation" $ do
       expr <- parseExpressionThrows "[[ yk -> [[ ub -> [[ zo -> [[ D> 3C- ]] ]] ]], y -> Q.yk.ub.zo ]]"
       loc <- parseExpressionThrows "Q.y"
       told <- newIORef []
@@ -449,9 +457,10 @@ spec = do
             placed memo argument idx
       timeout 2000000 (mapM_ call [1 .. 3000]) `shouldReturn` Just ()
 
-    it "uses the new symbol of a nested operand after a lookup" $ do
+    it "uses the new symbol of a nested operand after a lookup" $ withLambdasOf "- λ: L_f\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" $ \file -> do
       memo <- memoized True
-      ctx <- defaultReduceContext ExRoot
+      entries <- readLambdas file
+      ctx <- (\base -> base{_symbolic = entries}) <$> defaultReduceContext ExRoot
       let foot = ExDispatch ExRoot (AtLabel "foot")
           top = ExDispatch ExRoot (AtLabel "top")
           form term = ExFormation [BiTau (AtLabel "x") term, BiLambda (Function "L_f")]
@@ -561,34 +570,38 @@ spec = do
         `shouldThrow` (\e -> "--max-seconds=29" `isInfixOf` show (e :: SomeException))
 
   describe "keeps no kindred firing that read a term the memo saw come down to two symbols" $
-    it "finds no kin for a firing on another term" $ do
-      let foot = ExDispatch (ExDispatch ExRoot (AtLabel "rq")) (AtLabel "foot")
-          top = ExDispatch (ExDispatch ExRoot (AtLabel "rq")) (AtLabel "top")
-          form :: Expression -> Expression
-          form arg = ExFormation [BiTau (AtLabel "b") arg, BiLambda (Function "L_mul")]
-      memo <- memoized True
-      ctx <- defaultReduceContext ExRoot
-      placed memo foot 16
-      placed memo top 9
-      placed memo top 24
-      kindle ctx._sides memo Nothing (form top) (Firing "L_mul" [Left 24] [] Nothing) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
-      kin <- kindred ctx{_memo = memo} (form foot)
-      isRight kin `shouldBe` False
+    it "finds no kin for a firing on another term" $
+      withLambdasOf "- λ: L_mul\n  dataize:\n    𝛿1: $.b\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" $ \file -> do
+        let foot = ExDispatch (ExDispatch ExRoot (AtLabel "rq")) (AtLabel "foot")
+            top = ExDispatch (ExDispatch ExRoot (AtLabel "rq")) (AtLabel "top")
+            form :: Expression -> Expression
+            form arg = ExFormation [BiTau (AtLabel "b") arg, BiLambda (Function "L_mul")]
+        memo <- memoized True
+        entries <- readLambdas file
+        ctx <- (\base -> base{_symbolic = entries}) <$> defaultReduceContext ExRoot
+        placed memo foot 16
+        placed memo top 9
+        placed memo top 24
+        kindle ctx._sides memo Nothing (form top) (Firing "L_mul" [Left 24] [] Nothing) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+        kin <- kindred ctx{_memo = memo} (form foot)
+        isRight kin `shouldBe` False
 
   describe "looks for no kindred firing of a term the memo saw come down to two symbols" $
-    it "finds no kin for a firing on that term" $ do
-      let foot = ExDispatch (ExDispatch ExRoot (AtLabel "wk")) (AtLabel "foot")
-          top = ExDispatch (ExDispatch ExRoot (AtLabel "wk")) (AtLabel "top")
-          form :: Expression -> Expression
-          form arg = ExFormation [BiTau (AtLabel "b") arg, BiLambda (Function "L_mul")]
-      memo <- memoized True
-      ctx <- defaultReduceContext ExRoot
-      placed memo foot 16
-      kindle ctx._sides memo Nothing (form foot) (Firing "L_mul" [Left 16] [] Nothing) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
-      placed memo top 9
-      placed memo top 24
-      kin <- kindred ctx{_memo = memo} (form top)
-      isRight kin `shouldBe` False
+    it "finds no kin for a firing on that term" $
+      withLambdasOf "- λ: L_mul\n  dataize:\n    𝛿1: $.b\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" $ \file -> do
+        let foot = ExDispatch (ExDispatch ExRoot (AtLabel "wk")) (AtLabel "foot")
+            top = ExDispatch (ExDispatch ExRoot (AtLabel "wk")) (AtLabel "top")
+            form :: Expression -> Expression
+            form arg = ExFormation [BiTau (AtLabel "b") arg, BiLambda (Function "L_mul")]
+        memo <- memoized True
+        entries <- readLambdas file
+        ctx <- (\base -> base{_symbolic = entries}) <$> defaultReduceContext ExRoot
+        placed memo foot 16
+        kindle ctx._sides memo Nothing (form foot) (Firing "L_mul" [Left 16] [] Nothing) (Joined (ExFormation [BiLambda (FnSymbol 25)]))
+        placed memo top 9
+        placed memo top 24
+        kin <- kindred ctx{_memo = memo} (form top)
+        isRight kin `shouldBe` False
 
   describe "names a cut by the facts however wide they are" $
     it "names a cut held at the end of a wide fact long before the deadline" $ do
