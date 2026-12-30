@@ -458,6 +458,21 @@ spec = do
       timeout 10000000 (morph program emptyState ctx{_deadline = Just (Deadline (Duration "37" 37) due)})
         `shouldThrow` (\e -> "--max-seconds=37" `isInfixOf` show (e :: SomeException))
 
+  describe "joining a branch still waiting for n" $ do
+    let program = "⟦ in ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, left🌵 ↦ ⟦ p ↦ ⟦ n ↦ ∅, k ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧ ⟧ ⟧, right🌵 ↦ ⟦ p ↦ ⟦ n ↦ ∅, k ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ⟧, w ↦ ⟦⟧ ⟧ ⟧ ⟧, out ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧, left🌵 ↦ Φ.in.p, right🌵 ↦ ⟦ n ↦ ∅, k ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ⟧, z ↦ ⟦⟧ ⟧ ⟧, app ↦ Φ.out.k.φ ⟧"
+        rules = "- λ: L_fork\n  dataize:\n    𝛿1: $.on🌵\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    'on': 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n    otherwise: L_fork\n"
+        check source entries = do
+          expr <- parseExpressionThrows' MONOFORM source
+          table <- withLambdasOf entries readLambdas
+          ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+          started expr ctx
+          (yielded -> morphed, _, _) <- morph expr emptyState ctx
+          morphed `shouldBe` ExFormation [BiLambda (FnSymbol 7)]
+    it "keeps the argument void until the outer join" $
+      check program rules
+    it "recognizes a branch made by another fallback" $
+      check (T.unpack (T.replace "in ↦ ⟦ λ ⤍ L_fork" "in ↦ ⟦ λ ⤍ L_inner" (T.pack program))) (rules <> T.replace "L_fork" "L_inner" rules)
+
   describe "fabricates a formation of two sides of different shapes" $
     it "binds the sides by the names the run gave them, not by the sides themselves" $ do
       let program = "⟦ y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎1 ⟧, a ↦ ⟦ φ ↦ Φ.hx, ke ↦ Φ.ty ⟧, b ↦ ⟦ φ ↦ Φ.zu ⟧, λ ⤍ L_fork ⟧.ke ⟧"

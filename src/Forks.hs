@@ -4,9 +4,9 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Forks (Fabric (..), Refusal (..), Side (..), bared, fabric, forked, joined, joined') where
+module Forks (Fabric (..), Refusal (..), Side (..), bared, fabric, forked, joined, joined', pending) where
 
-import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExMeta, ExPhiAgain, ExPhiMeet, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, mute, symbols)
+import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExMeta, ExPhiAgain, ExPhiMeet, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, isName, mute, symbols)
 import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', state)
 import Data.Bifunctor (bimap, first, second)
 import qualified Data.IntMap.Strict as IntMap
@@ -193,6 +193,23 @@ bared left right
 fabric :: Function -> Fabric
 fabric func = Fabric func (AtLabel "on🌵") (AtLabel "left🌵") (AtLabel "right🌵")
 
+pending :: [Binding] -> Bool
+pending bds =
+  any (/= AtRho) [attr | BiVoid attr <- bds]
+    && Just AtLambda `elem` map attributeFromBinding bds
+    && or [fabricated parent | BiTau AtRho (ExFormation parent) <- bds]
+  where
+    fabricated :: [Binding] -> Bool
+    fabricated parent =
+      length [label | BiTau (AtLabel label) side <- parent, "🌵" `T.isSuffixOf` label, shared side] == 2
+        && or [branch == template | BiTau _ (ExFormation branch) <- parent]
+    template :: [Binding]
+    template = BiVoid AtRho : [bd | bd <- bds, attributeFromBinding bd /= Just AtRho]
+    shared :: Expression -> Bool
+    shared (ExMeta name) = isName name
+    shared (ExApplication term _) = shared term
+    shared _ = False
+
 forked :: (T.Text -> Maybe Expression) -> Fabric -> Maybe Binding -> Either Int Bytes -> (Expression, Expression) -> (Expression, Expression) -> Either Refusal Expression
 forked known (Fabric func onward lefty righty) site condition (leftName, left) (rightName, right) = do
   one <- inlined <$> formed Lefthand left
@@ -200,6 +217,7 @@ forked known (Fabric func onward lefty righty) site condition (leftName, left) (
   maybe (Right (fabricated one two)) Left (listToMaybe (unripe Lefthand one two ++ unripe Righthand two one ++ nested one two))
   where
     formed :: Side -> Expression -> Either Refusal [Binding]
+    formed _ (ExFormation bds) | pending bds = Right bds
     formed side (ExFormation bds) = maybe (Right bds) (Left . Holding side) (listToMaybe [attr | Just attr <- map attributeFromBinding bds, attr == AtDelta || attr == AtLambda])
     formed side _ = Left (Unformed side)
     fabricated :: [Binding] -> [Binding] -> Expression
