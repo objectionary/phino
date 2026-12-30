@@ -19,6 +19,7 @@ import Control.Monad
 import Data.Aeson (FromJSON (parseJSON), camelTo2, defaultOptions, fieldLabelModifier, genericParseJSON)
 import Data.Char (isDigit)
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Int (Int64)
 import Data.List (isInfixOf, nub, partition)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
@@ -29,7 +30,7 @@ import Deps (Duration (..), Evaluation (EvHeader, EvJoined, EvRun), Header (Head
 import Encoding (Encoding (UNICODE))
 import Engine qualified
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf, yielded)
+import Fixtures (defaultReduceContext, fixtureLambdas, frugal, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf, yielded)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
@@ -65,6 +66,7 @@ data SymbolPack = SymbolPack
   , fails :: Maybe String
   , hideRho :: Maybe Bool
   , cheat :: Maybe Bool
+  , megabytes :: Maybe Int64
   }
   deriving (Generic, Show)
 
@@ -88,7 +90,7 @@ testSymbols pth = do
         Just message ->
           morph expr emptyState ctx `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
         Nothing -> do
-          (yielded -> morphed, _, _) <- morph expr emptyState ctx
+          (yielded -> morphed, _, _) <- maybe id frugal megabytes (morph expr emptyState ctx)
           forM_ result $ \res -> do
             expected <- parseExpressionThrows' MONOFORM res
             spelled hidden morphed `shouldBe` spelled False expected

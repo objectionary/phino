@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
@@ -7,7 +8,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Rule (RuleContext (..), Step (..), isFormation, isNF, matchExpressionInOrder, matchRedexes, matchExpressionWithRule, matchExpressionWithRule', meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
+module Rule (RuleContext (..), Step (..), isFormation, isNF, matchExpressionInOrder, matchRedexes, matchExpressionWithRule, matchFirst, meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
 
 import AST
 import Builder
@@ -25,7 +26,7 @@ import Data.Foldable (foldlM)
 import Data.List (intersect, nub)
 import qualified Data.List as List
 import qualified Data.Map.Strict as M
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, isJust, listToMaybe, maybeToList)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as T
 import Deps (BuildTermFunc, BuildTermMethod, Term (..))
@@ -406,8 +407,27 @@ redex rule = case rule.pattern of
     isMeta (BiMeta _) = True
     isMeta _ = False
 
-matchExpressionWithRule' :: [Subst] -> Expression -> Y.Rule -> RuleContext -> IO [Subst]
-matchExpressionWithRule' = matchExpressionBy matchExpression'
+matchFirst :: [Subst] -> Expression -> Y.Rule -> RuleContext -> IO (Maybe Subst)
+matchFirst seed expr rule ctx
+  | isJust rule.where_ = listToMaybe <$> matchExpressionBy matchExpression' seed expr rule ctx
+  | otherwise = go (combineMany seed (matchExpression' rule.pattern expr))
+  where
+    conditions :: [Y.Condition]
+    conditions = demands rule.pattern ++ maybeToList rule.when ++ maybeToList rule.having
+    go :: [Subst] -> IO (Maybe Subst)
+    go [] = do
+      logDebug (printf "No match of rule '%s' was taken" rule.name)
+      pure Nothing
+    go (subst : rest) =
+      foldlM (\substs cond -> meetCondition cond substs ctx) [subst] conditions >>= \case
+        [] -> go rest
+        met : _ -> pure (Just met)
+
+demands :: Expression -> [Y.Condition]
+demands ptn = map Y.Absolute absolutes ++ map Y.NF (metasWithPrefix "n" ptn ++ absolutes)
+  where
+    absolutes :: [Expression]
+    absolutes = metasWithPrefix "k" ptn
 
 matchExpressionBy :: MatchExpressionFunc -> [Subst] -> Expression -> Y.Rule -> RuleContext -> IO [Subst]
 matchExpressionBy matcher seed expr rule ctx = do
@@ -435,8 +455,7 @@ admitted matcher seed expr rule ctx =
           logDebug (printf "Pattern from rule '%s' was not matched:\n%s" rule.name (printExpression' ptn logPrintConfig))
           pure []
         else do
-          inXiFree <- foldlM (\substs mt -> meetCondition (Y.Absolute mt) substs ctx) matched (kMetas ptn)
-          inNf <- foldlM (\substs mt -> meetCondition (Y.NF mt) substs ctx) inXiFree (nfMetas ptn ++ kMetas ptn)
+          inNf <- foldlM (\substs cond -> meetCondition cond substs ctx) matched (demands ptn)
           if null inNf
             then do
               logDebug "A '𝑛'/'𝑘' meta-variable is not in normal form, or a '𝑘' meta-variable is not xi-free"
@@ -445,9 +464,3 @@ admitted matcher seed expr rule ctx =
               when' <- meetMaybeCondition rule.when inNf ctx
               when (null when') (logDebug "The 'when' condition wasn't met")
               pure when'
-  where
-    nfMetas :: Expression -> [Expression]
-    nfMetas = metasWithPrefix "n"
-
-    kMetas :: Expression -> [Expression]
-    kMetas = metasWithPrefix "k"
