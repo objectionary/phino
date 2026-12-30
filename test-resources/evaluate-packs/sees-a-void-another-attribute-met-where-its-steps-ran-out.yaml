@@ -81,18 +81,6 @@ protocol: |
       recalled 𝑛·1·24 ⇒ 𝑛·1·25
       recalled 𝑛·1·24 ⇒ 𝑛·1·25
       recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
-      recalled 𝑛·1·24 ⇒ 𝑛·1·25
       exceeded 25  # 𝕄(𝑛·1)
       shared 𝑛·5 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·1, q ↦ 𝑛·2 ⟧
       shared 𝑛·6 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·3, q ↦ 𝑛·4 ⟧
