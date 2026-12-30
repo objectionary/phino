@@ -118,12 +118,15 @@ refused refusal = case refusal of
   Holding side AtLambda -> printf "the %s side is an atom" (handed side)
   Holding side AtDelta -> printf "the %s side is a datum" (handed side)
   Holding side attr -> printf "the %s side has %s" (handed side) (printAttribute attr)
-  Unripe Lefthand attr -> printf "%s is void on the left and attached on the right" (printAttribute attr)
-  Unripe Righthand attr -> printf "%s is void on the right and attached on the left" (printAttribute attr)
+  Unripe Lefthand path -> printf "%s is void on the left and attached on the right" (pathway path)
+  Unripe Righthand path -> printf "%s is void on the right and attached on the left" (pathway path)
   where
     handed :: Side -> String
     handed Lefthand = "left"
     handed Righthand = "right"
+
+pathway :: [Attribute] -> String
+pathway = drop 1 . dotted
 
 dotted :: [Attribute] -> String
 dotted = concatMap (('.' :) . printAttribute)
@@ -173,7 +176,7 @@ data Evaluation
   | EvGuarded Int (Either T.Text Expression) (Expression, Expression) (Expression, Expression) Side (Maybe Expression)
   | EvAssumed Int (Expression, Expression) (Expression, Expression)
   | EvDiverged Int (Expression, Expression) (Expression, Expression) [Attribute] Refusal
-  | EvUnripe Int (Expression, Expression) (Expression, Expression) Side Attribute
+  | EvUnripe Int (Expression, Expression) (Expression, Expression) Side [Attribute]
   | EvFabricated Int (Expression, Expression) (Expression, Expression) [(Expression, Expression)] Expression
   | EvTaken Int Expression
   | EvRemembered Int Expression Expression
@@ -753,10 +756,10 @@ draftEval handle cursor printed printed' profile report = do
       two <- sided protocol right
       differed <- explained protocol path (snd left) (snd right)
       pure (protocol, Just (indented at (printf "diverged %s vs %s  # cannot join: %s; cannot fabricate: %s" one two differed (refused refusal))))
-    written at (EvUnripe _ left right side attr) protocol = do
+    written at (EvUnripe _ left right side path) protocol = do
       one <- sided protocol left
       two <- sided protocol right
-      pure (protocol, Just (indented at (printf "unripe %s vs %s  # %s" one two (refused (Unripe side attr)))))
+      pure (protocol, Just (indented at (printf "unripe %s vs %s  # %s" one two (refused (Unripe side path)))))
     written at (EvFabricated _ left right names term) protocol = do
       one <- sided protocol left
       two <- sided protocol right
@@ -1183,11 +1186,11 @@ draftEvalXml handle cursor printed report = do
         two <- sided depth nesting right
         places <- mapM (uncurry (lodging depth path)) [("left", snd left), ("right", snd right)]
         pure (printf "<diverged left=\"%s\" right=\"%s\"%s reason=\"%s\">%s</diverged>" (escapeXML one) (escapeXML two) (if null path then "" else printf " at=\"%s\"" (escapeXML (dotted path)) :: String) (escapeXML (refused refusal)) (concat places))
-    elements at (EvUnripe depth left right _ attr) nesting =
+    elements at (EvUnripe depth left right _ path) nesting =
       placed at nesting $ do
         one <- sided depth nesting left
         two <- sided depth nesting right
-        pure (printf "<unripe left=\"%s\" right=\"%s\" at=\"%s\"/>" (escapeXML one) (escapeXML two) (escapeXML (printAttribute attr)))
+        pure (printf "<unripe left=\"%s\" right=\"%s\" at=\"%s\"/>" (escapeXML one) (escapeXML two) (escapeXML (pathway path)))
     elements at (EvFabricated depth left right names term) nesting =
       placed at nesting $ do
         one <- sided depth nesting left

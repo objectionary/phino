@@ -574,7 +574,13 @@ applied further and a formation leaving the attribute void would hand a void
 to whoever takes it there; the firing writes it as
 `unripe 𝑛1·2 vs 𝑛2·2  # k is void on the left and attached on the right`
 (`EvUnripe`) in place of `diverged`, and the markup as
-`<unripe left="𝑛·2·1" right="𝑛·2·2" at="k"/>` (#2202). The firing then
+`<unripe left="𝑛·2·1" right="𝑛·2·2" at="k"/>` (#2202). It answers the same,
+with the path `p.n`, where both sides bind `p` to a formation, one leaves `n`
+void there and the other one binds it, even if nobody reads `p` (#2779). No
+branch of `p` is right then: one leaving `n` void makes `p.n` ⊥, and one without
+that void makes `p( n ↦ … )` ⊥, both before the fork fires. Where a side is a
+fork a join fabricated, its branch of `p` names no such `n`, so `reached` looks
+for it in the sides that fork asks, each once. The firing then
 throws `Diverged`, which the
 firing rethrows as `Stuck`, so `--partial` parks it and the firings around
 it write `stuck` as for a λ function no entry answers. A side or an operand
