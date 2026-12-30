@@ -510,14 +510,46 @@ answered :: (T.Text -> Maybe Expression) -> Answer -> [Int]
 answered look = List.nub . concatMap (symbols' look) . phrased
 
 kindred :: ReduceContext -> Expression -> IO (Either (Maybe Expression) (Kindred, Map.Map Int Int, Store Expression))
-kindred ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin places likes _ _))} form = do
+kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes producers stamps))} form = do
   known <- readIORef likes
   (spots, key, posed) <- abstracted ctx._sides places form
   look <- resolver ctx._sides
+  minters <- readIORef producers
+  book@(Ledger _ spelt) <- readIORef ledger
+  source <- sources look minters book <$> readIORef stamps
   let clean = not (any (contested spots . snd) posed)
-      found = listToMaybe [(kin, pairing, swaps) | clean, kin@(Kindred before first _ _ kept) <- Map.findWithDefault [] (hashShape key) known, Just abstract <- [bijection' look before key], Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form], Just pairing <- [widened look kin swaps abstract], not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other])]
+      found =
+        listToMaybe
+          [ (kin, pairing, swaps)
+          | clean
+          , kin@(Kindred before first firing answer kept) <- Map.findWithDefault [] (hashShape key) known
+          , Just abstract <- [bijection' look before key]
+          , Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]
+          , Just pairing <- [widened look kin swaps abstract]
+          , not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other])
+          , let added = Map.filterWithKey (\idx other -> Map.member idx minters && not (same spelt idx other)) (Map.difference pairing abstract)
+          , Map.null (Map.restrictKeys added (reached (source firing) pairing (answered look answer)))
+          ]
   awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
   where
+    same :: Map.Map Int Bytes -> Int -> Int -> Bool
+    same spelt idx other = idx == other || any (`elem` Map.lookup other spelt) (Map.lookup idx spelt)
+    sources :: (T.Text -> Maybe Expression) -> Map.Map Int Firing -> Ledger -> Map.Map Int Coin -> Firing -> Int -> [Int]
+    sources look minters (Ledger answers spelt) coins own idx = joint (Map.lookup idx coins) ++ maybe [] inner (mfilter (/= own) (Map.lookup idx minters))
+      where
+        joint :: Maybe Coin -> [Int]
+        joint (Just (Joint condition _ (left, right) _ _)) = left : right : symbols' look condition
+        joint _ = []
+        inner :: Firing -> [Int]
+        inner firing@(Firing _ operands normals bindings) = lefts operands ++ concatMap (symbols' look) (normals ++ maybeToList bindings) ++ maybe [] (answered look . snd) (lookup firing (Map.findWithDefault [] (plain spelt firing) answers))
+    reached :: (Int -> [Int]) -> Map.Map Int Int -> [Int] -> Set.Set Int
+    reached source pairing = List.foldl' visited Set.empty
+      where
+        visited :: Set.Set Int -> Int -> Set.Set Int
+        visited seen idx
+          | Set.member idx seen = seen
+          | Map.member idx pairing = Set.insert idx seen
+          | otherwise = List.foldl' visited (Set.insert idx seen) (source idx)
     place :: Spots -> Expression -> Bool
     place _ (ExFormation [BiLambda (FnSymbol _)]) = True
     place spots term = isJust (spotted spots term)

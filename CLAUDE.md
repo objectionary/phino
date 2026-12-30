@@ -1493,12 +1493,26 @@ pair of two equal terms says that its symbols stay. Where such a pair doesnt
 fit the renaming, since its terms differ in more than symbols or another pair
 renames a symbol another way, the firing takes no kin: the answer may hold what
 𝕄 made of the first term, and no renaming turns that into the second one. A
-pair counts as read (`learned` of `Morph.hs`, `readings` of `Lambdas.hs`) unless
-it stands only in a whole operand of `dataize` that came down to a symbol, and an
-operand with no `$` reads nothing of the formation (#2781). The price is that a
-recursion whose rounds spell one argument in different ways fires anew every
-round again, as the program of #2374 does, and its firings grow some 2.4 times
-per level.
+pair counts as read (`learned` of `Morph.hs`, `readings` of `Lambdas.hs`) only
+where an operand of the entry reads the attribute it stands in, and everywhere
+once an operand reads something other than an argument, such as a method. An
+argument no operand names doesnt count, and neither does a whole operand of
+`dataize` that came down to a symbol. An operand with no `$` reads nothing of
+the formation (#2781).
+A pair of two terms may rename a symbol the keys dont pair, such as the `𝜎1` of
+`Φ.mul( x ↦ 𝜎1 )` where both keys hold the symbol that call came down to. The
+kept answer may hold the same `𝜎1` because the memo recalled it for a call of
+its own, such as `Φ.new( x ↦ 01- )`, and nothing tells one from the other. So
+`kindred` takes no kin where the kept answer leads to such a symbol a firing
+made. It looks for one in the answer, and in all the firings that made the
+symbols of that answer read, joined and answered (`reached` and `sources`),
+names opened, stopping at every symbol the renaming already knows, as the
+renaming itself does. Two symbols that `symbolize` lines minted for the same
+bytes stand for one value, so such a renaming harms nothing (`same`). A symbol
+the keys pair themselves isnt checked (#2797).
+The price is that a recursion whose rounds spell one argument in different ways
+fires anew every round again, as the program of #2374 does, and its firings grow
+some 2.4 times per level (#2802).
 `abstracted` of `Morph.hs`,
 which makes the key of both, walks every distinct term once, keeping what
 it made of it by `hashExpression`, and a node keeps its `hashShape` beside
