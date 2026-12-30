@@ -275,6 +275,12 @@ spec = do
     it "hides a pin mismatch at --log-lines=0 after a default command" $ do
       _ <- withStdout (withStdin "[[ ]]" (runCLI ["rewrite"]))
       testCLIFailed ["--pin=9.9.9.9", "rewrite", "--log-lines=0"] []
+    it "reports a pin mismatch for ebnf after a silent command" $ do
+      _ <- withStdout (withStdin "[[ ]]" (runCLI ["rewrite", "--log-level=NONE"]))
+      testCLIFailed ["--pin=9.9.9.9", "ebnf"] ["Version mismatch"]
+    it "hides a pin mismatch for ebnf at --log-level=NONE after a default command" $ do
+      _ <- withStdout (withStdin "[[ ]]" (runCLI ["rewrite"]))
+      testCLIFailed ["--pin=9.9.9.9", "ebnf", "--log-level=NONE"] []
 
   it "fails when both --pin and --pin-file are given" $
     withTempFileContent "pin-versionXXXXXX.txt" (showVersion version ++ "\n") $ \file ->
@@ -5103,6 +5109,21 @@ spec = do
           testCLIFailed
             ["morph", "--locator=Q.x(k -> Q.y)"]
             ["[ERROR]:", "Only dispatch expression started with Φ (or Q) can be used in --locator"]
+
+  describe "ebnf" $ do
+    it "prints a complete LaTeX grammar without an input program" $
+      testCLISucceeded ["ebnf"] ["\\begin{ebnf}", "<Head> := <Formation> | \"\\(\\xi\\)\" | \"\\(\\Phi\\)\" | \"\\(\\bot\\)\"", "<Byte> := /[0-9A-F]\\{2\\}/", "\\end{ebnf}\n"]
+
+    it "writes the same grammar to a file and to stdout" $
+      withTempFile "grammarXXXXXX.tex" $ \(path, h) -> do
+        hClose h
+        (console, _) <- withStdout (runCLI ["ebnf"])
+        (output, _) <- withStdout (runCLI ["ebnf", "--target", path])
+        content <- readFile path
+        (output, content) `shouldBe` ("", console)
+
+    it "rejects an input program" $
+      testCLIFailed ["ebnf", "program.phi"] ["Invalid argument", "program.phi"]
 
   describe "explain" $ do
     forM_

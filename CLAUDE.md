@@ -19,7 +19,8 @@ Never commit directly to `master`. Always branch from an up-to-date `master`.
 make test          # cabal test --ghc-options=-Werror
 make compiled      # phino compile + the whole suite on the compiled rules
 make hlint         # hlint src app test
-make fourmolu      # --mode check src app test (2-space indent, leading commas)
+make fourmolu      # --mode check src app test benchmark compiled/stub
+                   # 2-space indent, leading commas
 make ruff          # ruff check + ruff format --check over the whole tree
 make coverage      # cabal test --enable-coverage + hpc-codecov (threshold 80%)
 make bench         # prepare resources + cabal bench --enable-benchmarks
@@ -574,7 +575,19 @@ applied further and a formation leaving the attribute void would hand a void
 to whoever takes it there; the firing writes it as
 `unripe 𝑛1·2 vs 𝑛2·2  # k is void on the left and attached on the right`
 (`EvUnripe`) in place of `diverged`, and the markup as
-`<unripe left="𝑛·2·1" right="𝑛·2·2" at="k"/>` (#2202). The firing then
+`<unripe left="𝑛·2·1" right="𝑛·2·2" at="k"/>` (#2202). It answers the same,
+with the path `p.n`, where both sides bind `p` to a formation, one leaves `n`
+void there and the other one binds it, even if nobody reads `p` (#2779). No
+branch of `p` is right then: one leaving `n` void makes `p.n` ⊥, and one without
+that void makes `p( n ↦ … )` ⊥, both before the fork fires. Where a side is a
+fork a join fabricated, its branch of `p` names no such `n`, so `reached` looks
+for it in the sides that fork asks, each once. It tells such a fork by what
+`forked` builds and not by the entry firing now: a branch of `p` holding a λ
+and binding a name ending with 🌵 to that name taken off its ρ with `p` on top,
+as `a🌵 ↦ ξ.ρ.a🌵.p`. So it sees a fork any entry of the table made, whatever
+names `otherwise` gives its parts, and takes no object without such a binding
+for one. Only formations are compared: a path, a decorated object or an atom under
+`p` still hides an `n` (#2790, #2794). The firing then
 throws `Diverged`, which the
 firing rethrows as `Stuck`, so `--partial` parks it and the firings around
 it write `stuck` as for a λ function no entry answers. A side or an operand
@@ -1557,8 +1570,15 @@ it, where a ⊥ of a void read in silence alone is bare (`legible` of `Voids.hs`
 Once an equal term gets the name while a void the line names has faded
 (`faded`), the run writes the `shared` line again with that ⊥ bare (#2756).
 A name is thus read by its latest line above, even inside the term of another
-name, whose own line isn't written again. A name in an answer the memo recalls
-may still lead to the void of the first call (#2761).
+name, whose own line isn't written again. An answer the memo hands over may
+hold a name leading to the void of the first call, so `doubting` and `inherited`
+of `Morph.hs` look behind every name of the answer and of the call (`unfolded`,
+over `behind` of `Sides.hs`), at the term its line shows and at the one it came
+to, and `announcing` writes the `shared` lines that no longer hold before the
+record of the answer (#2761). They walk every distinct term once and look behind
+no name until the run read a void (`witnessed` of `Voids.hs`). A name only a
+renamed answer brings gets its line once the names of its ⊥ are settled, and
+none where the answer doesn't hold it.
 Unlike the name of a side, the name of an argument is spelled back
 in what `morph` and `dataize` print, the result and the residue of `--partial`
 alike (`spelled` of `Sides.hs`), so the output parses again. The firings stay as

@@ -105,7 +105,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         branches <- sides entry._ending
         let firing = Firing func (reverse conditions) (reverse normals' ++ branches) (unread entry)
         known <- remembered caller firing
-        (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ doubting caller (form : normals') (ended answer) <* maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first) known
+        (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ doubting ctx (form : normals') answer <* maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first) known
         (answer, state') <$ kindle caller._sides caller._memo early form firing answer
       case outcome of
         Right (answer, state') -> do
@@ -209,7 +209,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     escaped failure = failure
     told :: Kept -> IO (Expression, State)
     told (Answered answer) = do
-      doubting caller [form] (ended answer)
+      doubting caller [form] answer
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       recited (caller._nesting + 1) form answer
       closed answer
@@ -467,7 +467,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         Right ((spelt, made, bottom, spent'), shown) -> do
           writeIORef ctx._minted spent'
           (term, names) <- Sides.veiled ctx._sides shown spelt
-          mapM_ (effacing ctx [] . snd) names
+          effacing ctx [] (map snd names)
           merging ctx [stopped one, stopped two] term
           let guarding = [side | null made, term /= ExTermination, (side, ExTermination) <- [(Lefthand, stopped one), (Righthand, stopped two)]]
           blame <- case raised of
@@ -490,15 +490,16 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             Just names -> do
               lefty <- shaped ctx one
               righty <- shaped ctx two
-              awaited ctx (evaluate (fabricated (forked names (sited' form) condition (leftName, lefty) (rightName, righty))))
+              known <- Sides.resolver ctx._sides
+              awaited ctx (evaluate (fabricated (forked known names (sited' form) condition (leftName, lefty) (rightName, righty))))
           case fabric of
             Right term -> do
               announced ctx leftName one
               announced ctx rightName two
               ctx._saveEval (EvFabricated ctx._nesting (left, one) (right, two) [(leftName, one), (rightName, two)] term)
               pure (Fabricated term, state''')
-            Left (Unripe side attr) -> do
-              ctx._saveEval (EvUnripe ctx._nesting (left, one) (right, two) side attr)
+            Left (Unripe side place) -> do
+              ctx._saveEval (EvUnripe ctx._nesting (left, one) (right, two) side place)
               throwIO (Diverged func)
             Left refusal -> do
               ctx._saveEval (EvDiverged ctx._nesting (left, one) (right, two) path refusal)

@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, Trail (..), version, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, voids) where
+module Voids (Voids, Trail (..), version, faded, holders, imprinted, kept, legible, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, voids, witnessed) where
 
 import AST
 import Control.Applicative ((<|>))
@@ -14,12 +14,12 @@ import Data.Bifunctor (first, second)
 import Data.Function (on)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.IntMap.Strict as IntMap
-import Data.List (find, nub, nubBy, tails)
+import Data.List (find, mapAccumL, nub, nubBy, tails)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
 import qualified Data.Set as Set
 import qualified Data.Text as T
-import Deps (substituted)
+import Deps (substituted, substitutedAll)
 import Matcher (sites)
 
 type Table = IntMap.IntMap [(Expression, Expression)]
@@ -66,6 +66,9 @@ namedBottom term = unfilled term && term /= anonymous
 
 voids :: IO Voids
 voids = (`Voids` False) <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
+
+witnessed :: Voids -> IO Bool
+witnessed (Voids store _) = (\known -> known._count > 0) <$> readIORef store
 
 silent :: Voids -> Voids
 silent (Voids store _) = Voids store True
@@ -259,7 +262,10 @@ bottomed whole = case whole of
       | otherwise = Nothing
 
 holders :: Expression -> [(Expression, Expression)]
-holders = snd . lodged IntMap.empty
+holders = housed . pure
+
+housed :: [Expression] -> [(Expression, Expression)]
+housed = concat . snd . mapAccumL lodged IntMap.empty
 
 unprinted :: Voids -> Expression -> IO [(Expression, Expression)]
 unprinted (Voids store quiet) shadow = atomicModifyIORef' store $ \known ->
@@ -451,8 +457,8 @@ seeded (Voids store _) naming seeds whole = do
   table <- _versions <$> readIORef store
   pure (if laid True id IntMap.empty seeds [] whole == whole then Nothing else Just (laid False naming table seeds [] whole))
 
-faceless :: [Expression] -> Expression -> [(Expression, Expression)]
-faceless sources = holders . substituted chosen
+faceless :: [Expression] -> [Expression] -> [(Expression, Expression)]
+faceless sources = housed . substitutedAll chosen
   where
     chosen :: Expression -> Maybe Expression
     chosen ExTermination = Just anonymous
@@ -480,7 +486,7 @@ doubtful (Voids store _) terms = do
   where
     go :: Table -> Expression -> State Table Bool
     go table term
-      | bottomless term = pure False
+      | bottomless term || term == ExTermination = pure False
       | otherwise = gets (seek term) >>= maybe (walked table term >>= \found -> found <$ modify' (put term (if found then ExTermination else term))) (pure . (== ExTermination))
     walked :: Table -> Expression -> State Table Bool
     walked table term@(ExFormation bds) = (holding table term [body | BiTau _ body <- bds] ||) . or <$> mapM (go table) [body | BiTau _ body <- bds]

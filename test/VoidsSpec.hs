@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Trail (..), Voids, bottomed, dubbed, faded, holders, imprinted, kept, legible, novel, overlaid, revealed, revived, silent, unprinted, vacated, voids)
+import Voids (Trail (..), Voids, bottomed, doubtful, dubbed, faded, holders, imprinted, kept, legible, novel, overlaid, revealed, revived, silent, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -281,3 +281,11 @@ spec = do
     it "tells of nothing before any void was named" $ do
       store <- voids
       novel store [ExXi] (taken ExTermination) >>= (`shouldBe` False)
+  describe "doubtful" $ do
+    it "trusts a term holding one named terminator under two attributes" $ do
+      store <- voids
+      _ <- kept store (ExFormation [BiTau (AtLabel "ё") ExTermination, BiTau (AtLabel "ł") ExTermination]) (ExFormation [BiTau (AtLabel "ё") (ExMeta "n·⊥8"), BiTau (AtLabel "ł") (ExMeta "n·⊥8")])
+      doubtful store [ExFormation [BiTau (AtLabel "ё") ExTermination, BiTau (AtLabel "ł") ExTermination]] >>= (`shouldBe` False)
+    it "doubts a term holding a terminator nobody named" $ do
+      store <- voids
+      doubtful store [taken hollow, taken ExTermination] >>= (`shouldBe` True)

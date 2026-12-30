@@ -447,6 +447,9 @@ optCompress = switch (long "compress" <> help "Compress expressions in LaTeX out
 _intermediateOptions :: String
 _intermediateOptions = intercalate ", " ["--sequence", "--steps-dir"]
 
+ebnfParser :: Parser Command
+ebnfParser = CmdEbnf <$> (OptsEbnf <$> optLogLevel <*> optLogLines <*> optTarget)
+
 explainParser :: Parser Command
 explainParser =
   CmdExplain
@@ -684,6 +687,7 @@ commandParser =
     ( command "rewrite" (info rewriteParser (progDesc "Rewrite the 𝜑-expression"))
         <> command "dataize" (info dataizeParser (progDesc "Dataize the 𝜑-expression"))
         <> command "morph" (info morphParser (progDesc "Morph the 𝜑-expression"))
+        <> command "ebnf" (info ebnfParser (progDesc "Print the canonical 𝜑 grammar in LaTeX"))
         <> command "explain" (info explainParser (progDesc "Explain rules in LaTeX format"))
         <> command "merge" (info mergeParser (progDesc "Merge 𝜑-expressions into single one by merging their top level formations"))
         <> command "match" (info matchParser (progDesc "Match 𝜑-expression against provided pattern and build matched substitutions"))

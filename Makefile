@@ -43,7 +43,7 @@ hlint:
 
 .SILENT:
 fourmolu:
-	fourmolu --mode check src app test
+	fourmolu --mode check src app test benchmark compiled/stub
 
 .SILENT:
 ruff:
