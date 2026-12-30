@@ -19,7 +19,7 @@ Never commit directly to `master`. Always branch from an up-to-date `master`.
 make test          # cabal test --ghc-options=-Werror
 make compiled      # phino compile + the whole suite on the compiled rules
 make hlint         # hlint src app test
-make fourmolu      # --mode check src app test (2-space indent, leading commas)
+make fourmolu      # --mode check src app test benchmark compiled/stub (2-space indent, leading commas)
 make ruff          # ruff check + ruff format --check over the whole tree
 make coverage      # cabal test --enable-coverage + hpc-codecov (threshold 80%)
 make bench         # prepare resources + cabal bench --enable-benchmarks
