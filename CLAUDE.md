@@ -593,8 +593,11 @@ fires nothing, normalizes nothing, mints nothing and writes no record but the
 `starved` one below, so it costs no firing and shifts no name. An argument
 nobody reads is never looked at. A term met again on its own way ends the
 walk, so a circle of paths ends after one lap. What a term inside a circle came
-to is forgotten, unless the circle closes at that very term, since the walk met
-it with the way through the circle closed, while another search may start at it.
+to is kept together with the terms its circles close at, and is used again only
+while all of these are still on the way, since another search may start inside
+the circle. A term keeps its 16 newest answers, and one dropped is only walked
+again. Where the circles close at other terms on every way, no answer fits and
+the search still grows as 2^n, up to `--max-steps` (#2811).
 Every search may take as many steps as `--max-steps` allows, however many the
 frames above have spent, and counts every dispatch, while 𝕄 counts only its
 depth. Where they run out, nobody knows whether `n` is void, and a branch made
