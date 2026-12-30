@@ -5,7 +5,7 @@
 # 'L_first' takes 'd' off one formation and 'a' off another one, whose 'k' is
 # still to be reduced, so the void it reads through 'd' may look like the void
 # of the other one too. Nobody read either of them before, so the void gets its
-# name by the only door that fits (#2750).
+# name by the object it was taken off (#2750).
 symbolic: |
   - λ: L_hold
     morph:
