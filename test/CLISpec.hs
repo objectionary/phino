@@ -261,6 +261,21 @@ spec = do
               withStdin "[[ ]]" (test ["--pin-file=" ++ file, "rewrite", "--sweet"] expected)
       )
 
+  describe "pin failure logging follows the current command" $ do
+    it "reports a pin mismatch after a silent command" $ do
+      _ <- withStdout (withStdin "[[ ]]" (runCLI ["rewrite", "--log-level=NONE"]))
+      testCLIFailed ["--pin=9.9.9.9", "rewrite"] ["Version mismatch"]
+    it "reports a missing pin-file after a silent command" $
+      withTempDirectory "phino-pin-file" $ \dir -> do
+        _ <- withStdout (withStdin "[[ ]]" (runCLI ["rewrite", "--log-level=NONE"]))
+        testCLIFailed ["--pin-file=" ++ dir </> "absent.txt", "rewrite"] ["does not exist"]
+    it "hides a pin mismatch at --log-level=NONE after a default command" $ do
+      _ <- withStdout (withStdin "[[ ]]" (runCLI ["rewrite"]))
+      testCLIFailed ["--pin=9.9.9.9", "rewrite", "--log-level=NONE"] []
+    it "hides a pin mismatch at --log-lines=0 after a default command" $ do
+      _ <- withStdout (withStdin "[[ ]]" (runCLI ["rewrite"]))
+      testCLIFailed ["--pin=9.9.9.9", "rewrite", "--log-lines=0"] []
+
   it "fails when both --pin and --pin-file are given" $
     withTempFileContent "pin-versionXXXXXX.txt" (showVersion version ++ "\n") $ \file ->
       withStdin "[[ ]]" $
