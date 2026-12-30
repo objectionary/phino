@@ -561,8 +561,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             goParts _ _ = pure []
             goAttribute :: Set Expression -> Attribute -> [Binding] -> IO [Expression]
             goAttribute seen attr bds
-              | any isLambda bds = every (goTerm seen) (asked bds) >>= every (goTerm seen . (`ExDispatch` attr))
               | (body : _) <- [body | BiTau label body <- bds, label == attr] = (if xiFree body then pure body else ctx._engine._contextualize body (ExFormation (filter (not . named attr) bds))) >>= goTerm seen >>= every (pure . filled AtRho (ExFormation bds))
+              | any isLambda bds = every (goTerm seen) (asked bds) >>= every (goTerm seen . (`ExDispatch` attr))
               | attr /= AtPhi && BiVoid attr `notElem` bds && any (named AtPhi) bds = goTerm seen (ExDispatch (ExFormation bds) AtPhi) >>= every (goTerm seen . (`ExDispatch` attr))
               | otherwise = pure []
             affordable :: Set Expression -> IO Bool

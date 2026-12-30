@@ -637,7 +637,8 @@ Where one side alone comes to a formation leaving `n` void and to another one
 binding it, `forked` answers `Torn`, and the firing writes `diverged`. An atom
 under `p` still hides an `n`, and so does a path through one or through a void
 nobody has filled, since only a firing or a call tells what they come to
-(#2794). The firing then throws `Diverged`, which the
+(#2794). An attribute the atom binds is read with no firing, as `dot` of 𝕄 does.
+The firing then throws `Diverged`, which the
 firing rethrows as `Stuck`, so `--partial` parks it and the firings around
 it write `stuck` as for a λ function no entry answers. A side or an operand
 whose morph throws fails the firing with what it threw, so a run never
