@@ -296,7 +296,7 @@ spec = do
     it "tells about a void of an attribute the other side has only behind its φ" $
       among ["⟦ wa ↦ ⟦ ke ↦ ⟦ zu ↦ Φ.om ⟧ ⟧ ⟧"] "⟦ ke ↦ ⟦ zu ↦ ∅ ⟧ ⟧" "⟦ φ ↦ Φ.wa ⟧" >>= (`shouldBe` Left (Unripe Lefthand [AtLabel "ke", AtLabel "zu"]))
     it "tells about a void one side of a fork leaves and the other one binds" $
-      forked (\_ term -> pure [form | term == ExDispatch (ExFormation [BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "qo"))]) (AtLabel "ke"), form <- [ExFormation [BiVoid (AtLabel "zu")], ExFormation [BiTau (AtLabel "zu") ExRoot]]]) (fabric (Function "L_ot")) Nothing (Left 9) (twice (ExFormation [BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "qo"))])) (twice (ExFormation [])) >>= (`shouldBe` Left (Torn Lefthand [AtLabel "ke", AtLabel "zu"]))
+      forked (\_ term -> pure [form | term == ExDispatch (ExFormation [BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "qo"))]) (AtLabel "ke"), form <- [ExFormation [BiVoid (AtLabel "zu")], ExFormation [BiTau (AtLabel "zu") ExRoot]]]) (fabric (Function "L_gy")) Nothing (Left 9) (twice (ExFormation [BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "qo"))])) (twice (ExFormation [])) >>= (`shouldBe` Left (Torn Lefthand [AtLabel "ke", AtLabel "zu"]))
     it "fabricates a formation of a side leaving its ρ void and a side binding it" $ do
       expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ρ ↦ ∅, φ ↦ Φ.ah ⟧, right🌵 ↦ ⟦ ρ ↦ Φ.nu, φ ↦ Φ.ek ⟧, φ ↦ ⟦ ρ ↦ ∅, λ ⤍ L_sa, on🌵 ↦ ⟦ Δ ⤍ 0D- ⟧, left🌵 ↦ ξ.ρ.left🌵.φ, right🌵 ↦ ξ.ρ.right🌵.φ ⟧ ⟧"
       fork "L_sa" (Right (BtOne "0D")) "⟦ ρ ↦ ∅, φ ↦ Φ.ah ⟧" "⟦ ρ ↦ Φ.nu, φ ↦ Φ.ek ⟧" >>= (`shouldBe` Right expected)
