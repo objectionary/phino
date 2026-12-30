@@ -528,28 +528,30 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           , Just pairing <- [widened look kin swaps abstract]
           , not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other])
           , let added = Map.filterWithKey (\idx other -> Map.member idx minters && not (same spelt idx other)) (Map.difference pairing abstract)
-          , Map.null (Map.restrictKeys added (reached (source firing) pairing (answered look answer)))
+          , Map.null (Map.restrictKeys added (reached source pairing (touched look firing (Just answer))))
           ]
   awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
   where
     same :: Map.Map Int Bytes -> Int -> Int -> Bool
     same spelt idx other = idx == other || any (`elem` Map.lookup other spelt) (Map.lookup idx spelt)
-    sources :: (T.Text -> Maybe Expression) -> Map.Map Int Firing -> Ledger -> Map.Map Int Coin -> Firing -> Int -> [Int]
-    sources look minters (Ledger answers spelt) coins own idx = joint (Map.lookup idx coins) ++ maybe [] inner (mfilter (/= own) (Map.lookup idx minters))
+    sources :: (T.Text -> Maybe Expression) -> Map.Map Int Firing -> Ledger -> Map.Map Int Coin -> Int -> [Int]
+    sources look minters (Ledger answers spelt) coins idx = foldMap joint (Map.lookup idx coins) ++ foldMap inner (Map.lookup idx minters)
       where
-        joint :: Maybe Coin -> [Int]
-        joint (Just (Joint condition _ (left, right) _ _)) = left : right : symbols' look condition
-        joint _ = []
+        joint :: Coin -> [Int]
+        joint Stamped = []
+        joint (Joint condition weight (left, right) bottom raised) = left : right : maybeToList bottom ++ lefts [weight] ++ concatMap (symbols' look) (condition : maybeToList raised)
         inner :: Firing -> [Int]
-        inner firing@(Firing _ operands normals bindings) = lefts operands ++ concatMap (symbols' look) (normals ++ maybeToList bindings) ++ maybe [] (answered look . snd) (lookup firing (Map.findWithDefault [] (plain spelt firing) answers))
+        inner firing = touched look firing (snd <$> lookup firing (Map.findWithDefault [] (plain spelt firing) answers))
+    touched :: (T.Text -> Maybe Expression) -> Firing -> Maybe Answer -> [Int]
+    touched look (Firing _ operands normals bindings) answer = lefts operands ++ concatMap (symbols' look) (normals ++ maybeToList bindings) ++ foldMap (answered look) answer
     reached :: (Int -> [Int]) -> Map.Map Int Int -> [Int] -> Set.Set Int
-    reached source pairing = List.foldl' visited Set.empty
+    reached source pairing = List.foldl' go Set.empty
       where
-        visited :: Set.Set Int -> Int -> Set.Set Int
-        visited seen idx
+        go :: Set.Set Int -> Int -> Set.Set Int
+        go seen idx
           | Set.member idx seen = seen
           | Map.member idx pairing = Set.insert idx seen
-          | otherwise = List.foldl' visited (Set.insert idx seen) (source idx)
+          | otherwise = List.foldl' go (Set.insert idx seen) (source idx)
     place :: Spots -> Expression -> Bool
     place _ (ExFormation [BiLambda (FnSymbol _)]) = True
     place spots term = isJust (spotted spots term)

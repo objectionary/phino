@@ -1503,13 +1503,19 @@ A pair of two terms may rename a symbol the keys dont pair, such as the `𝜎1` 
 `Φ.mul( x ↦ 𝜎1 )` where both keys hold the symbol that call came down to. The
 kept answer may hold the same `𝜎1` because the memo recalled it for a call of
 its own, such as `Φ.new( x ↦ 01- )`, and nothing tells one from the other. So
-`kindred` takes no kin where the kept answer leads to such a symbol a firing
-made. It looks for one in the answer, and in all the firings that made the
-symbols of that answer read, joined and answered (`reached` and `sources`),
-names opened, stopping at every symbol the renaming already knows, as the
-renaming itself does. Two symbols that `symbolize` lines minted for the same
-bytes stand for one value, so such a renaming harms nothing (`same`). A symbol
-the keys pair themselves isnt checked (#2797).
+`kindred` takes no kin where the kept firing leads to such a symbol a firing
+made. It looks for one in all that a renaming rewrites (`touched`): the operands
+of `dataize`, `morph` and `undress` the firing came down to, its two sides if it
+joins, the attributes it leaves unread, and its answer. From there it goes on to
+the firings and the joins that made the symbols found, looks at the same parts
+of those, and at the condition and the sides of a join too (`reached` and
+`sources`). Names are opened, and it stops at every symbol the renaming already
+knows, as the renaming itself does. An operand the answer drops counts too: the
+protocol writes the ones of `dataize`, and the memo finds a later call by all of
+them. So a call whose entry morphs an argument holding such a symbol always
+fires anew. Two symbols that `symbolize` lines minted for the same bytes stand
+for one value, so such a renaming harms nothing (`same`). A symbol the keys pair
+themselves isnt checked (#2797).
 The price is that a recursion whose rounds spell one argument in different ways
 fires anew every round again, as the program of #2374 does, and its firings grow
 some 2.4 times per level (#2802).
