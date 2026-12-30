@@ -257,7 +257,7 @@ forked known (Fabric func onward lefty righty) site condition (leftName, left) (
               inner ++ go (Set.insert side seen) (asked bds inner ++ rest)
           | otherwise = go (Set.insert side seen) rest
         asked :: [Binding] -> [Binding] -> [Expression]
-        asked bds branch = [term | BiLambda func `elem` branch, BiTau label term <- bds, label `elem` [lefty, righty]]
+        asked bds branch = [term | BiLambda _ <- branch, BiTau part@(AtLabel _) path <- branch, not (own part), unwrapped path == ExDispatch (ExDispatch (ExDispatch ExXi AtRho) part) attr, BiTau label term <- bds, label == part]
         unwrapped :: Expression -> Expression
         unwrapped (ExApplication term _) = unwrapped term
         unwrapped (ExMeta name) | Just term <- known name = unwrapped term

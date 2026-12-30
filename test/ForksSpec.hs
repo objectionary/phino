@@ -227,6 +227,31 @@ spec = do
           names = fabric (Function "L_ib")
       (forked known names Nothing (Left 14) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= \made -> forked known names Nothing (Left 3) (made, made) (void, void))
         `shouldSatisfy` isRight
+    it "looks into the sides of a fork another entry made" $ do
+      inner <- parseExpressionThrows "⟦ ho ↦ ⟦ ze ↦ Φ.ge ⟧ ⟧"
+      other <- parseExpressionThrows "⟦ ho ↦ ⟦ ze ↦ Φ.ho, ce ↦ Φ.pu ⟧ ⟧"
+      void <- parseExpressionThrows "⟦ ho ↦ ⟦ ze ↦ ∅ ⟧ ⟧"
+      let known name = lookup name [("n·1", inner), ("n·2", other)]
+      (forked known (fabric (Function "L_gu")) Nothing (Left 12) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= \made -> forked known (fabric (Function "L_ny")) Nothing (Left 31) (made, made) (void, void))
+        `shouldBe` Left (Unripe Righthand [AtLabel "ho", AtLabel "ze"])
+    it "looks into the sides of a fork whose parts have names of their own" $ do
+      inner <- parseExpressionThrows "⟦ ti ↦ ⟦ jo ↦ Φ.ge ⟧ ⟧"
+      other <- parseExpressionThrows "⟦ ti ↦ ⟦ jo ↦ Φ.ho, ce ↦ Φ.pu ⟧ ⟧"
+      void <- parseExpressionThrows "⟦ ti ↦ ⟦ jo ↦ ∅ ⟧ ⟧"
+      let known name = lookup name [("n·1", inner), ("n·2", other)]
+      (forked known (Fabric (Function "L_ek") (AtLabel "uv🌵") (AtLabel "wx🌵") (AtLabel "yz🌵")) Nothing (Left 27) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= \made -> forked known (fabric (Function "L_va")) Nothing (Left 4) (made, made) (void, void))
+        `shouldBe` Left (Unripe Righthand [AtLabel "ti", AtLabel "jo"])
+    it "looks into the sides of a fork with default names while its own parts have other ones" $ do
+      inner <- parseExpressionThrows "⟦ ny ↦ ⟦ ex ↦ Φ.ge ⟧ ⟧"
+      other <- parseExpressionThrows "⟦ ny ↦ ⟦ ex ↦ Φ.ho, ce ↦ Φ.pu ⟧ ⟧"
+      void <- parseExpressionThrows "⟦ ny ↦ ⟦ ex ↦ ∅ ⟧ ⟧"
+      let known name = lookup name [("n·1", inner), ("n·2", other)]
+      (forked known (fabric (Function "L_ur")) Nothing (Left 19) (ExMeta "n·1", inner) (ExMeta "n·2", other) >>= \made -> forked known (Fabric (Function "L_cy") (AtLabel "uv🌵") (AtLabel "wx🌵") (AtLabel "yz🌵")) Nothing (Left 44) (made, made) (void, void))
+        `shouldBe` Left (Unripe Righthand [AtLabel "ny", AtLabel "ex"])
+    it "takes no object beside a part of a fork for a side that fork asks" $
+      fork "L_hi" (Left 35) "⟦ left🌵 ↦ ⟦ do ↦ ⟦ ke ↦ Φ.su ⟧ ⟧, do ↦ ⟦ λ ⤍ L_plus, ag ↦ Φ.mi ⟧ ⟧" "⟦ do ↦ ⟦ ke ↦ ∅ ⟧ ⟧" >>= (`shouldSatisfy` isRight)
+    it "takes no atom reading a neighbour by the name of its own attribute for a fork" $
+      fork "L_pu" (Left 58) "⟦ ag ↦ ⟦ do ↦ ⟦ ke ↦ Φ.su ⟧ ⟧, do ↦ ⟦ λ ⤍ L_plus, ag ↦ ξ.ρ.ag.do ⟧ ⟧" "⟦ do ↦ ⟦ ke ↦ ∅ ⟧ ⟧" >>= (`shouldSatisfy` isRight)
     it "tells about a void behind an alias of an attribute the other side binds in full" $
       fork "L_ok" (Left 41) "⟦ fe ↦ ξ.ha, ha ↦ ⟦ iq ↦ ∅ ⟧ ⟧" "⟦ fe ↦ ⟦ iq ↦ Φ.vu ⟧ ⟧" >>= (`shouldBe` Left (Unripe Lefthand [AtLabel "fe", AtLabel "iq"]))
     it "fabricates a formation of a side leaving its ρ void and a side binding it" $ do
