@@ -51,7 +51,7 @@ protocol: |
         𝑛·1·12 ≔ ⟦ t ↦ c, v ↦ 07-:Δ, w ↦ 𝑛·1·6 ⟧
         morphed 𝑛·1·13 ≔ 𝑛·1·12
       𝑛3·1 ≔ 𝑛·1·13  # 𝕄(ξ.w)
-      𝑛·1·14 ≔ Φ.pair( v ↦ 𝑛·1·4, w ↦ 𝑛·1·13 ):z  # 𝑛 of L_two
+      𝑛·1·14 ≔ Φ.pair( v ↦ 𝑛·1·4, w ↦ ⟦ t ↦ c, v ↦ 07-:Δ, w ↦ ⊥ ⟧ ):z  # 𝑛 of L_two
       𝕄(𝑛·1·14):
         morphed 𝑛·1·15 ≔ Φ.pair( v ↦ 𝑛·1·4, w ↦ ⟦ t ↦ c, v ↦ 07-:Δ, w ↦ ⊥ ⟧ ):z
       𝑛·1·16 ≔ 𝑛·1·15  # 𝕄(𝑛·1·14)
@@ -106,25 +106,23 @@ markup: |
         <morphed meta="𝑛·1·13">𝑛·1·12</morphed>
       </morph>
       <bound meta="𝑛3·1">𝑛·1·13</bound>
-      <applied meta="𝑒·1·3" of="Φ.pair"><meta attr="v">𝑛·1·4</meta><meta attr="w">𝑛·1·13</meta></applied>
-      <formed meta="𝑒·1·4"><meta attr="z">𝑒·1·3</meta></formed>
-      <built meta="𝑛·1·14">𝑒·1·4</built>
+      <formed meta="𝑒·1·3" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/></formed>
+      <applied meta="𝑒·1·4" of="Φ.pair"><meta attr="v">𝑛·1·4</meta><meta attr="w">𝑒·1·3</meta></applied>
+      <formed meta="𝑒·1·5"><meta attr="z">𝑒·1·4</meta></formed>
+      <built meta="𝑛·1·14">𝑒·1·5</built>
       <morph at="𝑛·1·14">
-        <formed meta="𝑒·1·5" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/></formed>
-        <applied meta="𝑒·1·6" of="Φ.pair"><meta attr="v">𝑛·1·4</meta><meta attr="w">𝑒·1·5</meta></applied>
-        <formed meta="𝑒·1·7"><meta attr="z">𝑒·1·6</meta></formed>
-        <morphed meta="𝑛·1·15">𝑒·1·7</morphed>
+        <morphed meta="𝑛·1·15">𝑒·1·5</morphed>
       </morph>
       <answered meta="𝑛·1·16">𝑛·1·15</answered>
       <remembered of="𝑛·1·16" as="𝑛·0·5"/>
       <evaluated meta="𝑛·1·17" of="𝑛·0·5">𝑛·1·16</evaluated>
     </evaluate>
-    <applied meta="𝑒·0·4" of="𝑒·1·6"><meta attr="ρ">𝑛·1·17</meta></applied>
+    <applied meta="𝑒·0·4" of="𝑒·1·4"><meta attr="ρ">𝑛·1·17</meta></applied>
     <normalized meta="𝑛·0·6" of="𝑛·1·17.z">𝑒·0·4</normalized>
     <applied meta="𝑛·0·7" by="morph" at="Φ.app" of="Φ.pair"><meta attr="v">𝑛·1·4</meta></applied>
     <formed meta="𝑛·0·8" of="Φ.pair"><meta attr="v">𝑛·1·4</meta></formed>
-    <applied meta="𝑛·0·9" by="morph" at="Φ.app" of="𝑛·0·7"><meta attr="w">𝑒·1·5</meta></applied>
-    <formed meta="𝑛·0·10" of="Φ.pair"><meta attr="v">𝑛·1·4</meta><meta attr="w">𝑒·1·5</meta></formed>
+    <applied meta="𝑛·0·9" by="morph" at="Φ.app" of="𝑛·0·7"><meta attr="w">𝑒·1·3</meta></applied>
+    <formed meta="𝑛·0·10" of="Φ.pair"><meta attr="v">𝑛·1·4</meta><meta attr="w">𝑒·1·3</meta></formed>
     <applied meta="𝑒·0·5" of="Φ.gate.go"><meta attr="ρ">𝑛·1·2</meta></applied>
     <normalized meta="𝑛·0·11" of="𝑛·1·4.a">𝑒·0·5</normalized>
     <normalized meta="𝑛·0·12" of="Φ.gate">Φ.gate</normalized>

@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The left side postpones an argument that comes to ⊥, since the void 'k' is
+# empty, and the join finds that out only once it opens the name (#2752).
+cheat: true
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      'on': 𝛿1
+      left: $.l
+      right: $.r
+location: Q.app
+input: |-
+  ⟦
+    wrap(v) ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧,
+    top(z) ↦ ⟦ m ↦ Φ.wrap( v ↦ ξ.z.k ) ⟧,
+    pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, l ↦ Φ.top( z ↦ ⟦ k ↦ ∅ ⟧ ).m, r ↦ Φ.top( z ↦ ⟦ k ↦ ⟦ λ ⤍ 𝜎4 ⟧ ⟧ ).m ⟧,
+    app ↦ Φ.pick.v
+  ⟧
+result: '𝜎6:λ'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, l ↦ Φ.top( z ↦ ∅:k ).m, r ↦ Φ.top( z ↦ 𝜎4:λ:k ).m ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.l):
+        normalized 𝑛·1·1 ≔ ⟦ z ↦ ∅, m ↦ Φ.wrap( v ↦ z.k ) ⟧  # Φ.top
+        𝑛·1·2 ≔ Φ.top( z ↦ ∅:k )
+        𝑛·1·3 ≔ ⟦ m ↦ Φ.wrap( v ↦ z.k ), z(k) ↦ ⟦⟧ ⟧
+        shared 𝑛·1 ≔ ⟦ z(k) ↦ ⟦⟧ ⟧.z.k
+        normalized 𝑛·1·4 ≔ Φ.wrap( v ↦ 𝑛·1 )  # 𝑛·1·3.m
+        remembered 𝑛·1·5 ≡ Φ.wrap  # ⟦ v ↦ ∅, φ ↦ 𝜎1:λ ⟧
+        𝑛·1·6 ≔ Φ.wrap( v ↦ 𝑛·1 )
+        𝑛·1·7 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·1 ⟧
+        remembered 𝑛·1·7 ≡ 𝑛·1·5( v ↦ 𝑛·1 )
+        morphed 𝑛·1·8 ≔ 𝑛·1·7
+      𝕄(ξ.r):
+        𝑛·1·9 ≔ Φ.top( z ↦ 𝜎4:λ:k )
+        𝑛·1·10 ≔ ⟦ m ↦ Φ.wrap( v ↦ z.k ), z ↦ 𝜎4:λ:k ⟧
+        shared 𝑛·2 ≔ 𝜎4:λ:k:z.z.k
+        normalized 𝑛·1·11 ≔ Φ.wrap( v ↦ 𝑛·2 )  # 𝑛·1·10.m
+        𝑛·1·12 ≔ Φ.wrap( v ↦ 𝑛·2 )
+        𝑛·1·13 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·2 ⟧
+        remembered 𝑛·1·13 ≡ 𝑛·1·5( v ↦ 𝑛·2 )
+        morphed 𝑛·1·14 ≔ 𝑛·1·13
+      emptied 𝑛·1·15 ≔ ∅:k.k  # ⊥
+      joined 𝜎6 ≔ 𝛿1·1 ? 𝜎5 : 𝜎4  # where 𝜎5 is ⊥
+      𝑛·1·16 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝜎6:λ ⟧
+      remembered 𝑛·1·16 ≡ 𝑛·0·1
+      evaluated 𝑛·1·17 ≔ 𝑛·1·16  # 𝑛·0·1
+    normalized 𝑛·0·2 ≔ 𝜎6:λ  # 𝑛·1·17.v
+    morphed 𝑛·0·3 ≔ 𝑛·0·2

@@ -134,12 +134,12 @@ markup: |
       <applied meta="𝑒·1·7" of="Φ.keep"><symbol attr="v">𝜎4</symbol></applied>
       <formed meta="𝑒·1·8" of="Φ.two"><meta attr="a">𝑒·1·7</meta><meta attr="b">𝑒·1·1</meta></formed>
       <answered meta="𝑛·1·12">𝑒·1·8</answered>
-      <remembered of="𝑒·1·8" as="𝑛·0·11"/>
-      <evaluated meta="𝑛·1·13" of="𝑛·0·11">𝑒·1·8</evaluated>
+      <remembered meta="𝑛·1·13" of="𝑒·1·8" as="𝑛·0·11"/>
+      <evaluated meta="𝑛·1·14" of="𝑛·0·11">𝑛·1·13</evaluated>
     </evaluate>
     <applied meta="𝑒·0·5" of="Φ.two"><meta attr="a">𝑒·1·7</meta><meta attr="b">𝑒·1·1</meta></applied>
     <applied meta="𝑒·0·6" of="𝑒·1·7"><meta attr="ρ">𝑒·0·5</meta></applied>
-    <normalized meta="𝑛·0·12" of="𝑒·1·8.a">𝑒·0·6</normalized>
+    <normalized meta="𝑛·0·12" of="𝑛·1·13.a">𝑒·0·6</normalized>
     <remembered meta="𝑛·0·13" as="Φ.keep"/>
     <applied meta="𝑛·0·14" by="morph" at="Φ.app" of="Φ.keep"><symbol attr="v">𝜎4</symbol></applied>
     <formed meta="𝑛·0·15" of="Φ.keep"><symbol attr="v">𝜎4</symbol></formed>

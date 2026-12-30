@@ -40,6 +40,7 @@ module AST
   , isName
   , unfilled
   , symbols
+  , symbols'
   , lifted
   , denoted
   , countNodes
@@ -467,7 +468,10 @@ compound (ExDispatch _ _) = True
 compound _ = False
 
 symbols :: Expression -> [Int]
-symbols whole = case goExpr (IntMap.empty, IntSet.empty, []) whole of
+symbols = symbols' (const Nothing)
+
+symbols' :: (T.Text -> Maybe Expression) -> Expression -> [Int]
+symbols' look whole = case goExpr (IntMap.empty, IntSet.empty, []) whole of
   (_, _, found) -> reverse found
   where
     goExpr :: (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) -> Expression -> (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
@@ -485,6 +489,7 @@ symbols whole = case goExpr (IntMap.empty, IntSet.empty, []) whole of
     nested walked (ExDispatch expr _) = goExpr walked expr
     nested walked (ExPhiMeet _ _ expr) = goExpr walked expr
     nested walked (ExPhiAgain _ _ expr) = goExpr walked expr
+    nested walked (ExMeta name) = maybe walked (goExpr walked) (look name)
     nested walked _ = walked
     goBinding :: (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) -> Binding -> (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
     goBinding walked (BiTau _ expr) = goExpr walked expr

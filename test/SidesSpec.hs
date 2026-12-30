@@ -6,7 +6,7 @@
 module SidesSpec where
 
 import AST
-import Sides (late, minted, postponed, ripe, sides, spelled, spelledBy)
+import Sides (Sides, Worth (..), barren, late, minted, named, postponed, redubbed, ripe, sides, spelled, spelledBy, veiled, worths)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
@@ -33,6 +33,62 @@ spec = do
       name <- postponed store (ExDispatch ExXi (AtLabel "vd"))
       ripe store name (ExFormation [BiVoid (AtLabel "üp")])
       spelled store name >>= (`shouldBe` ExFormation [BiVoid (AtLabel "üp")])
+  describe "minted" $
+    it "spells back a term once named as a side of a fork" $ do
+      store <- sides
+      _ <- named store (ExDispatch ExXi (AtLabel "ňu"))
+      name <- minted store (ExDispatch ExXi (AtLabel "ňu"))
+      spelled store name >>= (`shouldBe` ExDispatch ExXi (AtLabel "ňu"))
+  describe "redubbed" $ do
+    let again :: (Sides -> IO Expression) -> (Sides -> Expression -> IO result) -> IO result
+        again naming asking = do
+          store <- sides
+          before <- naming store
+          after <- redubbed store before (ExDispatch ExXi (AtLabel "λø"))
+          asking store after
+    it "spells back the new name of an argument" $
+      again (\store -> minted store (ExDispatch ExXi (AtLabel "жы"))) spelled >>= (`shouldBe` ExDispatch ExXi (AtLabel "λø"))
+    it "keeps a postponed argument waiting under its new name" $
+      again (\store -> postponed store (ExDispatch ExXi (AtLabel "ää"))) late >>= (`shouldBe` Just (ExDispatch ExXi (AtLabel "λø")))
+    it "keeps the name of a side of a fork closed" $
+      again (\store -> named store (ExDispatch ExXi (AtLabel "ßq"))) (\store name -> (== name) <$> spelled store name) >>= (`shouldBe` True)
+    it "keeps the name of an argument that came to another term and stayed so" $ do
+      store <- sides
+      name <- postponed store (ExDispatch ExXi (AtLabel "юг"))
+      ripe store name (ExFormation [BiVoid (AtLabel "ñe")])
+      redubbed store name (ExFormation [BiVoid (AtLabel "ñe")]) >>= (`shouldBe` name)
+  describe "worths" $ do
+    let worth :: (Expression -> Bool) -> (Sides -> IO Expression) -> IO (Maybe Worth)
+        worth normal naming = do
+          store <- sides
+          name <- naming store
+          found <- worths normal store
+          pure (case name of ExMeta text -> found text; _ -> Nothing)
+    it "tells that a postponed name is still waiting" $
+      worth (const True) (\store -> postponed store (ExDispatch ExXi (AtLabel "ёж"))) >>= (`shouldBe` Just Waiting)
+    it "tells the term a name given to an argument stands for" $
+      worth (const True) (\store -> minted store (ExDispatch ExXi (AtLabel "λq"))) >>= (`shouldBe` Just (Known (ExDispatch ExXi (AtLabel "λq"))))
+    it "tells nothing of a name that stands for no normal form" $
+      worth (const False) (\store -> minted store (ExDispatch ExXi (AtLabel "øz"))) >>= (`shouldBe` Nothing)
+    it "tells nothing of a name given to a side of a fork" $
+      worth (const True) (\store -> named store (ExDispatch ExXi (AtLabel "щи"))) >>= (`shouldBe` Nothing)
+    it "tells nothing of a postponed name found barren" $
+      worth (const True) (\store -> postponed store (ExDispatch ExXi (AtLabel "ĝu")) >>= \name -> name <$ (case name of ExMeta text -> barren store text; _ -> pure ())) >>= (`shouldBe` Nothing)
+  describe "veiled" $ do
+    let symbol :: Expression
+        symbol = ExFormation [BiLambda (FnSymbol 7)]
+    it "names a part that holds another one it was told of" $ do
+      store <- sides
+      let part :: Expression
+          part = ExDispatch symbol (AtLabel "ïx")
+          whole :: Expression
+          whole = ExDispatch part (AtLabel "yч")
+      (term, _) <- veiled store [whole, part] (ExFormation [BiTau (AtLabel "wж") whole])
+      name <- minted store whole
+      term `shouldBe` ExFormation [BiTau (AtLabel "wж") name]
+    it "names no part that holds none of those it was told of" $ do
+      store <- sides
+      veiled store [symbol] (ExDispatch symbol (AtLabel "kо")) >>= (`shouldBe` (ExDispatch symbol (AtLabel "kо"), []))
   describe "spelledBy" $
     it "spells the name as what is made of the term it stands for" $ do
       store <- sides

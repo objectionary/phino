@@ -175,9 +175,9 @@ markup: |
       <joined symbol="𝜎4" on="𝛿1·1" left="𝜎3" right="𝜎2" terminator="𝜎3"/>
       <formed meta="𝑒·1·9" of="Φ.keep"><datum attr="d">02-</datum><symbol attr="v">𝜎4</symbol><bottom attr="w"/></formed>
       <answered meta="𝑛·1·23">𝑒·1·9</answered>
-      <remembered of="𝑒·1·9" as="𝑛·0·11"/>
-      <evaluated meta="𝑛·1·24" of="𝑛·0·11">𝑒·1·9</evaluated>
+      <remembered meta="𝑛·1·24" of="𝑒·1·9" as="𝑛·0·11"/>
+      <evaluated meta="𝑛·1·25" of="𝑛·0·11">𝑛·1·24</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·12" of="𝑒·1·9.v">𝜎4</normalized>
+    <normalized meta="𝑛·0·12" of="𝑛·1·24.v">𝜎4</normalized>
     <morphed meta="𝑛·0·13">𝜎4</morphed>
   </morph>
