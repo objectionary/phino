@@ -1551,9 +1551,44 @@ world spells for one a firing minted, even where no operand of the firing shows
 it (#2640). Any other term is renamed inside, so a `Φ.bits( φ ↦ 𝜎2 )` brought
 down after the answer was kept, or one an entry put around a bare `𝜎2`, becomes
 `Φ.bits( φ ↦ 𝜎3 )` and a copy of an atom taken off it still fires (#2544). So a
-mutual recursion whose rounds differ only in the symbols of their positions
-costs firings linear in its depth, not exponential, while the cut still
-counts every round that is running (#2374). `abstracted` of `Morph.hs`,
+mutual recursion whose rounds hold the same terms up to symbols costs firings
+linear in its depth, while the cut still counts every round that is running
+(#2374).
+A pair the kept firing may have read says how its symbols are renamed, and a
+pair of two equal terms says that its symbols stay. Where such a pair doesnt
+fit the renaming, since its terms differ in more than symbols or another pair
+renames a symbol another way, the firing takes no kin: the answer may hold what
+𝕄 made of the first term, and no renaming turns that into the second one. A
+pair counts as read (`learned` of `Morph.hs`, `readings` of `Lambdas.hs`) only
+where an operand of the entry reads the attribute it stands in, and everywhere
+once an operand reads something other than an argument, such as a method. An
+argument no operand names doesnt count, and neither does a whole operand of
+`dataize` that came down to a symbol. An operand with no `$` reads nothing of
+the formation (#2781).
+A pair of two terms may rename a symbol the keys dont pair, such as the `𝜎1` of
+`Φ.mul( x ↦ 𝜎1 )` where both keys hold the symbol that call came down to. The
+kept answer may hold the same `𝜎1` because the memo recalled it for a call of
+its own, such as `Φ.new( x ↦ 01- )`, and nothing tells one from the other. So
+`kindred` takes no kin where the kept firing leads to such a symbol, whether a
+firing made it or an `opaque` or a `fed` line did, which no firing owns. Only a
+symbol the world spells is left to `spells`. It looks for one in all that a
+renaming rewrites (`touched`): the operands of `dataize`, `morph` and `undress`
+the firing came down to, its two sides if it joins, the attributes it leaves
+unread, and its answer. From there it goes on to the firings and the joins that
+made the symbols found, looks at the same parts of those, and at the condition
+and the sides of a join too (`reached` and `sources`). Names are opened, and it
+stops at every symbol the renaming already knows, as the renaming itself does.
+An operand the answer drops counts too: the protocol writes the ones of
+`dataize`, and the memo finds a later call by all of them. So a call whose entry
+morphs an argument holding such a symbol always fires anew. Two symbols that
+`symbolize` lines minted for the same bytes stand for one value, so such a
+renaming harms nothing (`same`). A symbol the keys pair themselves isnt checked
+(#2797), and neither is a whole argument the kept answer holds for a reason of
+its own (#2810).
+The price is that a recursion whose rounds spell one argument in different ways
+fires anew every round again, as the program of #2374 does, and its firings grow
+some 2.4 times per level (#2802).
+`abstracted` of `Morph.hs`,
 which makes the key of both, walks every distinct term once, keeping what
 it made of it by `hashExpression`, and a node keeps its `hashShape` beside
 its hash once asked, since a term reaching the value below it twice through
