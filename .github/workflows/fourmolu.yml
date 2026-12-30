@@ -34,3 +34,5 @@ jobs:
             src/**/*.hs
             app/**/*.hs
             test/**/*.hs
+            benchmark/**/*.hs
+            compiled/stub/**/*.hs

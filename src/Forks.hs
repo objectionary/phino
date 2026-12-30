@@ -47,7 +47,7 @@ data Refusal
   = Unnamed
   | Unformed Side
   | Holding Side Attribute
-  | Unripe Side Attribute
+  | Unripe Side [Attribute]
   deriving (Eq, Show)
 
 joined :: Expression -> Expression -> Int -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
@@ -193,11 +193,11 @@ bared left right
 fabric :: Function -> Fabric
 fabric func = Fabric func (AtLabel "on🌵") (AtLabel "left🌵") (AtLabel "right🌵")
 
-forked :: Fabric -> Maybe Binding -> Either Int Bytes -> (Expression, Expression) -> (Expression, Expression) -> Either Refusal Expression
-forked (Fabric func onward lefty righty) site condition (leftName, left) (rightName, right) = do
+forked :: (T.Text -> Maybe Expression) -> Fabric -> Maybe Binding -> Either Int Bytes -> (Expression, Expression) -> (Expression, Expression) -> Either Refusal Expression
+forked known (Fabric func onward lefty righty) site condition (leftName, left) (rightName, right) = do
   one <- inlined <$> formed Lefthand left
   two <- inlined <$> formed Righthand right
-  maybe (Right (fabricated one two)) Left (listToMaybe (unripe Lefthand one two ++ unripe Righthand two one))
+  maybe (Right (fabricated one two)) Left (listToMaybe (unripe Lefthand one two ++ unripe Righthand two one ++ nested one two))
   where
     formed :: Side -> Expression -> Either Refusal [Binding]
     formed side (ExFormation bds) = maybe (Right bds) (Left . Holding side) (listToMaybe [attr | Just attr <- map attributeFromBinding bds, attr == AtDelta || attr == AtLambda])
@@ -238,8 +238,32 @@ forked (Fabric func onward lefty righty) site condition (leftName, left) (rightN
           | name `elem` seen = Nothing
           | otherwise = maybe (Just term) (goTerm (name : seen)) (Map.lookup name bodies)
         goTerm _ term = Just term
+    nested :: [Binding] -> [Binding] -> [Refusal]
+    nested one two = [Unripe side (attr : path) | BiTau attr (ExFormation mine) <- one, own attr, Just theirs <- [Map.lookup attr formations], Unripe side path <- unripe Lefthand (mine `without` theirs) (reached attr two theirs) ++ unripe Righthand (theirs `without` mine) (reached attr one mine)]
+      where
+        formations :: Map Attribute [Binding]
+        formations = firsts [(label, inside) | BiTau label (ExFormation inside) <- two]
+        without :: [Binding] -> [Binding] -> [Binding]
+        without bds others = [bd | bd@(BiVoid _) <- bds, bd `notElem` others]
+    reached :: Attribute -> [Binding] -> [Binding] -> [Binding]
+    reached attr whole inside = inside ++ go Set.empty (asked whole inside)
+      where
+        go :: Set Expression -> [Expression] -> [Binding]
+        go _ [] = []
+        go seen (side : rest)
+          | side `Set.member` seen = go seen rest
+          | ExFormation bds <- unwrapped side
+          , (ExFormation inner : _) <- [unwrapped term | BiTau label term <- inlined bds, label == attr] =
+              inner ++ go (Set.insert side seen) (asked bds inner ++ rest)
+          | otherwise = go (Set.insert side seen) rest
+        asked :: [Binding] -> [Binding] -> [Expression]
+        asked bds branch = [term | BiLambda _ <- branch, BiTau part@(AtLabel _) path <- branch, not (own part), unwrapped path == ExDispatch (ExDispatch (ExDispatch ExXi AtRho) part) attr, BiTau label term <- bds, label == part]
+        unwrapped :: Expression -> Expression
+        unwrapped (ExApplication term _) = unwrapped term
+        unwrapped (ExMeta name) | Just term <- known name = unwrapped term
+        unwrapped term = term
     unripe :: Side -> [Binding] -> [Binding] -> [Refusal]
-    unripe side bds others = [Unripe side attr | attr <- vacant bds, attr `Set.member` bound]
+    unripe side bds others = [Unripe side [attr] | attr <- vacant bds, attr `Set.member` bound]
       where
         bound :: Set Attribute
         bound = Set.fromList [label | BiTau label _ <- others]

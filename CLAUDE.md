@@ -19,7 +19,8 @@ Never commit directly to `master`. Always branch from an up-to-date `master`.
 make test          # cabal test --ghc-options=-Werror
 make compiled      # phino compile + the whole suite on the compiled rules
 make hlint         # hlint src app test
-make fourmolu      # --mode check src app test (2-space indent, leading commas)
+make fourmolu      # --mode check src app test benchmark compiled/stub
+                   # 2-space indent, leading commas
 make ruff          # ruff check + ruff format --check over the whole tree
 make coverage      # cabal test --enable-coverage + hpc-codecov (threshold 80%)
 make bench         # prepare resources + cabal bench --enable-benchmarks
@@ -574,7 +575,19 @@ applied further and a formation leaving the attribute void would hand a void
 to whoever takes it there; the firing writes it as
 `unripe 𝑛1·2 vs 𝑛2·2  # k is void on the left and attached on the right`
 (`EvUnripe`) in place of `diverged`, and the markup as
-`<unripe left="𝑛·2·1" right="𝑛·2·2" at="k"/>` (#2202). The firing then
+`<unripe left="𝑛·2·1" right="𝑛·2·2" at="k"/>` (#2202). It answers the same,
+with the path `p.n`, where both sides bind `p` to a formation, one leaves `n`
+void there and the other one binds it, even if nobody reads `p` (#2779). No
+branch of `p` is right then: one leaving `n` void makes `p.n` ⊥, and one without
+that void makes `p( n ↦ … )` ⊥, both before the fork fires. Where a side is a
+fork a join fabricated, its branch of `p` names no such `n`, so `reached` looks
+for it in the sides that fork asks, each once. It tells such a fork by what
+`forked` builds and not by the entry firing now: a branch of `p` holding a λ
+and binding a name ending with 🌵 to that name taken off its ρ with `p` on top,
+as `a🌵 ↦ ξ.ρ.a🌵.p`. So it sees a fork any entry of the table made, whatever
+names `otherwise` gives its parts, and takes no object without such a binding
+for one. Only formations are compared: a path, a decorated object or an atom under
+`p` still hides an `n` (#2790, #2794). The firing then
 throws `Diverged`, which the
 firing rethrows as `Stuck`, so `--partial` parks it and the firings around
 it write `stuck` as for a λ function no entry answers. A side or an operand
