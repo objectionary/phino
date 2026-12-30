@@ -283,10 +283,10 @@ compiled one, and `inferred` and `onward` of `Morph.hs` run either, so the
 chain is the same with either engine. A rule running anything else beside its
 spine, or concluding with no `morph` or `dataize` premise, is refused.
 
-The `project` rule takes a literal formation without ρ directly. The `dot`
-rule belongs to 𝕄. Standalone normalization and preparation of the world
-leave general dispatches in place, so an unused self-application cannot
-keep either one running. During evaluation, `resolving` in `Morph.hs`
+The `dot` rule belongs to 𝕄. Standalone normalization and preparation of the
+world leave dispatches of bound attributes in place, even when the binding
+holds a literal formation. This keeps unused self-applications from
+running. During evaluation, `resolving` in `Morph.hs`
 alternates dispatch and normalization on the active term. `dispatch` in
 `Engine.hs` runs the same morphing inference on nested dispatches, including
 those in symbolic arguments, and records the replacements for voids and

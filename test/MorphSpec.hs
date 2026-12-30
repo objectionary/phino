@@ -112,7 +112,7 @@ spec = do
       map fst chain `shouldBe` [expr, expr]
 
     it "resolves Φ to the world it has already normalized" $ do
-      expr <- parseExpressionThrows "[[ w -> [[ k -> [[ ]] ]].k, y -> Q.w ]]"
+      expr <- parseExpressionThrows "[[ w -> [[ ]](^ -> [[ ]]), y -> Q.w ]]"
       loc <- parseExpressionThrows "Q.y"
       saved <- newIORef (0 :: Int)
       ctx <- defaultReduceContext loc

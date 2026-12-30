@@ -1392,7 +1392,7 @@ shared ctx whole = do
         kept :: Expression -> IO Expression
         kept value = do
           worth <- worthy value
-          if worth && ctx._engine._normal value
+          if worth && ready ctx._engine value
             then do
               name <- minted ctx._sides value
               name <$ announced ctx name value

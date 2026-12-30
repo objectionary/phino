@@ -512,12 +512,10 @@ to normalize expressions, alone or together with your own rules:
 phino rewrite --normalize --rule=my-rule.yaml hello.phi
 ```
 
-Normalization leaves general attribute dispatch to morphing.
-For example, `rewrite --normalize` leaves `⟦ a ↦ ξ.b, b ↦ ⟦⟧ ⟧.a` intact.
-The `morph` command applies [`dot`](resources/morphing/dot.yaml) and returns `⟦⟧`.
-The [`project`](resources/normalize/project.yaml) rule still reduces
-`⟦ a ↦ ⟦⟧ ⟧.a` during normalization because the literal formation has no `ρ`
-and needs no parent.
+Normalization leaves dispatch of a bound attribute to morphing.
+For example, `rewrite --normalize` leaves `⟦ a ↦ ⟦⟧ ⟧.a` intact.
+The `morph` command applies [`dot`](resources/morphing/dot.yaml) and then
+[`skip`](resources/normalize/skip.yaml) to return `⟦⟧`.
 
 Some rules mint fresh names with the `random-string` function, and `--seed`
 picks the seed of its random generator, `0` by default.

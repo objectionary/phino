@@ -424,7 +424,7 @@ spec = do
         , ("with a --max-cycles value above maxBound Int", "", ["rewrite", "--max-cycles=18446744073709551617"], ["value must be between", "9223372036854775807"])
         ,
           ( "with --normalize and --must=1"
-          , "[[ x -> [[ y -> [[ D> 3F- ]] ]].y ]].x"
+          , "⊥.y.x"
           , ["rewrite", "--max-cycles=2", "--max-depth=1", "--normalize", "--must=1"]
           , ["it's expected rewriting cycles to be in range [1], but rewriting has already reached 2"]
           )
@@ -723,7 +723,7 @@ spec = do
 
     it "gives the saved steps the --canonize and --hide of the printed ones" $
       withTempDirectory "phino-steps-filtered" $ \dir ->
-        withStdin "[[ m -> [[ x -> [[ L> Plus ]], y -> $.x ]].x, k -> [[ L> Minus ]] ]]" $ do
+        withStdin "[[ m -> [[ L> Plus ]](^ -> [[ ]]), k -> [[ L> Minus ]] ]]" $ do
           testCLISucceeded
             ["rewrite", "--normalize", "--hide=Q.k", "--canonize", "--steps-dir=" ++ dir, "--flat"]
             ["Fn1"]
@@ -735,7 +735,7 @@ spec = do
 
     it "keeps the name a function has under --sequence in every --steps-dir file under --canonize" $
       withTempDirectory "phino-steps-canonized" $ \dir ->
-        withStdin "[[ a -> [[ x -> [[ L> Fa ]] ]].q, b -> [[ y -> [[ L> Fb ]] ]].y ]]" $ do
+        withStdin "[[ a -> [[ x -> [[ L> Fa ]] ]].q, b -> [[ L> Fb ]](^ -> [[ ]]) ]]" $ do
           testCLISucceeded
             ["rewrite", "--normalize", "--sequence", "--canonize", "--flat", "--steps-dir=" ++ dir]
             ["⟦ a ↦ ⊥, b ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧"]
@@ -756,7 +756,7 @@ spec = do
 
     it "gives the saved steps the --focus of the printed ones" $
       withTempDirectory "phino-steps-focused" $ \dir ->
-        withStdin "⟦ x ↦ ⟦ k ↦ ⟦ q ↦ ⟦⟧ ⟧ ⟧.k, y ↦ ⟦ z ↦ ⟦⟧ ⟧ ⟧" $ do
+        withStdin "⟦ x ↦ ⊥.k, y ↦ ⟦ z ↦ ⟦⟧ ⟧ ⟧" $ do
           testCLISucceeded
             ["rewrite", "--normalize", "--sweet", "--flat", "--focus=Q.y", "--sequence", "--steps-dir=" ++ dir]
             ["⟦⟧:z"]
@@ -877,7 +877,7 @@ spec = do
         ]
 
     it "normalizes and applies --rule at the same time" $
-      withStdin "⟦ k ↦ ⟦ m ↦ ⟦ Δ ⤍ 01- ⟧ ⟧.m, j ↦ ⟦ λ ⤍ Marker ⟧ ⟧" $
+      withStdin "⟦ k ↦ ⟦ Δ ⤍ 01- ⟧(ρ ↦ ⟦⟧), j ↦ ⟦ λ ⤍ Marker ⟧ ⟧" $
         testCLISucceeded
           ["rewrite", "--normalize", rule "marker.yaml", "--sweet"]
           ["⟦ k ↦ 01-:Δ, j ↦ FF-:Δ ⟧"]
@@ -1130,27 +1130,27 @@ spec = do
           ]
 
     it "prints meet prefix with --meet-prefix=foo in LaTeX" $
-      withStdin "[[ x -> ?, y -> [[ a -> [[ D> 12- ]], b -> [[ D> 34- ]] ]] ]](x -> [[ D> 42- ]]).y" $
+      withStdin "[[ x -> ?, y -> [[ a -> [[ D> 12- ]], b -> [[ D> 34- ]] ]] ]](x -> [[ D> 42- ]])(^ -> [[]])" $
         testCLISucceeded
           ["rewrite", "--normalize", "--sweet", "--sequence", "--output=latex", "--flat", "--compress", "--meet-prefix=foo"]
           [ unlines
               [ "\\begin{phiquation}"
-              , "[[ |x| -> ?, |y| -> \\phinoMeet{foo:1}{ [[ |a| -> |12-| : D, |b| -> |34-| : D ]] } ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize [[ |y| -> \\phinoAgain{foo:1}, |x| -> |42-| : D ]] . |y| \\phiNormalize[\\nameref{r:project}]"
-              , "  \\phiNormalize \\phinoAgain{foo:1}{.}"
+              , "[[ |x| -> ?, |y| -> \\phinoMeet{foo:1}{ [[ |a| -> |12-| : D, |b| -> |34-| : D ]] } ]] ( |x| -> |42-| : D, \\phiTerminal{\\rho} -> [[]] ) \\phiNormalize[\\nameref{r:copy}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{foo:1}, |x| -> |42-| : D ]] ( \\phiTerminal{\\rho} -> [[]] ) \\phiNormalize[\\nameref{r:skip}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{foo:1}, |x| -> |42-| : D ]]{.}"
               , "\\end{phiquation}"
               ]
           ]
 
     it "prints with compressed expressions in LaTeX" $
-      withStdin "[[ x -> ?, y -> [[ a -> [[ D> 12- ]], b -> [[ D> 34- ]] ]] ]](x -> [[ D> 42- ]]).y" $
+      withStdin "[[ x -> ?, y -> [[ a -> [[ D> 12- ]], b -> [[ D> 34- ]] ]] ]](x -> [[ D> 42- ]])(^ -> [[]])" $
         testCLISucceeded
           ["rewrite", "--normalize", "--sweet", "--sequence", "--output=latex", "--flat", "--compress"]
           [ unlines
               [ "\\begin{phiquation}"
-              , "[[ |x| -> ?, |y| -> \\phinoMeet{1}{ [[ |a| -> |12-| : D, |b| -> |34-| : D ]] } ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize [[ |y| -> \\phinoAgain{1}, |x| -> |42-| : D ]] . |y| \\phiNormalize[\\nameref{r:project}]"
-              , "  \\phiNormalize \\phinoAgain{1}{.}"
+              , "[[ |x| -> ?, |y| -> \\phinoMeet{1}{ [[ |a| -> |12-| : D, |b| -> |34-| : D ]] } ]] ( |x| -> |42-| : D, \\phiTerminal{\\rho} -> [[]] ) \\phiNormalize[\\nameref{r:copy}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{1}, |x| -> |42-| : D ]] ( \\phiTerminal{\\rho} -> [[]] ) \\phiNormalize[\\nameref{r:skip}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{1}, |x| -> |42-| : D ]]{.}"
               , "\\end{phiquation}"
               ]
           ]
@@ -1219,20 +1219,20 @@ spec = do
           ]
 
     it "shows exceeding of limits in latex" $
-      withStdin "[[ x -> [[ y -> [[ D> 3F- ]] ]].y ]].x" $
+      withStdin "⊥.y.x" $
         testCLISucceeded
           ["rewrite", "--normalize", "--flat", "--sequence", "--output=latex", "--sweet", "--max-depth=1", "--max-cycles=1"]
           [ unlines
               [ "\\begin{phiquation}"
-              , "|3F-| : D : |y| . |y| : |x| . |x| \\phiNormalize[\\nameref{r:project}]"
-              , "  \\phiNormalize |3F-| : D : |x| . |x| \\phiNormalize"
+              , "T . |y| . |x| \\phiNormalize[\\nameref{r:dd}]"
+              , "  \\phiNormalize T . |x| \\phiNormalize"
               , "  \\phiNormalize \\dots"
               , "\\end{phiquation}"
               ]
           ]
 
     it "ends the last step with a period when --max-cycles lands on the normal form" $
-      withStdin "⟦ a ↦ ⟦ x ↦ ∅ ⟧( x ↦ ⟦⟧ ).x ⟧" $
+      withStdin "⟦ a ↦ ⟦⟧(ρ ↦ ⟦⟧) ⟧" $
         testCLISucceeded
           ["rewrite", "--normalize", "--max-cycles=1", "--sequence", "--output=latex"]
           ["  \\phiNormalize [[ |a| -> [[]] ]]{.}"]
@@ -1269,7 +1269,7 @@ spec = do
     describe "must range tests" $ do
       describe "fails" $ do
         it "when cycles exceed range ..1" $
-          withStdin "[[ x -> [[ y -> [[ D> 3F- ]] ]].y ]].x" $
+          withStdin "⊥.y.x" $
             testCLIFailed
               ["rewrite", "--max-depth=1", "--max-cycles=2", "--normalize", "--must=..1"]
               ["it's expected rewriting cycles to be in range [..1], but rewriting has already reached 2"]
@@ -1521,7 +1521,7 @@ spec = do
           ]
 
     it "rewrites by locator" $
-      withStdin "[[ ex -> [[ x -> [[ y -> [[ D> 05- ]] ]].y ]], abc -> [[ x -> ? ]](x -> 5) ]]" $
+      withStdin "[[ ex -> [[ x -> [[ D> 05- ]](^ -> [[ ]]) ]], abc -> [[ x -> ? ]](x -> 5) ]]" $
         testCLISucceeded
           ["rewrite", "--sweet", "--flat", "--locator=Q.ex", "--normalize"]
           ["⟦ ex ↦ 05-:Δ:x, abc ↦ ∅:x( x ↦ 5.0 ) ⟧"]
@@ -1549,9 +1549,9 @@ spec = do
           testCLISucceeded ["rewrite", "--rule=" ++ fix, "--max-depth=1", "--depth-sensitive", "--flat"] ["⟦ x ↦ Φ ⟧"]
 
     it "keeps the rewritten expression when the --breakpoint rule fired" $
-      withStdin "⟦ a ↦ ⟦ b ↦ ⟦⟧ ⟧.b ⟧" $
+      withStdin "⟦ a ↦ ⟦⟧(ρ ↦ ⟦⟧) ⟧" $
         testCLISucceeded
-          ["rewrite", "--flat", "--normalize", "--breakpoint=project"]
+          ["rewrite", "--flat", "--normalize", "--breakpoint=skip"]
           ["⟦ a ↦ ⟦⟧ ⟧"]
 
     it "reads back an application of ξ as it is" $
@@ -1582,11 +1582,11 @@ spec = do
       testCLIFailed ["rewrite", "--hide=Q.nope"] ["Can't find object by locator: 'Φ.nope'"]
 
   it "names the term dataization cannot take, and says a normal form is expected" $
-    withStdin "⟦ x ↦ ⟦ b ↦ ⟦ Δ ⤍ 01- ⟧ ⟧.b ⟧" $
-      testCLIFailed ["dataize", "--locator=Q.x"] ["Dataization expects a normal form, but the term at the locator is not one: 01-:Δ:b.b"]
+    withStdin "⟦ x ↦ ⊥.b ⟧" $
+      testCLIFailed ["dataize", "--locator=Q.x"] ["Dataization expects a normal form, but the term at the locator is not one: ⊥.b"]
 
   describe "--partial parks a universe that --max-cycles stops" $ do
-    let heavy = "⟦ simple ↦ ⟦ Δ ⤍ 01- ⟧, heavy ↦ ⟦ a ↦ ⟦ b ↦ ⟦ c ↦ ⟦ Δ ⤍ 02- ⟧ ⟧ ⟧ ⟧.a.b.c ⟧"
+    let heavy = "⟦ simple ↦ ⟦ Δ ⤍ 01- ⟧, heavy ↦ ⊥.a.b.c ⟧"
     it "in dataize" $
       withStdin heavy $
         testCLISucceeded ["dataize", "--locator=Q.simple", "--max-cycles=1", "--max-depth=1", "--partial", "--flat"] ["⟦ Δ ⤍ 01- ⟧"]
