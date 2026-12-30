@@ -431,7 +431,7 @@ Here they are for `two.phi`, dataized as [above](#morph):
   twice.
   It is the number of `<applied>` elements that have a `by` attribute, since
   those with no `by` only name a term.
-* `<dispatches>` is how many times normalization took an attribute off a
+* `<dispatches>` is how many times the run took an attribute off a
   formation, `φ`, `ρ` and every name of a path such as `Φ.number` included.
   A dispatch has no element of its own, and one that ends in `⊥` or is
   taken off a symbol does not count.
@@ -443,7 +443,7 @@ Here they are for `two.phi`, dataized as [above](#morph):
 * `<loops>` is how many loops `--acyclic` cut, the number of `<looped>`
   elements.
 
-One step of normalization handles equal terms once, wherever they stand, so
+A rewrite or dispatch step handles equal terms once, wherever they stand, so
 they count once.
 A firing answered from memory counts as a firing, but the applications and
 the dispatches it did not repeat do not.
@@ -511,6 +511,11 @@ to normalize expressions, alone or together with your own rules:
 ```bash
 phino rewrite --normalize --rule=my-rule.yaml hello.phi
 ```
+
+Normalization leaves dispatch of a bound attribute to morphing.
+For example, `rewrite --normalize` leaves `⟦ a ↦ ⟦⟧ ⟧.a` intact.
+The `morph` command applies [`dot`](resources/morphing/dot.yaml) and then
+[`skip`](resources/normalize/skip.yaml) to return `⟦⟧`.
 
 Some rules mint fresh names with the `random-string` function, and `--seed`
 picks the seed of its random generator, `0` by default.

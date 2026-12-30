@@ -87,8 +87,8 @@ emitted builtin custom contextual morphs dataizes sources = do
             , "  Map.fromList " ++ listed [printf "(%s, step%s)" (show (show rule)) name | (name, rule) <- rules]
             , ""
             , "-- The rules of 𝕄, in the order of their files."
-            , "morphings :: [In.Inference Expression]"
-            , "morphings = " ++ listed (map ("In.direct morphing" ++) (named (map (.name) morphs)))
+            , "morphings :: [(String, In.Inference Expression)]"
+            , "morphings = " ++ listed [printf "(%s, In.direct morphing%s)" (show rule.name) name | (rule, name) <- zip morphs (named (map (.name) morphs))]
             , ""
             , "-- The rules of 𝔻, in the order of their files."
             , "dataizations :: [In.Inference Bytes]"
@@ -223,7 +223,7 @@ rewriting (name, rule) = do
     ( unlines
         [ printf "-- The rule '%s'." (unwords (lines rule.name))
         , printf "step%s :: Ru.Step" name
-        , printf "step%s = R.direct %s %s (rewrite%s nf)" name (show rule.name) (show (redex rule)) name
+        , printf "step%s = R.directed %s %s rewrite%s" name (show rule.name) (show (redex rule)) name
         , ""
         , printf "rewrite%s :: (Expression -> Bool) -> Maybe Expression -> Expression -> [Expression]" name
         , printf "rewrite%s %s %s %s =" name (if "normal" `elem` tokens body then "normal" else "_") universe (if "term" `elem` tokens body then "term" else "_")

@@ -112,7 +112,7 @@ spec = do
       map fst chain `shouldBe` [expr, expr]
 
     it "resolves Φ to the world it has already normalized" $ do
-      expr <- parseExpressionThrows "[[ w -> [[ k -> [[ ]] ]].k, y -> Q.w ]]"
+      expr <- parseExpressionThrows "[[ w -> [[ ]](^ -> [[ ]]), y -> Q.w ]]"
       loc <- parseExpressionThrows "Q.y"
       saved <- newIORef (0 :: Int)
       ctx <- defaultReduceContext loc
@@ -164,7 +164,15 @@ spec = do
       records <- readIORef told
       [source | EvNormalized _ source@(ExApplication _ _) _ <- records] `shouldBe` []
 
-    it "tells the protocol every attribute normalization took off a formation" $ do
+    it "counts both the initial dispatch and the sibling it reads" $ do
+      expr <- parseExpressionThrows "[[ v -> [[ D> 3F- ]], r -> $.v ]].r"
+      told <- newIORef []
+      ctx <- defaultReduceContext ExRoot
+      _ <- morph expr emptyState ctx{_saveEval = \record -> modifyIORef' told (record :)}
+      records <- readIORef told
+      length [() | EvDispatched <- records] `shouldBe` 2
+
+    it "tells the protocol every attribute morphing took off a formation" $ do
       expr <- parseExpressionThrows "[[ yk -> [[ ub -> [[ zo -> [[ D> 3C- ]] ]] ]], y -> Q.yk.ub.zo ]]"
       loc <- parseExpressionThrows "Q.y"
       told <- newIORef []
