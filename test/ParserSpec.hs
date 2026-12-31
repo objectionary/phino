@@ -421,6 +421,8 @@ spec = do
       parseAttribute
       [ ("x", Just (AtLabel "x"))
       , ("foo", Just (AtLabel "foo"))
+      , ("j$com", Just (AtLabel "j$com"))
+      , ("$", Nothing)
       , ("camelCase", Nothing)
       , ("with_underscore", Nothing)
       , ("with-dash", Just (AtLabel "with-dash"))
@@ -589,6 +591,9 @@ spec = do
       , ("\"\\u0000\"", Just (DataString (BtOne "00")))
       , ("\"line1\\nline2\"", Just (DataString (BtMany ["6C", "69", "6E", "65", "31", "0A", "6C", "69", "6E", "65", "32"])))
       ]
+
+  it "reads a standalone dollar sign as ξ" $
+    parseExpression "$" `shouldBe` Right ExXi
 
   describe "parse unicode syntax" $
     test

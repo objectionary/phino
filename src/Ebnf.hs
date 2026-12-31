@@ -126,7 +126,7 @@ latex ch = case ch of
   '\'' -> "\\textquotesingle{}"
   '"' -> "\\char34{}"
   _
-    | ch `elem` "_{}" -> ['\\', ch]
+    | ch `elem` "_{}$" -> ['\\', ch]
     | otherwise -> [ch]
   where
     math name = "\\(\\" ++ name ++ "\\)"
