@@ -10,7 +10,8 @@
 
 module AST
   ( Slot (..)
-  , Expression (ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes, BaseObject, DataString, DataNumber, DataObject)
+  , Locator (..)
+  , Expression (ExFormation, ExLocator, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes, BaseObject, DataString, DataNumber, DataObject)
   , Argument (..)
   , Binding (..)
   , Bytes (..)
@@ -67,10 +68,12 @@ import Pointer (identical)
 data Slot = Slot Text Int
   deriving (Eq, Ord, Show)
 
+data Locator = Root | Xi
+  deriving (Eq, Show)
+
 data Expression
   = Formed Facts [Binding]
-  | ExXi
-  | ExRoot
+  | ExLocator Locator
   | ExTermination
   | Applied Facts Expression Argument
   | Dispatched Facts Expression Attribute
@@ -82,7 +85,14 @@ data Expression
 
 data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool !Bool !Bool
 
+{-# COMPLETE ExFormation, ExLocator, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
 {-# COMPLETE ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
+
+pattern ExRoot :: Expression
+pattern ExRoot = ExLocator Root
+
+pattern ExXi :: Expression
+pattern ExXi = ExLocator Xi
 
 pattern ExFormation :: [Binding] -> Expression
 pattern ExFormation bds <- Formed _ bds
@@ -141,8 +151,7 @@ instance Eq Expression where
         (Dispatched facts _ _, Dispatched facts' _ _) -> sealed facts facts'
         (ExPhiMeet prefix idx expr, ExPhiMeet prefix' idx' expr') -> prefix == prefix' && idx == idx' && expr == expr'
         (ExPhiAgain prefix idx expr, ExPhiAgain prefix' idx' expr') -> prefix == prefix' && idx == idx' && expr == expr'
-        (ExXi, ExXi) -> True
-        (ExRoot, ExRoot) -> True
+        (ExLocator a, ExLocator b) -> a == b
         (ExTermination, ExTermination) -> True
         (ExMeta meta, ExMeta meta') -> meta == meta'
         (ExAny slot, ExAny slot') -> slot == slot'
@@ -619,8 +628,7 @@ calm = \case
   ExFormation bds -> settled False False bds
   ExDispatch expr attr -> inert expr && headless expr && plain attr
   ExApplication expr (ArTau attr arg) -> inert expr && headless expr && plain attr && inert arg
-  ExXi -> True
-  ExRoot -> True
+  ExLocator _ -> True
   ExTermination -> True
   ExMeta meta -> isName meta
   _ -> False

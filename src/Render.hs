@@ -239,9 +239,12 @@ instance Render APP_ARGUMENT where
   rendering (AA_TAU tau) = rendering tau
   rendering (AA_TAUS taus) = rendering taus
 
+instance Render LOCATOR where
+  rendering (LO_GLOBAL token) = rendering token
+  rendering (LO_XI token) = rendering token
+
 instance Render EXPRESSION where
-  rendering EX_GLOBAL{..} = rendering global
-  rendering EX_XI{..} = rendering xi
+  rendering EX_LOCATOR{..} = rendering locator
   rendering EX_ATTR{..} = rendering attr
   rendering EX_TERMINATION{..} = rendering termination
   rendering EX_FORMATION{..} = rendering lsb <> rendering eol <> rendering tab <> rendering binding <> rendering eol' <> rendering tab' <> rendering rsb

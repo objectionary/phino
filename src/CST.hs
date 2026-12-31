@@ -2,6 +2,7 @@
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE MultiParamTypeClasses #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE PatternSynonyms #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# OPTIONS_GHC -Wno-partial-fields -Wno-name-shadowing #-}
 
@@ -148,9 +149,17 @@ data APP_ARGUMENT
   | AA_TAUS BINDING
   deriving (Eq, Show)
 
+data LOCATOR = LO_GLOBAL GLOBAL | LO_XI XI
+  deriving (Eq, Show)
+
+pattern EX_GLOBAL :: GLOBAL -> EXPRESSION
+pattern EX_GLOBAL token = EX_LOCATOR (LO_GLOBAL token)
+
+pattern EX_XI :: XI -> EXPRESSION
+pattern EX_XI token = EX_LOCATOR (LO_XI token)
+
 data EXPRESSION
-  = EX_GLOBAL {global :: GLOBAL}
-  | EX_XI {xi :: XI}
+  = EX_LOCATOR {locator :: LOCATOR}
   | EX_ATTR {attr :: ATTRIBUTE}
   | EX_TERMINATION {termination :: TERMINATION}
   | EX_FORMATION {lsb :: LSB, eol :: EOL, tab :: TAB, binding :: BINDING, eol' :: EOL, tab' :: TAB, rsb :: RSB}
@@ -296,9 +305,12 @@ exMetaHead mt
 class ToCST a b where
   toCST :: a -> (Int, EOL) -> b
 
+instance ToCST Locator LOCATOR where
+  toCST Root _ = LO_GLOBAL Φ
+  toCST Xi _ = LO_XI XI
+
 instance ToCST Expression EXPRESSION where
-  toCST ExRoot _ = EX_GLOBAL Φ
-  toCST ExXi _ = EX_XI XI
+  toCST (ExLocator loc) ctx = EX_LOCATOR (toCST loc ctx)
   toCST (ExMeta mt) _ = EX_META (META NO_EXCL (exMetaHead mt) (metaTail mt))
   toCST (ExAny (Slot kind _)) _ = EX_META (anyMeta (exMetaHead kind))
   toCST ExTermination _ = EX_TERMINATION DEAD
