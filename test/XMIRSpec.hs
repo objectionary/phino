@@ -550,13 +550,12 @@ spec = do
         Right _ -> expectationFailure "expected an exception"
 
   describe "XMIR name of a test" $ do
-    it "accepts a formation named with a plus, the way EO names a test" $
-      void (parseXMIRThrows "<object><o name=\"app\"><o name=\"+works\"/></o></object>" >>= xmirToPhi)
-    it "accepts a formation named with a minus, the way EO names a test that must fail" $
-      void (parseXMIRThrows "<object><o name=\"app\"><o name=\"-stops\"/></o></object>" >>= xmirToPhi)
-    it "prints 𝜑 of a test name that reads back the same" $ do
-      expr <- parseXMIRThrows "<object><o name=\"app\"><o name=\"+works\" base=\"Φ.x\"/><o name=\"-stops\"/></o></object>" >>= xmirToPhi
-      parseExpressionThrows (printExpression expr) `shouldReturn` expr
-    it "still refuses the rest of the name when it is not a label" $
-      (parseXMIRThrows "<object><o name=\"app\"><o name=\"+Works\"/></o></object>" >>= xmirToPhi)
+    it "rejects a formation with a leading plus" $
+      (parseXMIRThrows "<object><o name=\"app\"><o name=\"+works\"/></o></object>" >>= xmirToPhi)
         `shouldThrow` anyException
+    it "rejects a binding with a leading minus" $
+      (parseXMIRThrows "<object><o name=\"app\"><o name=\"-stops\" base=\"Φ.x\"/></o></object>" >>= xmirToPhi)
+        `shouldThrow` anyException
+    it "reads back both EO test names after printing them in φ" $ do
+      expr <- parseXMIRThrows "<object><o name=\"app\"><o name=\"p🌵works\" base=\"Φ.x\"/><o name=\"n🌵stops\"/></o></object>" >>= xmirToPhi
+      parseExpressionThrows (printExpression expr) `shouldReturn` expr

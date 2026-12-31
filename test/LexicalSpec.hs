@@ -14,7 +14,7 @@ import Text.Megaparsec (parseMaybe)
 
 spec :: Spec
 spec = do
-  agreement label ["a", "+foo", "-a7", "a-b", "a-", "a🦊", "aφ", "a/"] ["", "A", "+", "a->", "a↦", "a⟧", "aΦ", "aξ", "a\t", "a\xa0", "a\NUL", "a "]
+  agreement label ["a", "p🌵foo", "n🌵a7", "a-b", "a-", "a🦊", "aφ", "a/"] ["", "A", "+", "+foo", "-a7", "a->", "a↦", "a⟧", "aΦ", "aξ", "a\t", "a\xa0", "a\NUL", "a "]
   agreement function ["F", "A_φ2", "L_xyz"] ["", "φ", "a", "AB", "F-", "X\n", "Lλ"]
   agreement byte ["00", "AF", "C1", "9B"] ["", "A", "aF", "Aa", "ff", "FG", "000", "01-", "00\n"]
 
