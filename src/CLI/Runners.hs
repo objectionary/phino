@@ -211,7 +211,8 @@ runDataize args OptsDataize{..} = do
   linked <- (if _cheat then cheat else id) <$> engine
   header <- headerOf args _inputFile input expr _symbolic lambdas
   ((outcome, chain, _), universe, aim) <-
-    withEvalFunc
+    withSymbolicEval
+      lambdas
       _protocol
       _minutes
       _profile
@@ -305,7 +306,8 @@ runMorph args OptsMorph{..} = do
   linked <- (if _cheat then cheat else id) <$> engine
   header <- headerOf args _inputFile input expr _symbolic lambdas
   ((yielded, chain, _), universe, aim) <-
-    withEvalFunc
+    withSymbolicEval
+      lambdas
       _protocol
       _minutes
       _profile

@@ -2543,6 +2543,54 @@ spec = do
         withStdin "[[ D> 01- ]]" $
           testCLISucceeded ["morph", "--headers", "--sequence"] ["=== Step #1"]
 
+    describe "symbolic aliases" $ do
+      let world = "⟦ bool(φ) ↦ ⟦⟧, number(φ) ↦ ⟦ eq(ρ, x) ↦ ⟦ λ ⤍ L_number_eq ⟧ ⟧, app ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).eq( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ).φ ⟧"
+          equality = "- λ: L_number_eq\n  alias: EQ\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.bool( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )"
+          recordedCall :: String -> String -> String -> [String] -> IO (String, String, String)
+          recordedCall command input table options =
+            withTempFile "minutesXXXXXX.txt" $ \(minutes, one) ->
+              withTempFile "protocolXXXXXX.xml" $ \(xml, two) -> do
+                mapM_ hClose [one, two]
+                (out, ()) <- withLambdasOf (T.pack table) $ \file ->
+                  withStdin input $
+                    withStdout (runCLI ([command, "--partial", "--locator=Q.app", "--symbolic=" ++ file, "--minutes=" ++ minutes, "--protocol=" ++ xml] ++ options))
+                text <- readUtf8 minutes
+                markup <- readUtf8 xml
+                pure (out, text, markup)
+      it "names the firing and its entry lines in full minutes, keeping the real name in XML" $ do
+        (out, text, markup) <- recordedCall "dataize" world equality []
+        out `shouldBe` "40-45-00-00-00-00-00-00\n"
+        text `shouldContain` "𝔼(EQ):"
+        text `shouldContain` "# 𝑛 of EQ\n"
+        text `shouldNotContain` "𝔼(L_number_eq)"
+        text `shouldNotContain` " of L_number_eq"
+        markup `shouldContain` "<evaluate λ=\"L_number_eq\""
+        markup `shouldContain` "<lambda λ=\"L_number_eq\" firings=\"1\"/>"
+        markup `shouldNotContain` "λ=\"EQ\""
+      it "prints the alias in terse minutes and keeps the same answer" $ do
+        (out, text, _) <- recordedCall "morph" world equality ["--terse"]
+        out `shouldBe` "⟦ λ ⤍ 𝜎3 ⟧\n"
+        text `shouldBe` "𝜎3 ≔ EQ(𝜎1, 𝜎2)\n"
+      it "keeps the real name when the entry has no alias" $ do
+        (_, text, _) <- recordedCall "morph" world "- λ: L_number_eq\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.bool( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )" ["--terse"]
+        text `shouldBe` "𝜎3 ≔ L_number_eq(𝜎1, 𝜎2)\n"
+      it "escapes the alias as a function name in LaTeX" $ do
+        (_, text, _) <- recordedCall "morph" world "- λ: L_number_eq\n  alias: IS_EQ\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.bool( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )" ["--terse", "--output=latex"]
+        lines text `shouldContain` ["  \\sigma_{3} &\\coloneqq \\texttt{IS\\char95{}EQ}(\\sigma_{1}, \\sigma_{2})"]
+      it "keeps the real name in a returned formation" $ do
+        (out, _, _) <- recordedCall "morph" "⟦ bool(φ) ↦ ⟦⟧, number(φ) ↦ ⟦ eq(ρ, x) ↦ ⟦ λ ⤍ L_number_eq ⟧ ⟧, app ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).eq( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ⟧" equality ["--terse"]
+        out `shouldBe` "⟦ λ ⤍ L_number_eq, ρ ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧\n"
+      it "shares an alias across a pattern while recalling only the same function" $ do
+        let input = "⟦ number(φ) ↦ ⟦ plus(ρ, x) ↦ ⟦ λ ⤍ L_number_plus ⟧, times(ρ, x) ↦ ⟦ λ ⤍ L_number_times ⟧ ⟧, app ↦ ⟦ λ ⤍ L_collect, a ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).plus( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), b ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).times( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), c ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).plus( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ⟧.φ ⟧"
+            table = "- λ: L_number_(plus|times)\n  alias: OP\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.number( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n- λ: L_collect\n  dataize: {𝛿1: $.a, 𝛿2: $.b, 𝛿3: $.c}\n  𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
+        (out, text, markup) <- recordedCall "morph" input table ["--acyclic", "--terse"]
+        out `shouldBe` "⟦ λ ⤍ 𝜎5 ⟧\n"
+        lines text `shouldBe` ["𝜎3 ≔ OP(𝜎1, 𝜎2)", "𝜎4 ≔ OP(𝜎1, 𝜎2)", "𝜎5 ≔ L_collect(𝜎3, 𝜎4, 𝜎3)"]
+        markup `shouldContain` "<lambda λ=\"L_number_plus\" firings=\"2\"/>"
+        markup `shouldContain` "<lambda λ=\"L_number_times\" firings=\"1\"/>"
+        markup `shouldContain` "<recalled of=\"𝑛·1·6\" as=\"𝑛·2·10\"/>"
+        markup `shouldNotContain` "λ=\"OP\""
+
     describe "--protocol" $ do
       let sum' = "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], @ -> 5.plus(x -> 6) ]]"
           chained = "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], @ -> 5.plus(x -> 6).plus(x -> 7) ]]"
