@@ -52,7 +52,7 @@ quoted word = "'" ++ word ++ "'"
 spec :: Spec
 spec = do
   describe "rejects unknown keys of inference rules" $ do
-    it "fails when a morphing rule spells when as whenn" $
+    it "rejects a misspelled condition key in a morphing rule" $
       failsWith
         "Unknown key"
         (decodeYaml' "name: ma\nmatch: 𝑛\nuniverse: 𝑈\nconclusion: 𝑛\nwhenn:\n  formation: 𝑛" :: Either Yaml.ParseException MorphRule)
@@ -61,6 +61,11 @@ spec = do
       failsWith
         "Unknown key"
         (decodeYaml' "name: box\nmatch: 𝑛\nuniverse: 𝑈\nconclusion: 01-\nextra: true" :: Either Yaml.ParseException DataizeRule)
+        `shouldBe` True
+    it "rejects an unexpected key in a contextualization rule" $
+      failsWith
+        "Unknown key"
+        (decodeYaml' "name: ca\nmatch: 𝑛\nc-match: 𝑛\nc-result: 𝑛\nextra: true" :: Either Yaml.ParseException ContextualizeRule)
         `shouldBe` True
 
   describe "validates rewriting rule keys" $ do
