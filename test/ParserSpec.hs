@@ -64,7 +64,8 @@ spec = do
   describe "parse expression" $
     test
       parseExpression
-      [ ("Φ", Just (ExLocator Root))
+      [ ("Φ.f(x ↦ ξ).y", Just (ExDispatch (ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") ExXi)) (AtLabel "y")))
+      , ("Φ", Just (ExLocator Root))
       , ("ξ", Just (ExLocator Xi))
       , ("Q.x(a -> $)", Just (ExApplication (ExDispatch (ExLocator Root) (AtLabel "x")) (ArTau (AtLabel "a") (ExLocator Xi))))
       , ("[[]]", Just (ExFormation []))
