@@ -91,7 +91,9 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       let (first', _, _) = kin
       followed caller form first' (ended answer)
       planting caller (case answer of Fabricated _ -> "*" <> func; _ -> func) form (ended answer) (ended answer)
-      shown (caller._nesting + 1) answer
+      let ctx = caller{_nesting = caller._nesting + 1}
+      shown ctx._nesting answer
+      attributed ctx answer
       closed answer
       pure (ended answer, state)
     made :: Lambda -> Maybe Expression -> IO (Expression, State)
@@ -127,9 +129,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       (answer, state''') <- concluded ctx entry operands lined state''
       remember caller._memo firing (Just form) answer
       minting caller firing answer
-      known <- remembering caller._facts form
-      when (known && spoken (ended answer)) (noted ctx (ended answer) form)
+      attributed ctx answer
       pure (answer, state''')
+    attributed :: ReduceContext -> Answer -> IO ()
+    attributed ctx answer = do
+      known <- remembering ctx._facts form
+      when (known && spoken (ended answer)) (noted ctx (ended answer) form)
     spoken :: Expression -> Bool
     spoken (ExFormation [BiLambda _]) = False
     spoken (ExFormation _) = True
