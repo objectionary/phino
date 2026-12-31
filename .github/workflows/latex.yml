@@ -78,7 +78,7 @@ jobs:
             printf '\\end{document}\n'
           ) > article.tex
           pdflatex -shell-escape -interaction=errorstopmode -halt-on-error article
-          "${e}" ebnf --target grammar.tex
+          "${e}" ebnf --output=latex --target grammar.tex
           (
             printf '\\documentclass{article}\n'
             printf '\\usepackage{naive-ebnf,amssymb,stmaryrd}\n'

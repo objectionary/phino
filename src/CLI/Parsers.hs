@@ -8,6 +8,7 @@ import Data.Char (isDigit, toLower, toUpper)
 import Data.List (intercalate)
 import Data.Version (showVersion)
 import Deps (Duration (..), sized)
+import qualified Ebnf
 import LaTeX (defaultMeetLength, defaultMeetPopularity)
 import Lining (LineFormat (..))
 import Logger
@@ -448,7 +449,16 @@ _intermediateOptions :: String
 _intermediateOptions = intercalate ", " ["--sequence", "--steps-dir"]
 
 ebnfParser :: Parser Command
-ebnfParser = CmdEbnf <$> (OptsEbnf <$> optLogLevel <*> optLogLines <*> optTarget)
+ebnfParser = CmdEbnf <$> (OptsEbnf <$> optLogLevel <*> optLogLines <*> output <*> optTarget)
+  where
+    output =
+      option
+        (eitherReader parse)
+        (long "output" <> metavar "FORMAT" <> help "Grammar output format (text, latex)" <> value Ebnf.Plain <> showDefaultWith (const "text"))
+    parse name = case map toLower name of
+      "text" -> Right Ebnf.Plain
+      "latex" -> Right Ebnf.Latex
+      _ -> Left (printf "Unknown grammar format '%s', use text or latex" name)
 
 explainParser :: Parser Command
 explainParser =
@@ -687,7 +697,7 @@ commandParser =
     ( command "rewrite" (info rewriteParser (progDesc "Rewrite the 𝜑-expression"))
         <> command "dataize" (info dataizeParser (progDesc "Dataize the 𝜑-expression"))
         <> command "morph" (info morphParser (progDesc "Morph the 𝜑-expression"))
-        <> command "ebnf" (info ebnfParser (progDesc "Print the canonical 𝜑 grammar in LaTeX"))
+        <> command "ebnf" (info ebnfParser (progDesc "Print the canonical 𝜑 grammar in EBNF"))
         <> command "explain" (info explainParser (progDesc "Explain rules in LaTeX format"))
         <> command "merge" (info mergeParser (progDesc "Merge 𝜑-expressions into single one by merging their top level formations"))
         <> command "match" (info matchParser (progDesc "Match 𝜑-expression against provided pattern and build matched substitutions"))
