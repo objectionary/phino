@@ -78,7 +78,12 @@ data Ledger = Ledger (Map.Map Firing [(Firing, (Maybe Expression, Answer))]) (Ma
 
 data Kin = Kin (IORef Places) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin))
 
-data Coin = Stamped | Joint Expression (Either Int Bytes) (Int, Int) (Maybe Int) (Maybe Expression)
+data Coin
+  = Stamped
+  | Datum Bytes
+  | Fed Expression
+  | Cycle Judgment Expression Expression Expression
+  | Joint Expression (Either Int Bytes) (Int, Int) (Maybe Int) (Maybe Expression)
 
 data Places = Places !Spots !(Store Abstraction) !(IntMap.IntMap IntSet.IntSet)
 
@@ -539,6 +544,9 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
       where
         joint :: Coin -> [Int]
         joint Stamped = []
+        joint (Datum _) = []
+        joint (Fed term) = symbols' look term
+        joint (Cycle _ origin site call) = concatMap (symbols' look) [origin, site, call]
         joint (Joint condition weight (left, right) bottom raised) = left : right : maybeToList bottom ++ lefts [weight] ++ concatMap (symbols' look) (condition : maybeToList raised)
         inner :: Firing -> [Int]
         inner firing = touched look firing (snd <$> lookup firing (Map.findWithDefault [] (plain spelt firing) answers))
@@ -720,6 +728,21 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
     recoined operands fresh Stamped = do
       ctx._saveEval (EvMinted (ctx._nesting + 1) fresh operands)
       struck ctx._memo [(fresh, Stamped)]
+    recoined _ fresh coin@(Datum bytes) = do
+      ctx._saveEval (EvSymbolized (ctx._nesting + 1) fresh bytes)
+      struck ctx._memo [(fresh, coin)]
+    recoined _ fresh (Fed term) = do
+      term' <- renamedTerm ctx renaming term
+      announcing ctx{_nesting = ctx._nesting + 1} [term']
+      ctx._saveEval (EvFed (ctx._nesting + 1) fresh term')
+      struck ctx._memo [(fresh, Fed term')]
+    recoined _ fresh (Cycle judgment origin site call) = do
+      origin' <- renamedTerm ctx renaming origin
+      site' <- renamedTerm ctx renaming site
+      call' <- renamedTerm ctx renaming call
+      announcing ctx{_nesting = ctx._nesting + 1} [origin', site', call']
+      ctx._saveEval (EvLooped (ctx._nesting + 1) judgment origin' site' (Just (fresh, call')))
+      struck ctx._memo [(fresh, Cycle judgment origin' site' call')]
     recoined _ fresh (Joint condition weight (left, right) bottom raised) = do
       forM_ bottom $ \idx -> do
         known <- readIORef table
@@ -883,6 +906,7 @@ severed taken univ ctx state form bds before = do
             _ -> form
       pure (maybe source (ExDispatch source) taken)
   fresh <- coined ctx
+  struck ctx._memo [(fresh, Cycle ctx._judgment before ctx._site reckoned)]
   ctx._saveEval (EvLooped ctx._nesting ctx._judgment before ctx._site (Just (fresh, reckoned)))
   pure (ExFormation [BiLambda (FnSymbol fresh)])
   where
@@ -1402,7 +1426,9 @@ onward seq state (In.Normalized step) univ expr' ctx = do
     then do
       symbol <- coined ctx
       let answer = ExFormation [BiLambda (FnSymbol symbol)]
-      ctx._saveEval (EvFed ctx._nesting symbol (rooted expr))
+          term = rooted expr
+      struck ctx._memo [(symbol, Fed term)]
+      ctx._saveEval (EvFed ctx._nesting symbol term)
       seq' <- leadsTo labelled (Morphing, "fed") answer ctx
       pure ((answer, seq'), state)
     else do

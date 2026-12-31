@@ -150,6 +150,7 @@ protocol: |
           𝑛·1·24 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ 𝑛·3·1, right🌵 ↦ 𝜎5:λ ⟧
           remembered 𝑛·1·24 ≡ 𝑛·1·22( right🌵 ↦ 𝜎5:λ )
           𝔼(L_fork):
+            symbolized 𝜎12 ≔ 01-
             renamed 𝑛·1·24 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎12:λ ⟧  # from 𝑛·1·14, 𝜎1 as 𝜎2, 𝜎11 as 𝜎12
             𝑛·5·1 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎12:λ ⟧
             remembered 𝑛·5·1 ≡ 𝑛·1·24
