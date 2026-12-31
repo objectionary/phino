@@ -453,7 +453,7 @@ spec = do
               side idx = ExFormation [BiTau AtPhi (symbol idx), BiTau (AtLabel "other") (symbol 4)]
               fork = Firing "L_fork" [Left 1] [side 6, side 3] Nothing
               literal = BtOne "1B"
-              result = Answer (symbol 6) (ExFormation [BiTau AtPhi (symbol 6), BiTau (AtLabel "unused") (ExFormation [BiDelta literal])])
+              result = Answer (symbol 6) (ExFormation [BiTau AtPhi (symbol 6), BiTau (AtLabel "unused") (ExFormation [BiDelta literal])]) Nothing
           memo <- memoized True
           base <- defaultReduceContext ExRoot
           spent <- newIORef 100
