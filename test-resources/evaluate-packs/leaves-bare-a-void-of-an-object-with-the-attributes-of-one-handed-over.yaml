@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# 'L_give' hands over an object that lost its 'b' already and binds 'i' to
-# 'Φ'. The one 'L_next' reads is a whole one and binds 'i' to 'Φ.done'. Nobody
-# knows what a line or the memo may have made of the first one, so the
-# attributes alone tell that they may be the same, and the void stays bare
-# (#2759).
+# The literal in 'L_next' is independent of the answer of 'L_give'. Filling
+# its 'i' with 'Φ.done' leaves 'cant' on the literal, without the other
+# object's 'b' (#2759, #2799).
 symbolic: |
   - λ: L_hold
     morph:
@@ -50,14 +48,15 @@ protocol: |
         𝕄(𝑛·2·2):
           𝑛·2·3 ≔ ⟦ cant ↦ ∅, i ↦ ∅ ⟧( i ↦ Φ.done )
           𝑛·2·4 ≔ ⟦ cant ↦ ∅, i ↦ Φ.done ⟧
-          remembered 𝑛·2·5 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
-          𝑛·2·6 ≔ Φ.keep( v ↦ ⊥ )
-          𝑛·2·7 ≔ ⟦ λ ⤍ L_keep, v ↦ ⊥ ⟧
-          remembered 𝑛·2·7 ≡ 𝑛·2·5( v ↦ ⊥ )
-          morphed 𝑛·2·8 ≔ 𝑛·2·7
-        𝑛·2·9 ≔ 𝑛·2·7  # 𝕄(𝑛·2·2)
-        evaluated 𝑛·2·10 ≔ 𝑛·2·7  # ⟦ λ ⤍ L_next, o ↦ L_give:λ ⟧
-      𝑛3·1 ≔ 𝑛·2·7  # 𝔼(𝑛1 of L_hold)
+          emptied 𝑛·2·5 ≔ 𝑛·2·4.cant  # ⊥
+          remembered 𝑛·2·6 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
+          𝑛·2·7 ≔ Φ.keep( v ↦ 𝑛·2·5 )
+          𝑛·2·8 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·2·5 ⟧
+          remembered 𝑛·2·8 ≡ 𝑛·2·6( v ↦ 𝑛·2·5 )
+          morphed 𝑛·2·9 ≔ 𝑛·2·8
+        𝑛·2·10 ≔ 𝑛·2·8  # 𝕄(𝑛·2·2)
+        evaluated 𝑛·2·11 ≔ 𝑛·2·8  # ⟦ λ ⤍ L_next, o ↦ L_give:λ ⟧
+      𝑛3·1 ≔ 𝑛·2·8  # 𝔼(𝑛1 of L_hold)
       𝑛·1·2 ≔ ⟦ λ ⤍ L_next, o ↦ L_give:λ ⟧:φ  # 𝑛 of L_hold
       𝕄(𝑛·1·2):
         morphed 𝑛·1·3 ≔ ⟦ λ ⤍ L_next, o ↦ L_give:λ ⟧:φ
@@ -98,17 +97,18 @@ markup: |
         <morph at="𝑛·2·2">
           <applied meta="𝑛·2·3" by="morph" at="𝑛·2·2" of="𝑒·2·1"><ref attr="i">Φ.done</ref></applied>
           <formed meta="𝑛·2·4"><void attr="cant"/><ref attr="i">Φ.done</ref></formed>
-          <remembered meta="𝑛·2·5" as="Φ.keep"/>
-          <applied meta="𝑛·2·6" by="morph" at="𝑛·2·2" of="Φ.keep"><bottom attr="v"/></applied>
-          <formed meta="𝑛·2·7" of="Φ.keep"><bottom attr="v"/></formed>
-          <applied meta="𝑒·2·4" of="𝑛·2·5"><bottom attr="v"/></applied>
-          <remembered of="𝑛·2·7" as="𝑒·2·4"/>
-          <morphed meta="𝑛·2·8">𝑛·2·7</morphed>
+          <emptied meta="𝑛·2·5" of="𝑛·2·4" attr="cant"/>
+          <remembered meta="𝑛·2·6" as="Φ.keep"/>
+          <applied meta="𝑛·2·7" by="morph" at="𝑛·2·2" of="Φ.keep"><meta attr="v">𝑛·2·5</meta></applied>
+          <formed meta="𝑛·2·8" of="Φ.keep"><meta attr="v">𝑛·2·5</meta></formed>
+          <applied meta="𝑒·2·4" of="𝑛·2·6"><meta attr="v">𝑛·2·5</meta></applied>
+          <remembered of="𝑛·2·8" as="𝑒·2·4"/>
+          <morphed meta="𝑛·2·9">𝑛·2·8</morphed>
         </morph>
-        <answered meta="𝑛·2·9">𝑛·2·7</answered>
-        <evaluated meta="𝑛·2·10" of="𝑒·1·2">𝑛·2·7</evaluated>
+        <answered meta="𝑛·2·10">𝑛·2·8</answered>
+        <evaluated meta="𝑛·2·11" of="𝑒·1·2">𝑛·2·8</evaluated>
       </evaluate>
-      <bound meta="𝑛3·1">𝑛·2·7</bound>
+      <bound meta="𝑛3·1">𝑛·2·8</bound>
       <formed meta="𝑒·1·3"><meta attr="φ">𝑒·1·2</meta></formed>
       <built meta="𝑛·1·2">𝑒·1·3</built>
       <morph at="𝑛·1·2">

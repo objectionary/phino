@@ -59,12 +59,13 @@ protocol: |
         𝕄(𝑛·3·1):
           𝑛·3·2 ≔ ⟦ x ↦ ∅, get ↦ x ⟧( x ↦ 𝑛·2·1 )
           𝑛·3·3 ≔ ⟦ get ↦ x, x ↦ 𝑛·2·1 ⟧
-          𝑛·3·4 ≔ Φ.keep( v ↦ ⊥ )
-          𝑛·3·5 ≔ ⟦ λ ⤍ L_keep, v ↦ ⊥ ⟧
-          morphed 𝑛·3·6 ≔ 𝑛·3·5
-        𝑛·3·7 ≔ 𝑛·3·5  # 𝕄(𝑛·3·1)
-        evaluated 𝑛·3·8 ≔ 𝑛·3·5  # L_next:λ
-      𝑛4·1 ≔ 𝑛·3·5  # 𝔼(𝑛2 of L_hold)
+          emptied 𝑛·3·4 ≔ ⟦ cant ↦ ∅, i ↦ Φ:x, m ↦ ⟦ x ↦ ∅, get ↦ x ⟧( x ↦ ξ ).get.cant ⟧.cant  # ⊥
+          𝑛·3·5 ≔ Φ.keep( v ↦ ⊥ )
+          𝑛·3·6 ≔ ⟦ λ ⤍ L_keep, v ↦ ⊥ ⟧
+          morphed 𝑛·3·7 ≔ 𝑛·3·6
+        𝑛·3·8 ≔ 𝑛·3·6  # 𝕄(𝑛·3·1)
+        evaluated 𝑛·3·9 ≔ 𝑛·3·6  # L_next:λ
+      𝑛4·1 ≔ 𝑛·3·6  # 𝔼(𝑛2 of L_hold)
       𝑛·1·3 ≔ ⟦ λ ⤍ L_first, p ↦ 𝑛·2·1 ⟧:φ  # 𝑛 of L_hold
       𝕄(𝑛·1·3):
         morphed 𝑛·1·4 ≔ ⟦ λ ⤍ L_first, p ↦ 𝑛·2·1 ⟧:φ
@@ -119,14 +120,16 @@ markup: |
         <morph at="𝑛·3·1">
           <applied meta="𝑛·3·2" by="morph" at="𝑛·3·1" of="𝑒·3·2"><meta attr="x">𝑛·2·1</meta></applied>
           <formed meta="𝑛·3·3"><ref attr="get">x</ref><meta attr="x">𝑛·2·1</meta></formed>
-          <applied meta="𝑛·3·4" by="morph" at="𝑛·3·1" of="Φ.keep"><bottom attr="v"/></applied>
-          <formed meta="𝑛·3·5" of="Φ.keep"><bottom attr="v"/></formed>
-          <morphed meta="𝑛·3·6">𝑛·3·5</morphed>
+          <formed meta="𝑒·3·6"><void attr="cant"/><meta attr="i">𝑒·1·2</meta><ref attr="m">𝑒·3·3.get.cant</ref></formed>
+          <emptied meta="𝑛·3·4" of="𝑒·3·6" attr="cant"/>
+          <applied meta="𝑛·3·5" by="morph" at="𝑛·3·1" of="Φ.keep"><bottom attr="v"/></applied>
+          <formed meta="𝑛·3·6" of="Φ.keep"><bottom attr="v"/></formed>
+          <morphed meta="𝑛·3·7">𝑛·3·6</morphed>
         </morph>
-        <answered meta="𝑛·3·7">𝑛·3·5</answered>
-        <evaluated meta="𝑛·3·8" of="𝑒·1·5">𝑛·3·5</evaluated>
+        <answered meta="𝑛·3·8">𝑛·3·6</answered>
+        <evaluated meta="𝑛·3·9" of="𝑒·1·5">𝑛·3·6</evaluated>
       </evaluate>
-      <bound meta="𝑛4·1">𝑛·3·5</bound>
+      <bound meta="𝑛4·1">𝑛·3·6</bound>
       <formed meta="𝑒·1·6"><meta attr="φ">𝑒·1·4</meta></formed>
       <built meta="𝑛·1·3">𝑒·1·6</built>
       <morph at="𝑛·1·3">
