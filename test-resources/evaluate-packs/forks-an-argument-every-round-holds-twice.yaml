@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Every round of 'step' holds the argument of the round before twice, and both
+# sides bind 'p' to the name of the last one. The result spells a name back,
+# so 'p' bound to it there printed the argument as a tree, twice as long every
+# round. A branch of 'p' reads it off the sides and costs the same after any
+# number of rounds (#2790).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ pair(l, r) ↦ ⟦ v ↦ ⟦⟧ ⟧, one(p) ↦ ⟦ u ↦ ⟦ Δ ⤍ 01- ⟧ ⟧, two(p) ↦ ⟦ u ↦ ⟦ Δ ⤍ 02- ⟧ ⟧, step(acc) ↦ ⟦ k ↦ Φ.step( acc ↦ Φ.pair( l ↦ ξ.acc, r ↦ ξ.acc ).v ), pick ↦ ⟦ λ ⤍ L_pick, ρ ↦ ∅, on ↦ ⟦ λ ⤍ 𝜎1 ⟧, left ↦ Φ.one( p ↦ ξ.ρ.acc ), right ↦ Φ.two( p ↦ ξ.ρ.acc ) ⟧ ⟧, y ↦ Φ.step( acc ↦ ⟦⟧ ).k.k.k.pick.u ⟧'
+protocol: |
+  𝕄(Φ.y):
+    normalized 𝑛·0·1 ≔ ⟦ acc ↦ ∅, k ↦ Φ.step( acc ↦ Φ.pair( l ↦ acc, r ↦ acc ).v ), pick ↦ ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.one( p ↦ ρ.acc ), right ↦ Φ.two( p ↦ ρ.acc ) ⟧ ⟧  # Φ.step
+    𝑛·0·2 ≔ Φ.step( acc ↦ ⟦⟧ )
+    𝑛·0·3 ≔ ⟦ k ↦ Φ.step( acc ↦ Φ.pair( l ↦ acc, r ↦ acc ).v ), pick ↦ ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.one( p ↦ ρ.acc ), right ↦ Φ.two( p ↦ ρ.acc ) ⟧, acc ↦ ⟦⟧ ⟧
+    normalized 𝑛·0·4 ≔ Φ.step( acc ↦ Φ.pair( l ↦ ⟦⟧, r ↦ ⟦⟧ ).v )  # 𝑛·0·3.k
+    shared 𝑛·1 ≔ Φ.pair( l ↦ ⟦⟧, r ↦ ⟦⟧ ).v
+    𝑛·0·5 ≔ Φ.step( acc ↦ 𝑛·1 )
+    𝑛·0·6 ≔ ⟦ k ↦ Φ.step( acc ↦ Φ.pair( l ↦ acc, r ↦ acc ).v ), pick ↦ ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.one( p ↦ ρ.acc ), right ↦ Φ.two( p ↦ ρ.acc ) ⟧, acc ↦ 𝑛·1 ⟧
+    normalized 𝑛·0·7 ≔ Φ.step( acc ↦ Φ.pair( l ↦ 𝑛·1, r ↦ 𝑛·1 ).v )  # 𝑛·0·6.k
+    shared 𝑛·2 ≔ Φ.pair( l ↦ 𝑛·1, r ↦ 𝑛·1 ).v
+    𝑛·0·8 ≔ Φ.step( acc ↦ 𝑛·2 )
+    𝑛·0·9 ≔ ⟦ k ↦ Φ.step( acc ↦ Φ.pair( l ↦ acc, r ↦ acc ).v ), pick ↦ ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.one( p ↦ ρ.acc ), right ↦ Φ.two( p ↦ ρ.acc ) ⟧, acc ↦ 𝑛·2 ⟧
+    normalized 𝑛·0·10 ≔ Φ.step( acc ↦ Φ.pair( l ↦ 𝑛·2, r ↦ 𝑛·2 ).v )  # 𝑛·0·9.k
+    shared 𝑛·3 ≔ Φ.pair( l ↦ 𝑛·2, r ↦ 𝑛·2 ).v
+    𝑛·0·11 ≔ Φ.step( acc ↦ 𝑛·3 )
+    𝑛·0·12 ≔ ⟦ k ↦ Φ.step( acc ↦ Φ.pair( l ↦ acc, r ↦ acc ).v ), pick ↦ ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.one( p ↦ ρ.acc ), right ↦ Φ.two( p ↦ ρ.acc ) ⟧, acc ↦ 𝑛·3 ⟧
+    normalized 𝑛·0·13 ≔ ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.one( p ↦ ρ.acc ), right ↦ Φ.two( p ↦ ρ.acc ) ⟧  # 𝑛·0·12.pick
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        normalized 𝑛·1·1 ≔ ⟦ p ↦ ∅, u ↦ 01-:Δ ⟧  # Φ.one
+        𝑛·1·2 ≔ Φ.one( p ↦ 𝑛·3 )
+        𝑛·1·3 ≔ ⟦ u ↦ 01-:Δ, p ↦ 𝑛·3 ⟧
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      𝕄(ξ.right):
+        normalized 𝑛·1·5 ≔ ⟦ p ↦ ∅, u ↦ 02-:Δ ⟧  # Φ.two
+        𝑛·1·6 ≔ Φ.two( p ↦ 𝑛·3 )
+        𝑛·1·7 ≔ ⟦ u ↦ 02-:Δ, p ↦ 𝑛·3 ⟧
+        morphed 𝑛·1·8 ≔ 𝑛·1·7
+      shared 𝑛·4 ≔ ⟦ u ↦ 01-:Δ, p ↦ 𝑛·3 ⟧
+      shared 𝑛·5 ≔ ⟦ u ↦ 02-:Δ, p ↦ 𝑛·3 ⟧
+      fabricated 𝑛·1·9 ≔ 𝑛·1·4 and 𝑛·1·8  # ⟦ left🌵 ↦ 𝑛·1·4, right🌵 ↦ 𝑛·1·8, u ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.u, right🌵 ↦ ρ.right🌵.u ⟧, p ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.p, right🌵 ↦ ρ.right🌵.p ⟧ ⟧
+      evaluated 𝑛·1·10 ≔ 𝑛·1·9  # ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.one( p ↦ ρ.acc ), right ↦ Φ.two( p ↦ ρ.acc ) ⟧
+    normalized 𝑛·0·14 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.u, right🌵 ↦ ρ.right🌵.u ⟧  # 𝑛·1·10.u
+    morphed 𝑛·0·15 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.u, right🌵 ↦ ρ.right🌵.u ⟧

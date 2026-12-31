@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Both sides bind 'p' to one call, and a formation inside that call holds the
+# argument of the round before twice. The call alone holds no name, only that
+# formation does, and the result would still spell it as a tree. So 'p' gets a
+# branch, as any attribute not bound to a path does (#2790).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ wrap(v) ↦ ⟦⟧, one(p) ↦ ⟦ u ↦ ⟦ Δ ⤍ 01- ⟧ ⟧, two(p) ↦ ⟦ u ↦ ⟦ Δ ⤍ 02- ⟧ ⟧, sel(a, b) ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎1 ⟧, left ↦ ξ.a, right ↦ ξ.b ⟧, step(acc) ↦ ⟦ k ↦ Φ.step( acc ↦ Φ.wrap( v ↦ ⟦ l ↦ ∅, r ↦ ∅ ⟧( l ↦ ξ.acc, r ↦ ξ.acc ) ) ), pick ↦ Φ.sel( a ↦ Φ.one( p ↦ ξ.acc ), b ↦ Φ.two( p ↦ ξ.acc ) ) ⟧, y ↦ Φ.step( acc ↦ ⟦⟧ ).k.k.pick.u ⟧'
+protocol: |
+  𝕄(Φ.y):
+    normalized 𝑛·0·1 ≔ ⟦ acc ↦ ∅, k ↦ Φ.step( acc ↦ Φ.wrap( v ↦ ⟦ l ↦ ∅, r ↦ ∅ ⟧( l ↦ acc, r ↦ acc ) ) ), pick ↦ Φ.sel( a ↦ Φ.one( p ↦ acc ), b ↦ Φ.two( p ↦ acc ) ) ⟧  # Φ.step
+    𝑛·0·2 ≔ Φ.step( acc ↦ ⟦⟧ )
+    𝑛·0·3 ≔ ⟦ k ↦ Φ.step( acc ↦ Φ.wrap( v ↦ ⟦ l ↦ ∅, r ↦ ∅ ⟧( l ↦ acc, r ↦ acc ) ) ), pick ↦ Φ.sel( a ↦ Φ.one( p ↦ acc ), b ↦ Φ.two( p ↦ acc ) ), acc ↦ ⟦⟧ ⟧
+    𝑛·0·4 ≔ ⟦ l ↦ ∅, r ↦ ∅ ⟧( l ↦ ⟦⟧ )
+    𝑛·0·5 ≔ ⟦ r ↦ ∅, l ↦ ⟦⟧ ⟧
+    𝑛·0·6 ≔ 𝑛·0·5( r ↦ ⟦⟧ )
+    𝑛·0·7 ≔ ⟦ l ↦ ⟦⟧, r ↦ ⟦⟧ ⟧
+    normalized 𝑛·0·8 ≔ Φ.step( acc ↦ Φ.wrap( v ↦ 𝑛·0·7 ) )  # 𝑛·0·3.k
+    𝑛·0·9 ≔ Φ.step( acc ↦ Φ.wrap( v ↦ 𝑛·0·7 ) )
+    𝑛·0·10 ≔ ⟦ k ↦ Φ.step( acc ↦ Φ.wrap( v ↦ ⟦ l ↦ ∅, r ↦ ∅ ⟧( l ↦ acc, r ↦ acc ) ) ), pick ↦ Φ.sel( a ↦ Φ.one( p ↦ acc ), b ↦ Φ.two( p ↦ acc ) ), acc ↦ Φ.wrap( v ↦ 𝑛·0·7 ) ⟧
+    𝑛·0·11 ≔ ⟦ l ↦ ∅, r ↦ ∅ ⟧( l ↦ Φ.wrap( v ↦ 𝑛·0·7 ) )
+    𝑛·0·12 ≔ ⟦ r ↦ ∅, l ↦ Φ.wrap( v ↦ 𝑛·0·7 ) ⟧
+    𝑛·0·13 ≔ 𝑛·0·12( r ↦ Φ.wrap( v ↦ 𝑛·0·7 ) )
+    𝑛·0·14 ≔ ⟦ l ↦ Φ.wrap( v ↦ 𝑛·0·7 ), r ↦ Φ.wrap( v ↦ 𝑛·0·7 ) ⟧
+    normalized 𝑛·0·15 ≔ Φ.step( acc ↦ Φ.wrap( v ↦ 𝑛·0·14 ) )  # 𝑛·0·10.k
+    𝑛·0·16 ≔ Φ.step( acc ↦ Φ.wrap( v ↦ 𝑛·0·14 ) )
+    𝑛·0·17 ≔ ⟦ k ↦ Φ.step( acc ↦ Φ.wrap( v ↦ ⟦ l ↦ ∅, r ↦ ∅ ⟧( l ↦ acc, r ↦ acc ) ) ), pick ↦ Φ.sel( a ↦ Φ.one( p ↦ acc ), b ↦ Φ.two( p ↦ acc ) ), acc ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ⟧
+    normalized 𝑛·0·18 ≔ Φ.sel( a ↦ Φ.one( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ), b ↦ Φ.two( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ) )  # 𝑛·0·17.pick
+    remembered 𝑛·0·19 ≡ Φ.sel  # ⟦ a ↦ ∅, b ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ a, right ↦ b ⟧
+    𝑛·0·20 ≔ Φ.sel( a ↦ Φ.one( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ) )
+    𝑛·0·21 ≔ ⟦ b ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ a, right ↦ b, a ↦ Φ.one( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ) ⟧
+    remembered 𝑛·0·21 ≡ 𝑛·0·19( a ↦ Φ.one( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ) )
+    𝑛·0·22 ≔ 𝑛·0·20( b ↦ Φ.two( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ) )
+    𝑛·0·23 ≔ ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ a, right ↦ b, a ↦ Φ.one( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ), b ↦ Φ.two( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ) ⟧
+    remembered 𝑛·0·23 ≡ 𝑛·0·21( b ↦ Φ.two( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ) )
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        normalized 𝑛·1·1 ≔ ⟦ p ↦ ∅, u ↦ 01-:Δ ⟧  # Φ.one
+        𝑛·1·2 ≔ Φ.one( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) )
+        𝑛·1·3 ≔ ⟦ u ↦ 01-:Δ, p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ⟧
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      𝕄(ξ.right):
+        normalized 𝑛·1·5 ≔ ⟦ p ↦ ∅, u ↦ 02-:Δ ⟧  # Φ.two
+        𝑛·1·6 ≔ Φ.two( p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) )
+        𝑛·1·7 ≔ ⟦ u ↦ 02-:Δ, p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ⟧
+        morphed 𝑛·1·8 ≔ 𝑛·1·7
+      shared 𝑛·1 ≔ ⟦ u ↦ 01-:Δ, p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ⟧
+      shared 𝑛·2 ≔ ⟦ u ↦ 02-:Δ, p ↦ Φ.wrap( v ↦ 𝑛·0·14 ) ⟧
+      fabricated 𝑛·1·9 ≔ 𝑛·1·4 and 𝑛·1·8  # ⟦ left🌵 ↦ 𝑛·1·4, right🌵 ↦ 𝑛·1·8, u ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.u, right🌵 ↦ ρ.right🌵.u ⟧, p ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.p, right🌵 ↦ ρ.right🌵.p ⟧ ⟧
+      remembered 𝑛·1·9 ≡ 𝑛·0·23
+      evaluated 𝑛·1·10 ≔ 𝑛·1·9  # 𝑛·0·23
+    remembered 𝑛·0·24 ≡ 𝑛·1·10.u  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.u, right🌵 ↦ ρ.right🌵.u ⟧
+    morphed 𝑛·0·25 ≔ 𝑛·0·24

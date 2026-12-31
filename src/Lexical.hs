@@ -3,7 +3,7 @@
 
 module Lexical (Token (..), label, function, byte) where
 
-import Data.Char (isAsciiLower, isControl, isDigit, isSpace)
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import qualified Data.Text as T
 import Data.Void (Void)
 import Text.Megaparsec hiding (Token, label)
@@ -12,14 +12,12 @@ import Text.Megaparsec.Char
 data Token a = Token String String (Parsec Void T.Text a)
 
 label :: Token T.Text
-label = Token "Label" "[+-]?[a-z][^][,.|':;!?}{)(⟧⟦↦⤍>\"ξΦ⊥\\p{Zs}\\p{Cc}]*" $ do
-  sign <- optional (try (oneOf ['+', '-'] <* lookAhead (oneOf ['a' .. 'z'])))
-  first <- oneOf ['a' .. 'z']
-  rest <- many (choice [try (char '-' <* notFollowedBy (char '>')), satisfy allowed] <?> "allowed character")
-  return (T.pack (maybe id (:) sign (first : rest)))
+label = Token "Label" "[a-z][a-zA-Z0-9_$@%🌵-]*" $ do
+  first <- satisfy isAsciiLower
+  rest <- many (satisfy allowed <|> try (char '-' <* notFollowedBy (char '>')))
+  return (T.pack (first : rest))
   where
-    allowed :: Char -> Bool
-    allowed ch = ch `notElem` ",.|':;!?][}{)(⟧⟦-↦⤍>\"ξΦ⊥" && not (isSpace ch) && not (isControl ch)
+    allowed ch = isAsciiLower ch || isAsciiUpper ch || isDigit ch || ch `elem` "_$@%🌵"
 
 function :: Token String
 function =

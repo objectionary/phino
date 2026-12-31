@@ -29,7 +29,7 @@ import Data.Time (getZonedTime)
 import Data.Tuple (swap)
 import Data.Version (showVersion)
 import qualified Data.Yaml as Yaml
-import Deps (DraftEvalFunc, Evaluation (EvBlown, EvHeader, EvRun, EvTimeout), Header (Header), Judgment, SaveEvalFunc, SaveStepFunc, State, World (World), committed, dontDraftEval, draftEval, draftEvalXml, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, profiling, progressed, resited, saveStep)
+import Deps (DraftEvalFunc, Evaluation (EvBlown, EvFiring, EvHeader, EvRun, EvTimeout), Header (Header), Judgment, SaveEvalFunc, SaveStepFunc, State, World (World), committed, dontDraftEval, draftEval, draftEvalXml, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, profiling, progressed, resited, saveStep)
 import Encoding
 import Engine (Engine, fresh, yaml)
 import Files (ensuredFile, overwrite)
@@ -37,7 +37,7 @@ import qualified Filter as F
 import Functions (buildFunctions, execFunctions)
 import GHC.Clock (getMonotonicTime)
 import LaTeX (LatexContext (LatexContext), defaultMeetLength, defaultMeetPopularity, expressionToLaTeX, rewrittensToLatex, tersely)
-import Lambdas (Lambdas, emptyLambdas, readLambdas, sized, taken)
+import Lambdas (Lambda (_alias), Lambdas, emptyLambdas, matched, readLambdas, sized, taken)
 import Lining (LineFormat (COMPACT, SINGLELINE))
 import Locator (LocatorException, locatedExpression, withLocatedExpression)
 import Logger
@@ -112,7 +112,10 @@ saveStepFunc stepsDir ctx@PrintCtx{..} included excluded start = do
       | otherwise = pure emptyCanon
 
 withEvalFunc :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
-withEvalFunc xml text profile terse ctx action = withEvalFunc' xml text profile terse ctx (tracked >=> action)
+withEvalFunc = withSymbolicEval emptyLambdas
+
+withSymbolicEval :: forall a. Lambdas -> Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withSymbolicEval lambdas xml text profile terse ctx action = withSymbolicEval' lambdas xml text profile terse ctx (tracked >=> action)
   where
     tracked :: SaveEvalFunc -> IO SaveEvalFunc
     tracked record = do
@@ -124,7 +127,10 @@ withEvalFunc xml text profile terse ctx action = withEvalFunc' xml text profile 
         else pure record
 
 withEvalFunc' :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
-withEvalFunc' xml text profile terse ctx action =
+withEvalFunc' = withSymbolicEval' emptyLambdas
+
+withSymbolicEval' :: forall a. Lambdas -> Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withSymbolicEval' lambdas xml text profile terse ctx action =
   markedUp xml (\marked -> plain text (\lined -> action (committed (\record -> (>>) <$> marked record <*> lined record))))
   where
     markedUp :: Maybe FilePath -> (DraftEvalFunc -> IO a) -> IO a
@@ -135,6 +141,9 @@ withEvalFunc' xml text profile terse ctx action =
       began <- getMonotonicTime
       bracket (opened file) (\protocol -> endEvalXml protocol cursor began `finally` hClose protocol) $ \protocol ->
         go (draftEvalXml protocol cursor (flattened ctx))
+    displayed :: Evaluation -> Evaluation
+    displayed (EvFiring depth key judgment site) = EvFiring depth (fromMaybe key (matched lambdas key >>= _alias)) judgment site
+    displayed report = report
     plain :: Maybe FilePath -> (DraftEvalFunc -> IO a) -> IO a
     plain Nothing go = go dontDraftEval
     plain (Just file) go
@@ -142,14 +151,14 @@ withEvalFunc' xml text profile terse ctx action =
           logDebug (printf "The options '--minutes' and '--terse' are specified, every new symbol will be recorded in '%s'" file)
           cursor <- newIORef emptyTerse
           bracket (opened file) (\protocol -> endTerse protocol cursor dialect `finally` hClose protocol) $ \protocol ->
-            go (draftTerse protocol cursor dialect)
+            go (draftTerse protocol cursor dialect . displayed)
     plain (Just file) go = do
       logDebug (printf "The option '--minutes' is specified, every firing will be recorded in '%s' as text" file)
       cursor <- newIORef emptyProtocol
       began <- getMonotonicTime
       stamps <- if profile then Just <$> profiling else pure Nothing
       bracket (opened file) (\protocol -> endEval protocol cursor began `finally` hClose protocol) $ \protocol ->
-        go (draftEval protocol cursor (flattened ctx) (salted ctx) stamps)
+        go (draftEval protocol cursor (flattened ctx) (salted ctx) stamps . displayed)
     dialect :: Dialect
     dialect
       | ctx._outputFormat == LATEX = tersely (shaped compact) (printCtxToLatexCtx compact)

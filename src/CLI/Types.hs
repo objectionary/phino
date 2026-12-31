@@ -9,6 +9,7 @@ module CLI.Types where
 import AST
 import Control.Exception (Exception)
 import Deps (Duration)
+import qualified Ebnf
 import Lining (LineFormat)
 import Logger (LogLevel)
 import Must (Must)
@@ -202,6 +203,7 @@ data OptsMorph = OptsMorph
 data OptsEbnf = OptsEbnf
   { _logLevel :: LogLevel
   , _logLines :: Int
+  , _outputFormat :: Ebnf.Format
   , _targetFile :: Maybe FilePath
   }
 

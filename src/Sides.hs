@@ -5,7 +5,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, Worth (..), barren, behind, late, minted, opened, named, postponed, redubbed, resolver, ripe, sides, spelled, spelledBy, told, veiled, worths) where
+module Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, opened, named, separate, postponed, redubbed, resolver, ripe, shelved, sides, spelled, spelledBy, told, veiled, worths) where
 
 import AST
 import Control.Monad (forM_, unless, (>=>))
@@ -29,6 +29,7 @@ data Store = Store
   , _told :: !(Map.Map Text Expression)
   , _late :: !(Set.Set Text)
   , _barren :: !(Set.Set Text)
+  , _shelved :: !(Set.Set Text)
   }
 
 data Worth
@@ -39,7 +40,7 @@ data Worth
 newtype Sides = Sides (IORef Store)
 
 sides :: IO Sides
-sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty Set.empty Set.empty)
+sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty Set.empty Set.empty Set.empty)
 
 named :: Sides -> Expression -> IO Expression
 named = given False
@@ -54,17 +55,23 @@ given spelt (Sides store) term = atomicModifyIORef' store found
     digest :: Int
     digest = hashExpression term
     found :: Store -> (Store, Expression)
-    found known@(Store terms names count kept said waiting fruitless) = case lookup term (IntMap.findWithDefault [] digest names) of
+    found known@(Store terms names count kept said waiting fruitless idle) = case lookup term (IntMap.findWithDefault [] digest names) of
       Just name -> (if spelt then known{_spelt = Set.insert name kept} else known, ExMeta name)
       Nothing ->
         let name = T.pack ("n·" ++ show (succ count))
-         in (Store (Map.insert name term terms) (IntMap.insertWith (++) digest [(term, name)] names) (succ count) (if spelt then Set.insert name kept else kept) said waiting fruitless, ExMeta name)
+         in (Store (Map.insert name term terms) (IntMap.insertWith (++) digest [(term, name)] names) (succ count) (if spelt then Set.insert name kept else kept) said waiting fruitless idle, ExMeta name)
 
 postponed :: Sides -> Expression -> IO Expression
 postponed (Sides store) term = do
   before <- _count <$> readIORef store
   name <- minted (Sides store) term
   name <$ modifyIORef' store (\known -> if known._count == before then known else known{_late = Set.union (Set.fromList [meta | ExMeta meta <- [name]]) known._late})
+
+separate :: Sides -> Expression -> IO Expression
+separate (Sides store) term = atomicModifyIORef' store $ \known ->
+  let next = succ known._count
+      name = T.pack ("n·" ++ show next)
+   in (known{_count = next, _terms = Map.insert name term known._terms, _spelt = Set.insert name known._spelt, _late = Set.insert name known._late}, ExMeta name)
 
 redubbed :: Sides -> Expression -> Expression -> IO Expression
 redubbed (Sides store) (ExMeta name) term = do
@@ -92,7 +99,7 @@ spelled = spelledBy pure
 
 spelledBy :: (Expression -> IO Expression) -> Sides -> Expression -> IO Expression
 spelledBy revealing (Sides store) whole = do
-  Store terms _ _ kept _ _ _ <- readIORef store
+  Store terms _ _ kept _ _ _ _ <- readIORef store
   if Set.null kept
     then pure whole
     else do
@@ -137,7 +144,7 @@ opened store term = do
 
 resolver :: Sides -> IO (Text -> Maybe Expression)
 resolver (Sides store) = do
-  Store terms _ _ _ _ _ _ <- readIORef store
+  Store terms _ _ _ _ _ _ _ <- readIORef store
   pure (`Map.lookup` terms)
 
 worths :: (Expression -> Bool) -> Sides -> IO (Text -> Maybe Worth)
@@ -147,7 +154,7 @@ worths normal (Sides store) = do
   where
     worth :: Store -> Text -> Maybe Worth
     worth known name
-      | Set.member name known._barren || Set.notMember name known._spelt = Nothing
+      | Set.member name known._barren || Set.member name known._shelved || Set.notMember name known._spelt = Nothing
       | Set.member name known._late = Just Waiting
       | otherwise = Known <$> find normal (Map.lookup name known._terms)
 
@@ -197,6 +204,13 @@ veiled store shown whole = do
 
 barren :: Sides -> Text -> IO ()
 barren (Sides store) name = modifyIORef' store (\known -> known{_barren = Set.insert name known._barren})
+
+shelved :: Sides -> Text -> IO ()
+shelved (Sides store) name = modifyIORef' store (\known -> known{_shelved = Set.insert name known._shelved})
+
+hopeless :: Sides -> Expression -> IO Bool
+hopeless (Sides store) (ExMeta name) = Set.member name . _barren <$> readIORef store
+hopeless _ _ = pure False
 
 told :: (Expression -> Expression -> Bool) -> Sides -> Expression -> Expression -> IO Bool
 told faded (Sides store) (ExMeta name) shadow = atomicModifyIORef' store announced

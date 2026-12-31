@@ -7,7 +7,8 @@ module SidesSpec where
 
 import AST
 import Control.Exception (evaluate)
-import Sides (Sides, Worth (..), barren, behind, late, minted, named, postponed, redubbed, ripe, sides, spelled, spelledBy, told, veiled, worths)
+import Data.Text qualified as T
+import Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, named, postponed, redubbed, ripe, shelved, sides, spelled, spelledBy, told, veiled, worths)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
@@ -75,6 +76,19 @@ spec = do
       worth (const True) (\store -> named store (ExDispatch ExXi (AtLabel "щи"))) >>= (`shouldBe` Nothing)
     it "tells nothing of a postponed name found barren" $
       worth (const True) (\store -> postponed store (ExDispatch ExXi (AtLabel "ĝu")) >>= \name -> name <$ (case name of ExMeta text -> barren store text; _ -> pure ())) >>= (`shouldBe` Nothing)
+    it "tells nothing of a postponed name a join has shelved" $
+      worth (const True) (\store -> postponed store (ExDispatch ExXi (AtLabel "ŝi")) >>= \name -> name <$ (case name of ExMeta text -> shelved store text; _ -> pure ())) >>= (`shouldBe` Nothing)
+  describe "hopeless" $ do
+    let hope :: (Sides -> T.Text -> IO ()) -> IO Bool
+        hope marking = do
+          store <- sides
+          name <- postponed store (ExDispatch ExXi (AtLabel "ŭk"))
+          (case name of ExMeta text -> marking store text; _ -> pure ())
+          hopeless store name
+    it "holds for a name with no normal form" $
+      hope barren >>= (`shouldBe` True)
+    it "does not hold for a name a join has shelved" $
+      hope shelved >>= (`shouldBe` False)
   describe "veiled" $ do
     let symbol :: Expression
         symbol = ExFormation [BiLambda (FnSymbol 7)]

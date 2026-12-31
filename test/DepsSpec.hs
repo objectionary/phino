@@ -17,13 +17,13 @@ import Data.Time (LocalTime (LocalTime), TimeOfDay (TimeOfDay), ZonedTime (Zoned
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Deps (Evaluation (EvAnswer, EvApplied, EvAssumed, EvBound, EvBoxed, EvBuilt, EvCast, EvData, EvDeferred, EvDelta, EvDispatched, EvDiverged, EvEmptied, EvEvaluated, EvFabricated, EvFed, EvFiring, EvGuarded, EvHeader, EvHeld, EvJoined, EvLooped, EvManufactured, EvMemoized, EvMorphed, EvNormalized, EvOpaque, EvOpaqued, EvParented, EvPassed, EvRecalled, EvRemembered, EvRenamed, EvReshaped, EvRun, EvShared, EvStarted, EvStuck, EvStuckOn, EvSymbolized, EvTaken, EvTerm, EvUndressed, EvUnripe, EvWorld), Header (Header), Judgment (Dataization, Evaluation, Morphing), Nesting (..), Protocol (..), World (World), abbreviated, dontSaveEval, dontSaveStep, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, lettered, namedInsert, perSecond, progressed, resited, saveStep)
 import Encoding (Encoding (UNICODE))
-import Fixtures (readUtf8, recorded, recordedWhole, recordedXml)
+import Fixtures (readUtf8, recorded, recordedWhole, recordedXml, recordedXmlWith)
 import Forks (Refusal (..), Side (..))
 import GHC.Clock (getMonotonicTime)
 import Lining (LineFormat (SINGLELINE))
 import Logger (LogLevel (DEBUG, ERROR, INFO), setLogConfig)
 import Printer (printExpressionWith)
-import Sugar (SugarType (SWEET))
+import Sugar (SugarType (SALTY, SWEET))
 import System.Directory
   ( createDirectoryIfMissing
   , doesDirectoryExist
@@ -35,7 +35,7 @@ import System.FilePath ((</>))
 import System.IO (IOMode (WriteMode), stderr, withFile)
 import System.IO.Silently (hCapture_, hSilence)
 import System.Timeout (timeout)
-import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldNotContain, shouldReturn, shouldSatisfy)
+import Test.Hspec (Spec, after_, describe, expectationFailure, it, shouldBe, shouldContain, shouldEndWith, shouldNotContain, shouldReturn, shouldSatisfy)
 
 withScratchDir :: (FilePath -> IO a) -> IO a
 withScratchDir =
@@ -479,6 +479,9 @@ spec = do
     it "writes that a side of a join binds nothing where the other one binds a λ" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvDiverged 2 (ExMeta "n5", ExFormation [BiLambda (FnSymbol 8)]) (ExMeta "n6", ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "ёрш"))]) [AtLambda] (Holding Lefthand AtLambda)])
       last (lines written) `shouldBe` "    diverged 𝜎8:λ vs 𝑛6·1  # cannot join: at .λ the left side has λ ⤍ 𝜎8 and the right side has no λ; cannot fabricate: the left side is an atom"
+    it "writes that one side of a join both leaves an attribute void and binds it" $ do
+      (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvDiverged 2 (ExMeta "n8", ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "сом"))]) (ExMeta "n3", ExFormation [BiTau AtPhi (ExDispatch ExRoot (AtLabel "язь"))]) [] (Torn Lefthand [AtLabel "ус", AtLabel "ил"])])
+      last (lines written) `shouldEndWith` "; cannot fabricate: ус.ил is both void and attached on the left"
     it "writes the void a side of a join leaves where the two sides differ" $ do
       (_, written) <- recorded (\record -> mapM_ record [EvRun Morphing "Φ", EvFiring 1 "L_ф" Morphing ExRoot, EvDiverged 2 (ExMeta "n3", ExFormation [BiVoid (AtLabel "щи")]) (ExMeta "n4", ExFormation [BiTau (AtLabel "щи") (ExDispatch ExRoot (AtLabel "ёж"))]) [AtLabel "щи"] Unnamed])
       last (lines written) `shouldBe` "    diverged 𝑛3·1 vs 𝑛4·1  # cannot join: at .щи the left side has щи ↦ ∅ and the right side has щи ↦ Φ.ёж; cannot fabricate: the join names no otherwise"
@@ -636,6 +639,20 @@ spec = do
     it "spells out a formation that binds an attribute of an object of the world to another term" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "ёж") (ExFormation [BiVoid (AtLabel "q"), BiTau AtPhi (ExDispatch ExXi (AtLabel "q")), BiTau (AtLabel "w") ExRoot])]), EvAnswer 1 (ExFormation [BiTau (AtLabel "q") (ExFormation [BiLambda (FnSymbol 3)]), BiTau AtPhi (ExFormation [BiLambda (FnSymbol 5)]), BiTau (AtLabel "w") ExRoot])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><symbol attr=\"q\">𝜎3</symbol><symbol attr=\"φ\">𝜎5</symbol><ref attr=\"w\">Φ</ref></formed>"]
+    it "does not attribute an unrelated formation with identical voids to the world object" $ do
+      let twin = ExFormation [BiVoid (AtLabel "x"), BiVoid (AtLabel "y"), BiTau AtPhi (ExDispatch ExXi (AtLabel "x"))]
+      let other = ExFormation [BiVoid (AtLabel "x"), BiVoid (AtLabel "y"), BiTau AtPhi (ExDispatch ExXi (AtLabel "y"))]
+      let events = [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "twin") twin]), EvAnswer 1 other]
+      (_, written) <- recordedXmlWith SALTY (\record -> mapM_ record events)
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\"><void attr=\"x\"/><void attr=\"y\"/><ref attr=\"φ\">ξ.y</ref></formed>"]
+      (_, sweet) <- recordedXml (\record -> mapM_ record events)
+      lines sweet `shouldContain` ["  <formed meta=\"𝑒·0·1\"><void attr=\"x\"/><void attr=\"y\"/><ref attr=\"φ\">y</ref></formed>"]
+    it "still names a genuine copy whose bound phi is unchanged" $ do
+      let phi = ExDispatch ExXi (AtLabel "q")
+      let origin = ExFormation [BiVoid (AtLabel "q"), BiTau AtPhi phi]
+      let copy = ExFormation [BiTau (AtLabel "q") (ExFormation [BiLambda (FnSymbol 3)]), BiTau AtPhi phi]
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "source") origin]), EvAnswer 1 copy])
+      lines written `shouldContain` ["  <formed meta=\"𝑒·0·1\" of=\"Φ.source\"><symbol attr=\"q\">𝜎3</symbol></formed>"]
     it "names a method of a copy by itself and not by a sibling that filled its void with another term" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvAnswer 1 (ExFormation [BiTau AtRho (ExFormation [BiTau (AtLabel "чиж") (ExFormation [BiTau (AtLabel "z") (ExFormation [BiLambda (FnSymbol 9)]), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))]), BiTau (AtLabel "щегол") (ExFormation [BiVoid (AtLabel "z"), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))])]), BiTau (AtLabel "z") (ExFormation [BiLambda (FnSymbol 4)]), BiTau AtPhi (ExDispatch ExXi (AtLabel "z"))])])
       lines written `shouldContain` ["  <formed meta=\"𝑒·0·4\" of=\"𝑒·0·3.щегол\"><symbol attr=\"z\">𝜎4</symbol></formed>"]
