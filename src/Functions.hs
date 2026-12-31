@@ -12,6 +12,7 @@ import Contextualize (contextualize)
 import Control.Exception (throwIO)
 import Control.Monad (when)
 import qualified Data.ByteString.Char8 as B
+import Data.Char (isDigit)
 import Data.Functor
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -21,7 +22,6 @@ import qualified Data.Text.Encoding.Error as T
 import Deps
 import Logger (logDebug)
 import Matcher
-import Misc
 import Parser (ParserException (CouldNotParseAttribute), parseAttributeThrows, parseNumberThrows)
 import Printer (printAttribute, printExpression, printExtraArg)
 import Random (randomString)
@@ -67,11 +67,23 @@ argToString :: Y.ExtraArgument -> Subst -> IO String
 argToString arg subst = argToBytes arg subst <&> btsToUnescapedStr
 
 argToNumber :: Y.ExtraArgument -> Subst -> IO Double
-argToNumber arg subst = do
-  bts <- argToBytes arg subst
-  case btsSize bts of
-    8 -> pure (either toDouble id (btsToNum bts))
-    _ -> throwIO (userError (printf "Expected 8 bytes for a number, got %d" (btsSize bts)))
+argToNumber (Y.ArgBytes bytes) subst = buildBytesThrows bytes subst >>= number
+argToNumber arg@(Y.ArgExpression expr) subst = do
+  expr' <- buildExpressionThrows expr subst
+  case expr' of
+    DataNumber _ -> dataized
+    DataObject "bytes" _ -> dataized
+    _ -> throwIO (userError "Only numbers and bytes are supported by 'sum' function")
+  where
+    dataized = do
+      TeBytes bts <- _dataize [arg] subst
+      number bts
+argToNumber arg _ = throwIO (userError (printf "Can't extract a number from given argument: %s" (printExtraArg arg)))
+
+number :: Bytes -> IO Double
+number bts = case btsSize bts of
+  8 -> pure (btsToNum bts)
+  _ -> throwIO (userError (printf "Expected 8 bytes for a number, got %d" (btsSize bts)))
 
 _contextualize :: BuildTermMethod
 _contextualize = contextualizing contextualize
@@ -102,7 +114,6 @@ _dataize [Y.ArgExpression expr] subst = do
   case expr' of
     DataObject _ bytes -> pure (TeBytes bytes)
     ExApplication (BaseObject "bytes") (ArTau AtPhi (ExFormation bds)) | Just bytes <- delta bds -> pure (TeBytes bytes)
-    ExApplication (BaseObject "bytes") (ArAlpha (Alpha 0) (ExFormation bds)) | Just bytes <- delta bds -> pure (TeBytes bytes)
     ExFormation bds | Just bytes <- delta bds -> pure (TeBytes bytes)
     _ -> throwIO (userError "Only data objects and bytes are supported by 'dataize' function now")
   where
@@ -147,11 +158,10 @@ _sed args subst = do
           let (pat, rest, separator) = nextUntilSlash body B.empty False
            in if separator
                 then
-                  let (rep, flag, _) = nextUntilSlash rest B.empty True
-                   in case flag of
-                        "g" -> pure (pat, rep, True)
-                        "" -> pure (pat, rep, False)
-                        _ -> throwIO (userError "sed pattern must be in format s/pat/rep/[g]")
+                  let (rep, flag, sealed) = nextUntilSlash rest B.empty True
+                   in if sealed && flag `elem` ["", "g"]
+                        then pure (pat, rep, flag == "g")
+                        else throwIO (userError "sed pattern must be in format s/pat/rep/[g]")
                 else throwIO (userError "sed pattern must be in format s/pat/rep/[g]")
         _ -> throwIO (userError "sed pattern must start with s/")
     nextUntilSlash :: B.ByteString -> B.ByteString -> Bool -> (B.ByteString, B.ByteString, Bool)
@@ -159,10 +169,12 @@ _sed args subst = do
       Nothing -> (acc, B.empty, False)
       Just (h, rest)
         | h == '\\' -> case B.uncons rest of
-            Just (h', rest') -> nextUntilSlash rest' ((if escape then acc else B.snoc acc '\\') `B.append` B.singleton h') escape
+            Just (h', rest') -> nextUntilSlash rest' ((if escape && not (referring h') then acc else B.snoc acc '\\') `B.append` B.singleton h') escape
             Nothing -> (if escape then acc else B.snoc acc '\\', B.empty, False)
         | h == '/' -> (acc, rest, True)
         | otherwise -> nextUntilSlash rest (B.snoc acc h) escape
+    referring :: Char -> Bool
+    referring char = isDigit char || char == '\\' || char == '&'
 
 _randomString :: BuildTermMethod
 _randomString [arg] subst = do
@@ -196,7 +208,7 @@ _string [Y.ArgExpression expr] subst = do
     DataNumber bts
       | btsSize bts /= 8 ->
           throwIO (userError (printf "Expected 8 bytes for a number, got %d" (btsSize bts)))
-      | otherwise -> pure (DataString (strToBts (either show show (btsToNum bts))))
+      | otherwise -> pure (DataString (strToBts (spelled (btsToNum bts))))
     DataString bts -> pure (DataString bts)
     ex ->
       throwIO
@@ -207,6 +219,13 @@ _string [Y.ArgExpression expr] subst = do
             )
         )
   pure (TeExpression str)
+  where
+    spelled :: Double -> String
+    spelled num
+      | isNaN num || isInfinite num || isNegativeZero num = show num
+      | otherwise = case properFraction num :: (Integer, Double) of
+          (whole, 0.0) | whole >= toInteger (minBound :: Int) && whole <= toInteger (maxBound :: Int) -> show whole
+          _ -> show num
 _string [Y.ArgAttribute attr] subst = do
   attr' <- buildAttributeThrows attr subst
   pure (TeExpression (DataString (strToBts (printAttribute attr'))))
@@ -289,20 +308,26 @@ _join args subst = do
           (rest, used, next) <- renameBindings bds attrs unavailable changes
           pure (bd : rest, used, next)
     renameValue :: Map.Map Attribute Attribute -> Binding -> Binding
-    renameValue changes (BiTau attr expr) = BiTau attr (renameExpression changes expr)
-    renameValue _ binding = binding
-    renameExpression :: Map.Map Attribute Attribute -> Expression -> Expression
-    renameExpression changes expression = case expression of
-      ExFormation _ -> expression
-      ExApplication expr arg -> ExApplication (renameExpression changes expr) (renameArgument changes arg)
-      ExDispatch ExXi attr -> ExDispatch ExXi (Map.findWithDefault attr attr changes)
-      ExDispatch expr attr -> ExDispatch (renameExpression changes expr) attr
-      ExPhiMeet prefix idx expr -> ExPhiMeet prefix idx (renameExpression changes expr)
-      ExPhiAgain prefix idx expr -> ExPhiAgain prefix idx (renameExpression changes expr)
+    renameValue changes = renameBinding changes 0
+    renameBinding :: Map.Map Attribute Attribute -> Int -> Binding -> Binding
+    renameBinding changes depth (BiTau attr expr) = BiTau attr (renameExpression changes depth expr)
+    renameBinding _ _ binding = binding
+    renameExpression :: Map.Map Attribute Attribute -> Int -> Expression -> Expression
+    renameExpression changes depth expression = case expression of
+      ExFormation bds -> ExFormation (map (renameBinding changes (depth + 1)) bds)
+      ExApplication expr arg -> ExApplication (renameExpression changes depth expr) (renameArgument changes depth arg)
+      ExDispatch expr attr
+        | rhos depth expr -> ExDispatch expr (Map.findWithDefault attr attr changes)
+        | otherwise -> ExDispatch (renameExpression changes depth expr) attr
+      ExPhiMeet prefix idx expr -> ExPhiMeet prefix idx (renameExpression changes depth expr)
+      ExPhiAgain prefix idx expr -> ExPhiAgain prefix idx (renameExpression changes depth expr)
       other -> other
-    renameArgument :: Map.Map Attribute Attribute -> Argument -> Argument
-    renameArgument changes (ArTau attr expr) = ArTau attr (renameExpression changes expr)
-    renameArgument changes (ArAlpha alpha expr) = ArAlpha alpha (renameExpression changes expr)
+    rhos :: Int -> Expression -> Bool
+    rhos 0 ExXi = True
+    rhos depth (ExDispatch expr AtRho) | depth > 0 = rhos (depth - 1) expr
+    rhos _ _ = False
+    renameArgument :: Map.Map Attribute Attribute -> Int -> Argument -> Argument
+    renameArgument changes depth (ArTau attr expr) = ArTau attr (renameExpression changes depth expr)
     freshAttr :: Set.Set Attribute -> IO Attribute
     freshAttr unavailable = do
       term <- _randomTau [] subst

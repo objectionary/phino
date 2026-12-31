@@ -12,41 +12,50 @@ import Abridge (abridged)
 import CLI.Types
 import CLI.Validators (invalidCLIArguments)
 import CST (EXPRESSION)
-import Canonizer (canonizeExpr, lambdaNames)
+import Canonizer (CanonState, canonize, canonizeExpr, canonizeExpression, emptyCanon, lambdaNames)
 import Compiled (compiled)
 import Control.Exception
-import Control.Monad (when, (>=>))
-import Data.Char (isDigit, toLower)
+import Control.Monad (mfilter, unless, when, zipWithM, (>=>))
+import qualified Data.ByteString as BS
+import Data.Char (isDigit)
 import Data.Functor ((<&>))
 import Data.IORef
 import Data.List (intercalate, nub)
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import qualified Data.Text as T
+import Data.Text.Encoding (encodeUtf8)
+import Data.Time (getZonedTime)
+import Data.Tuple (swap)
+import Data.Version (showVersion)
 import qualified Data.Yaml as Yaml
-import Deps (Evaluation (EvRun), Judgment, SaveEvalFunc, SaveStepFunc, dontSaveEval, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, progressed, saveEval, saveEvalXml, saveStep)
+import Deps (DraftEvalFunc, Evaluation (EvBlown, EvFiring, EvHeader, EvRun, EvTimeout), Header (Header), Judgment, SaveEvalFunc, SaveStepFunc, State, World (World), committed, dontDraftEval, draftEval, draftEvalXml, emptyNesting, emptyProgress, emptyProtocol, endEval, endEvalXml, profiling, progressed, resited, saveStep)
 import Encoding
 import Engine (Engine, fresh, yaml)
 import Files (ensuredFile, overwrite)
 import qualified Filter as F
 import Functions (buildFunctions, execFunctions)
 import GHC.Clock (getMonotonicTime)
-import LaTeX (LatexContext (LatexContext), defaultMeetLength, defaultMeetPopularity, expressionToLaTeX, rewrittensToLatex)
-import Lambdas (Lambdas, emptyLambdas, readLambdas, taken)
-import Lining (LineFormat (SINGLELINE))
-import Locator (locatedExpression)
+import LaTeX (LatexContext (LatexContext), defaultMeetLength, defaultMeetPopularity, expressionToLaTeX, rewrittensToLatex, tersely)
+import Lambdas (Lambda (_alias), Lambdas, emptyLambdas, matched, readLambdas, sized, taken)
+import Lining (LineFormat (COMPACT, SINGLELINE))
+import Locator (LocatorException, locatedExpression, withLocatedExpression)
 import Logger
-import Morph (ReduceContext (..), insideUniverse)
+import Matcher (Order (..), crowded)
+import Morph (ReduceContext (..), ReduceException (..), emptyState, halted, insideUniverse, lodging, supervised)
 import Parser (Form, parseExpressionThrows, parseExpressionThrows')
+import Paths_phino (version)
 import qualified Printer as P
 import qualified Random as R
-import Rewriter (Rewrittens', stepHeaders)
-import Sugar (SugarType (SALTY), withoutRho)
+import Rewriter (Rewritten, Rewrittens', stepHeaders)
+import Sugar (SugarType (SALTY, SWEET), withoutRho)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, removeFile)
-import System.FilePath (splitExtension, takeDirectory, takeExtension, (</>))
+import System.FilePath (splitExtension, takeDirectory, (</>))
 import System.IO (Handle, IOMode (WriteMode), getContents', hClose, hSetEncoding, openFile, utf8)
+import Terse (Dialect, draftTerse, emptyTerse, endTerse, plainly)
 import Text.Printf (printf)
-import XMIR (Atoms, expressionToXMIR, parseXMIRThrows, printXMIR, renameAtoms, xmirAtoms, xmirToPhi)
+import Watch (Deadline, Overrun (..), watch, watched)
+import XMIR (Atoms, expressionToXMIR, gitRevision, parseXMIRThrows, printXMIR, renameAtoms, xmirAtoms, xmirToPhi)
 import Yaml (normalizationRules)
 import qualified Yaml as Y
 
@@ -74,25 +83,39 @@ clearedStepsDir (Just dir) = do
       isFile <- doesFileExist path
       when isFile (removeFile path)
 
-saveStepFunc :: Maybe FilePath -> PrintContext -> [Expression] -> [Expression] -> IO SaveStepFunc
-saveStepFunc stepsDir ctx@PrintCtx{..} included excluded = do
+saveStepFunc :: Maybe FilePath -> PrintContext -> [Expression] -> [Expression] -> Expression -> IO SaveStepFunc
+saveStepFunc stepsDir ctx@PrintCtx{..} included excluded start = do
   clearedStepsDir stepsDir
   counter <- newIORef (0 :: Int)
+  names <- newIORef =<< seeded
   let ioToExt :: String
       ioToExt
         | _outputFormat == LATEX = "tex"
         | otherwise = show _outputFormat
+      render :: Expression -> IO String
       render expr = do
-        shown <- F.exclude' expr excluded >>= (`F.include'` included)
-        printAnswer ctx shown
+        visible <- shown expr
+        if _canonize
+          then atomicModifyIORef' names (swap . canonizeExpression visible) >>= printCanonized ctx visible
+          else printAnswer ctx visible
       save :: SaveStepFunc
       save expr = do
         step <- atomicModifyIORef' counter (\value -> (value + 1, value + 1))
         saveStep stepsDir ioToExt render step expr
   pure save
+  where
+    shown :: Expression -> IO Expression
+    shown expr = F.exclude' expr excluded >>= (`F.include'` included)
+    seeded :: IO CanonState
+    seeded
+      | _canonize && isJust stepsDir = (snd . (`canonizeExpression` emptyCanon) <$> shown start) `catch` (\(_ :: LocatorException) -> pure emptyCanon)
+      | otherwise = pure emptyCanon
 
-withEvalFunc :: forall a. Maybe FilePath -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
-withEvalFunc target ctx action = withEvalFunc' target ctx (tracked >=> action)
+withEvalFunc :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withEvalFunc = withSymbolicEval emptyLambdas
+
+withSymbolicEval :: forall a. Lambdas -> Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withSymbolicEval lambdas xml text profile terse ctx action = withSymbolicEval' lambdas xml text profile terse ctx (tracked >=> action)
   where
     tracked :: SaveEvalFunc -> IO SaveEvalFunc
     tracked record = do
@@ -103,29 +126,48 @@ withEvalFunc target ctx action = withEvalFunc' target ctx (tracked >=> action)
           pure (progressed cursor 5 (flattened ctx) record)
         else pure record
 
-withEvalFunc' :: forall a. Maybe FilePath -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
-withEvalFunc' Nothing _ action = action dontSaveEval
-withEvalFunc' (Just file) ctx action = do
-  createDirectoryIfMissing True (takeDirectory file)
-  logDebug (printf "The option '--protocol' is specified, every firing will be recorded in '%s' as %s" file (if markup then "XML" else "text"))
-  if markup then markedUp else plain
+withEvalFunc' :: forall a. Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withEvalFunc' = withSymbolicEval' emptyLambdas
+
+withSymbolicEval' :: forall a. Lambdas -> Maybe FilePath -> Maybe FilePath -> Bool -> Bool -> PrintContext -> (SaveEvalFunc -> IO a) -> IO a
+withSymbolicEval' lambdas xml text profile terse ctx action =
+  markedUp xml (\marked -> plain text (\lined -> action (committed (\record -> (>>) <$> marked record <*> lined record))))
   where
-    markup :: Bool
-    markup = map toLower (takeExtension file) == ".xml"
-    markedUp :: IO a
-    markedUp = do
+    markedUp :: Maybe FilePath -> (DraftEvalFunc -> IO a) -> IO a
+    markedUp Nothing go = go dontDraftEval
+    markedUp (Just file) go = do
+      logDebug (printf "The option '--protocol' is specified, every firing will be recorded in '%s' as XML" file)
       cursor <- newIORef emptyNesting
       began <- getMonotonicTime
-      bracket opened (\protocol -> endEvalXml protocol cursor began `finally` hClose protocol) $ \protocol ->
-        action (saveEvalXml protocol cursor (flattened ctx))
-    plain :: IO a
-    plain = do
+      bracket (opened file) (\protocol -> endEvalXml protocol cursor began `finally` hClose protocol) $ \protocol ->
+        go (draftEvalXml protocol cursor (flattened ctx))
+    displayed :: Evaluation -> Evaluation
+    displayed (EvFiring depth key judgment site) = EvFiring depth (fromMaybe key (matched lambdas key >>= _alias)) judgment site
+    displayed report = report
+    plain :: Maybe FilePath -> (DraftEvalFunc -> IO a) -> IO a
+    plain Nothing go = go dontDraftEval
+    plain (Just file) go
+      | terse = do
+          logDebug (printf "The options '--minutes' and '--terse' are specified, every new symbol will be recorded in '%s'" file)
+          cursor <- newIORef emptyTerse
+          bracket (opened file) (\protocol -> endTerse protocol cursor dialect `finally` hClose protocol) $ \protocol ->
+            go (draftTerse protocol cursor dialect . displayed)
+    plain (Just file) go = do
+      logDebug (printf "The option '--minutes' is specified, every firing will be recorded in '%s' as text" file)
       cursor <- newIORef emptyProtocol
       began <- getMonotonicTime
-      bracket opened (\protocol -> endEval protocol cursor began `finally` hClose protocol) $ \protocol ->
-        action (saveEval protocol cursor (flattened ctx) (salted ctx))
-    opened :: IO Handle
-    opened = do
+      stamps <- if profile then Just <$> profiling else pure Nothing
+      bracket (opened file) (\protocol -> endEval protocol cursor began `finally` hClose protocol) $ \protocol ->
+        go (draftEval protocol cursor (flattened ctx) (salted ctx) stamps . displayed)
+    dialect :: Dialect
+    dialect
+      | ctx._outputFormat == LATEX = tersely (shaped compact) (printCtxToLatexCtx compact)
+      | otherwise = plainly (flattened' COMPACT compact)
+    compact :: PrintContext
+    compact = case ctx of PrintCtx{_sugar = _, _hideRho = _, ..} -> PrintCtx{_sugar = SWEET, _hideRho = True, ..}
+    opened :: FilePath -> IO Handle
+    opened file = do
+      createDirectoryIfMissing True (takeDirectory file)
       protocol <- openFile file WriteMode
       hSetEncoding protocol utf8
       pure protocol
@@ -146,30 +188,85 @@ heading record ctx judgment locator =
   record . EvRun judgment . T.pack =<< flattened ctx locator
 
 flattened :: PrintContext -> Expression -> IO String
-flattened ctx@PrintCtx{..} expr =
-  pure (P.printExpressionWith shaped expr (_sugar, UNICODE, SINGLELINE, _margin))
-  where
-    shaped :: SugarType -> EXPRESSION -> EXPRESSION
-    shaped sugar = maybe id (abridged _abridgedData) _abridged . hidden ctx sugar
+flattened = flattened' SINGLELINE
+
+flattened' :: LineFormat -> PrintContext -> Expression -> IO String
+flattened' line ctx@PrintCtx{..} expr =
+  pure (P.printExpressionWith (shaped ctx) expr (_sugar, UNICODE, line, _margin))
+
+shaped :: PrintContext -> SugarType -> EXPRESSION -> EXPRESSION
+shaped ctx@PrintCtx{..} sugar = maybe id (abridged _abridgedData) _abridged . hidden ctx sugar
 
 salted :: PrintContext -> Expression -> IO String
 salted ctx = flattened ctx{_sugar = SALTY}
 
-aimed :: PrintContext -> Judgment -> Maybe String -> Expression -> ReduceContext -> IO (Expression, ReduceContext)
-aimed printCtx judgment Nothing expr ctx = do
-  heading ctx._saveEval printCtx judgment ctx._locator
-  pure (expr, ctx)
-aimed printCtx judgment (Just src) expr@(ExFormation _) ctx = do
-  target <- parseExpressionThrows src
+headerOf :: [String] -> Maybe FilePath -> T.Text -> Expression -> Maybe FilePath -> Lambdas -> IO Header
+headerOf args file input expr table lambdas = do
+  now <- getZonedTime
+  pure
+    ( Header
+        (showVersion version)
+        (mfilter (/= "UNKNOWN") (Just gitRevision))
+        now
+        args
+        (World file (length (T.lines input)) (BS.length (encodeUtf8 input)) (tops expr) (bindings expr))
+        ((,sized lambdas) <$> table)
+    )
+  where
+    tops :: Expression -> Int
+    tops (ExFormation bds) = length [attr | BiTau attr _ <- bds]
+    tops _ = 0
+    bindings :: Expression -> Int
+    bindings (ExFormation bds) = length bds + sum [bindings inner | BiTau _ inner <- bds]
+    bindings (ExApplication inner (ArTau _ arg)) = bindings inner + bindings arg
+    bindings (ExDispatch inner _) = bindings inner
+    bindings (ExPhiMeet _ _ inner) = bindings inner
+    bindings (ExPhiAgain _ _ inner) = bindings inner
+    bindings _ = 0
+
+embarked :: forall answer. ReduceContext -> Expression -> (Expression -> answer) -> IO () -> IO (answer, [Rewritten], State) -> IO (answer, [Rewritten], State)
+embarked ctx universe residual preamble run = try (supervised ctx preamble) >>= either parked (const run)
+  where
+    parked :: ReduceException -> IO (answer, [Rewritten], State)
+    parked (OutOfSteps _) | ctx._partial = (,[(universe, Nothing)],emptyState) . residual <$> locatedExpression ctx._locator universe
+    parked failure = throwIO failure
+
+aimed :: PrintContext -> Judgment -> Header -> Maybe String -> Expression -> ReduceContext -> IO (IO (), Expression, ReduceContext)
+aimed printCtx judgment header Nothing expr ctx =
+  pure (headed ctx._saveEval printCtx judgment ctx._locator (ctx._saveEval . EvHeader header ctx._locator =<< locatedExpression ctx._locator expr), expr, ctx)
+aimed printCtx judgment header (Just src) expr@(ExFormation bds) ctx = do
+  target <- bounded ctx._deadline ctx._maxMemory (parseExpressionThrows src >>= \term -> term <$ evaluate (countNodes term))
   logDebug (printf "The option '--inside' is specified, reducing '%s' inside the given universe" (P.printExpression target))
   held <- newIORef []
-  (universe, aiming) <- insideUniverse target expr ctx{_saveEval = \record -> modifyIORef' held (record :)}
-  heading ctx._saveEval printCtx judgment aiming._locator
-  mapM_ ctx._saveEval . reverse =<< readIORef held
-  pure (universe, aiming{_saveEval = ctx._saveEval})
-aimed _ _ (Just _) expr _ =
+  let ahead = ctx{_saveEval = \record -> unless (stopping record) (modifyIORef' held (record :))}
+  prepared <- try (supervised ahead (insideUniverse target expr ahead))
+  case prepared of
+    Left (OutOfSteps budget) | ctx._partial -> do
+      attr <- lodging ctx
+      let site = ExDispatch ExRoot attr
+          aiming = ctx{Morph._locator = site, _site = site}
+      pure (announcement target held aiming >> halted aiming budget, ExFormation (BiTau attr target : bds), aiming)
+    Left (OutOfSteps budget) -> pure (announcement target held ctx >> halted ctx budget, expr, ctx)
+    Left failure -> pure (announcement target held ctx >> throwIO failure, expr, ctx)
+    Right (universe, aiming, _) -> pure (announcement target held aiming, universe, aiming{_site = aiming._locator, _opened = Just (ctx._nesting, judgment, aiming._locator), _saveEval = ctx._saveEval})
+  where
+    stopping :: Evaluation -> Bool
+    stopping EvTimeout{} = True
+    stopping EvBlown{} = True
+    stopping _ = False
+    announcement :: Expression -> IORef [Evaluation] -> ReduceContext -> IO ()
+    announcement target held aiming = do
+      headed ctx._saveEval printCtx judgment aiming._locator (ctx._saveEval (EvHeader header aiming._locator target))
+      mapM_ (ctx._saveEval . resited ctx._site aiming._locator) . reverse =<< readIORef held
+aimed _ _ _ (Just _) expr _ =
   invalidCLIArguments
     (printf "The option --inside requires the input expression to be a formation, but given: %s" (P.printExpression expr))
+
+headed :: SaveEvalFunc -> PrintContext -> Judgment -> Expression -> IO () -> IO ()
+headed record ctx judgment locator announced = mask $ \restore -> do
+  outcome <- try (restore announced)
+  heading record ctx judgment locator
+  either (\overrun -> throwIO (overrun :: Overrun)) pure outcome
 
 readInput :: Maybe FilePath -> IO String
 readInput inputFile' =
@@ -179,7 +276,7 @@ readInput inputFile' =
       readFile =<< ensuredFile pth
     Nothing -> do
       logDebug "Reading from stdin"
-      getContents' `catch` (\(e :: SomeException) -> throwIO (CouldNotReadFromStdin (show e)))
+      getContents' `catch` (\(e :: IOException) -> throwIO (CouldNotReadFromStdin (show e)))
 
 withoutBOM :: String -> String
 withoutBOM ('\xFEFF' : rest) = rest
@@ -190,6 +287,17 @@ parseInput phi PHI form = parseExpressionThrows' form phi
 parseInput xmir XMIR _ = parseXMIRThrows xmir >>= xmirToPhi
 parseInput _ LATEX _ = invalidCLIArguments "LaTeX cannot be used as input format"
 
+loaded :: Maybe FilePath -> IOFormat -> Form -> IO (T.Text, Expression, Atoms)
+loaded file format form = do
+  input <- evaluate . T.pack =<< readInput file
+  (expr, atoms) <- parseInputWithAtoms (T.unpack input) format form
+  (input, expr, atoms) <$ evaluate (countNodes expr)
+
+bounded :: Maybe Deadline -> Maybe Int -> IO a -> IO a
+bounded deadline cap action = do
+  sentry <- watch
+  handle (\(Overrun budget) -> throwIO (OutOfSteps budget)) (watched sentry deadline cap action)
+
 parseInputWithAtoms :: String -> IOFormat -> Form -> IO (Expression, Atoms)
 parseInputWithAtoms xmir XMIR _ = do
   doc <- parseXMIRThrows xmir
@@ -199,6 +307,7 @@ parseInputWithAtoms input format form = (,M.empty) <$> parseInput input format f
 printRewrittens :: PrintContext -> Rewrittens' -> IO String
 printRewrittens ctx@PrintCtx{..} rewrittens@(chain, _)
   | _outputFormat == LATEX && _sequence = rewrittensToLatex rewrittens (printCtxToLatexCtx ctx)
+  | _canonize = withHeaders <$> zipWithM (printCanonized ctx) (map fst chain) (map fst (canonize chain))
   | otherwise = withHeaders <$> mapM (printAnswer ctx . fst) chain
   where
     withHeaders :: [String] -> String
@@ -211,16 +320,23 @@ printRewrittens ctx@PrintCtx{..} rewrittens@(chain, _)
 
 printAnswer :: PrintContext -> Expression -> IO String
 printAnswer ctx@PrintCtx{..} expr
-  | _canonize = printFocused ctx{_xmirCtx = renameAtoms (zip (lambdaNames expr) (lambdaNames canonized)) _xmirCtx} canonized
+  | _canonize = printCanonized ctx expr (canonizeExpr expr)
   | otherwise = printFocused ctx expr
-  where
-    canonized :: Expression
-    canonized = canonizeExpr expr
+
+printCanonized :: PrintContext -> Expression -> Expression -> IO String
+printCanonized ctx@PrintCtx{..} expr canonized =
+  printFocused ctx{_xmirCtx = renameAtoms (zip (lambdaNames expr) (lambdaNames canonized)) _xmirCtx} canonized
 
 printFocused :: PrintContext -> Expression -> IO String
 printFocused ctx@PrintCtx{..} expr
   | _focus == ExRoot = printInFormat ctx expr
   | otherwise = locatedExpression _focus expr >>= printExpression ctx
+
+filteredAt :: Expression -> Expression -> [Expression] -> [Expression] -> Expression -> IO Expression
+filteredAt locator universe excluded included answer = do
+  placed <- withLocatedExpression locator answer universe
+  shown <- F.exclude' placed excluded >>= (`F.include'` included)
+  locatedExpression locator shown
 
 printExpression :: PrintContext -> Expression -> IO String
 printExpression ctx@PrintCtx{..} ex = case _outputFormat of
@@ -242,7 +358,6 @@ printPhi PrintCtx{..} expr = P.printExpression' (if _hideRho then rholess expr e
     rholess (ExDispatch inner attr) = ExDispatch (rholess inner) attr
     rholess (ExApplication inner (ArTau AtRho _)) = rholess inner
     rholess (ExApplication inner (ArTau attr arg)) = ExApplication (rholess inner) (ArTau attr (rholess arg))
-    rholess (ExApplication inner (ArAlpha alpha arg)) = ExApplication (rholess inner) (ArAlpha alpha (rholess arg))
     rholess (ExPhiMeet prefix idx inner) = ExPhiMeet prefix idx (rholess inner)
     rholess (ExPhiAgain prefix idx inner) = ExPhiAgain prefix idx (rholess inner)
     rholess other = other
@@ -263,8 +378,8 @@ printCtxToLatexCtx :: PrintContext -> LatexContext
 printCtxToLatexCtx PrintCtx{..} =
   LatexContext _sugar _line _margin _nonumber _compress _canonize _meetPopularity _meetLength _focus _expression _label _meetPrefix _headers _hideRho
 
-getRules :: Bool -> Bool -> [FilePath] -> IO [Y.Rule]
-getRules normalize shuffle rules = do
+getRules :: Order -> Bool -> Bool -> [FilePath] -> IO [Y.Rule]
+getRules order normalize shuffle rules = do
   ordered <- (++) <$> builtin <*> custom
   if shuffle
     then do
@@ -286,7 +401,7 @@ getRules normalize shuffle rules = do
       | otherwise = do
           logDebug (printf "Using rules from files: [%s]" (intercalate ", " rules))
           yamls <- mapM ensuredFile (nub rules)
-          mapM (loadRule >=> validateRewriteRule) yamls
+          mapM (loadRule >=> validateRewriteRule order) yamls
 
 loadRule :: FilePath -> IO Y.Rule
 loadRule file =
@@ -294,18 +409,43 @@ loadRule file =
   where
     reportInvalidRule :: Yaml.ParseException -> IO Y.Rule
     reportInvalidRule err =
-      invalidCLIArguments (printf "Could not load rule from '%s'\n%s" file (Yaml.prettyPrintParseException err))
+      invalidCLIArguments (printf "Could not load rule from '%s'\n%s" file (Y.shiftYamlError (Yaml.prettyPrintParseException err)))
 
-validateRewriteRule :: Y.Rule -> IO Y.Rule
-validateRewriteRule rule =
-  let used = maybe [] (map Y.function) rule.where_
-   in case filter (\fn -> fn `notElem` (buildFunctions ++ execFunctions)) used of
-        (fn : _) -> invalidCLIArguments (printf "Function '%s' in rule '%s' is not supported" fn rule.name)
-        [] -> case filter (`elem` execFunctions) used of
-          [] -> pure rule
-          (fn : _) ->
-            invalidCLIArguments
-              (printf "Function '%s' in rule '%s' is available only for dataization and morphing, not for rewriting" fn rule.name)
+validateRewriteRule :: Order -> Y.Rule -> IO Y.Rule
+validateRewriteRule order rule
+  | order == Unordered && crowded rule.pattern = invalidCLIArguments (printf "The rule '%s' holds two binding metas in one formation of its pattern, while the bindings of a formation have no order" rule.name)
+  | otherwise =
+      let used = maybe [] (map Y.function) rule.where_
+       in case filter (\fn -> fn `notElem` (buildFunctions ++ execFunctions)) used of
+            (fn : _) -> invalidCLIArguments (printf "Function '%s' in rule '%s' is not supported" fn rule.name)
+            [] -> case filter (`elem` execFunctions) used of
+              [] -> case filter (\extra -> returned (Y.function extra) /= kind (Y.meta extra)) (fromMaybe [] rule.where_) of
+                [] -> pure rule
+                (extra : _) ->
+                  invalidCLIArguments
+                    ( printf
+                        "Function '%s' in rule '%s' returns %s, but its meta '%s' is %s"
+                        (Y.function extra)
+                        rule.name
+                        (returned (Y.function extra))
+                        (P.printExtraArg (Y.meta extra))
+                        (kind (Y.meta extra))
+                    )
+              (fn : _) ->
+                invalidCLIArguments
+                  (printf "Function '%s' in rule '%s' is available only for dataization and morphing, not for rewriting" fn rule.name)
+  where
+    returned :: String -> String
+    returned "random-tau" = "an attribute"
+    returned "tau" = "an attribute"
+    returned "join" = "bindings"
+    returned "dataize" = "bytes"
+    returned _ = "an expression"
+    kind :: Y.ExtraArgument -> String
+    kind (Y.ArgAttribute _) = "an attribute"
+    kind (Y.ArgBinding _) = "bindings"
+    kind (Y.ArgBytes _) = "bytes"
+    kind (Y.ArgExpression _) = "an expression"
 
 printOut :: Maybe FilePath -> String -> IO ()
 printOut target content = case target of

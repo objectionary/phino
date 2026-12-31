@@ -73,13 +73,18 @@ body=$(
       if (total % 2 == 0) { return (values[total / 2] + values[total / 2 + 1]) / 2 }
       return values[int((total + 1) / 2)]
     }
-    function spread(values, total) { return total > 1 ? (values[total] - values[1]) / median(values, total) : 0 }
-    function noiseText(value, total) { return total > 1 ? sprintf("±%.1f%%", value * 100) : "n/a" }
-    function ratio(side, name, zero,   total, ztotal, values, zvalues) {
+    function spread(values, total,   center) {
+      if (total < 2) { return 0 }
+      center = median(values, total)
+      return center == 0 ? "" : (values[total] - values[1]) / center
+    }
+    function noiseText(value, total) { return total > 1 && value != "" ? sprintf("±%.1f%%", value * 100) : "n/a" }
+    function ratio(side, name, zero,   total, ztotal, values, zvalues, reference) {
       total = sorted(side, name, values)
       ztotal = sorted(side, zero, zvalues)
       if (total == 0 || ztotal == 0) { return "-" }
-      return sprintf("%.2f×", median(values, total) / median(zvalues, ztotal))
+      reference = median(zvalues, ztotal)
+      return reference == 0 ? "n/a" : sprintf("%.2f×", median(values, total) / reference)
     }
     { count[$1, $2]++; sample[$1, $2, count[$1, $2]] = $3; names[$2] = 1 }
     END {
@@ -98,17 +103,24 @@ body=$(
           printf "%s\t| `%s` | %.2f | - | removed | %s |\n", name, name, median(low, bases), noiseText(spread(low, bases), bases)
           continue
         }
-        delta = (median(high, heads) - median(low, bases)) / median(low, bases)
-        noise = spread(low, bases) > spread(high, heads) ? spread(low, bases) : spread(high, heads)
+        baseline = median(low, bases)
+        candidate = median(high, heads)
+        lowNoise = spread(low, bases)
+        highNoise = spread(high, heads)
+        noise = lowNoise == "" || highNoise == "" ? "" : (lowNoise > highNoise ? lowNoise : highNoise)
         samples = bases > heads ? bases : heads
-        note = ""
-        if (delta > threshold && delta > noise) {
-          note = " **slower**"
-          called++
-        } else if (-delta > threshold && -delta > noise) {
-          note = " **faster**"
+        change = "n/a"
+        if (baseline != 0) {
+          delta = (candidate - baseline) / baseline
+          change = sprintf("%+.1f%%", delta * 100)
+          if (noise != "" && delta > threshold && delta > noise) {
+            change = change " **slower**"
+            called++
+          } else if (noise != "" && -delta > threshold && -delta > noise) {
+            change = change " **faster**"
+          }
         }
-        printf "%s\t| `%s` | %.2f | %.2f | %+.1f%%%s | %s |\n", name, name, median(low, bases), median(high, heads), delta * 100, note, noiseText(noise, samples)
+        printf "%s\t| `%s` | %.2f | %.2f | %s | %s |\n", name, name, baseline, candidate, change, noiseText(noise, samples)
       }
       for (name in names) {
         if (name !~ /\/[1-9][0-9]*$/) { continue }

@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The method 'h' of 'mv' makes a call holding the ⊥ of the empty void 'cant',
+# and the method 'h' of 'mk' makes an equal one holding the ⊥ its body spells.
+# The lines of 'l' name no void (#2719).
+symbolic: |
+  - λ: L_pass
+    morph:
+      𝑛1: $.k
+      𝑛2: $.l
+    𝑛: ⟦ q ↦ 𝑛2 ⟧
+acyclic: true
+location: Q.app
+input: >
+  ⟦
+    pair(v, w) ↦ ⟦ t ↦ ξ.c ⟧,
+    mv(d, z) ↦ ⟦ h ↦ Φ.pair( v ↦ ξ.d, w ↦ ξ.z ) ⟧,
+    mk(d) ↦ ⟦ h ↦ Φ.pair( v ↦ ξ.d, w ↦ ⊥ ) ⟧,
+    pass(k, l) ↦ ⟦ λ ⤍ L_pass ⟧,
+    door(cant) ↦ ⟦ go ↦ Φ.pass( k ↦ Φ.mv( d ↦ ⟦ Δ ⤍ 07- ⟧, z ↦ ξ.cant ).h, l ↦ Φ.mk( d ↦ ⟦ Δ ⤍ 07- ⟧ ).h ) ⟧,
+    app ↦ Φ.door.go.q
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.pass( k ↦ Φ.mv( d ↦ 07-:Δ, z ↦ cant ).h, l ↦ Φ.mk( d ↦ 07-:Δ ).h ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant  # ⊥
+    normalized 𝑛·0·3 ≔ Φ.pass( k ↦ Φ.mv( d ↦ 07-:Δ, z ↦ 𝑛·0·2 ).h, l ↦ Φ.mk( d ↦ 07-:Δ ).h )  # 𝑛·0·1.go
+    remembered 𝑛·0·4 ≡ Φ.pass  # ⟦ k ↦ ∅, l ↦ ∅, λ ⤍ L_pass ⟧
+    shared 𝑛·1 ≔ Φ.mv( d ↦ 07-:Δ, z ↦ 𝑛·0·2 ).h
+    𝑛·0·5 ≔ Φ.pass( k ↦ 𝑛·1 )
+    𝑛·0·6 ≔ ⟦ l ↦ ∅, λ ⤍ L_pass, k ↦ 𝑛·1 ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·4( k ↦ 𝑛·1 )
+    shared 𝑛·2 ≔ Φ.mk( d ↦ 07-:Δ ).h
+    𝑛·0·7 ≔ 𝑛·0·6( l ↦ 𝑛·2 )
+    𝑛·0·8 ≔ ⟦ λ ⤍ L_pass, k ↦ 𝑛·1, l ↦ 𝑛·2 ⟧
+    remembered 𝑛·0·8 ≡ 𝑛·0·7
+    𝔼(L_pass):
+      𝕄(ξ.k):
+        normalized 𝑛·1·1 ≔ ⟦ d ↦ ∅, z ↦ ∅, h ↦ Φ.pair( v ↦ d, w ↦ z ) ⟧  # Φ.mv
+        𝑛·1·2 ≔ Φ.mv( d ↦ 07-:Δ )
+        𝑛·1·3 ≔ ⟦ z ↦ ∅, h ↦ Φ.pair( v ↦ d, w ↦ z ), d ↦ 07-:Δ ⟧
+        𝑛·1·4 ≔ 𝑛·1·2( z ↦ 𝑛·0·2 )
+        𝑛·1·5 ≔ ⟦ h ↦ Φ.pair( v ↦ d, w ↦ z ), d ↦ 07-:Δ, z ↦ 𝑛·0·2 ⟧
+        normalized 𝑛·1·6 ≔ Φ.pair( v ↦ 07-:Δ, w ↦ 𝑛·0·2 )  # 𝑛·1·5.h
+        normalized 𝑛·1·7 ≔ ⟦ v ↦ ∅, w ↦ ∅, t ↦ c ⟧  # Φ.pair
+        𝑛·1·8 ≔ Φ.pair( v ↦ 07-:Δ )
+        𝑛·1·9 ≔ ⟦ w ↦ ∅, t ↦ c, v ↦ 07-:Δ ⟧
+        𝑛·1·10 ≔ 𝑛·1·8( w ↦ 𝑛·0·2 )
+        𝑛·1·11 ≔ ⟦ t ↦ c, v ↦ 07-:Δ, w ↦ 𝑛·0·2 ⟧
+        morphed 𝑛·1·12 ≔ 𝑛·1·11
+      𝑛1·1 ≔ 𝑛·1·12  # 𝕄(ξ.k)
+      𝕄(ξ.l):
+        normalized 𝑛·1·13 ≔ ⟦ d ↦ ∅, h ↦ Φ.pair( v ↦ d, w ↦ ⊥ ) ⟧  # Φ.mk
+        𝑛·1·14 ≔ Φ.mk( d ↦ 07-:Δ )
+        𝑛·1·15 ≔ ⟦ h ↦ Φ.pair( v ↦ d, w ↦ ⊥ ), d ↦ 07-:Δ ⟧
+        normalized 𝑛·1·16 ≔ 𝑛·1·8( w ↦ ⊥ )  # 𝑛·1·15.h
+        𝑛·1·17 ≔ Φ.pair( v ↦ 07-:Δ )
+        𝑛·1·18 ≔ ⟦ w ↦ ∅, t ↦ c, v ↦ 07-:Δ ⟧
+        𝑛·1·19 ≔ 𝑛·1·17( w ↦ ⊥ )
+        𝑛·1·20 ≔ ⟦ t ↦ c, v ↦ 07-:Δ, w ↦ ⊥ ⟧
+        morphed 𝑛·1·21 ≔ 𝑛·1·20
+      𝑛2·1 ≔ 𝑛·1·21  # 𝕄(ξ.l)
+      𝑛·1·22 ≔ 𝑛·1·21:q  # 𝑛 of L_pass
+      𝕄(𝑛·1·22):
+        morphed 𝑛·1·23 ≔ 𝑛·1·21:q
+      𝑛·1·24 ≔ 𝑛·1·23  # 𝕄(𝑛·1·22)
+      remembered 𝑛·1·24 ≡ 𝑛·0·8
+      memoized 𝑛·0·8 ⇛ 𝑛·1·24
+      evaluated 𝑛·1·25 ≔ 𝑛·1·24  # 𝑛·0·8
+    morphed 𝑛·0·9 ≔ 𝑛·1·21

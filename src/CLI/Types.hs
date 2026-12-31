@@ -8,7 +8,8 @@ module CLI.Types where
 
 import AST
 import Control.Exception (Exception)
-import Deps (Acyclic)
+import Deps (Duration)
+import qualified Ebnf
 import Lining (LineFormat)
 import Logger (LogLevel)
 import Must (Must)
@@ -71,9 +72,11 @@ data Command
   = CmdRewrite OptsRewrite
   | CmdDataize OptsDataize
   | CmdMorph OptsMorph
+  | CmdEbnf OptsEbnf
   | CmdExplain OptsExplain
   | CmdMerge OptsMerge
   | CmdMatch OptsMatch
+  | CmdSodg OptsSodg
   | CmdCompile OptsCompile
 
 data Pin = PinVersion String | PinFile FilePath
@@ -107,18 +110,21 @@ data OptsDataize = OptsDataize
   , _headers :: Bool
   , _canonize :: Bool
   , _depthSensitive :: Bool
+  , _cheat :: Bool
   , _shuffle :: Bool
   , _seed :: Int
   , _quiet :: Bool
   , _partial :: Bool
-  , _acyclic :: Maybe Acyclic
+  , _acyclic :: Bool
   , _maxLoops :: Int
   , _compress :: Bool
   , _maxDepth :: Int
   , _maxCycles :: Int
   , _maxSteps :: Int
   , _maxFirings :: Maybe Int
-  , _maxSeconds :: Maybe Int
+  , _maxSeconds :: Maybe Duration
+  , _maxNodes :: Maybe Int
+  , _maxMemory :: Int
   , _margin :: Int
   , _meetPopularity :: Maybe Int
   , _meetLength :: Maybe Int
@@ -132,6 +138,9 @@ data OptsDataize = OptsDataize
   , _inside :: Maybe String
   , _stepsDir :: Maybe FilePath
   , _protocol :: Maybe FilePath
+  , _minutes :: Maybe FilePath
+  , _profile :: Bool
+  , _terse :: Bool
   , _abridged :: Maybe Int
   , _abridgedData :: Bool
   , _symbolic :: Maybe FilePath
@@ -154,18 +163,21 @@ data OptsMorph = OptsMorph
   , _headers :: Bool
   , _canonize :: Bool
   , _depthSensitive :: Bool
+  , _cheat :: Bool
   , _shuffle :: Bool
   , _seed :: Int
   , _quiet :: Bool
   , _partial :: Bool
-  , _acyclic :: Maybe Acyclic
+  , _acyclic :: Bool
   , _maxLoops :: Int
   , _compress :: Bool
   , _maxDepth :: Int
   , _maxCycles :: Int
   , _maxSteps :: Int
   , _maxFirings :: Maybe Int
-  , _maxSeconds :: Maybe Int
+  , _maxSeconds :: Maybe Duration
+  , _maxNodes :: Maybe Int
+  , _maxMemory :: Int
   , _margin :: Int
   , _meetPopularity :: Maybe Int
   , _meetLength :: Maybe Int
@@ -179,10 +191,20 @@ data OptsMorph = OptsMorph
   , _inside :: Maybe String
   , _stepsDir :: Maybe FilePath
   , _protocol :: Maybe FilePath
+  , _minutes :: Maybe FilePath
+  , _profile :: Bool
+  , _terse :: Bool
   , _abridged :: Maybe Int
   , _abridgedData :: Bool
   , _symbolic :: Maybe FilePath
   , _inputFile :: Maybe FilePath
+  }
+
+data OptsEbnf = OptsEbnf
+  { _logLevel :: LogLevel
+  , _logLines :: Int
+  , _outputFormat :: Ebnf.Format
+  , _targetFile :: Maybe FilePath
   }
 
 data OptsExplain = OptsExplain
@@ -214,6 +236,8 @@ data OptsRewrite = OptsRewrite
   , _omitListing :: Bool
   , _omitComments :: Bool
   , _depthSensitive :: Bool
+  , _cheat :: Bool
+  , _preserveOrder :: Bool
   , _nonumber :: Bool
   , _inPlace :: Bool
   , _update :: Bool
@@ -264,8 +288,17 @@ data OptsMatch = OptsMatch
   , _flat :: LineFormat
   , _pattern :: Maybe String
   , _when :: Maybe String
+  , _preserveOrder :: Bool
   , _inputFile :: Maybe FilePath
   , _seed :: Int
+  }
+
+data OptsSodg = OptsSodg
+  { _logLevel :: LogLevel
+  , _logLines :: Int
+  , _inputFormat :: IOFormat
+  , _dropTests :: Bool
+  , _inputFile :: Maybe FilePath
   }
 
 data OptsCompile = OptsCompile

@@ -1,0 +1,116 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The left side holds in 'v' a ⊥ the program writes, which came from no void.
+# The operand 'k' made an equal copy before it, holding the ⊥ the empty void
+# 'wont' came to. The 'joined' line names no void, never 'wont' (#2696,
+# #2706).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    morph:
+      𝑛1: $.k
+      𝑛2: $.l
+      𝑛3: $.r
+    join:
+      'on': 𝛿1
+      left: 𝑛2
+      right: 𝑛3
+location: Q.app
+input: >
+  ⟦
+    bin(v) ↦ ⟦ t ↦ ξ.c ⟧,
+    pick(on, u) ↦ ⟦ λ ⤍ L_pick, l ↦ Φ.bin( v ↦ ⊥ ), r ↦ Φ.bin( v ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), k ↦ Φ.bin( v ↦ ξ.u ) ⟧,
+    door(wont) ↦ ⟦ go ↦ Φ.pick( on ↦ ⟦ λ ⤍ 𝜎1 ⟧, u ↦ ξ.wont ) ⟧,
+    app ↦ Φ.door.go.v
+  ⟧
+result: '𝜎4:λ'
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ wont ↦ ∅, go ↦ Φ.pick( on ↦ 𝜎1:λ, u ↦ wont ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.wont  # ⊥
+    normalized 𝑛·0·3 ≔ Φ.pick( on ↦ 𝜎1:λ, u ↦ 𝑛·0·2 )  # 𝑛·0·1.go
+    remembered 𝑛·0·4 ≡ Φ.pick  # ⟦ on ↦ ∅, u ↦ ∅, λ ⤍ L_pick, l ↦ Φ.bin( v ↦ ⊥ ), r ↦ Φ.bin( v ↦ 𝜎2:λ ), k ↦ Φ.bin( v ↦ u ) ⟧
+    𝑛·0·5 ≔ Φ.pick( on ↦ 𝜎1:λ )
+    𝑛·0·6 ≔ ⟦ u ↦ ∅, λ ⤍ L_pick, l ↦ Φ.bin( v ↦ ⊥ ), r ↦ Φ.bin( v ↦ 𝜎2:λ ), k ↦ Φ.bin( v ↦ u ), on ↦ 𝜎1:λ ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·4( on ↦ 𝜎1:λ )
+    𝑛·0·7 ≔ 𝑛·0·5( u ↦ 𝑛·0·2 )
+    𝑛·0·8 ≔ ⟦ λ ⤍ L_pick, l ↦ Φ.bin( v ↦ ⊥ ), r ↦ Φ.bin( v ↦ 𝜎2:λ ), k ↦ Φ.bin( v ↦ u ), on ↦ 𝜎1:λ, u ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·8 ≡ 𝑛·0·6( u ↦ 𝑛·0·2 )
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.k):
+        normalized 𝑛·1·1 ≔ ⟦ v ↦ ∅, t ↦ c ⟧  # Φ.bin
+        𝑛·1·2 ≔ Φ.bin( v ↦ ⊥ )
+        𝑛·1·3 ≔ ⟦ t ↦ c, v ↦ ⊥ ⟧
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      𝑛1·1 ≔ 𝑛·1·4  # 𝕄(ξ.k)
+      𝕄(ξ.l):
+        𝑛·1·5 ≔ Φ.bin( v ↦ ⊥ )
+        𝑛·1·6 ≔ ⟦ t ↦ c, v ↦ ⊥ ⟧
+        morphed 𝑛·1·7 ≔ 𝑛·1·6
+      𝑛2·1 ≔ 𝑛·1·7  # 𝕄(ξ.l)
+      𝕄(ξ.r):
+        𝑛·1·8 ≔ Φ.bin( v ↦ 𝜎2:λ )
+        𝑛·1·9 ≔ ⟦ t ↦ c, v ↦ 𝜎2:λ ⟧
+        morphed 𝑛·1·10 ≔ 𝑛·1·9
+      𝑛3·1 ≔ 𝑛·1·10  # 𝕄(ξ.r)
+      joined 𝜎4 ≔ 𝛿1·1 ? 𝜎3 : 𝜎2  # where 𝜎3 is ⊥
+      𝑛·1·11 ≔ ⟦ t ↦ c, v ↦ 𝜎4:λ ⟧
+      remembered 𝑛·1·11 ≡ 𝑛·0·8
+      evaluated 𝑛·1·12 ≔ 𝑛·1·11  # 𝑛·0·8
+    normalized 𝑛·0·9 ≔ 𝜎4:λ  # 𝑛·1·12.v
+    morphed 𝑛·0·10 ≔ 𝑛·0·9
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <normalized meta="𝑛·0·1" of="Φ.door">Φ.door</normalized>
+    <emptied meta="𝑛·0·2" of="𝑛·0·1" attr="wont"/>
+    <applied meta="𝑒·0·1" of="Φ.pick"><symbol attr="on">𝜎1</symbol><meta attr="u">𝑛·0·2</meta><ref attr="ρ">Φ.door</ref></applied>
+    <normalized meta="𝑛·0·3" of="𝑛·0·1.go">𝑒·0·1</normalized>
+    <remembered meta="𝑛·0·4" as="Φ.pick"/>
+    <applied meta="𝑛·0·5" by="morph" at="Φ.app" of="Φ.pick"><symbol attr="on">𝜎1</symbol></applied>
+    <formed meta="𝑛·0·6" of="Φ.pick"><symbol attr="on">𝜎1</symbol></formed>
+    <applied meta="𝑒·0·2" of="𝑛·0·4"><symbol attr="on">𝜎1</symbol></applied>
+    <remembered of="𝑛·0·6" as="𝑒·0·2"/>
+    <applied meta="𝑛·0·7" by="morph" at="Φ.app" of="𝑛·0·5"><meta attr="u">𝑛·0·2</meta></applied>
+    <formed meta="𝑛·0·8" of="Φ.pick"><symbol attr="on">𝜎1</symbol><meta attr="u">𝑛·0·2</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·6"><meta attr="u">𝑛·0·2</meta></applied>
+    <remembered of="𝑛·0·8" as="𝑒·0·3"/>
+    <evaluate λ="L_pick" by="morph" at="Φ.app">
+      <dataize at="ξ.on">
+        <manufactured meta="𝛿·1·1">𝜎1</manufactured>
+      </dataize>
+      <bound meta="𝛿1·1">𝛿·1·1</bound>
+      <morph at="ξ.k">
+        <normalized meta="𝑛·1·1" of="Φ.bin">Φ.bin</normalized>
+        <applied meta="𝑛·1·2" by="morph" at="ξ.k" of="Φ.bin"><bottom attr="v"/></applied>
+        <formed meta="𝑛·1·3" of="Φ.bin"><bottom attr="v"/></formed>
+        <morphed meta="𝑛·1·4">𝑛·1·3</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑛·1·4</bound>
+      <morph at="ξ.l">
+        <applied meta="𝑛·1·5" by="morph" at="ξ.l" of="Φ.bin"><bottom attr="v"/></applied>
+        <formed meta="𝑛·1·6" of="Φ.bin"><bottom attr="v"/></formed>
+        <morphed meta="𝑛·1·7">𝑛·1·6</morphed>
+      </morph>
+      <bound meta="𝑛2·1">𝑛·1·7</bound>
+      <morph at="ξ.r">
+        <applied meta="𝑛·1·8" by="morph" at="ξ.r" of="Φ.bin"><symbol attr="v">𝜎2</symbol></applied>
+        <formed meta="𝑛·1·9" of="Φ.bin"><symbol attr="v">𝜎2</symbol></formed>
+        <morphed meta="𝑛·1·10">𝑛·1·9</morphed>
+      </morph>
+      <bound meta="𝑛3·1">𝑛·1·10</bound>
+      <joined symbol="𝜎4" on="𝛿1·1" left="𝜎3" right="𝜎2" terminator="𝜎3"/>
+      <formed meta="𝑒·1·1" of="Φ.bin"><symbol attr="v">𝜎4</symbol></formed>
+      <answered meta="𝑛·1·11">𝑒·1·1</answered>
+      <remembered of="𝑛·1·11" as="𝑛·0·8"/>
+      <evaluated meta="𝑛·1·12" of="𝑛·0·8">𝑛·1·11</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·9" of="𝑛·1·12.v">𝜎4</normalized>
+    <morphed meta="𝑛·0·10">𝜎4</morphed>
+  </morph>

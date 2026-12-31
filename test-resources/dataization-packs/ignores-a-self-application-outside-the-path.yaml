@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+location: Φ.t
+input: |
+  ⟦
+    safe ↦ ⟦ Δ ⤍ 4E- ⟧,
+    t ↦ Φ.safe,
+    ex ↦ ⟦ x ↦ ∅, r ↦ ξ.x( x ↦ ξ.x ).r ⟧(
+      x ↦ ⟦ x ↦ ∅, r ↦ ξ.x( x ↦ ξ.x ).r ⟧
+    ).r
+  ⟧
+result: '4E-'

@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+expression: '[[ x -> $, w -> $ ]](x -> Q)'
+pattern: '[[ !B1 ]](!t1 -> Q)'
+condition:
+  gt:
+    - length: '!B1'
+    - 0

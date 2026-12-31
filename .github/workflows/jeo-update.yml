@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - name: Check latest jeo version
@@ -42,12 +42,12 @@ jobs:
           base: master
   telegram:
     needs: update
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     if: ${{ always() }}
     permissions:
       actions: read
     steps:
-      - uses: yegor256/terald-action@0.1.0
+      - uses: yegor256/terald-action@0.2.0
         with:
           token: ${{ secrets.TELEGRAM_TOKEN }}
           chat: ${{ secrets.TELEGRAM_CHAT }}

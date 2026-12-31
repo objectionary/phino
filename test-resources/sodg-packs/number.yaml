@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+input: '⟦ x ↦ 42 ⟧'
+output: |
+  F η0 x
+  D η1 η0 number
+  D η2 η0 bytes
+  F η3
+  Δ η3 40-45-00-00-00-00-00-00
+  A η4 η2 φ η3
+  A η5 η1 φ η4
+  P η0 x η5

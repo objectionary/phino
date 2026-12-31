@@ -1,5 +1,6 @@
 {-# LANGUAGE DeriveAnyClass #-}
 {-# LANGUAGE DeriveGeneric #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
@@ -10,20 +11,31 @@ module RuleSpec where
 
 import AST (Argument (..), Attribute (..), Binding (..), Bytes (..), Expression (..), Function (..), Slot (..), inert)
 import Builder (buildExpressionThrows)
+import Control.Concurrent (MVar, newEmptyMVar, putMVar, readMVar)
+import Control.Exception (evaluate)
 import Control.Monad
 import Data.Aeson
+import Data.List (isInfixOf)
 import Data.Yaml qualified as Y
 import Engine (Engine (_normal))
 import Files (allPathsIn)
-import Fixtures (linked)
+import Fixtures (frugal, linked)
 import Functions (buildTerm)
 import GHC.Generics
+import Grown (Grown (..))
+import Logger (LogLevel (DEBUG, ERROR), setLogConfig)
 import Matcher
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
+import Pointer (identical)
 import Printer (printSubsts)
-import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, meetCondition, normalHeld, redex)
+import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, meetCondition, normal, normalHeld, normalWith, redex)
 import System.FilePath
-import Test.Hspec (Spec, describe, expectationFailure, it, runIO, shouldBe, shouldReturn, shouldSatisfy)
+import System.IO (stderr)
+import System.IO.Silently (hCapture)
+import System.IO.Unsafe (unsafePerformIO)
+import System.Timeout (timeout)
+import Test.Hspec (Spec, after_, describe, expectationFailure, it, runIO, shouldBe, shouldReturn, shouldSatisfy)
+import Test.Hspec.QuickCheck (prop)
 import Yaml qualified
 
 data ConditionPack = ConditionPack
@@ -46,7 +58,7 @@ spec = do
           expr <- parseExpressionThrows' MONOFORM (expression pack)
           let matched = matchExpression (pattern pack) expr
           unless (matched /= []) (expectationFailure "List of matched substitutions is empty which is not expected")
-          met <- meetCondition (condition pack) matched (RuleContext buildTerm Nothing (_normal linked))
+          met <- meetCondition (condition pack) matched (RuleContext buildTerm Nothing (_normal linked) False)
           case failure pack of
             Just True ->
               unless
@@ -63,8 +75,60 @@ spec = do
                       ++ printSubsts matched
                 )
       )
+  describe "an 'or' condition does not depend on the order of its items" $ do
+    let ctx = RuleContext buildTerm Nothing (_normal linked) False
+        rule :: Yaml.Condition -> Yaml.Rule
+        rule cond =
+          Yaml.Rule
+            "or-order"
+            Nothing
+            Nothing
+            (ExFormation [BiTau (AtLabel "s") (ExMeta "e1")])
+            (ExFormation [BiTau (AtLabel "ok") (ExFormation [])])
+            (Just cond)
+            Nothing
+            Nothing
+        term = ExFormation [BiTau (AtLabel "s") (ExFormation [BiVoid (AtLabel "q")])]
+        inner = ExFormation [BiVoid (AtLabel "q")]
+        raising = Yaml.Matches "x" (ExMeta "e1")
+        met = Yaml.Eq (Yaml.CmpNum (Yaml.Literal 1)) (Yaml.CmpNum (Yaml.Literal 1))
+        unmatched = Yaml.Eq (Yaml.CmpNum (Yaml.Literal 1)) (Yaml.CmpNum (Yaml.Literal 2))
+        buildE1 cond = mapM (buildExpressionThrows (ExMeta "e1")) =<< matchExpressionWithRule term (rule cond) ctx
+    it "keeps a later item met when an earlier one raises" $
+      buildE1 (Yaml.Or [raising, met]) `shouldReturn` [inner]
+    it "keeps an earlier item met when a later one raises" $
+      buildE1 (Yaml.Or [met, raising]) `shouldReturn` [inner]
+    it "keeps a last item met after a middle one raises" $
+      buildE1 (Yaml.Or [unmatched, raising, met]) `shouldReturn` [inner]
+    it "stays not met when no item is met" $
+      buildE1 (Yaml.Or [raising, unmatched]) `shouldReturn` []
+    it "stays not met under 'not' when an item raises" $
+      buildE1 (Yaml.Not (Yaml.Or [raising, unmatched])) `shouldReturn` []
+
+  describe "a condition cut while it is asked" $ do
+    let gated :: MVar Bool -> RuleContext
+        gated gate = RuleContext buildTerm Nothing (const (unsafePerformIO (readMVar gate))) False
+        met = Yaml.Eq (Yaml.CmpNum (Yaml.Literal 3)) (Yaml.CmpNum (Yaml.Literal 3))
+    forM_
+      [ ("does not take a cut inside 'and' for a condition not met", Yaml.And [met, Yaml.NF ExRoot])
+      , ("does not take a cut inside 'or' for an item not met", Yaml.Or [Yaml.NF ExRoot, met])
+      ]
+      ( \(desc, cond) -> it desc $ do
+          gate <- newEmptyMVar
+          outcome <- timeout 100000 (meetCondition cond [substEmpty] (gated gate))
+          putMVar gate True
+          outcome `shouldBe` Nothing
+      )
+    it "answers when a pure answer that was cut is asked again" $ do
+      gate <- newEmptyMVar
+      let answer :: [Subst]
+          answer = unsafePerformIO (meetCondition (Yaml.And [met, Yaml.NF ExRoot]) [substEmpty] (gated gate))
+      _ <- timeout 100000 (evaluate answer)
+      putMVar gate True
+      timeout 10000000 (evaluate answer) `shouldReturn` Just [substEmpty]
+
   describe "isNF determines normal form" $ do
-    let ctx = RuleContext buildTerm Nothing (_normal linked)
+    let ctx = RuleContext buildTerm Nothing (_normal linked) False
     forM_
       [ ("returns true for ExXi", ExXi, True)
       , ("returns true for ExRoot", ExRoot, True)
@@ -81,13 +145,34 @@ spec = do
       , ("returns false for formation with delta and lambda, which dl reduces", ExFormation [BiDelta (BtMany ["01"]), BiLambda (Function "Fn")], False)
       , ("returns true for a formation with a tau binding whose expression is already normal", ExFormation [BiTau (AtLabel "x") ExRoot], True)
       , ("returns false for a formation with a tau binding matching a normalization rule", ExFormation [BiTau (AtLabel "x") (ExDispatch ExTermination (AtLabel "y"))], False)
-      , ("returns false for a dispatch whose body no rule of contextualization takes", ExDispatch (ExFormation [BiTau (AtLabel "kq") (ExDispatch (ExMeta "e5") (AtLabel "wb"))]) (AtLabel "kq"), False)
+      , ("leaves contextualization of a dispatch to morphing", ExDispatch (ExFormation [BiTau (AtLabel "kq") (ExDispatch (ExMeta "e5") (AtLabel "wb"))]) (AtLabel "kq"), True)
       ]
       (\(desc, expr, expected) -> it desc $ isNF expr ctx `shouldBe` expected)
 
+  describe "normalWith" $ do
+    it "does not rebuild a formation before asking whether a rule matches" $ do
+      term <- parseExpressionThrows "⟦ qt ↦ Φ.vw ⟧"
+      normalWith (identical term) term `shouldBe` False
+
+  describe "tells a normal form of a chain of nested copies in time" $ do
+    let chain :: Int -> Expression
+        chain depth = iterate (ExApplication (ExFormation [BiVoid (AtLabel "x"), BiTau (AtLabel "y") (ExDispatch ExXi (AtLabel "x"))]) . ArTau (AtLabel "x")) (ExFormation [BiDelta (BtOne "00")]) !! depth
+    forM_ [("the rules of YAML", normal), ("the engine linked", _normal linked)] $ \(name, test) ->
+      it ("by " ++ name) $
+        timeout 10000000 (evaluate (test (chain 40))) `shouldReturn` Just False
+
+  describe "tells a normal form of a term holding the level below it twice in little memory" $ do
+    let doubled :: Expression -> Expression
+        doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "oz")) (ArTau (AtLabel "hu") inner)) (ArTau (AtLabel "yb") inner)
+        deep :: Expression
+        deep = iterate doubled (ExApplication (ExFormation [BiVoid (AtLabel "ce")]) (ArTau (AtLabel "ce") (ExDispatch ExXi (AtLabel "wu")))) !! 60
+    forM_ [("the rules of YAML", normal), ("the engine linked", _normal linked)] $ \(name, test) ->
+      it ("by " ++ name) $
+        timeout 10000000 (frugal 100 (evaluate (test deep))) `shouldReturn` Just True
+
   describe "matchExpressionWithRule via a 'where' extension or a φ-marker meta" $ do
     let ctx :: RuleContext
-        ctx = RuleContext buildTerm Nothing (_normal linked)
+        ctx = RuleContext buildTerm Nothing (_normal linked) False
 
         joinRule :: Yaml.Rule
         joinRule =
@@ -184,10 +269,10 @@ spec = do
         world :: Expression
         world = ExFormation [BiTau (AtLabel "qwj") (ExFormation [BiDelta (BtOne "7C")]), BiVoid AtRho]
     it "writes Φ for the whole program the context stands in" $ do
-      (mapM (buildExpressionThrows (ExMeta "e2")) =<< matchExpressionWithRule world namingRule (RuleContext buildTerm (Just world) (_normal linked)))
+      (mapM (buildExpressionThrows (ExMeta "e2")) =<< matchExpressionWithRule world namingRule (RuleContext buildTerm (Just world) (_normal linked) False))
         `shouldReturn` [ExRoot]
     it "writes the formation itself where the context knows no universe" $ do
-      (mapM (buildExpressionThrows (ExMeta "e2")) =<< matchExpressionWithRule world namingRule (RuleContext buildTerm Nothing (_normal linked)))
+      (mapM (buildExpressionThrows (ExMeta "e2")) =<< matchExpressionWithRule world namingRule (RuleContext buildTerm Nothing (_normal linked) False))
         `shouldReturn` [world]
 
   describe "normalHeld" $ do
@@ -212,11 +297,26 @@ spec = do
         samples =
           [ "⟦ kx ↦ ξ.ow( jy ↦ Φ.ya ), λ ⤍ L_ok, b ↦ ∅ ⟧"
           , "⟦ φ ↦ Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ) ), ρ ↦ ∅, qe ↦ ⟦ Δ ⤍ 1F- ⟧ ⟧"
-          , "Φ.hz( ⟦ ab ↦ ⟦ kw ↦ ξ.ρ, λ ⤍ L_z ⟧ ⟧ ).uv( α0 ↦ ⊥ )"
+          , "Φ.hz( zo ↦ ⟦ ab ↦ ⟦ kw ↦ ξ.ρ, λ ⤍ L_z ⟧ ⟧ ).uv( ni ↦ ⊥ )"
           , "⟦ x ↦ ∅, dd ↦ ⟦ λ ⤍ L_dd, ρ ↦ ∅ ⟧, m1 ↦ ⟦ b ↦ ∅, φ ↦ ξ.ρ.dd( b ↦ ξ.b ), ρ ↦ ∅ ⟧ ⟧"
           ]
+        bearers :: [Expression]
+        bearers =
+          [ ExFormation [BiTau (AtLabel "le🌵") (ExMeta "n·4"), BiTau (AtLabel "ow") (ExApplication (ExDispatch (ExMeta "n·2·7") (AtLabel "ka")) (ArTau (AtLabel "is") (ExMeta "n·9")))]
+          , ExApplication (ExMeta "n·1") (ArTau AtRho ExXi)
+          , ExDispatch (ExMeta "n·1") AtPhi
+          , ExApplication (ExDispatch (ExMeta "n·3·1") (AtLabel "ve")) (ArTau AtPhi (ExFormation [BiTau (AtLabel "gy") (ExMeta "n·3·2"), BiVoid AtRho]))
+          ]
+        christened :: Expression -> Expression
+        christened = \case
+          ExTermination -> ExMeta "n·5·8"
+          ExMeta _ -> ExMeta "n·6"
+          ExFormation bds -> ExFormation (map (\case BiTau attr expr -> BiTau attr (christened expr); bd -> bd) bds)
+          ExDispatch expr attr -> ExDispatch (christened expr) attr
+          ExApplication expr (ArTau attr arg) -> ExApplication (christened expr) (ArTau attr (christened arg))
+          expr -> expr
         context :: RuleContext
-        context = RuleContext buildTerm Nothing (_normal linked)
+        context = RuleContext buildTerm Nothing (_normal linked) False
         matches :: Expression -> Yaml.Rule -> IO [Subst]
         matches term rule = maybe pure (\cond substs -> meetCondition cond substs context) rule.when (matchExpressionDeep rule.pattern term)
     it "takes every sample for inert" $ do
@@ -226,3 +326,35 @@ spec = do
       terms <- mapM parseExpressionThrows samples
       found <- concat <$> sequence [matches term rule | term <- terms, rule <- Yaml.normalizationRules]
       found `shouldBe` []
+    it "takes every term holding names for inert" $
+      all inert bearers `shouldBe` True
+    it "does not find a normalization rule matching anywhere in an inert term holding names" $ do
+      found <- concat <$> sequence [matches term rule | term <- bearers, rule <- Yaml.normalizationRules]
+      found `shouldBe` []
+    prop "does not find a normalization rule matching anywhere in an inert part of a random term holding names" $ \(Grown term) -> do
+      found <- concat <$> sequence [matches part rule | part <- map fst (sites False (const [()]) (christened term)), inert part, rule <- Yaml.normalizationRules]
+      found `shouldBe` []
+
+  describe "a condition that cannot be built" $ do
+    after_ (setLogConfig ERROR 25) $ do
+      let context :: RuleContext
+          context = RuleContext buildTerm Nothing (_normal linked) False
+      it "logs an unbound meta in 'part-of' and treats the condition as not met" $ do
+        expr <- parseExpressionThrows "[[ x -> Q.y ]]"
+        let substs = matchExpressionDeep (ExFormation [BiTau (AtLabel "x") (ExMeta "e1")]) expr
+            cond = Yaml.PartOf (ExMeta "e1") (BiMeta "B1")
+        length substs `shouldBe` 1
+        setLogConfig DEBUG 25
+        (captured, met) <- hCapture [stderr] (meetCondition cond substs context)
+        met `shouldBe` []
+        "Condition part-of(" `isInfixOf` captured `shouldBe` True
+      it "logs an unbound meta in 'matches' and treats the condition as not met" $ do
+        expr <- parseExpressionThrows "[[ x -> Q.y ]]"
+        nested <- parseExpressionThrows "Q.x.!t9"
+        let substs = matchExpressionDeep (ExFormation [BiTau (AtLabel "x") (ExMeta "e1")]) expr
+            cond = Yaml.Matches "Q" nested
+        length substs `shouldBe` 1
+        setLogConfig DEBUG 25
+        (captured, met) <- hCapture [stderr] (meetCondition cond substs context)
+        met `shouldBe` []
+        "Condition matches(" `isInfixOf` captured `shouldBe` True

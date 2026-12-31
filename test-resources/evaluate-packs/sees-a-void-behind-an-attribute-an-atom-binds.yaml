@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# No entry answers 'L_none', but an attribute an atom binds is read with no
+# firing. The left side reads 'k' off 'Φ.atom', and 'Φ.taken' reads it off an
+# atom written in place, which normalization of the world leaves as it is. The
+# join must see the void 'n' behind both (#2790).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ atom ↦ ⟦ λ ⤍ L_none, k ↦ ⟦ n ↦ ∅, e ↦ ξ.n ⟧ ⟧, taken ↦ ⟦ λ ⤍ L_none, k ↦ ⟦ n ↦ ∅, e ↦ ξ.n ⟧ ⟧.k, one ↦ ⟦ p ↦ Φ.atom.k ⟧, two ↦ ⟦ p ↦ Φ.taken ⟧, pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, left ↦ Φ.one, right ↦ Φ.two ⟧, y ↦ Φ.pick.p( n ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎9 ⟧ ⟧ ).n.φ ⟧'
+result: '𝜎9:λ'
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, left ↦ Φ.one, right ↦ Φ.two ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        normalized 𝑛·1·1 ≔ Φ.atom.k:p  # Φ.one
+        morphed 𝑛·1·2 ≔ 𝑛·1·1
+      𝕄(ξ.right):
+        normalized 𝑛·1·3 ≔ Φ.taken:p  # Φ.two
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      shared 𝑛·1 ≔ Φ.atom.k:p
+      shared 𝑛·2 ≔ Φ.taken:p
+      fabricated 𝑛·1·5 ≔ 𝑛·1·2 and 𝑛·1·4  # ⟦ left🌵 ↦ 𝑛·1·2, right🌵 ↦ 𝑛·1·4, p(n) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.p( n ↦ n ), right🌵 ↦ ρ.right🌵.p( n ↦ n ) ⟧ ⟧
+      remembered 𝑛·1·5 ≡ 𝑛·0·1
+      evaluated 𝑛·1·6 ≔ 𝑛·1·5  # 𝑛·0·1
+    remembered 𝑛·0·2 ≡ 𝑛·1·6.p  # ⟦ λ ⤍ L_fork, n ↦ ∅, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.p( n ↦ n ), right🌵 ↦ ρ.right🌵.p( n ↦ n ) ⟧
+    𝑛·0·3 ≔ 𝑛·0·2( n ↦ 𝜎9:λ:φ )
+    𝑛·0·4 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.p( n ↦ n ), right🌵 ↦ ρ.right🌵.p( n ↦ n ), n ↦ 𝜎9:λ:φ ⟧
+    remembered 𝑛·0·4 ≡ 𝑛·0·3
+    remembered 𝑛·0·5 ≡ 𝑛·0·4.n  # 𝜎9:λ:φ
+    normalized 𝑛·0·6 ≔ 𝜎9:λ  # 𝑛·0·5.φ
+    morphed 𝑛·0·7 ≔ 𝑛·0·6

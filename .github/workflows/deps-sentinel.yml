@@ -14,7 +14,7 @@ concurrency:
 jobs:
   merge:
     timeout-minutes: 15
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pull-requests: write
@@ -29,12 +29,12 @@ jobs:
             github-actions[bot]
   telegram:
     needs: merge
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     if: ${{ always() }}
     permissions:
       actions: read
     steps:
-      - uses: yegor256/terald-action@0.1.0
+      - uses: yegor256/terald-action@0.2.0
         with:
           token: ${{ secrets.TELEGRAM_TOKEN }}
           chat: ${{ secrets.TELEGRAM_CHAT }}

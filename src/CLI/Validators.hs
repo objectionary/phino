@@ -67,12 +67,16 @@ validateNoOverlap showOpt shown hideOpt hidden =
 validateLatexOptions :: IOFormat -> [(Bool, String)] -> [(Maybe String, String)] -> [(Maybe Int, String)] -> IO ()
 validateLatexOptions LATEX _ strings _ = forM_ strings validateLatexString
   where
-    validateLatexString (Just label, "label") =
-      unless (all safeLabelCharacter label) $
+    validateLatexString (Just value, "label") =
+      unless (all (safeCharacter ":_-") value) $
         invalidCLIArguments
-          "The --label option must contain only letters, numbers, colons, periods, underscores, and hyphens"
+          "The --label option must contain only letters, numbers, colons, underscores, and hyphens"
+    validateLatexString (Just value, "meet-prefix") =
+      unless (all (safeCharacter ":._-") value) $
+        invalidCLIArguments
+          "The --meet-prefix option must contain only letters, numbers, colons, periods, underscores, and hyphens"
     validateLatexString _ = pure ()
-    safeLabelCharacter character = isAlphaNum character || character `elem` ":._-"
+    safeCharacter extra character = isAlphaNum character || character `elem` extra
 validateLatexOptions _ bools strings ints = do
   let (bools', opts) = unzip bools
       msg = "The --%s option can stay together with --output=latex only"
@@ -91,7 +95,7 @@ validateXmirOptions XMIR _ focus = do
   when (parsed /= ExRoot) (invalidCLIArguments "Only --focus=Q is allowed to be used with --output=xmir")
 validateXmirOptions _ bools _ =
   let (bools', opts) = unzip bools
-   in validateBoolOpts (zip bools' (map (printf "The --%s can be used only with --output=xmir") opts))
+   in validateBoolOpts (zip bools' (map (printf "The --%s option can be used only with --output=xmir") opts))
 
 validateXmirTopLevel :: IOFormat -> Expression -> IO ()
 validateXmirTopLevel XMIR (ExFormation (_ : _)) = pure ()

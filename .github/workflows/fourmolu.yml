@@ -24,13 +24,15 @@ concurrency:
 
 jobs:
   fourmolu:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - uses: haskell-actions/run-fourmolu@v13
+      - uses: haskell-actions/run-fourmolu@v14
         with:
           version: '0.17.0.0'
           pattern: |
             src/**/*.hs
             app/**/*.hs
             test/**/*.hs
+            benchmark/**/*.hs
+            compiled/stub/**/*.hs

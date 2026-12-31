@@ -8,12 +8,19 @@ module MarginSpec where
 import AST
 import Bytes (numToBts, strToBts)
 import CST
+import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.Text qualified as T
+import Grown (Grown (..))
 import Lining (LineFormat (..), toSingleLine)
 import Margin (withLines, withMargin)
 import Render (render)
+import Sugar (SugarType (SALTY), withSugarType)
+import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe)
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (chooseInt, forAll)
+import Text.Printf (printf)
 
 bigLabel :: Attribute
 bigLabel = AtLabel "aVeryLongAttributeNameThatWontFitOnOneLine"
@@ -94,6 +101,28 @@ precomposed =
 
 spec :: Spec
 spec = do
+  describe "withMargin on deep overflowing subtrees" $ do
+    it "lays out nested formations without rendering every overflowing ancestor" $ do
+      let leaf = EX_GLOBAL Φ
+          nested = iterate nest leaf !! 10000
+          nest :: EXPRESSION -> EXPRESSION
+          nest inner = EX_FORMATION LSB EOL (TAB 1) (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW inner) (BDS_EMPTY NO_TAB) NO_TAB) EOL (TAB 0) RSB
+      result <- timeout 5000000 (evaluate (T.count "⟦" (render (withMargin 80 nested))))
+      result `shouldBe` Just 10000
+    it "lays out nested callees without rendering their preceding lines again" $ do
+      let leaf = EX_GLOBAL Φ
+          nested = iterate call leaf !! 10000
+          call :: EXPRESSION -> EXPRESSION
+          call inner = EX_APPLICATION inner NO_SPACE EOL (TAB 1) (AA_TAUS (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leaf) (BDS_EMPTY NO_TAB) NO_TAB)) EOL (TAB 0) 1
+      result <- timeout 5000000 (evaluate (T.count "(" (render (withMargin 80 nested))))
+      result `shouldBe` Just 10000
+
+  describe "withMargin changes only the layout" $
+    prop "keeps the single line of any term" $
+      forAll (chooseInt (1, 120)) $ \margin (Grown term) ->
+        let cst = withSugarType SALTY (expressionToCST term)
+         in render (toSingleLine (withMargin margin cst)) `shouldBe` render (toSingleLine cst)
+
   describe "withMargin on EX_FORMATION" $ do
     it "leaves an empty formation untouched at any margin" $
       withMargin 0 (expressionToCST (ExFormation [])) `shouldBe` expressionToCST (ExFormation [])
@@ -157,31 +186,17 @@ spec = do
       ]
       (\(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected))
 
-  describe "withMargin on positional (AA_EXPRS) application arguments" $
+  describe "withMargin on several application arguments" $
     forM_
-      [ (100, "Φ.x( ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ, ρ ↦ Φ ⟧ )")
+      [ (100, "Φ.x( a ↦ Φ, bq ↦ ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ, ρ ↦ Φ ⟧ )")
       ,
         ( 1
-        , "Φ.x(\n  ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
+        , "Φ.x(\n  a ↦ Φ,\n  bq ↦ ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
         )
       ]
       ( \(margin, expected) ->
           it ("margin " ++ show margin) $
-            let ex = ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArAlpha (Alpha 0) (ExFormation [BiTau bigLabel ExRoot, BiTau AtRho ExRoot]))
-             in render (withMargin margin (expressionToCST ex)) `shouldBe` expected
-      )
-
-  describe "withMargin on mixed tau/alpha (AA_TAUS with PA_ALPHA) application arguments" $
-    forM_
-      [ (100, "Φ.x( a ↦ Φ, α5 ↦ ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ, ρ ↦ Φ ⟧ )")
-      ,
-        ( 1
-        , "Φ.x(\n  a ↦ Φ,\n  α5 ↦ ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
-        )
-      ]
-      ( \(margin, expected) ->
-          it ("margin " ++ show margin) $
-            let ex = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "a") ExRoot)) (ArAlpha (Alpha 5) bigFormation)
+            let ex = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "a") ExRoot)) (ArTau (AtLabel "bq") bigFormation)
              in render (withMargin margin (expressionToCST ex)) `shouldBe` expected
       )
 
@@ -273,6 +288,20 @@ spec = do
       rows marks `shouldBe` rows precomposed
     it "keeps that string on one line within the margin" $
       rows marks `shouldBe` 1
+  describe "withMargin counts the comma after a binding" $
+    it "wraps a binding that fits only without its trailing comma" $
+      render (withMargin 30 (expressionToCST commaFormation))
+        `shouldBe` "⟦\n  a ↦ Φ.f(\n    x ↦ Φ.xxxxxxxxxxx\n  ),\n  b ↦ ⊥\n⟧"
+
+  describe "withMargin counts the attribute after a dispatch" $
+    it "wraps a call that does not fit with its attribute" $
+      render (withMargin 30 (expressionToCST dispatchedHead))
+        `shouldBe` "Φ.fff(\n  aaaaa ↦ Φ.ccccc\n).dddddd"
+
+  describe "withMargin counts the opening parenthesis of a split argument" $
+    it "keeps every line of a chain of calls within the margin" $
+      all ((<= 40) . T.length) (T.lines (render (withMargin 40 (expressionToCST chained))))
+        `shouldBe` True
   where
     terms :: [(String, Expression)]
     terms =
@@ -287,7 +316,27 @@ spec = do
       , ("a string literal", DataString (strToBts "hello"))
       ]
     margins :: [Int]
-    margins = [0, 1, 40, 80, 1000]
+    margins = [-1, 0, 1, 40, 80, 1000, maxBound]
+
+    commaFormation :: Expression
+    commaFormation =
+      ExFormation
+        [ BiTau (AtLabel "a") (ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") (ExDispatch ExRoot (AtLabel "xxxxxxxxxxx"))))
+        , BiTau (AtLabel "b") ExTermination
+        ]
+
+    dispatchedHead :: Expression
+    dispatchedHead =
+      ExDispatch
+        (ExApplication (ExDispatch ExRoot (AtLabel "fff")) (ArTau (AtLabel "aaaaa") (ExDispatch ExRoot (AtLabel "ccccc"))))
+        (AtLabel "dddddd")
+
+    chained :: Expression
+    chained =
+      foldl
+        (\acc i -> ExApplication acc (ArTau (AtLabel (T.pack (printf "a%d" i))) (ExDispatch ExRoot (AtLabel (T.pack (printf "v%d" i))))))
+        (ExDispatch ExRoot (AtLabel "f"))
+        [0 .. 6 :: Int]
 
     rows :: Expression -> Int
     rows expression = length (T.lines (render (withMargin 30 (expressionToCST expression))))

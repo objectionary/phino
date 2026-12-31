@@ -6,9 +6,13 @@
 module PrinterSpec where
 
 import AST
-import Control.Monad (forM_)
+import Bytes (numToBts)
+import Control.Exception (evaluate)
+import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Encoding (Encoding (..))
+import Fixtures (frugal)
 import Grown (Grown (..))
 import Lining (LineFormat (..))
 import Margin (defaultMargin)
@@ -16,8 +20,9 @@ import Matcher (Meta (Named), MetaValue (..), Subst (Subst))
 import Parser (parseExpression)
 import Printer
 import Sugar (SugarType (..))
-import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldContain, shouldNotContain, shouldSatisfy)
+import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldContain, shouldNotContain, shouldReturn, shouldSatisfy)
 import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (chooseInt, forAll)
 import Yaml (ExtraArgument (..))
 
 spec :: Spec
@@ -48,8 +53,8 @@ spec = do
         )
       ,
         ( "formation with app"
-        , ExApplication (ExFormation []) (ArAlpha (Alpha 0) ExRoot)
-        , "[[]]( Q )"
+        , ExApplication (ExFormation []) (ArTau (AtLabel "kt") ExRoot)
+        , "[[]]( kt -> Q )"
         )
       , ("meta expr", ExMeta "e", "!e")
       , ("meta binding", ExFormation [BiMeta "B"], "[[ !B ]]")
@@ -58,6 +63,43 @@ spec = do
       ]
       ( \(desc, expr, expected) ->
           it desc (printExpression' expr (SWEET, ASCII, SINGLELINE, defaultMargin) `shouldBe` expected)
+      )
+
+  it "prints a formation of many named voids in linear time" $ do
+    let voids = [BiVoid (AtLabel (T.pack ("a" ++ show i))) | i <- [1 .. 50000 :: Int]]
+    printExpression'
+      (ExFormation [BiTau (AtLabel "x") (ExFormation voids)])
+      (SWEET, ASCII, SINGLELINE, defaultMargin)
+      `shouldContain` "a50000"
+
+  describe "a nested formation of only voids" $ do
+    let expr = ExFormation [BiTau (AtLabel "outer") (ExFormation [BiTau (AtLabel "longLabel") (ExFormation [BiVoid (AtLabel "queen"), BiVoid (AtLabel "rook")])]), BiVoid (AtLabel "tail")]
+    forM_
+      [ ("wraps a salty body to the margin", (SALTY, UNICODE, MULTILINE, 20), "⟦\n  outer ↦ ⟦\n    longLabel ↦ ⟦\n      queen ↦ ∅,\n      rook ↦ ∅\n    ⟧\n  ⟧,\n  tail ↦ ∅\n⟧")
+      , ("fits a salty body on one line at a wider margin", (SALTY, UNICODE, MULTILINE, 76), "⟦ outer ↦ ⟦ longLabel ↦ ⟦ queen ↦ ∅, rook ↦ ∅ ⟧ ⟧, tail ↦ ∅ ⟧")
+      , ("keeps a salty body on one line in singleline output", (SALTY, UNICODE, SINGLELINE, 20), "⟦ outer ↦ ⟦ longLabel ↦ ⟦ queen ↦ ∅, rook ↦ ∅ ⟧ ⟧, tail ↦ ∅ ⟧")
+      , ("keeps the empty body tight in sweet output", (SWEET, UNICODE, SINGLELINE, 20), "⟦ outer ↦ ⟦ longLabel(queen, rook) ↦ ⟦⟧ ⟧, tail ↦ ∅ ⟧")
+      ]
+      ( \(description, config, expected) -> it description $ do
+          let actual = printExpression' expr config
+          unless (actual == expected) $
+            expectationFailure ("The formation did not render as " ++ show expected ++ ", got " ++ show actual)
+      )
+
+  describe "printExpression spells a term as it is read" $ do
+    let given :: Expression -> Expression -> Expression
+        given call part = ExApplication (ExApplication call (ArTau (AtLabel "зу") part)) (ArTau (AtLabel "ко") part)
+        held :: Expression -> Expression
+        held part = ExFormation [BiTau (AtLabel "зу") part, BiTau (AtLabel "ко") part]
+    forM_
+      [ ("a formation in a single line", held, SWEET, SINGLELINE)
+      , ("a formation in many lines", held, SWEET, MULTILINE)
+      , ("a sweet call in many lines", given (ExDispatch ExRoot (AtLabel "пар")), SWEET, MULTILINE)
+      , ("a salty call in many lines", given (ExDispatch ExRoot (AtLabel "пар")), SALTY, MULTILINE)
+      ]
+      ( \(desc, grown, sugar, line) ->
+          it ("starts " ++ desc ++ " that is never spelled to its end") $
+            frugal 200 (evaluate (length (take 60 (printExpression' (iterate grown (ExFormation []) !! 60) (sugar, UNICODE, line, defaultMargin))))) `shouldReturn` 60
       )
 
   describe "printExpression with ASCII reads a bytes meta back" $
@@ -102,6 +144,11 @@ spec = do
             salty `shouldContain` "Q.bytes("
             salty `shouldContain` printBytes bts
       )
+
+  describe "printExpression writes a whole number as a double (#2133)" $
+    prop "with a zero after the point" $
+      forAll (chooseInt (-1000000, 1000000)) $ \whole ->
+        printExpression' (DataNumber (numToBts (fromIntegral whole))) (SWEET, UNICODE, SINGLELINE, defaultMargin) `shouldBe` show whole ++ ".0"
 
   describe "printExpression keeps a non-finite double without a name in byte form" $
     forM_
@@ -178,6 +225,20 @@ spec = do
     case parseExpression "⟦ a ↦ ⟦ b ↦ ⟦ c ↦ ⟦ d ↦ ⟦ e ↦ ⟦ x ↦ ξ.yyyyyyyy, z ↦ ξ.w ⟧ ⟧ ⟧ ⟧ ⟧ ⟧" of
       Right deep -> maximum (map length (lines (printExpression' deep (SALTY, UNICODE, MULTILINE, 36)))) `shouldSatisfy` (<= 36)
       Left err -> expectationFailure err
+
+  describe "printExpression counts the width of :attr only on the last line of the asset" $ do
+    let program name = either error id (parseExpression ("⟦ " ++ name ++ " ↦ Φ.f(a ↦ Φ.g(b ↦ Φ.cccccccc, d ↦ Φ.eeeeeeee)) ⟧"))
+        long = replicate 30 'k'
+        printed name = printExpression' (program name) (SWEET, UNICODE, MULTILINE, 48)
+    it "splits the asset of a long name the same way as of a short one" $
+      printed long `shouldBe` "Φ.f(\n  a ↦ Φ.g( b ↦ Φ.cccccccc, d ↦ Φ.eeeeeeee )\n):" ++ long
+    it "keeps the layout of a short name" $
+      printed "k" `shouldBe` "Φ.f(\n  a ↦ Φ.g( b ↦ Φ.cccccccc, d ↦ Φ.eeeeeeee )\n):k"
+    it "keeps every line of a long name within the margin" $
+      maximum (map length (lines (printed long))) `shouldSatisfy` (<= 48)
+    it "still splits an asset that fits alone but not with its name" $
+      printExpression' (either error id (parseExpression "⟦ kkkkkkkkkkkkkkkkkkkk ↦ Φ.f(a ↦ Φ.ggggggg) ⟧")) (SWEET, UNICODE, MULTILINE, 30)
+        `shouldBe` "Φ.f(\n  a ↦ Φ.ggggggg\n):kkkkkkkkkkkkkkkkkkkk"
 
   describe "printExpression keeps a compressed meet atomic under a narrow margin" $
     it "renders the meet body on a single line even when the margin wraps its parent" $ do
@@ -288,13 +349,6 @@ spec = do
           it desc (printAttribute attr `shouldBe` expected)
       )
 
-  describe "printAlpha with default encoding" $
-    forM_
-      [ ("α42", Alpha 42, "α42")
-      , ("meta alpha", AlMeta "i", "α𝑖")
-      ]
-      (\(desc, alpha, expected) -> it desc (printAlpha alpha `shouldBe` expected))
-
   describe "printBinding renders as a one-binding formation" $
     forM_
       [ ("tau binding", BiTau (AtLabel "x") ExRoot, "Φ:x")
@@ -332,22 +386,21 @@ spec = do
   describe "printSubsts and printSubsts' render substitutions" $
     forM_
       [ ("MvAttribute", [Subst (Map.singleton (Named "t") (MvAttribute (AtLabel "x")))], (SWEET, UNICODE, MULTILINE, defaultMargin), "t >> x")
-      , ("MvIndex", [Subst (Map.singleton (Named "i") (MvIndex 3))], (SWEET, UNICODE, MULTILINE, defaultMargin), "i >> 3")
       , ("MvExpression", [Subst (Map.singleton (Named "e") (MvExpression ExRoot))], (SWEET, UNICODE, MULTILINE, defaultMargin), "e >> Φ")
       , ("MvBytes", [Subst (Map.singleton (Named "b") (MvBytes (BtOne "1F")))], (SWEET, UNICODE, MULTILINE, defaultMargin), "b >> 1F-")
       , ("MvBindings", [Subst (Map.singleton (Named "bnd") (MvBindings [BiVoid (AtLabel "y")]))], (SWEET, UNICODE, MULTILINE, defaultMargin), "bnd >> ∅:y")
       , ("MvFunction", [Subst (Map.singleton (Named "f") (MvFunction (Function "func")))], (SWEET, UNICODE, MULTILINE, defaultMargin), "f >> func")
       ,
         ( "keys of a multi-entry substitution are sorted and each is on its own line"
-        , [Subst (Map.fromList [(Named "a", MvIndex 1), (Named "b", MvIndex 2)])]
+        , [Subst (Map.fromList [(Named "a", MvBytes (BtOne "01")), (Named "b", MvBytes (BtOne "02"))])]
         , (SWEET, UNICODE, MULTILINE, defaultMargin)
-        , "a >> 1\nb >> 2"
+        , "a >> 01-\nb >> 02-"
         )
       ,
         ( "multiple substitutions are separated with a dashed line"
-        , [Subst (Map.singleton (Named "a") (MvIndex 1)), Subst (Map.singleton (Named "b") (MvIndex 2))]
+        , [Subst (Map.singleton (Named "a") (MvBytes (BtOne "01"))), Subst (Map.singleton (Named "b") (MvBytes (BtOne "02")))]
         , (SWEET, UNICODE, MULTILINE, defaultMargin)
-        , "a >> 1\n------\nb >> 2"
+        , "a >> 01-\n------\nb >> 02-"
         )
       , ("an empty substitution list renders the dashed placeholder", [], (SWEET, UNICODE, SINGLELINE, defaultMargin), "------")
       ,
@@ -360,6 +413,38 @@ spec = do
       ( \(desc, substs, config, expected) ->
           it desc (printSubsts' substs config `shouldBe` expected)
       )
+
+  describe "a substitution printed at the margin" $ do
+    let value = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") (ExFormation [BiTau (AtLabel "a") (ExDispatch ExRoot (AtLabel "alpha")), BiTau (AtLabel "b") (ExDispatch ExRoot (AtLabel "beta"))]))
+        substs = [Subst (Map.singleton (Named "境界表示幅確認") (MvExpression value))]
+        flat = "境界表示幅確認 >> Φ.f( x ↦ ⟦ a ↦ Φ.alpha, b ↦ Φ.beta ⟧ )"
+    forM_
+      [ ("counts the displayed prefix width on the first line only", MULTILINE, "境界表示幅確認 >> Φ.f(\n  x ↦ ⟦ a ↦ Φ.alpha, b ↦ Φ.beta ⟧\n)")
+      , ("keeps the value on one line in flat output", SINGLELINE, flat)
+      ]
+      ( \(description, lining, expected) -> it description $ do
+          let actual = printSubsts' substs (SWEET, UNICODE, lining, length flat)
+          unless (actual == expected) $
+            expectationFailure ("The substitution did not render as " ++ show expected ++ ", got " ++ show actual)
+      )
+    it "wraps the argument after a prefixed callee that exceeds the margin" $ do
+      let label = T.replicate 63 "f"
+          application = ExApplication (ExDispatch ExRoot (AtLabel label)) (ArTau (AtLabel "x") ExRoot)
+          actual = printSubsts' [Subst (Map.singleton (Named "𝑒1234567890") (MvExpression application))] (SWEET, UNICODE, MULTILINE, defaultMargin)
+          expected = "𝑒1234567890 >> Φ." ++ T.unpack label ++ "(\n  x ↦ Φ\n)"
+      unless (actual == expected) $
+        expectationFailure ("The argument did not wrap after the prefixed callee, got " ++ show actual)
+    it "keeps an argument on the last line of a multiline callee when it fits" $ do
+      let callee = ExFormation [BiTau (AtLabel "wide") ExRoot, BiTau (AtLabel "more") ExXi]
+          application = ExApplication callee (ArTau (AtLabel "x") ExRoot)
+          actual = printSubsts' [Subst (Map.singleton (Named "heading") (MvExpression application))] (SWEET, UNICODE, MULTILINE, 17)
+          expected = "heading >> ⟦\n  wide ↦ Φ,\n  more ↦ ξ\n⟧( x ↦ Φ )"
+      unless (actual == expected) $
+        expectationFailure ("The argument did not stay on the last line of the callee, got " ++ show actual)
+    it "counts the prefix of a bindings value" $ do
+      let actual = printSubsts' [Subst (Map.singleton (Named "bnd") (MvBindings [BiTau (AtLabel "a") (ExDispatch ExRoot (AtLabel "b")), BiTau (AtLabel "c") (ExDispatch ExRoot (AtLabel "d"))]))] (SWEET, UNICODE, MULTILINE, 22)
+      unless (actual == "bnd >> ⟦\n  a ↦ Φ.b,\n  c ↦ Φ.d\n⟧") $
+        expectationFailure ("The bindings did not wrap after the prefix, got " ++ show actual)
 
   describe "printExpressionHidingRho strips rho at every nesting depth" $
     it "three nested formations, each with its own rho" $ do
@@ -401,12 +486,12 @@ spec = do
       , "⟦ x ↦ ⟦ φ ↦ ξ.a ⟧(y ↦ ⟦ Δ ⤍ 01- ⟧) ⟧"
       , "⟦ x(a) ↦ ⟦ φ ↦ a ⟧ ⟧"
       , "⟦ x ↦ ⟦⟧ ⟧"
-      , "⟦ x ↦ Φ.number(Φ.bytes(⟦ Δ ⤍ 7F-F8-00-00-00-00-00-01 ⟧)) ⟧"
-      , "⟦ x ↦ Φ.y(⟦ φ ↦ ξ.z ⟧, ⟦ λ ⤍ Fn ⟧) ⟧"
+      , "⟦ x ↦ Φ.number(φ ↦ Φ.bytes(φ ↦ ⟦ Δ ⤍ 7F-F8-00-00-00-00-00-01 ⟧)) ⟧"
+      , "⟦ x ↦ Φ.y(a ↦ ⟦ φ ↦ ξ.z ⟧, b ↦ ⟦ λ ⤍ Fn ⟧) ⟧"
       , "⟦ x ↦ ⟦ λ ⤍ Fn, ρ ↦ ⟦ φ ↦ ξ ⟧ ⟧, y ↦ ∅ ⟧"
       , "⟦ x ↦ ⟦ 𝜏1 ↦ ∅, a ↦ ∅ ⟧ ⟧"
       , "⟦ x ↦ ⟦ a ↦ ∅, 𝜏1 ↦ ∅ ⟧ ⟧"
-      , "⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ.x(y ↦ ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ ⟧) ⟧"
+      , "⟦ a-very-long-attribute-name-that-wont-fit-on-one-line ↦ Φ.x(y ↦ ⟦ a-very-long-attribute-name-that-wont-fit-on-one-line ↦ Φ ⟧) ⟧"
       ]
       ( \src -> it src $ do
           let expr = either error id (parseExpression src)
@@ -447,7 +532,14 @@ spec = do
       , ("⟦ x ↦ ξ.a, y ↦ ∅ ⟧", SWEET, UNICODE, "⟦ x ↦ a, y ↦ ∅ ⟧")
       , ("⟦ x ↦ ⟦ a ↦ ∅, 𝜏1 ↦ ∅ ⟧ ⟧", SWEET, UNICODE, "⟦ x(a) ↦ ∅:𝜏1 ⟧")
       , ("⟦ x ↦ ⟦ 𝜏1 ↦ ∅, a ↦ ∅ ⟧ ⟧", SWEET, UNICODE, "⟦ 𝜏1 ↦ ∅, a ↦ ∅ ⟧:x")
+      , ("Φ.bool(v ↦ ⟦ x ↦ ∅, λ ⤍ L_fork ⟧)", SWEET, UNICODE, "Φ.bool( v ↦ ⟦ x ↦ ∅, λ ⤍ L_fork ⟧ )")
+      , ("Φ.bool(v ↦ ⟦ x ↦ ∅, y ↦ ξ ⟧)", SWEET, UNICODE, "Φ.bool( v ↦ ⟦ x ↦ ∅, y ↦ ξ ⟧ )")
       , ("⟦ x ↦ ξ.a ⟧", SALTY, UNICODE, "⟦ x ↦ ξ.a ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, Δ ⤍ 00-, b ↦ ∅ ⟧ ⟧", SWEET, UNICODE, "⟦ x(a) ↦ ⟦ Δ ⤍ 00-, b ↦ ∅ ⟧ ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, Δ ⤍ 00-, b ↦ ∅ ⟧ ⟧", SALTY, UNICODE, "⟦ x ↦ ⟦ a ↦ ∅, Δ ⤍ 00-, b ↦ ∅ ⟧ ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, λ ⤍ Fn, b ↦ ∅ ⟧ ⟧", SWEET, UNICODE, "⟦ x(a) ↦ ⟦ λ ⤍ Fn, b ↦ ∅ ⟧ ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, ρ ↦ ∅, Δ ⤍ 00-, b ↦ ∅, c ↦ ξ ⟧ ⟧", SWEET, UNICODE, "⟦ x(a, ρ) ↦ ⟦ Δ ⤍ 00-, b ↦ ∅, c ↦ ξ ⟧ ⟧")
+      , ("⟦ x ↦ ⟦ a ↦ ∅, b ↦ ∅, Δ ⤍ 00- ⟧ ⟧", SWEET, UNICODE, "⟦ x(a, b) ↦ 00-:Δ ⟧")
       , ("⟦ Δ ⤍ FF-AA ⟧", SALTY, ASCII, "[[ D> FF-AA ]]")
       ]
       ( \(src, sugar, encoding, expected) ->

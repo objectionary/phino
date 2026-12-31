@@ -9,11 +9,11 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Rewriter (Seen, direct, every, fast, interpreted, rewrite, RewriteContext (..), Rewritten, Rewrittens, Rewrittens', seenInsert, seenMember, stepHeaders) where
+module Rewriter (Seen, cheated, cheating, direct, directed, every, fast, interpreted, interpreted', reduce, rewrite, RewriteContext (..), RewriteException, Rewritten, Rewrittens, Rewrittens', seenInsert, seenMember, stepHeaders) where
 
 import AST
 import Builder
-import Control.Exception (Exception, throwIO)
+import Control.Exception (Exception, IOException, catch, displayException, throwIO)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
@@ -23,12 +23,14 @@ import qualified Data.Set as Set
 import Deps
 import Locator (locatedExpression, withLocatedExpression)
 import Logger (logDebug)
-import Matcher (Subst, sites)
+import Matcher (Order (..), Subst, sites, spot)
+import Metas (metas)
 import Must (Must (..), exceedsUpperBound, inRange)
 import Printer (printExpression)
-import Replacer (ReplaceExpressionFunc, replaceExpression, replaceExpressionFast)
+import Replacer (ReplaceExpressionFunc, replaceEverywhere, replaceExpression, replaceExpressionFast)
 import Rule (RuleContext (RuleContext), Step (..))
 import qualified Rule as R
+import Slots (slots)
 import Text.Printf (printf)
 import qualified Yaml as Y
 
@@ -110,31 +112,59 @@ instance Show RewriteException where
       rul
       expr
 
-buildAndReplace' :: ToReplace -> ReplaceExpressionFunc -> IO (Expression, [(Expression, Expression)])
-buildAndReplace' (expr, ptn, res, substs) func = do
+buildAndReplace' :: Bool -> (Expression -> Expression) -> ToReplace -> ReplaceExpressionFunc -> IO (Expression, [(Expression, Expression)])
+buildAndReplace' cheat placed (expr, ptn, res, substs) func = do
   ptns <- buildExpressionsThrows ptn substs
-  repls <- buildExpressionsThrows res substs
-  pure (func (expr, ptns, map const repls), zip ptns repls)
+  repls <- map (cheated cheat) <$> buildExpressionsThrows res substs
+  pure (func (expr, ptns, map const repls), zip (map placed ptns) repls)
 
-tryBuildAndReplaceFast :: ToReplace -> IO (Expression, [(Expression, Expression)])
-tryBuildAndReplaceFast state@(expr, ptn@(ExFormation (_ : pbds)), res@(ExFormation (_ : rbds)), substs)
+tryBuildAndReplaceFast :: Bool -> (Expression -> Expression) -> ToReplace -> IO (Expression, [(Expression, Expression)])
+tryBuildAndReplaceFast cheat placed state@(expr, ptn@(ExFormation (_ : pbds)), res@(ExFormation (_ : rbds)), substs)
   | fast ptn res = do
       logDebug "Applying fast replacing since 'pattern' and 'result' are suitable for this..."
-      buildAndReplace' (expr, ExFormation (init pbds), ExFormation (init rbds), substs) replaceExpressionFast
+      buildAndReplace' cheat id (expr, ExFormation (init pbds), ExFormation (init rbds), substs) replaceExpressionFast
   | otherwise = do
       logDebug "Applying regular replacing..."
-      buildAndReplace' state replaceExpression
-tryBuildAndReplaceFast state = buildAndReplace' state replaceExpression
+      buildAndReplace' cheat placed state replaceExpression
+tryBuildAndReplaceFast cheat placed state = buildAndReplace' cheat placed state replaceExpression
+
+cheated :: Bool -> Expression -> Expression
+cheated True (ExApplication inner@(ExApplication _ (ArTau AtRho _)) (ArTau AtRho _)) = cheated True inner
+cheated True (ExApplication inner (ArTau AtRho _))
+  | dispatched inner || bound inner = inner
+  where
+    bound :: Expression -> Bool
+    bound (ExFormation bds) = not (null [() | BiTau AtRho _ <- bds])
+    bound _ = False
+    dispatched :: Expression -> Bool
+    dispatched (ExDispatch _ _) = True
+    dispatched (ExApplication head' _) = dispatched head'
+    dispatched _ = False
+cheated _ expr = expr
+
+cheating :: Step -> Step
+cheating (Step name applied) = Step name (\ctx -> applied ctx{R._cheat = True})
 
 fast :: Expression -> Expression -> Bool
 fast (ExFormation _pbds@(pbd : pbds)) (ExFormation _rbds@(rbd : rbds)) =
   startsAndEndsWithMeta _pbds
     && startsAndEndsWithMeta _rbds
+    && not (null middle)
     && pbd == rbd
-    && last pbds == last rbds
-    && not (hasMetaBindings (init pbds))
+    && end == last rbds
+    && pbd /= end
+    && not (hasMetaBindings middle)
     && not (hasMetaBindings (init rbds))
+    && not (reused pbd || reused end)
   where
+    middle :: [Binding]
+    middle = init pbds
+    end :: Binding
+    end = last pbds
+    reused :: Binding -> Bool
+    reused (BiMeta name) = name `elem` metas middle
+    reused (BiAny slot) = slot `elem` slots middle
+    reused _ = False
     startsAndEndsWithMeta :: [Binding] -> Bool
     startsAndEndsWithMeta [] = False
     startsAndEndsWithMeta bds@(bd : _) =
@@ -151,35 +181,48 @@ fast (ExFormation _pbds@(pbd : pbds)) (ExFormation _rbds@(rbd : rbds)) =
 fast _ _ = False
 
 interpreted :: Y.Rule -> Step
-interpreted rule = Step rule.name applied
+interpreted = interpreted' Unordered
+
+interpreted' :: Order -> Y.Rule -> Step
+interpreted' order rule = Step rule.name applied
   where
     applied :: RuleContext -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
-    applied ctx expr =
-      R.matchExpressionWithRule expr rule ctx >>= \case
-        [] -> pure Nothing
-        matched
-          | isNothing rule.when && isNothing rule.having -> Just <$> tryBuildAndReplaceFast (expr, rule.pattern, rule.result, matched)
-          | otherwise -> Just <$> buildAndReplace' (expr, rule.pattern, rule.result, matched) replaceExpression
+    applied ctx expr = case order of
+      Unordered ->
+        R.matchRedexes expr rule ctx >>= \case
+          [] -> pure Nothing
+          matched -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceEverywhere
+      Ordered ->
+        R.matchExpressionInOrder order expr rule ctx >>= \case
+          [] -> pure Nothing
+          matched
+            | isNothing rule.when && isNothing rule.having -> Just <$> tryBuildAndReplaceFast ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched)
+            | otherwise -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceExpression
+    placed :: Expression -> Expression -> Expression
+    placed whole built = fromMaybe built (spot (R.redex rule) built whole)
 
 direct :: String -> Bool -> (Maybe Expression -> Expression -> [Expression]) -> Step
-direct name redex rewritten = Step name applied
+direct name redex rewritten = directed name redex (const rewritten)
+
+directed :: String -> Bool -> ((Expression -> Bool) -> Maybe Expression -> Expression -> [Expression]) -> Step
+directed name redex rewritten = Step name applied
   where
     applied :: RuleContext -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
-    applied (RuleContext _ universe _) expr = pure $ case sites redex (rewritten universe) expr of
+    applied (RuleContext _ universe normal cheat) expr = pure $ case [(site, cheated cheat made) | (site, made) <- sites redex (rewritten normal universe) expr] of
       [] -> Nothing
-      found -> Just (replaceExpression (expr, map fst found, map (const . snd) found), found)
+      found -> Just (replaceEverywhere (expr, map fst found, map (const . snd) found), found)
 
 every :: [Step] -> Maybe Expression -> Expression -> Set Int
 every steps _ _ = Set.fromList (zipWith const [0 ..] steps)
 
-rewrite' :: RewriteState -> [(Int, Step)] -> Int -> RewriteContext -> IO RewriteState
+rewrite' :: RewriteState -> [(Int, Step)] -> Judgment -> RewriteContext -> IO RewriteState
 rewrite' state [] _ _ = pure state
-rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) iteration ctx@RewriteContext{..}
-  | Set.member idx matched || _breakpoint == Just (_name rule) =
+rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) judgment ctx@RewriteContext{..}
+  | judgment == Morphing || Set.member idx matched || _breakpoint == Just (_name rule) =
       _rewrite (rewrittens, located, unique, stop, Just matched) 1 >>= \case
         state'@(_, _, _, True, _) -> pure state'
-        state' -> rewrite' state' rest iteration ctx
-  | otherwise = rewrite' (rewrittens, located, unique, stop, Just matched) rest iteration ctx
+        state' -> rewrite' state' rest judgment ctx
+  | otherwise = rewrite' (rewrittens, located, unique, stop, Just matched) rest judgment ctx
   where
     matched :: Set Int
     matched = fromMaybe (_matching _universe located) found
@@ -198,7 +241,7 @@ rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) iterati
                 else pure (_rewrittens, expression, _unique, False, _found)
             else do
               logDebug (printf "Starting rewriting cycle for rule '%s': %d out of %d" ruleName _count _maxDepth)
-              _applied rule (RuleContext _buildTerm _universe _normal) expression >>= \case
+              _applied rule (RuleContext _buildTerm _universe _normal False) expression >>= \case
                 Nothing -> do
                   logDebug (printf "Rule '%s' does not match, rewriting is stopped" ruleName)
                   if _breakpoint == Just ruleName && ruleName `notElem` [fired | (_, Just (_, fired)) <- NE.toList _rewrittens]
@@ -227,25 +270,45 @@ rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) iterati
                                 )
                               updated <- withLocatedExpression _locator expr current
                               _saveStep updated
-                              mapM_ (uncurry _saveMade) [(redex, object) | (redex@(ExApplication head' (ArTau attr _)), object@(ExFormation _)) <- rewritten, attr /= AtRho, object /= head']
+                              mapM_ (uncurry _saveMade) rewritten
                               _rewrite (leadsTo updated, expr, seenInsert digest expr _unique, False, Nothing) (_count + 1)
       where
         leadsTo :: Expression -> NonEmpty Rewritten
         leadsTo next =
           let (head', _) :| rest = _rewrittens
-           in (next, Nothing) :| (head', Just (Normalization, _name rule)) : rest
+           in (next, Nothing) :| (head', Just (judgment, _name rule)) : rest
 
 applicable :: Expression -> [Step] -> RewriteContext -> IO Bool
 applicable _ [] _ = pure False
-applicable expression (rule : rest) ctx@RewriteContext{..} =
-  _applied rule (RuleContext _buildTerm _universe _normal) expression >>= \case
-    Just (changed, _) | changed /= expression -> pure True
-    _ -> applicable expression rest ctx
+applicable expression (rule : rest) ctx@RewriteContext{..} = do
+  applies <- (probe rule `catch` onIOException) `catch` onBuildException
+  case applies of
+    True -> pure True
+    False -> applicable expression rest ctx
+  where
+    probe :: Step -> IO Bool
+    probe rule =
+      _applied rule (RuleContext _buildTerm _universe _normal False) expression >>= \case
+        Just (changed, _) | changed /= expression -> pure True
+        _ -> pure False
+    onIOException :: IOException -> IO Bool
+    onIOException = raised
+    onBuildException :: BuildException -> IO Bool
+    onBuildException = raised
+    raised :: Exception e => e -> IO Bool
+    raised err
+      | _depthSensitive = throwIO err
+      | otherwise = do
+          logDebug (printf "Rule '%s' raised and was treated as not applicable: %s" (_name rule) (displayException err))
+          pure False
 
 rewrite :: Expression -> [Step] -> RewriteContext -> IO Rewrittens
-rewrite expr rules ctx@RewriteContext{..} = do
+rewrite = reduce []
+
+reduce :: [Step] -> Expression -> [Step] -> RewriteContext -> IO Rewrittens
+reduce morphs expr rules ctx@RewriteContext{..} = do
   located <- locatedExpression _locator expr
-  (rewrittens, exceeded) <- _rewrite ((expr, Nothing) :| [], located, Map.empty, False, Nothing) 0
+  (rewrittens, exceeded) <- _rewrite ((expr, Nothing) :| [], located, seenInsert (hashExpression located) located Map.empty, False, Nothing) 0
   pure (NE.reverse rewrittens, exceeded)
   where
     _rewrite :: RewriteState -> Int -> IO Rewrittens
@@ -254,16 +317,13 @@ rewrite expr rules ctx@RewriteContext{..} = do
       | count == _maxCycles && not (inRange _must count) = throwIO (MustBeGoing _must count)
       | count == _maxCycles = do
           logDebug (printf "Max amount of rewriting cycles for all rules (%d) has been reached, rewriting is stopped" _maxCycles)
-          if _depthSensitive
-            then do
-              exhausted <- applicable expression rules ctx
-              if exhausted
-                then throwIO (StoppedOnLimit "max-cycles" _maxCycles)
-                else pure (rewrittens, False)
-            else pure (rewrittens, True)
+          applies <- applicable expression (rules ++ morphs) ctx
+          if _depthSensitive && applies
+            then throwIO (StoppedOnLimit "max-cycles" _maxCycles)
+            else pure (rewrittens, applies)
       | otherwise = do
           logDebug (printf "Starting rewriting cycle for all rules: %d out of %d" count _maxCycles)
-          rewrite' state (zip [0 ..] rules) count ctx >>= \case
+          advance state >>= \case
             (_, _, _, True, _) -> pure ((expr, Nothing) :| [], False)
             state'@(rewrittens'@((current', _) :| _), _, _, False, _) ->
               if length rewrittens' == length rewrittens || current' == current
@@ -273,3 +333,7 @@ rewrite expr rules ctx@RewriteContext{..} = do
                     then throwIO (MustBeGoing _must count)
                     else pure (rewrittens', False)
                 else _rewrite state' (count + 1)
+    advance :: RewriteState -> IO RewriteState
+    advance state = do
+      morphed <- rewrite' state (zip [0 ..] morphs) Morphing ctx
+      rewrite' morphed (zip [0 ..] rules) Normalization ctx

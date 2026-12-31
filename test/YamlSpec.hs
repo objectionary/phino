@@ -6,17 +6,20 @@
 
 module YamlSpec where
 
-import AST (Alpha, Attribute, Binding, Bytes, Expression (ExMeta, ExRoot))
-import Control.Exception (Exception (displayException), SomeException)
+import AST (Attribute (AtLabel), Binding (BiMeta), Bytes, Expression (ExMeta, ExRoot))
+import Control.Exception (Exception (displayException), SomeException, bracket)
 import Control.Monad
+import Data.ByteString qualified as BS
 import Data.Either (isLeft, isRight)
-import Data.List (isInfixOf, nub, sort, (\\))
+import Data.List (intercalate, isInfixOf, nub, sort, (\\))
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import Data.Yaml qualified as Yaml
 import Files (allPathsIn)
+import System.Directory (getTemporaryDirectory, removeFile)
 import System.FilePath
+import System.IO (hClose, openTempFile)
 import Test.Hspec (Spec, describe, expectationFailure, it, runIO, shouldBe, shouldSatisfy, shouldThrow)
 import Yaml (Condition (..), ContextualizeRule (..), DataizeRule (..), MorphRule (..), Number, Operation (..), Premise (..), Rule, contextualizationRules, dataizationRules, morphingRules, yamlRule)
 
@@ -30,6 +33,21 @@ failsWith fragment decoded = case decoded of
 
 failsAsRedundant :: Either Yaml.ParseException a -> Bool
 failsAsRedundant = failsWith "redundant"
+
+loadedFrom :: String -> String -> IO Rule
+loadedFrom file content = do
+  tmp <- getTemporaryDirectory
+  bracket
+    (openTempFile tmp file)
+    (\(path, handle) -> hClose handle >> removeFile path)
+    ( \(path, handle) -> do
+        BS.hPut handle (encodeUtf8 (T.pack content))
+        hClose handle
+        yamlRule path
+    )
+
+quoted :: String -> String
+quoted word = "'" ++ word ++ "'"
 
 spec :: Spec
 spec = do
@@ -68,6 +86,26 @@ spec = do
       packs
       (\pth -> it (makeRelative resources pth) (void (yamlRule pth)))
 
+  it "reads a bare y, n, yes, no, on and off in a rule file as the attributes they spell" $ do
+    let written :: (String -> String) -> String
+        written spelled = "name: bare-words\npattern: ⟦ 𝜏1 ↦ 𝑒1, 𝐵1 ⟧\nresult: ⟦ 𝐵1 ⟧\nwhen:\n  and:\n    - eq: [𝜏1, " ++ spelled "n" ++ "]\n    - in: [" ++ spelled "y" ++ ", 𝐵1]\n    - disjoint: [[" ++ intercalate ", " (map spelled ["yes", "no", "on", "off"]) ++ "], [𝐵1]]"
+    bare <- loadedFrom "bare-words.yaml" (written id)
+    show bare
+      `shouldBe` either
+        Yaml.prettyPrintParseException
+        (show :: Rule -> String)
+        (decodeYaml' (written quoted))
+
+  it "reads a bare ASCII meta in a rule file as the meta it spells" $ do
+    let written :: (String -> String) -> String
+        written spelled = "name: bare-metas\npattern: ⟦ φ ↦ !e1, !t1 ↦ !e2, !B1 ⟧.!t2\nresult: " ++ spelled "!e1" ++ "\nwhen:\n  and:\n    - nf: " ++ spelled "!e2" ++ "\n    - not:\n        eq:\n          - " ++ spelled "!t1" ++ "\n          - " ++ spelled "!t2" ++ "\n    - not:\n        in:\n          - " ++ spelled "!t2" ++ "\n          - " ++ spelled "!B1"
+    bare <- loadedFrom "bare-metas.yaml" (written id)
+    show bare
+      `shouldBe` either
+        Yaml.prettyPrintParseException
+        (show :: Rule -> String)
+        (decodeYaml' (written quoted))
+
   describe "fails on yaml typos" $ do
     let resources = "test-resources/yaml-typos"
     packs <- runIO (allPathsIn resources)
@@ -91,9 +129,9 @@ spec = do
       [ ("a label that equals the name in a morphing rule", primYaml, failsAsRedundant (decodeYaml' primYaml :: Either Yaml.ParseException MorphRule))
       , ("a label that equals the name in a dataization rule", endYaml, failsAsRedundant (decodeYaml' endYaml :: Either Yaml.ParseException DataizeRule))
       , ("a label that equals the name in a contextualization rule", cxiYaml, failsAsRedundant (decodeYaml' cxiYaml :: Either Yaml.ParseException ContextualizeRule))
-      , ("a malformed embedded 𝜑-syntax: an index meta that does not parse", "'bogus'", isLeft (decodeYaml' "'bogus'" :: Either Yaml.ParseException Number))
+      , ("a number spelt as a text, since no meta stands for one", "'bogus'", isLeft (decodeYaml' "'bogus'" :: Either Yaml.ParseException Number))
+      , ("a number spelt as the index meta, which is not supported", "'𝑖'", isLeft (decodeYaml' "'𝑖'" :: Either Yaml.ParseException Number))
       , ("a malformed embedded 𝜑-syntax: an attribute that does not parse", "'123'", isLeft (decodeYaml' "'123'" :: Either Yaml.ParseException Attribute))
-      , ("a malformed embedded 𝜑-syntax: an alpha that does not parse", "'bogus'", isLeft (decodeYaml' "'bogus'" :: Either Yaml.ParseException Alpha))
       , ("a malformed embedded 𝜑-syntax: bytes that do not parse", "'0a-'", isLeft (decodeYaml' "'0a-'" :: Either Yaml.ParseException Bytes))
       , ("a malformed embedded 𝜑-syntax: an expression that does not parse", "'L>'", isLeft (decodeYaml' "'L>'" :: Either Yaml.ParseException Expression))
       , ("a malformed embedded 𝜑-syntax: a binding that does not parse", "'L>'", isLeft (decodeYaml' "'L>'" :: Either Yaml.ParseException Binding))
@@ -117,12 +155,17 @@ spec = do
   describe "rejects a meta that nothing binds" $
     forM_
       [ ("in 'when'", "name: w\npattern: '⟦ x ↦ 𝑒1 ⟧'\nresult: '⟦ y ↦ 𝑒1 ⟧'\nwhen:\n  not:\n    eq: ['𝑒9', '𝑒1']", "'e9'")
+      , ("in 'when', which runs before the 'where' step that binds it", "name: l\npattern: '⟦ x ↦ 𝑒1 ⟧'\nresult: '⟦ y ↦ 𝑒1 ⟧'\nwhen:\n  not:\n    eq: ['𝑒2', '𝑒1']\nwhere:\n  - meta: '𝑒2'\n    function: concat\n    args: ['𝑒1']", "'e2'")
       , ("in 'result'", "name: r\npattern: '⟦ x ↦ 𝑒1, 𝐵1 ⟧'\nresult: '⟦ y ↦ 𝑒9, 𝐵1 ⟧'", "'e9'")
       , ("in a 'where' argument", "name: a\npattern: '⟦ x ↦ 𝑒1 ⟧'\nresult: '⟦ x ↦ 𝑒2 ⟧'\nwhere:\n  - meta: '𝑒2'\n    function: concat\n    args: ['𝑒7']", "'e7'")
       ]
       ( \(desc, yaml, meta) ->
           it desc ((decodeYaml' yaml :: Either Yaml.ParseException Rule) `shouldSatisfy` failsWith ("reads the meta " ++ meta))
       )
+
+  it "accepts a meta in 'having' that a 'where' step binds" $
+    (decodeYaml' "name: l\npattern: '⟦ x ↦ 𝑒1 ⟧'\nresult: '⟦ y ↦ 𝑒1 ⟧'\nhaving:\n  not:\n    eq: ['𝑒2', '𝑒1']\nwhere:\n  - meta: '𝑒2'\n    function: concat\n    args: ['𝑒1']" :: Either Yaml.ParseException Rule)
+      `shouldSatisfy` isRight
 
   it "accepts a meta that an earlier 'where' step binds" $
     (decodeYaml' "name: ok\npattern: '⟦ x ↦ 𝑒1 ⟧'\nresult: '⟦ x ↦ 𝑒3 ⟧'\nwhere:\n  - meta: '𝑒2'\n    function: concat\n    args: ['𝑒1']\n  - meta: '𝑒3'\n    function: concat\n    args: ['𝑒2']" :: Either Yaml.ParseException Rule)
@@ -160,12 +203,6 @@ spec = do
         , failsWith
             "anonymous meta '!e' cannot be referenced in 'having' of rule 'foo'"
             (decodeYaml' (rewriting "result: '⟦ ⟧'\nhaving:\n  formation: '𝑒'") :: Either Yaml.ParseException Rule)
-        )
-      ,
-        ( "as a bare index meta in 'when' of a rewriting rule"
-        , failsWith
-            "anonymous meta '!i' cannot be referenced in 'when' of rule 'foo'"
-            (decodeYaml' (rewriting "result: '⟦ ⟧'\nwhen:\n  eq: ['𝑖', 1]") :: Either Yaml.ParseException Rule)
         )
       ,
         ( "inside an 'nf' condition of a rewriting rule"
@@ -274,6 +311,19 @@ spec = do
         Right cond -> cond `shouldBe` IsFormation ExRoot
         Left err -> expectationFailure (Yaml.prettyPrintParseException err)
 
+  describe "disjoint in YAML" $
+    forM_
+      [ ("accepts a single binding", "disjoint: [[zzz], '!B1']")
+      , ("accepts a single attribute", "disjoint: [zzz, ['!B1']]")
+      , ("accepts both arguments as single items", "disjoint: [zzz, '!B1']")
+      , ("keeps both arguments as lists", "disjoint: [[zzz], ['!B1']]")
+      ]
+      ( \(description, source) -> it description $
+          case decodeYaml' source of
+            Right cond | cond == Disjoint [AtLabel (T.pack "zzz")] [BiMeta (T.pack "B1")] -> pure ()
+            actual -> expectationFailure ("The YAML did not decode to the expected disjoint condition, got " ++ show actual)
+      )
+
   describe "rejects a condition object naming no known key" $
     it "fails with 'Unknown condition type'" $
       case (decodeYaml' "{}" :: Either Yaml.ParseException Condition) of
@@ -295,8 +345,9 @@ spec = do
     forM_
       [ ("bytes missing a dash in 'eq'", "eq: ['𝑒1', '⟦ Δ ⤍ 01 ⟧']", "expecting '-'")
       , ("bytes missing a dash in 'gt'", "gt: ['⟦ Δ ⤍ 7F ⟧', 3]", "expecting '-'")
-      , ("a list in 'gt'", "gt: [[1], 2]", "is a number, an attribute, an expression, or an object of 'length' or 'domain'")
-      , ("a boolean in 'eq'", "eq: [true, 'x']", "is a number, an attribute, an expression, or an object of 'length' or 'domain'")
+      , ("a list in 'gt'", "gt: [[1], 2]", "is a number, an attribute, an expression, or an object of 'length'")
+      , ("a boolean in 'eq'", "eq: [true, 'x']", "is a number, an attribute, an expression, or an object of 'length'")
+      , ("a 'domain' in 'eq'", "eq: [{domain: '𝐵1'}, 1]", "expected one of: [\"length\"]")
       ]
       (\(desc, yaml, message) -> it desc ((decodeYaml' yaml :: Either Yaml.ParseException Condition) `shouldSatisfy` failsWith message))
 
@@ -337,6 +388,49 @@ spec = do
   describe "rejects a fractional literal number" $
     it "fails on a fraction instead of silently rounding it" $
       (decodeYaml' "2.5" :: Either Yaml.ParseException Number) `shouldSatisfy` isLeft
+
+  describe "refuses a condition that compares different kinds" $ do
+    forM_
+      [
+        ( "an expression with a number in 'eq'"
+        , "eq: [𝑒1, 5]"
+        , "The 'eq' condition compares an expression with a number, while it can compare only two numbers, two attributes or two expressions"
+        )
+      ,
+        ( "an expression with an integral number in 'eq'"
+        , "eq: [𝑒1, 5.0]"
+        , "The 'eq' condition compares an expression with a number"
+        )
+      ,
+        ( "an expression with a number in 'gt'"
+        , "gt: [𝑒1, 3]"
+        , "The 'gt' condition compares an expression with a number, while it can compare only two numbers"
+        )
+      ,
+        ( "an expression with an attribute in 'eq'"
+        , "eq: [𝑒1, 𝜏1]"
+        , "The 'eq' condition compares an expression with an attribute"
+        )
+      ,
+        ( "an attribute with an attribute in 'gt'"
+        , "gt: ['!t1', '!t2']"
+        , "The 'gt' condition compares an attribute with an attribute, while it can compare only two numbers"
+        )
+      ,
+        ( "a nested 'not' that compares an expression with a number"
+        , "not: {eq: ['!e1', 5]}"
+        , "compares an expression with a number"
+        )
+      ]
+      (\(desc, yaml, message) -> it ("rejects " ++ desc) ((decodeYaml' yaml :: Either Yaml.ParseException Condition) `shouldSatisfy` failsWith message))
+    it "rejects a rule whose 'having' compares an expression with a number" $
+      (decodeYaml' "name: hv\npattern: '⟦ x ↦ 𝑒1 ⟧'\nresult: '⟦ ⟧'\nhaving:\n  eq: ['!e1', 5]" :: Either Yaml.ParseException Rule)
+        `shouldSatisfy` failsWith "compares an expression with a number"
+    it "rejects a morphing rule whose 'when' compares an expression with a number" $
+      (decodeYaml' "name: mv\nmatch: '⟦ 𝜏1 ↦ 𝑒1 ⟧'\nuniverse: '⟦ ⟧'\nconclusion: '⟦ ⟧'\nwhen:\n  eq: ['𝑒1', 5]" :: Either Yaml.ParseException MorphRule)
+        `shouldSatisfy` failsWith "compares an expression with a number"
+    it "accepts a quoted number as an expression" $
+      (decodeYaml' "eq: ['𝑒1', '5']" :: Either Yaml.ParseException Condition) `shouldSatisfy` isRight
 
   describe "rejects an empty 'and' condition" $
     it "fails on 'and: []'" $

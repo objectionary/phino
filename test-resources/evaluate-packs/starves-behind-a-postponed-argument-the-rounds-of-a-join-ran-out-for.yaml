@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Both sides bind 'q' to an argument inside two others, and '--max-cycles'
+# lets the join open only some of them. The one still closed has a normal
+# form, so any run may read it. The steps end on the way behind it, so nobody
+# knows whether 'n' is void there, and the join writes 'starved' and stops
+# (#2790).
+cheat: true
+steps: 18
+cycles: 2
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ w0 ↦ ⟦ t0 ↦ ⟦ t1 ↦ ⟦ t2 ↦ ⟦ t3 ↦ Φ.w1.t0.t1.t2.t3 ⟧ ⟧ ⟧ ⟧, w1 ↦ ⟦ t0 ↦ ⟦ t1 ↦ ⟦ t2 ↦ ⟦ t3 ↦ Φ.w2.t0.t1.t2.t3 ⟧ ⟧ ⟧ ⟧, w2 ↦ ⟦ t0 ↦ ⟦ t1 ↦ ⟦ t2 ↦ ⟦ t3 ↦ ⟦ n ↦ ∅, e ↦ ξ.n ⟧ ⟧ ⟧ ⟧ ⟧, wrap(v, q) ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧, one(z) ↦ ⟦ go ↦ Φ.wrap( v ↦ ⟦⟧, q ↦ ξ.z.k ) ⟧, pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, left ↦ Φ.one( z ↦ ⟦ y ↦ ⟦ y ↦ ⟦ k ↦ Φ.w0.t0.t1.t2.t3 ⟧, k ↦ Φ.wrap( v ↦ ξ.y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ ξ.y.k, q ↦ ⟦⟧ ).v ⟧ ).go, right ↦ Φ.one( z ↦ ⟦ y ↦ ⟦ y ↦ ⟦ k ↦ Φ.w1.t0.t1.t2.t3 ⟧, k ↦ Φ.wrap( v ↦ ξ.y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ ξ.y.k, q ↦ ⟦⟧ ).v ⟧ ).go ⟧, y ↦ Φ.pick.q( n ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎9 ⟧ ⟧ ).e.φ ⟧'
+fails: "--max-steps=18"
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, left ↦ Φ.one( z ↦ ⟦ y ↦ ⟦ y ↦ Φ.w0.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧ ).go, right ↦ Φ.one( z ↦ ⟦ y ↦ ⟦ y ↦ Φ.w1.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧ ).go ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        normalized 𝑛·1·1 ≔ ⟦ z ↦ ∅, go ↦ Φ.wrap( v ↦ ⟦⟧, q ↦ z.k ) ⟧  # Φ.one
+        𝑛·1·2 ≔ Φ.one( z ↦ ⟦ y ↦ ⟦ y ↦ Φ.w0.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧ )
+        𝑛·1·3 ≔ ⟦ go ↦ Φ.wrap( v ↦ ⟦⟧, q ↦ z.k ), z ↦ ⟦ y ↦ ⟦ y ↦ Φ.w0.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧ ⟧
+        shared 𝑛·1 ≔ ⟦ y ↦ ⟦ y ↦ Φ.w0.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧:z.z.k
+        normalized 𝑛·1·4 ≔ Φ.wrap( v ↦ ⟦⟧, q ↦ 𝑛·1 )  # 𝑛·1·3.go
+        remembered 𝑛·1·5 ≡ Φ.wrap  # ⟦ v ↦ ∅, q ↦ ∅, φ ↦ 𝜎1:λ ⟧
+        𝑛·1·6 ≔ Φ.wrap( v ↦ ⟦⟧ )
+        𝑛·1·7 ≔ ⟦ q ↦ ∅, φ ↦ 𝜎1:λ, v ↦ ⟦⟧ ⟧
+        remembered 𝑛·1·7 ≡ 𝑛·1·5( v ↦ ⟦⟧ )
+        𝑛·1·8 ≔ 𝑛·1·6( q ↦ 𝑛·1 )
+        𝑛·1·9 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ ⟦⟧, q ↦ 𝑛·1 ⟧
+        remembered 𝑛·1·9 ≡ 𝑛·1·7( q ↦ 𝑛·1 )
+        morphed 𝑛·1·10 ≔ 𝑛·1·9
+      𝕄(ξ.right):
+        𝑛·1·11 ≔ Φ.one( z ↦ ⟦ y ↦ ⟦ y ↦ Φ.w1.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧ )
+        𝑛·1·12 ≔ ⟦ go ↦ 𝑛·1·6( q ↦ z.k ), z ↦ ⟦ y ↦ ⟦ y ↦ Φ.w1.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧ ⟧
+        shared 𝑛·2 ≔ ⟦ y ↦ ⟦ y ↦ Φ.w1.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧:z.z.k
+        normalized 𝑛·1·13 ≔ 𝑛·1·6( q ↦ 𝑛·2 )  # 𝑛·1·12.go
+        𝑛·1·14 ≔ Φ.wrap( v ↦ ⟦⟧ )
+        𝑛·1·15 ≔ ⟦ q ↦ ∅, φ ↦ 𝜎1:λ, v ↦ ⟦⟧ ⟧
+        𝑛·1·16 ≔ 𝑛·1·14( q ↦ 𝑛·2 )
+        𝑛·1·17 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ ⟦⟧, q ↦ 𝑛·2 ⟧
+        remembered 𝑛·1·17 ≡ 𝑛·1·15( q ↦ 𝑛·2 )
+        morphed 𝑛·1·18 ≔ 𝑛·1·17
+      shared 𝑛·3 ≔ ⟦ y ↦ Φ.w0.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧:y.y.k
+      shared 𝑛·4 ≔ ⟦ y ↦ Φ.w1.t0.t1.t2.t3:k, k ↦ Φ.wrap( v ↦ y.k, q ↦ ⟦⟧ ).v ⟧:y.y.k
+      shared 𝑛·5 ≔ Φ.w0.t0.t1.t2.t3:k:y.y.k
+      shared 𝑛·6 ≔ Φ.w1.t0.t1.t2.t3:k:y.y.k
+      starved 18  # 𝕄(𝑛·1·10.q)

@@ -9,8 +9,11 @@ import Bytes (NonFinite (..))
 import CST
 import Control.Monad (forM_)
 import Data.Text qualified as T
-import Render (Render (render))
+import Grown (Grown (..))
+import Render (Render (..), displayWidth, lastLineWidthAtMost, widthAtMost)
 import Test.Hspec
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (chooseInt, forAll)
 
 xiExpr :: EXPRESSION
 xiExpr = EX_XI XI
@@ -26,6 +29,36 @@ bindingXi attrLabel = BI_PAIR (pairXi attrLabel) (BDS_EMPTY NO_TAB) NO_TAB
 
 spec :: Spec
 spec = do
+  describe "widthAtMost" $ do
+    prop "agrees with measuring the complete rendering" $ \(Grown expression) ->
+      forAll (chooseInt (0, 120)) $ \limit ->
+        let node = expressionToCST expression
+         in widthAtMost limit node == min (limit + 1) (displayWidth (render node))
+    it "stops at the limit without rendering the preceding subtree" $
+      let node = EX_DISPATCH (error "callee rendered") NO_SPACE (AT_LABEL (T.replicate 100 "x"))
+       in widthAtMost 80 node `shouldBe` 81
+
+  describe "lastLineWidthAtMost" $ do
+    prop "agrees with measuring the rendered last line" $ \(Grown expression) ->
+      forAll (chooseInt (0, 120)) $ \limit ->
+        let node = expressionToCST expression
+            expected = case T.lines (render node) of
+              [] -> 0
+              lines' -> displayWidth (last lines')
+         in lastLineWidthAtMost limit node == min (limit + 1) expected
+    it "stops at a newline without rendering the preceding subtrees" $
+      let node = EX_APPLICATION (error "callee rendered") NO_SPACE EOL (TAB 1) (error "argument rendered") EOL (TAB 0) 1
+       in lastLineWidthAtMost 80 node `shouldBe` 1
+    it "stops at the width limit without rendering the preceding subtree" $
+      let node = EX_DISPATCH (error "callee rendered") NO_SPACE (AT_LABEL (T.replicate 100 "x"))
+       in lastLineWidthAtMost 80 node `shouldBe` 81
+    forM_ ["", "\n", "x\n", "x\n\n", "x\n大家e\769", "\n大家e\769\n"] $ \value ->
+      it ("measures the final line of " ++ show value) $
+        let expected = case T.lines value of
+              [] -> 0
+              lines' -> displayWidth (last lines')
+         in lastLineWidthAtMost 80 value `shouldBe` expected
+
   describe "render primitive wrapper instances" $
     forM_
       [ ("String", render ("hi" :: String), "hi")
@@ -81,8 +114,6 @@ spec = do
       , (A, "t")
       , (TAU, "𝜏")
       , (TAU', "\\tau")
-      , (I, "𝑖")
-      , (I', "i")
       , (B, "𝐵")
       , (B', "B")
       , (D, "𝛿")
@@ -104,22 +135,6 @@ spec = do
       ]
       (\(desc, actual, expected) -> it desc (actual `shouldBe` expected))
 
-  describe "render ALPHA'" $
-    forM_
-      [ ("ALPHA", ALPHA, "α")
-      , ("ALPHA'", ALPHA', "~")
-      ]
-      (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
-
-  describe "render ALPHA" $
-    forM_
-      [ ("AL_IDX unicode", AL_IDX ALPHA 3, "α3")
-      , ("AL_IDX ascii", AL_IDX ALPHA' 3, "~3")
-      , ("AL_META unicode", AL_META ALPHA (META NO_EXCL I "5"), "α𝑖5")
-      , ("AL_META ascii", AL_META ALPHA' (META EXCL I' "5"), "~!i5")
-      ]
-      (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
-
   describe "render TAB" $
     forM_
       [ ("no indent", TAB 0, "")
@@ -132,7 +147,6 @@ spec = do
   describe "render PAIR" $
     forM_
       [ ("PA_TAU", PA_TAU (AT_LABEL "x") ARROW xiExpr, "x ↦ ξ")
-      , ("PA_ALPHA", PA_ALPHA (AL_IDX ALPHA 0) ARROW xiExpr, "α0 ↦ ξ")
       , ("PA_FORMATION with no voids delegates to PA_TAU", PA_FORMATION (AT_LABEL "f") [] ARROW xiExpr, "f ↦ ξ")
       ,
         ( "PA_FORMATION with voids"
@@ -184,17 +198,8 @@ spec = do
     forM_
       [ ("AA_TAU", AA_TAU (APP_BINDING (pairXi "a")), "a ↦ ξ")
       , ("AA_TAUS", AA_TAUS (bindingXi "a"), "a ↦ ξ")
-      , ("AA_EXPRS", AA_EXPRS (APP_ARG xiExpr AAS_EMPTY), "ξ")
       ]
       (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
-
-  describe "render APP_ARG and APP_ARGS" $
-    forM_
-      [ ("APP_ARG with trailing arg", render (APP_ARG xiExpr (AAS_EXPR EOL (TAB 1) xiExpr AAS_EMPTY)), "ξ,\n  ξ")
-      , ("APP_ARGS empty", render AAS_EMPTY, "")
-      , ("APP_ARGS one", render (AAS_EXPR EOL (TAB 1) xiExpr AAS_EMPTY), ",\n  ξ")
-      ]
-      (\(desc, actual, expected) -> it desc (actual `shouldBe` expected))
 
   describe "render EXPRESSION" $
     forM_
@@ -219,8 +224,11 @@ spec = do
         , "ξ(\n  a ↦ ξ\n)"
         )
       , ("EX_STRING", EX_STRING "hi" (TAB 0) [], "\"hi\"")
-      , ("EX_NUMBER integer", EX_NUMBER (Left 42) (TAB 0) [], "42")
-      , ("EX_NUMBER double", EX_NUMBER (Right 3.5) (TAB 0) [], "3.5")
+      , ("EX_NUMBER whole", EX_NUMBER 42 (TAB 0) [], "42.0")
+      , ("EX_NUMBER double", EX_NUMBER 3.5 (TAB 0) [], "3.5")
+      , ("EX_NUMBER negative zero", EX_NUMBER (-0.0) (TAB 0) [], "-0.0")
+      , ("EX_NUMBER below ten million", EX_NUMBER 9999999 (TAB 0) [], "9999999.0")
+      , ("EX_NUMBER ten million", EX_NUMBER 10000000 (TAB 0) [], "1.0e7")
       , ("EX_NONFINITE nan", EX_NONFINITE Φ NfNan (TAB 0) [], "Φ.nan")
       , ("EX_NONFINITE pinf", EX_NONFINITE Φ NfPinf (TAB 0) [], "Φ.pinf")
       , ("EX_NONFINITE ninf ascii", EX_NONFINITE Q NfNinf (TAB 0) [], "Q.ninf")
@@ -232,6 +240,13 @@ spec = do
       , ("EX_BYTES", EX_BYTES (BT_ONE "1F"), "1F-")
       ]
       (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
+
+  describe "render EX_NUMBER as show does" $ do
+    prop "for any double" $
+      \value -> render (EX_NUMBER value (TAB 0) []) `shouldBe` T.pack (show value)
+    prop "for a whole number on either side of ten million" $
+      forAll (chooseInt (-20000000, 20000000)) $ \whole ->
+        render (EX_NUMBER (fromIntegral whole) (TAB 0) []) `shouldBe` T.pack (show (fromIntegral whole :: Double))
 
   describe "render [ATTRIBUTE]" $
     it "joins with comma space" (render [AT_LABEL "a", AT_LABEL "b"] `shouldBe` "a, b")
@@ -272,9 +287,7 @@ spec = do
 
   describe "render NUMBER" $
     forM_
-      [ ("IDX_META", IDX_META (META NO_EXCL I "x"), "𝑖x")
-      , ("LENGTH", LENGTH (bindingXi "x"), "\\vert x ↦ ξ \\vert")
-      , ("DOMAIN", DOMAIN (bindingXi "x"), "\\vert \\overline{ x ↦ ξ } \\vert")
+      [ ("LENGTH", LENGTH (bindingXi "x"), "\\vert x ↦ ξ \\vert")
       , ("LITERAL", LITERAL 7, "7")
       ]
       (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
@@ -373,6 +386,18 @@ spec = do
       "evaluate uses its dedicated macro name"
       ( render (EXTRA (ARG_EXPR xiExpr) "evaluate" [ARG_ATTR (AT_LABEL "n")])
           `shouldBe` "ξ \\coloneqq \\phinoEvaluate{ n }"
+      )
+    forM_
+      [ ("number", "\\phinoNumber{ n }")
+      , ("string", "\\phinoString{ n }")
+      , ("sum", "\\phinoSum{ n }")
+      , ("tau", "\\phinoTau{ n }")
+      , ("random-tau", "\\randomTau{ n }")
+      ]
+      ( \(fn, expected) ->
+          it
+            (fn ++ " does not collide with a TeX primitive or symbol")
+            (render (EXTRA (ARG_EXPR xiExpr) fn [ARG_ATTR (AT_LABEL "n")]) `shouldBe` "ξ \\coloneqq " <> expected)
       )
     it
       "any other function becomes its own backslash macro"

@@ -17,7 +17,7 @@ import Logger (logDebug)
 import Matcher (Meta (Named), MetaValue (MvBindings), Subst (Subst), substEmpty)
 import Misc (uniqueBindings')
 import Printer (printExpression)
-import Test.Hspec (Expectation, Spec, describe, it, shouldBe, shouldThrow)
+import Test.Hspec (Expectation, Spec, describe, it, shouldBe, shouldNotBe, shouldThrow)
 import Text.Printf (printf)
 import Yaml (ExtraArgument (ArgAttribute, ArgBinding, ArgBytes, ArgExpression))
 
@@ -56,6 +56,30 @@ spec = describe "Functions" $ do
           subst = Subst (Map.fromList [first, second])
       TeBindings bds <- buildTerm "join" [ArgBinding (BiMeta "B1"), ArgBinding (BiMeta "B2")] subst
       length bds `shouldBe` 2
+
+    it "renames a reference through rho from a nested formation" $ do
+      let first = (Named "B1", MvBindings [BiTau (AtLabel "a") ExRoot])
+          second =
+            ( Named "B2"
+            , MvBindings
+                [ BiTau (AtLabel "a") ExXi
+                , BiTau (AtLabel "c") (ExFormation [BiTau (AtLabel "d") (ExDispatch (ExDispatch ExXi AtRho) (AtLabel "a"))])
+                ]
+            )
+          subst = Subst (Map.fromList [first, second])
+      TeBindings [_, BiTau renamed _, BiTau _ (ExFormation [BiTau _ (ExDispatch _ ref)])] <-
+        buildTerm "join" [ArgBinding (BiMeta "B1"), ArgBinding (BiMeta "B2")] subst
+      renamed `shouldNotBe` AtLabel "a"
+      ref `shouldBe` renamed
+
+    it "keeps a reference to an attribute of the nested formation itself" $ do
+      let first = (Named "B1", MvBindings [BiTau (AtLabel "a") ExRoot])
+          inner = ExFormation [BiVoid (AtLabel "a"), BiTau (AtLabel "d") (ExDispatch ExXi (AtLabel "a"))]
+          second = (Named "B2", MvBindings [BiTau (AtLabel "a") ExXi, BiTau (AtLabel "c") inner])
+          subst = Subst (Map.fromList [first, second])
+      TeBindings [_, _, BiTau _ result] <-
+        buildTerm "join" [ArgBinding (BiMeta "B1"), ArgBinding (BiMeta "B2")] subst
+      result `shouldBe` inner
 
     it "joins no bindings when given no arguments" $ do
       TeBindings bds <- buildTerm "join" [] substEmpty
@@ -146,6 +170,30 @@ spec = describe "Functions" $ do
         , \term -> expectExpression term (DataString (strToBts "HellO"))
         )
       ,
+        ( "sed puts the group a back reference names into the replacement"
+        , "sed"
+        , [ArgExpression (DataString (strToBts "Hello, 2025")), ArgExpression (DataString (strToBts "s/([0-9]+)/\\1!/g"))]
+        , \term -> expectExpression term (DataString (strToBts "Hello, 2025!"))
+        )
+      ,
+        ( "sed keeps a digit after an escaped backslash in the replacement"
+        , "sed"
+        , [ArgExpression (DataString (strToBts "a")), ArgExpression (DataString (strToBts "s/a/\\\\1/"))]
+        , \term -> expectExpression term (DataString (strToBts "\\1"))
+        )
+      ,
+        ( "sed puts the whole match where the replacement holds an ampersand"
+        , "sed"
+        , [ArgExpression (DataString (strToBts "order 42")), ArgExpression (DataString (strToBts "s/([0-9]+)/<&>/g"))]
+        , \term -> expectExpression term (DataString (strToBts "order <42>"))
+        )
+      ,
+        ( "sed keeps an escaped ampersand in the replacement literal"
+        , "sed"
+        , [ArgExpression (DataString (strToBts "order 42")), ArgExpression (DataString (strToBts "s/([0-9]+)/<\\&>/g"))]
+        , \term -> expectExpression term (DataString (strToBts "order <&>"))
+        )
+      ,
         ( "random-string returns a literal pattern with no specials unchanged"
         , "random-string"
         , [ArgExpression (DataString (strToBts "static-name"))]
@@ -162,6 +210,12 @@ spec = describe "Functions" $ do
         , "string"
         , [ArgExpression (DataNumber (numToBts 5))]
         , \term -> expectExpression term (DataString (strToBts "5"))
+        )
+      ,
+        ( "string keeps the fraction of a number"
+        , "string"
+        , [ArgExpression (DataNumber (numToBts (-0.375)))]
+        , \term -> expectExpression term (DataString (strToBts "-0.375"))
         )
       ,
         ( "string keeps a string expression as is"
@@ -221,6 +275,12 @@ spec = describe "Functions" $ do
         , "sed pattern must be in format s/pat/rep/[g]"
         )
       ,
+        ( "sed fails when the replacement has no closing separator"
+        , "sed"
+        , [ArgExpression (DataString (strToBts "hello")), ArgExpression (DataString (strToBts "s/a/b"))]
+        , "sed pattern must be in format s/pat/rep/[g]"
+        )
+      ,
         ( "sed fails when the pattern is only a delimiter"
         , "sed"
         , [ArgExpression (DataString (strToBts "hello")), ArgExpression (DataString (strToBts "s/"))]
@@ -267,6 +327,12 @@ spec = describe "Functions" $ do
         , "sum"
         , [ArgExpression (DataNumber (BtMany ["68", "65", "6C", "6C", "6F"]))]
         , "Expected 8 bytes for a number, got 5"
+        )
+      ,
+        ( "sum fails on a string even if it is 8 bytes long"
+        , "sum"
+        , [ArgExpression (DataString (strToBts "abcdefgh"))]
+        , "Only numbers and bytes are supported by 'sum' function"
         )
       , ("sum fails on an empty argument list", "sum", [], "sum() requires at least 1 argument")
       ,

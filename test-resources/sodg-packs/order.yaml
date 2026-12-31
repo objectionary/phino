@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+input: '⟦ order(qty, price) ↦ ⟦ cost ↦ ξ.qty.mul( x ↦ ξ.price ) ⟧ ⟧'
+output: |
+  F η0 order
+  F η1 qty price cost
+  D η2 η1 qty
+  D η3 η2 mul
+  D η4 η1 price
+  A η5 η3 x η4
+  P η1 cost η5
+  P η0 order η1

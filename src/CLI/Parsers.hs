@@ -4,10 +4,11 @@
 module CLI.Parsers where
 
 import CLI.Types
-import Data.Char (toLower, toUpper)
+import Data.Char (isDigit, toLower, toUpper)
 import Data.List (intercalate)
 import Data.Version (showVersion)
-import Deps (Acyclic, certainty)
+import Deps (Duration (..), sized)
+import qualified Ebnf
 import LaTeX (defaultMeetLength, defaultMeetPopularity)
 import Lining (LineFormat (..))
 import Logger
@@ -18,6 +19,7 @@ import Parser (Form (..))
 import Paths_phino (version)
 import Sugar (SugarType (..))
 import Text.Printf (printf)
+import Text.Read (readMaybe)
 
 validateIntOption :: (Int -> Bool) -> String -> Int -> ReadM Int
 validateIntOption cmp msg num
@@ -108,13 +110,54 @@ optMaxFirings =
         (long "max-firings" <> metavar "FIRINGS" <> help "Maximum number of λ functions the whole run may fire, unlimited unless given")
     )
 
-optMaxSeconds :: Parser (Maybe Int)
+durationOption :: ReadM Duration
+durationOption = do
+  given <- str
+  case readMaybe given :: Maybe Integer of
+    Just _ -> Duration given . fromIntegral <$> (boundedIntOption >>= validateIntOption (> 0) "--max-seconds must be positive")
+    Nothing -> case readMaybe given :: Maybe Double of
+      Just span'
+        | isNaN span' || isInfinite span' -> readerError (printf "--max-seconds must be a finite number, not '%s'" given)
+        | span' >= fromIntegral (maxBound :: Int) -> readerError (printf "value must be between %d and %d" (minBound :: Int) (maxBound :: Int))
+        | span' > 0 -> return (Duration given span')
+        | otherwise -> readerError "--max-seconds must be positive"
+      Nothing -> readerError (printf "cannot parse '%s' as a number of seconds" given)
+
+optMaxSeconds :: Parser (Maybe Duration)
 optMaxSeconds =
   optional
     ( option
-        (boundedIntOption >>= validateIntOption (> 0) "--max-seconds must be positive")
-        (long "max-seconds" <> metavar "SECONDS" <> help "Maximum number of seconds the whole run may take, unlimited unless given")
+        durationOption
+        (long "max-seconds" <> metavar "SECONDS" <> help "Maximum number of seconds the whole run may take, such as 2 or 0.5, unlimited unless given")
     )
+
+optMaxNodes :: Parser (Maybe Int)
+optMaxNodes =
+  optional
+    ( option
+        (boundedIntOption >>= validateIntOption (> 0) "--max-nodes must be positive")
+        (long "max-nodes" <> metavar "NODES" <> help "Maximum number of nodes the term of the run may grow to, unlimited unless given")
+    )
+
+defaultMaxMemory :: Int
+defaultMaxMemory = 4 * 1024 * 1024 * 1024
+
+optMaxMemory :: Parser Int
+optMaxMemory =
+  option
+    (eitherReader bytes >>= validateIntOption (> 0) "--max-memory must be positive")
+    (long "max-memory" <> metavar "BYTES" <> help "Maximum size of the live heap the run may grow to, such as 512M or 8G" <> value defaultMaxMemory <> showDefaultWith sized)
+  where
+    bytes :: String -> Either String Int
+    bytes spelling = case span isDigit spelling of
+      (digits@(_ : _), unit) -> maybe malformed (bounded . (read digits *)) (lookup (map toUpper unit) (zip ["", "K", "M", "G", "T"] (iterate (* 1024) 1)))
+      _ -> malformed
+    bounded :: Integer -> Either String Int
+    bounded num
+      | num > toInteger (maxBound :: Int) = Left (printf "--max-memory must not exceed %d bytes" (maxBound :: Int))
+      | otherwise = Right (fromInteger num)
+    malformed :: Either String Int
+    malformed = Left "--max-memory must be a number of bytes, optionally ending with K, M, G or T"
 
 optMargin :: Parser Int
 optMargin =
@@ -234,13 +277,8 @@ optStepsDir = optional (strOption (long "steps-dir" <> metavar "FILE" <> help "D
 optPartial :: Parser Bool
 optPartial = switch (long "partial" <> help "Partial evaluation: compute what the known inputs decide and, instead of failing on a λ function that cannot fire (no entry of the --symbolic file answers it), leave it in place and print the residual 𝜑-program")
 
-optAcyclic :: Parser (Maybe Acyclic)
-optAcyclic = optional (option parseAcyclic (long "acyclic" <> metavar "MODE" <> help "Stop reducing as soon as the reduction enters a formation it is already inside (fires its λ function or dataizes its φ body again) instead of going round until --max-steps runs out, and leave the term in place the way --partial leaves a λ function that cannot fire; 'proven' takes it for the same one up to a renaming of symbols, 'plausible' also when it holds the earlier one under wrappers it gained, such as a growing accumulator"))
-  where
-    parseAcyclic :: ReadM Acyclic
-    parseAcyclic = eitherReader $ \mode -> case filter ((== map toLower mode) . certainty) [minBound .. maxBound] of
-      found : _ -> Right found
-      [] -> Left (printf "The value '%s' can't be used for '--acyclic' option, use --help to check possible values" mode)
+optAcyclic :: Parser Bool
+optAcyclic = switch (long "acyclic" <> help "Stop reducing as soon as the reduction enters a formation it is already inside (fires its λ function or dataizes its φ body again), or one more copy made at the place of the program where the copies it is inside were made, instead of going round until --max-steps runs out, answering a copy of an object binding φ with a fresh symbol and leaving any other term in place the way --partial leaves a λ function that cannot fire")
 
 optMaxLoops :: Parser Int
 optMaxLoops =
@@ -257,11 +295,15 @@ optSymbolic =
             <> help
               "Path to the YAML file of λ functions this run may fire, each entry keyed by a regular expression \
               \over λ names under \"λ\", naming the operands it brings down to data under \"dataize\", the ones \
-              \it reduces to a normal form under \"morph\", the terms it fires through 𝔼 under \"evaluate\", \
+              \it reduces to a normal form under \"morph\", the ones it reduces to a normal form and takes the \
+              \φ of while it is a formation binding φ alone under \"undress\", the terms it fires through 𝔼 \
+              \under \"evaluate\", \
               \the copies one of whose arguments reads to a bare symbol it answers with a fresh symbol under \
               \\"defer\", the terms it keeps with every ρ applied to a dispatch dropped under \"stay\", the terms \
               \it rewrites with rules spelled as in a rule file under \"rewrite\", the terms it keeps with \
-              \every datum they hold turned into a fresh symbol under \"symbolize\", and \
+              \every datum they hold turned into a fresh symbol under \"symbolize\", the pair of terms whose \
+              \bare symbol it casts into the shape of the other under \"cast\", the λ functions that only \
+              \raise, whose objects pass every line as they are and join as ⊥, under \"terminators\", and \
               \answering with the term under \"𝑛\", or joining under \"join\" the two sides of a datum of \
               \\"dataize\" into one term, with a fresh symbol where they differ"
         )
@@ -287,11 +329,42 @@ optProtocol =
         ( long "protocol"
             <> metavar "FILE"
             <> help
-              "File to record every λ function fired during the run: the run at the top, one block per firing \
-              \under it, and inside each block the operands it bound and the term it answered with, with a \
-              \firing nested in the reduction of an operand one level deeper again. The name of the file \
-              \decides the format: '.xml' writes XML, every other name writes the same tree as indented text"
+              "File to record every λ function fired during the run as XML, for a program to read: the run at \
+              \the top, one block per firing under it, and inside each block the operands it bound and the term \
+              \it answered with, with a firing nested in the reduction of an operand one level deeper again"
         )
+    )
+
+optMinutes :: Parser (Maybe FilePath)
+optMinutes =
+  optional
+    ( strOption
+        ( long "minutes"
+            <> metavar "FILE"
+            <> help
+              "File to record the same tree as --protocol does, as indented text for a person to read; \
+              \given together with --protocol, one run writes both files"
+        )
+    )
+
+optProfile :: Parser Bool
+optProfile =
+  switch
+    ( long "profile"
+        <> help
+          "Close every record of the --minutes file with a comment holding the milliseconds since the record \
+          \above and since the start, the depth of the record, the firings so far, the live heap and the peak memory, \
+          \so a slow or memory-hungry spot shows next to the lines that caused it"
+    )
+
+optTerse :: Parser Bool
+optTerse =
+  switch
+    ( long "terse"
+        <> help
+          "Write to the --minutes file nothing but one line per new symbol, telling where it came from, with \
+          \the symbols numbered from one in the order they appear; with --output=latex the lines make one LaTeX \
+          \environment"
     )
 
 optAbridged :: Parser (Maybe Int)
@@ -301,11 +374,14 @@ optAbridged =
         64
         ( long "abridged"
             <> help
-              "Shorten every 𝜑-expression written to the --protocol file: a formation longer than the width \
-              \keeps its φ, Δ and λ bindings and folds the rest into a count, as '+34', while every byte string \
-              \it writes stays whole; the width is 64 characters unless given as --abridged=WIDTH"
+              "Shorten every 𝜑-expression written to the --protocol and --minutes files: a formation longer \
+              \than the width keeps its φ, Δ and λ bindings and folds the rest into a count, as '+34', an \
+              \application longer than the width keeps its head and folds its arguments the same way, while \
+              \every byte string it writes stays whole; the width is 64 characters unless given as --abridged=WIDTH"
         )
-        <|> option auto (long "abridged" <> metavar "WIDTH" <> internal)
+        <|> option
+          (boundedIntOption >>= validateIntOption (> 0) "--abridged must be positive")
+          (long "abridged" <> metavar "WIDTH" <> internal)
     )
 
 optAbridgedData :: Parser Bool
@@ -323,7 +399,7 @@ optShuffle = switch (long "shuffle" <> help "Shuffle rules before applying")
 optSeed :: Parser Int
 optSeed =
   option
-    auto
+    boundedIntOption
     ( long "seed"
         <> metavar "SEED"
         <> help "Seed for the random generator that mints fresh synthetic names, making output reproducible across runs"
@@ -333,6 +409,9 @@ optSeed =
 
 optSugar :: Parser SugarType
 optSugar = flag SALTY SWEET (long "sweet" <> help (printf "Print result and intermediate (see %s option(s)) 𝜑-expressions using syntax sugar" _intermediateOptions))
+
+optCheat :: Parser Bool
+optCheat = switch (long "cheat" <> help "Let normalization take shortcuts its rules do not spell, such as dropping a ρ applied to a term that already ends with one; the steps then differ from what the rules prescribe")
 
 optHideRho :: Parser Bool
 optHideRho = switch (long "hide-rho" <> help "Remove every ρ binding from result and intermediate 𝜑-expressions for cleaner output")
@@ -369,6 +448,18 @@ optCompress = switch (long "compress" <> help "Compress expressions in LaTeX out
 _intermediateOptions :: String
 _intermediateOptions = intercalate ", " ["--sequence", "--steps-dir"]
 
+ebnfParser :: Parser Command
+ebnfParser = CmdEbnf <$> (OptsEbnf <$> optLogLevel <*> optLogLines <*> output <*> optTarget)
+  where
+    output =
+      option
+        (eitherReader parse)
+        (long "output" <> metavar "FORMAT" <> help "Grammar output format (text, latex)" <> value Ebnf.Plain <> showDefaultWith (const "text"))
+    parse name = case map toLower name of
+      "text" -> Right Ebnf.Plain
+      "latex" -> Right Ebnf.Latex
+      _ -> Left (printf "Unknown grammar format '%s', use text or latex" name)
+
 explainParser :: Parser Command
 explainParser =
   CmdExplain
@@ -404,6 +495,7 @@ dataizeParser =
             <*> optHeaders
             <*> optCanonize
             <*> optDepthSensitive
+            <*> optCheat
             <*> optShuffle
             <*> optSeed
             <*> switch (long "quiet" <> help "Don't print the result of dataization")
@@ -416,6 +508,8 @@ dataizeParser =
             <*> optMaxSteps
             <*> optMaxFirings
             <*> optMaxSeconds
+            <*> optMaxNodes
+            <*> optMaxMemory
             <*> optMargin
             <*> optMeetPopularity
             <*> optMeetLength
@@ -429,6 +523,9 @@ dataizeParser =
             <*> optInside
             <*> optStepsDir
             <*> optProtocol
+            <*> optMinutes
+            <*> optProfile
+            <*> optTerse
             <*> optAbridged
             <*> optAbridgedData
             <*> optSymbolic
@@ -454,6 +551,7 @@ morphParser =
             <*> optHeaders
             <*> optCanonize
             <*> optDepthSensitive
+            <*> optCheat
             <*> optShuffle
             <*> optSeed
             <*> switch (long "quiet" <> help "Don't print the result of morphing")
@@ -466,6 +564,8 @@ morphParser =
             <*> optMaxSteps
             <*> optMaxFirings
             <*> optMaxSeconds
+            <*> optMaxNodes
+            <*> optMaxMemory
             <*> optMargin
             <*> optMeetPopularity
             <*> optMeetLength
@@ -479,6 +579,9 @@ morphParser =
             <*> optInside
             <*> optStepsDir
             <*> optProtocol
+            <*> optMinutes
+            <*> optProfile
+            <*> optTerse
             <*> optAbridged
             <*> optAbridgedData
             <*> optSymbolic
@@ -504,6 +607,8 @@ rewriteParser =
             <*> optOmitListing
             <*> optOmitComments
             <*> optDepthSensitive
+            <*> optCheat
+            <*> switch (long "preserve-order" <> help "Match the bindings of every formation of a --rule pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs")
             <*> optNonumber
             <*> switch (long "in-place" <> help "Edit file in-place instead of printing to output")
             <*> switch (long "update" <> help "Skip rewriting if --target file is newer than the input file")
@@ -560,8 +665,20 @@ matchParser =
             <*> optLineFormat'
             <*> optional (strOption (long "pattern" <> metavar "EXPRESSION" <> help "Pattern expression to match against"))
             <*> optional (strOption (long "when" <> metavar "CONDITION" <> help "Predicate for matched substitutions"))
+            <*> switch (long "preserve-order" <> help "Match the bindings of every formation of the --pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs")
             <*> argInputFile
             <*> optSeed
+        )
+
+sodgParser :: Parser Command
+sodgParser =
+  CmdSodg
+    <$> ( OptsSodg
+            <$> optLogLevel
+            <*> optLogLines
+            <*> optInputFormat
+            <*> switch (long "drop-tests" <> help "Drop the unit tests of every object, the attributes named p🌵… or n🌵…, with all they hold")
+            <*> argInputFile
         )
 
 compileParser :: Parser Command
@@ -580,9 +697,11 @@ commandParser =
     ( command "rewrite" (info rewriteParser (progDesc "Rewrite the 𝜑-expression"))
         <> command "dataize" (info dataizeParser (progDesc "Dataize the 𝜑-expression"))
         <> command "morph" (info morphParser (progDesc "Morph the 𝜑-expression"))
+        <> command "ebnf" (info ebnfParser (progDesc "Print the canonical 𝜑 grammar in EBNF"))
         <> command "explain" (info explainParser (progDesc "Explain rules in LaTeX format"))
         <> command "merge" (info mergeParser (progDesc "Merge 𝜑-expressions into single one by merging their top level formations"))
         <> command "match" (info matchParser (progDesc "Match 𝜑-expression against provided pattern and build matched substitutions"))
+        <> command "sodg" (info sodgParser (progDesc "Print the SODG commands that build the graph of the 𝜑-expression"))
         <> command "compile" (info compileParser (progDesc "Compile the rules into a Haskell module a build with the flag 'compiled' links in"))
     )
 

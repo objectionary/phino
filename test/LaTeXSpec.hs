@@ -155,7 +155,7 @@ spec = do
       )
 
     it "renders a non-finite double as a piped dispatch off the root" $ do
-      nan <- parseExpressionThrows "[[ x -> Q.number(Q.bytes([[ D> 7F-F8-00-00-00-00-00-00 ]])) ]]"
+      nan <- parseExpressionThrows "[[ x -> Q.number(@ -> Q.bytes(@ -> [[ D> 7F-F8-00-00-00-00-00-00 ]])) ]]"
       expressionToLaTeX nan defaultLatexContext
         `shouldBe` "\\begin{phiquation}\nQ . |nan| : |x|{.}\n\\end{phiquation}"
 
@@ -164,10 +164,24 @@ spec = do
       expressionToLaTeX bts defaultLatexContext
         `shouldBe` "\\begin{phiquation}\n\\delta_7 : D{.}\n\\end{phiquation}"
 
-    it "escapes '@' and '^' in an attribute label, same as '$' and '_'" $ do
-      let weird = ExFormation [BiTau (AtLabel "a@b^c") ExRoot]
+    it "renders a two-digit index of a meta as a whole subscript" $ do
+      metas <- parseExpressionThrows "[[ !B12, !B3, x -> !e10 ]]"
+      expressionToLaTeX metas defaultLatexContext
+        `shouldBe` "\\begin{phiquation}\n[[ B_{12}, B_3, |x| -> e_{10} ]]{.}\n\\end{phiquation}"
+
+    it "renders a three-digit index of a meta as a whole subscript" $ do
+      meta <- parseExpressionThrows "[[ x -> !e174 ]]"
+      expressionToLaTeX meta defaultLatexContext
+        `shouldBe` "\\begin{phiquation}\ne_{174} : |x|{.}\n\\end{phiquation}"
+
+    it "escapes a Greek letter in an attribute supplied by the AST" $
+      expressionToLaTeX (ExFormation [BiTau (AtLabel "nameφ") ExRoot]) defaultLatexContext
+        `shouldBe` "\\begin{phiquation}\nQ : |name[U+03C6]|{.}\n\\end{phiquation}"
+
+    it "escapes punctuation in an attribute supplied by the AST" $ do
+      let weird = ExFormation [BiTau (AtLabel "a@b^c_$") ExRoot]
       expressionToLaTeX weird defaultLatexContext
-        `shouldBe` "\\begin{phiquation}\nQ : |a\\char64{}b\\char94{}c|{.}\n\\end{phiquation}"
+        `shouldBe` "\\begin{phiquation}\nQ : |a\\char64{}b\\char94{}c\\char95{}\\char36{}|{.}\n\\end{phiquation}"
 
     forM_
       [
@@ -303,6 +317,23 @@ spec = do
           , "\\phinoMeet{1}{ Q . |a| . |b| . |c| . |d| } : |x|"
           , "  \\phiNormalize \\phinoAgain{1} : |y| \\phiNormalize[\\nameref{r:r1}]"
           , "  \\phiNormalize \\phinoAgain{1} : |z| \\phiNormalize[\\nameref{r:r2}]{.}"
+          , "\\end{phiquation}"
+          ]
+
+    it "keeps the name of a function across the focused steps of a --sequence under --canonize" $ do
+      focus <- parseExpressionThrows "Q.a"
+      step1 <- parseExpressionThrows "[[ a -> [[ x -> [[ L> Fa ]], y -> [[ L> Fb ]] ]] ]]"
+      step2 <- parseExpressionThrows "[[ a -> [[ y -> [[ L> Fb ]] ]] ]]"
+      latex <-
+        rewrittensToLatex
+          ([(step1, Nothing), (step2, Just (Normalization, "drop"))], False)
+          defaultLatexContext{_focus = focus, _canonize = True}
+      latex
+        `shouldBe` intercalate
+          "\n"
+          [ "\\begin{phiquation}"
+          , "[[ |x| -> |Fn1| : L, |y| -> |Fn2| : L ]]"
+          , "  \\phiNormalize |Fn2| : L : |y| \\phiNormalize[\\nameref{r:drop}]{.}"
           , "\\end{phiquation}"
           ]
 
@@ -461,12 +492,12 @@ spec = do
           , "  \\phinoName{morph1}"
           , "  \\phinoLabel{mlbl}"
           , "  \\phinoCondition{ \\isnormal{ n } }"
-          , "  \\phinoPremise{ \\phinoMorph{ n }{ e }{ s_1 }{ n_1 }{ s_2 } }"
+          , "  \\phinoPremise{ \\phinoMorph{ n }{ e }{ s_1 }{ \\gamma }{ n_1 }{ s_2 } }"
           , "  \\phinoPremise{ \\phinoNormalize{ n_1 }{ n_2 } }"
-          , "  \\phinoPremise{ \\phinoEvaluate{ n_2 }{ e }{ s_2 }{ n_3 }{ s_3 } }"
+          , "  \\phinoPremise{ \\phinoEvaluate{ n_2 }{ e }{ s_2 }{ \\gamma }{ n_3 }{ s_3 } }"
           , "  \\phinoPremise{ \\phinoContextualize{ n_3 }{ e }{ n_4 } }"
-          , "  \\phinoPremise{ \\phinoDataize{ n_4 }{ e }{ s_3 }{ \\delta_5 }{ s_4 } }"
-          , "  \\phinoConclusion{ \\phinoMorph{ n }{ e }{ s_1 }{ n_1 }{ s_4 } }"
+          , "  \\phinoPremise{ \\phinoDataize{ n_4 }{ e }{ s_3 }{ \\gamma }{ \\delta_5 }{ s_4 } }"
+          , "  \\phinoConclusion{ \\phinoMorph{ n }{ e }{ s_1 }{ \\gamma }{ n_1 }{ s_4 } }"
           , "\\end{phinoMorphingInference}"
           ]
 
@@ -487,7 +518,7 @@ spec = do
           "\n"
           [ "\\begin{phinoDataizationInference}"
           , "  \\phinoName{dataize1}"
-          , "  \\phinoConclusion{ \\phinoDataize{ n }{ e }{ s }{ |05-| }{ s } }"
+          , "  \\phinoConclusion{ \\phinoDataize{ n }{ e }{ s }{ \\gamma }{ |05-| }{ s } }"
           , "\\end{phinoDataizationInference}"
           ]
 
@@ -507,7 +538,7 @@ spec = do
           "\n"
           [ "\\begin{phinoContextualizationInference}"
           , "  \\phinoName{ctx1}"
-          , "  \\phinoPremise{ \\phinoMorph{ n }{ Q }{ s_1 }{ n_1 }{ s_2 } }"
+          , "  \\phinoPremise{ \\phinoMorph{ n }{ Q }{ s_1 }{ \\gamma }{ n_1 }{ s_2 } }"
           , "  \\phinoConclusion{ \\phinoContextualize{ n }{ e }{ n_1 } }"
           , "\\end{phinoContextualizationInference}"
           ]
@@ -530,7 +561,7 @@ spec = do
           [ "\\begin{phinoDataizationInference}"
           , "  \\phinoName{delta}"
           , "  \\phinoLabel{\\Delta}"
-          , "  \\phinoConclusion{ \\phinoDataize{ [[ B_1, D> \\delta, B_2 ]] }{ e }{ s }{ \\delta }{ s } }"
+          , "  \\phinoConclusion{ \\phinoDataize{ [[ B_1, D> \\delta, B_2 ]] }{ e }{ s }{ \\gamma }{ \\delta }{ s } }"
           , "\\end{phinoDataizationInference}"
           ]
 
@@ -572,7 +603,7 @@ spec = do
           "\n"
           [ "\\begin{phinoMorphingInference}"
           , "  \\phinoName{morph2}"
-          , "  \\phinoPremise{ \\phinoDataize{ n }{ e }{ s_1 }{ \\delta }{ s_2 } }"
-          , "  \\phinoConclusion{ \\phinoMorph{ n }{ e }{ s_1 }{ n }{ s_2 } }"
+          , "  \\phinoPremise{ \\phinoDataize{ n }{ e }{ s_1 }{ \\gamma }{ \\delta }{ s_2 } }"
+          , "  \\phinoConclusion{ \\phinoMorph{ n }{ e }{ s_1 }{ \\gamma }{ n }{ s_2 } }"
           , "\\end{phinoMorphingInference}"
           ]
