@@ -86,12 +86,13 @@ condition =
         _ <- rparen
         return (Y.Or args)
     , do
-        _ <- symbol "in" >> lparen
+        constructor <- choice [Y.In <$ symbol "in", Y.Disjoint <$ symbol "disjoint"]
+        _ <- lparen
         attrs <- several (choice [AtLambda <$ symbol "λ", AtDelta <$ symbol "Δ", _attribute phiParser])
         _ <- comma
         bds <- several (_binding phiParser)
         _ <- rparen
-        return (Y.In attrs bds)
+        return (constructor attrs bds)
     , do
         _ <- symbol "not" >> lparen
         cond <- condition

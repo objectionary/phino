@@ -6,7 +6,7 @@
 
 module YamlSpec where
 
-import AST (Attribute, Binding, Bytes, Expression (ExMeta, ExRoot))
+import AST (Attribute (AtLabel), Binding (BiMeta), Bytes, Expression (ExMeta, ExRoot))
 import Control.Exception (Exception (displayException), SomeException, bracket)
 import Control.Monad
 import Data.ByteString qualified as BS
@@ -298,6 +298,19 @@ spec = do
       case (decodeYaml' "formation: 'Q'" :: Either Yaml.ParseException Condition) of
         Right cond -> cond `shouldBe` IsFormation ExRoot
         Left err -> expectationFailure (Yaml.prettyPrintParseException err)
+
+  describe "disjoint in YAML" $
+    forM_
+      [ ("accepts a single binding", "disjoint: [[zzz], '!B1']")
+      , ("accepts a single attribute", "disjoint: [zzz, ['!B1']]")
+      , ("accepts both arguments as single items", "disjoint: [zzz, '!B1']")
+      , ("keeps both arguments as lists", "disjoint: [[zzz], ['!B1']]")
+      ]
+      ( \(description, source) -> it description $
+          case decodeYaml' source of
+            Right cond | cond == Disjoint [AtLabel (T.pack "zzz")] [BiMeta (T.pack "B1")] -> pure ()
+            actual -> expectationFailure ("The YAML did not decode to the expected disjoint condition, got " ++ show actual)
+      )
 
   describe "rejects a condition object naming no known key" $
     it "fails with 'Unknown condition type'" $
