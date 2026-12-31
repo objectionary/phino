@@ -7,6 +7,7 @@ module Fixtures
   ( defaultReduceContext
   , explainPack
   , fixtureLambdas
+  , frugal
   , lambdasFile
   , linked
   , loopingLambdas
@@ -17,25 +18,28 @@ module Fixtures
   , recorded
   , recorded'
   , recordedWhole
+  , recordedTerse
   , recordedXml
+  , recordedXmlWith
   , recording
   , withLambdas
   , withLambdasOf
   , withTemp
+  , yielded
   )
 where
 
 import AST (Expression (ExRoot))
 import CLI.Helpers (withEvalFunc)
-import CLI.Types (IOFormat (PHI), PrintContext (PrintCtx))
+import CLI.Types (IOFormat (PHI), PrintContext (PrintCtx, _sugar))
 import Compiled (compiled)
-import Control.Exception (bracket, evaluate)
+import Control.Exception (bracket, bracket_, evaluate)
 import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
 import Data.ByteString qualified as BS
 import Data.Char (toLower)
 import Data.IORef (newIORef)
+import Data.Int (Int64)
 import Data.List (isPrefixOf, stripPrefix)
-import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
@@ -47,19 +51,23 @@ import Evaluate (evaluation)
 import GHC.Clock (getMonotonicTime)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Lining (LineFormat (MULTILINE))
-import Morph (Deadline (..), ReduceContext (..), Steps (..))
+import Morph (Deadline (..), ReduceContext (..), Steps (..), Yield (..))
 import Sides (sides)
 import Sugar (SugarType (SWEET))
 import System.Directory (getTemporaryDirectory, removePathForcibly)
 import System.FilePath (takeExtension)
 import System.IO (Handle, IOMode (ReadMode), hClose, hGetContents, hSetEncoding, openBinaryTempFile, utf8, withFile)
+import System.Mem (disableAllocationLimit, enableAllocationLimit, setAllocationCounter)
+import Watch (watch)
+import World (barren)
 import XMIR (defaultXmirContext)
 
 defaultReduceContext :: Expression -> IO ReduceContext
 defaultReduceContext loc = do
   minted <- newIORef 0
   named <- sides
-  pure (ReduceContext loc loc Nothing 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing Nothing 1 Nothing False True False Nothing 0 Morphing [] Map.empty Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+  sentry <- watch
+  pure (ReduceContext loc loc Nothing barren 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Morphing [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
 
 linked :: Engine
 linked = fromMaybe yaml compiled
@@ -75,6 +83,13 @@ fixtureLambdas = readLambdas lambdasFile
 
 loopingLambdas :: (FilePath -> IO a) -> IO a
 loopingLambdas = withLambdasOf "- λ: L_loop\n  𝑛: ⟦ λ ⤍ L_loop ⟧\n"
+
+frugal :: Int64 -> IO a -> IO a
+frugal megabytes = bracket_ (setAllocationCounter (megabytes * 1048576) >> enableAllocationLimit) disableAllocationLimit
+
+yielded :: Yield -> Expression
+yielded (Finished term) = term
+yielded (Unfinished term) = term
 
 overdue :: Int -> IO Deadline
 overdue cap = Deadline (Duration (show cap) (fromIntegral cap)) . subtract 1 <$> getMonotonicTime
@@ -115,21 +130,31 @@ recorded = recorded' False
 recorded' :: Bool -> (SaveEvalFunc -> IO a) -> IO (a, String)
 recorded' hidden action =
   withTemp "phino-protocol-.txt" BS.empty $ \path -> do
-    answer <- withEvalFunc Nothing (Just path) False (printing hidden) action
+    answer <- withEvalFunc Nothing (Just path) False False (printing hidden) action
     written <- withoutTotals <$> readUtf8 path
     pure (answer, written)
 
+recordedTerse :: (SaveEvalFunc -> IO a) -> IO (a, String)
+recordedTerse action =
+  withTemp "phino-protocol-.txt" BS.empty $ \path -> do
+    answer <- withEvalFunc Nothing (Just path) False True (printing False) action
+    written <- readUtf8 path
+    pure (answer, written)
+
 recordedXml :: (SaveEvalFunc -> IO a) -> IO (a, String)
-recordedXml action =
+recordedXml = recordedXmlWith SWEET
+
+recordedXmlWith :: SugarType -> (SaveEvalFunc -> IO a) -> IO (a, String)
+recordedXmlWith sugar action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) Nothing False (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False False ((printing False){_sugar = sugar}) action
     written <- readProtocol path
     pure (answer, written)
 
 recordedWhole :: (SaveEvalFunc -> IO a) -> IO (a, String)
 recordedWhole action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) Nothing False (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False False (printing False) action
     written <- readUtf8 path
     pure (answer, written)
 
@@ -212,10 +237,9 @@ withoutWrapper text = case lines text of
     told :: String -> Bool
     told line = any (`isPrefixOf` line) ["  <written ", "  <command>", "  <world ", "  <symbolic ", "  <locator>"]
     withoutRunTotals :: [String] -> Maybe [String]
-    withoutRunTotals rest = case reverse rest of
-      (closing : fps : firings : msec : kept)
-        | closing == "</protocol>"
-        , "<fps>" `isPrefixOf` dropWhile (== ' ') fps
+    withoutRunTotals rest = case reverse (takeWhile (/= "  <statistics>") rest) of
+      (fps : firings : msec : kept)
+        | "<fps>" `isPrefixOf` dropWhile (== ' ') fps
         , "<firings>" `isPrefixOf` dropWhile (== ' ') firings
         , "<msec>" `isPrefixOf` dropWhile (== ' ') msec ->
             Just (reverse kept)

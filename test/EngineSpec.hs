@@ -35,6 +35,8 @@ spec = do
     it "lets every compiled step cheat" $
       mapM (\step -> fmap fst <$> _applied step (RuleContext buildTerm Nothing (const True) False) ExXi) (Map.elems (_rules (cheat yaml{_rules = Map.fromList [("rule", told)]})))
         `shouldReturn` [Just ExRoot]
+    it "lets the engine postpone arguments" $
+      _cheats (cheat yaml) `shouldBe` True
     it "leaves the engine honest without it" $
       mapM (\step -> fmap fst <$> _applied step (RuleContext buildTerm Nothing (const True) False) ExXi) [told]
         `shouldReturn` [Just ExXi]

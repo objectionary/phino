@@ -23,7 +23,7 @@ spec = do
         `shouldSatisfy` ("module Compiled (compiled) where" `isInfixOf`)
     it "writes a function for every built-in rule of normalization" $
       fromRight "" (emitted Y.normalizationRules [] Y.contextualizationRules Y.morphingRules Y.dataizationRules current)
-        `shouldSatisfy` (\source -> all (\rule -> ("R.direct " ++ show rule.name) `isInfixOf` source) Y.normalizationRules)
+        `shouldSatisfy` (\source -> all (\rule -> ("R.directed " ++ show rule.name) `isInfixOf` source) Y.normalizationRules)
     it "asks a built-in rule of normalization in the one walk, told it is a redex" $
       fromRight "" (emitted [Y.Rule "kq" Nothing Nothing (ExDispatch ExTermination (AtLabel "wv")) ExTermination Nothing Nothing Nothing] [] [] [] [] [])
         `shouldSatisfy` ("(0, True, rewriteKq normal)" `isInfixOf`)
@@ -36,9 +36,40 @@ spec = do
     it "writes an equation for every rule of contextualization" $
       fromRight "" (emitted Y.normalizationRules [] Y.contextualizationRules Y.morphingRules Y.dataizationRules current)
         `shouldSatisfy` (\source -> all (\rule -> ("(" ++ show rule.name ++ ", ") `isInfixOf` source) Y.contextualizationRules)
+    it "returns the formation cf matches with its cached validation" $
+      fromRight "" (emitted [] [] Y.contextualizationRules [] [] [])
+        `shouldSatisfy` ("contextualizeCf _ term _ =\n  [ (\"cf\", pure (Right (B.validated term)))\n  | ExFormation _ <- [term]\n  ]" `isInfixOf`)
+    it "compares the bindings of a formation it passes through with those of the context" $
+      fromRight "" (emitted [] [] [Y.ContextualizeRule "mg" Nothing (ExFormation [BiMeta "B3"]) (ExFormation [BiMeta "B3"]) (ExFormation [BiMeta "B3"]) []] [] [] [])
+        `shouldSatisfy` ("contextualizeMg _ term context =\n  [ (\"mg\", pure (Right (B.validated term)))\n  | ExFormation x1 <- [term]\n  , ExFormation x2 <- [context]\n  , ExFormation x1 == ExFormation x2\n  ]" `isInfixOf`)
+    it "rebuilds the bindings a contextualization rule takes out of a formation" $
+      fromRight "" (emitted [] [] [Y.ContextualizeRule "el" Nothing (ExFormation [BiVoid (AtLabel "vy"), BiMeta "B7"]) (ExMeta "k1") (ExFormation [BiMeta "B7"]) []] [] [] [])
+        `shouldSatisfy` ("pure (Right (B.formed x3))" `isInfixOf`)
+    it "keeps the facts of the formation stay returns" $
+      fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
+        `shouldSatisfy` ("rewriteStay _ _ term =\n  [ B.validated (relocated x1 x5)\n" `isInfixOf`)
+    it "keeps the facts of the formation dot names" $
+      fromRight "" (emitted [] [] [] Y.morphingRules [] [])
+        `shouldSatisfy` ("ArTau AtRho (B.validated (relocated x1 x4))" `isInfixOf`)
+    it "rebuilds the shorter formation dot contextualizes in" $
+      fromRight "" (emitted [] [] [] Y.morphingRules [] [])
+        `shouldSatisfy` ("In.Contextualizes x7 (B.formed x5)" `isInfixOf`)
+    it "rebuilds the formation copy fills a void of" $
+      fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
+        `shouldSatisfy` ("rewriteCopy normal _ term =\n  [ B.formed (concat [x6, [BiTau x2 x3]])\n" `isInfixOf`)
+    forM_
+      [ ("whose binding a rule puts first", ExFormation [BiMeta "B4", BiTau AtPhi (ExMeta "e6")], ExFormation [BiTau AtPhi (ExMeta "e6"), BiMeta "B4"])
+      , ("whose binding gets another attribute", ExFormation [BiMeta "B4", BiTau AtPhi (ExMeta "e6")], ExFormation [BiMeta "B4", BiTau AtRho (ExMeta "e6")])
+      , ("whose value stood elsewhere before", ExApplication (ExMeta "e6") (ArTau AtPhi (ExFormation [BiMeta "B4", BiTau AtPhi (ExMeta "e6")])), ExFormation [BiMeta "B4", BiTau AtPhi (ExMeta "e6")])
+      ]
+      ( \(desc, pattern', result) ->
+          it ("rebuilds a formation " ++ desc) $
+            fromRight "" (emitted [] [Y.Rule "zu" Nothing Nothing pattern' result Nothing Nothing Nothing] [] [] [] [])
+              `shouldSatisfy` ("  [ B.formed (concat [" `isInfixOf`)
+      )
     it "writes a rule of '--rule' beside the built-in ones" $
       fromRight "" (emitted [] [Y.Rule "kwpr" Nothing Nothing (ExDispatch ExXi (AtLabel "hq")) ExRoot Nothing Nothing Nothing] [] [] [] [])
-        `shouldSatisfy` ("R.direct \"kwpr\" False (rewriteKwpr nf)" `isInfixOf`)
+        `shouldSatisfy` ("R.directed \"kwpr\" False rewriteKwpr" `isInfixOf`)
     it "imports the texts a label of a rule is spelled with" $
       fromRight "" (emitted [] [Y.Rule "lb" Nothing Nothing (ExDispatch ExXi (AtLabel "hq")) ExRoot Nothing Nothing Nothing] [] [] [] [])
         `shouldSatisfy` ("import qualified Data.Text as T" `isInfixOf`)
@@ -68,7 +99,7 @@ spec = do
         `shouldSatisfy` (\source -> all (\rule -> ("-- The dataization rule '" ++ rule.name ++ "'.") `isInfixOf` source) Y.dataizationRules)
     it "hands the engine every rule of morphing it compiled" $
       fromRight "" (emitted [] [] [] [Y.MorphRule "qp" Nothing ExXi (ExMeta "e1") ExTermination Nothing []] [] [])
-        `shouldSatisfy` ("morphings = [In.direct morphingQp]" `isInfixOf`)
+        `shouldSatisfy` ("morphings = [(\"qp\", In.direct morphingQp)]" `isInfixOf`)
     it "labels the step of a morphing rule with its judgment" $
       fromRight "" (emitted [] [] [] [Y.MorphRule "vb" Nothing ExXi (ExMeta "e1") (ExMeta "n7") Nothing [Y.Premise "n7" (Y.OpMorph ExTermination (ExMeta "e1"))]] [] [])
         `shouldSatisfy` ("In.Onward (In.Taken (D.Morphing, \"vb\")) ExTermination universe" `isInfixOf`)
@@ -90,8 +121,8 @@ spec = do
     it "tells a normal form with no test of a normal form inside it" $
       fromRight "" (emitted Y.normalizationRules [] Y.contextualizationRules Y.morphingRules Y.dataizationRules current)
         `shouldSatisfy` ("nf = Ru.normalWith (not . null . matchingBy (const True) Nothing)" `isInfixOf`)
-    it "compiles a rule rewriting a formation into a formation the fast way, when it has a 'when' condition" $
-      fromRight "" (emitted [] [Y.Rule "fw" Nothing Nothing (ExFormation [BiMeta "B1", BiVoid (AtLabel "x"), BiMeta "B2"]) (ExFormation [BiMeta "B1", BiVoid (AtLabel "y"), BiMeta "B2"]) (Just (Y.In [AtLabel "z"] [BiMeta "B1"])) Nothing Nothing] [] [] [] [])
+    it "compiles a rule rewriting a formation into a formation, when it has a 'when' condition" $
+      fromRight "" (emitted [] [Y.Rule "fw" Nothing Nothing (ExFormation [BiMeta "B1", BiVoid (AtLabel "x")]) (ExFormation [BiMeta "B1", BiVoid (AtLabel "y")]) (Just (Y.In [AtLabel "z"] [BiMeta "B1"])) Nothing Nothing] [] [] [] [])
         `shouldSatisfy` ("stepFw ::" `isInfixOf`)
   describe "emitted refuses a rule of contextualization" $
     it "with a premise that is no contextualization" $
@@ -119,9 +150,9 @@ spec = do
         , "The rule 'hv' cannot be compiled, since it has a 'having' condition"
         )
       ,
-        ( "a rule rewriting a formation into a formation the fast way"
+        ( "a rule holding two binding metas in one formation of its pattern"
         , Y.Rule "fs" Nothing Nothing (ExFormation [BiMeta "B1", BiVoid (AtLabel "x"), BiMeta "B2"]) (ExFormation [BiMeta "B1", BiVoid (AtLabel "y"), BiMeta "B2"]) Nothing Nothing Nothing
-        , "The rule 'fs' cannot be compiled, since it rewrites a formation into a formation the fast way"
+        , "The rule 'fs' cannot be compiled, since its pattern holds a formation with two binding metas, which match bindings in no single way"
         )
       ,
         ( "a function of 'where' other than 'contextualize' and 'named'"

@@ -169,10 +169,19 @@ spec = do
       expressionToLaTeX metas defaultLatexContext
         `shouldBe` "\\begin{phiquation}\n[[ B_{12}, B_3, |x| -> e_{10} ]]{.}\n\\end{phiquation}"
 
-    it "escapes '@' and '^' in an attribute label, same as '$' and '_'" $ do
-      let weird = ExFormation [BiTau (AtLabel "a@b^c") ExRoot]
+    it "renders a three-digit index of a meta as a whole subscript" $ do
+      meta <- parseExpressionThrows "[[ x -> !e174 ]]"
+      expressionToLaTeX meta defaultLatexContext
+        `shouldBe` "\\begin{phiquation}\ne_{174} : |x|{.}\n\\end{phiquation}"
+
+    it "escapes a Greek letter in an attribute supplied by the AST" $
+      expressionToLaTeX (ExFormation [BiTau (AtLabel "nameφ") ExRoot]) defaultLatexContext
+        `shouldBe` "\\begin{phiquation}\nQ : |name[U+03C6]|{.}\n\\end{phiquation}"
+
+    it "escapes punctuation in an attribute supplied by the AST" $ do
+      let weird = ExFormation [BiTau (AtLabel "a@b^c_$") ExRoot]
       expressionToLaTeX weird defaultLatexContext
-        `shouldBe` "\\begin{phiquation}\nQ : |a\\char64{}b\\char94{}c|{.}\n\\end{phiquation}"
+        `shouldBe` "\\begin{phiquation}\nQ : |a\\char64{}b\\char94{}c\\char95{}\\char36{}|{.}\n\\end{phiquation}"
 
     forM_
       [
@@ -483,12 +492,12 @@ spec = do
           , "  \\phinoName{morph1}"
           , "  \\phinoLabel{mlbl}"
           , "  \\phinoCondition{ \\isnormal{ n } }"
-          , "  \\phinoPremise{ \\phinoMorph{ n }{ e }{ s_1 }{ n_1 }{ s_2 } }"
+          , "  \\phinoPremise{ \\phinoMorph{ n }{ e }{ s_1 }{ \\gamma }{ n_1 }{ s_2 } }"
           , "  \\phinoPremise{ \\phinoNormalize{ n_1 }{ n_2 } }"
-          , "  \\phinoPremise{ \\phinoEvaluate{ n_2 }{ e }{ s_2 }{ n_3 }{ s_3 } }"
+          , "  \\phinoPremise{ \\phinoEvaluate{ n_2 }{ e }{ s_2 }{ \\gamma }{ n_3 }{ s_3 } }"
           , "  \\phinoPremise{ \\phinoContextualize{ n_3 }{ e }{ n_4 } }"
-          , "  \\phinoPremise{ \\phinoDataize{ n_4 }{ e }{ s_3 }{ \\delta_5 }{ s_4 } }"
-          , "  \\phinoConclusion{ \\phinoMorph{ n }{ e }{ s_1 }{ n_1 }{ s_4 } }"
+          , "  \\phinoPremise{ \\phinoDataize{ n_4 }{ e }{ s_3 }{ \\gamma }{ \\delta_5 }{ s_4 } }"
+          , "  \\phinoConclusion{ \\phinoMorph{ n }{ e }{ s_1 }{ \\gamma }{ n_1 }{ s_4 } }"
           , "\\end{phinoMorphingInference}"
           ]
 
@@ -509,7 +518,7 @@ spec = do
           "\n"
           [ "\\begin{phinoDataizationInference}"
           , "  \\phinoName{dataize1}"
-          , "  \\phinoConclusion{ \\phinoDataize{ n }{ e }{ s }{ |05-| }{ s } }"
+          , "  \\phinoConclusion{ \\phinoDataize{ n }{ e }{ s }{ \\gamma }{ |05-| }{ s } }"
           , "\\end{phinoDataizationInference}"
           ]
 
@@ -529,7 +538,7 @@ spec = do
           "\n"
           [ "\\begin{phinoContextualizationInference}"
           , "  \\phinoName{ctx1}"
-          , "  \\phinoPremise{ \\phinoMorph{ n }{ Q }{ s_1 }{ n_1 }{ s_2 } }"
+          , "  \\phinoPremise{ \\phinoMorph{ n }{ Q }{ s_1 }{ \\gamma }{ n_1 }{ s_2 } }"
           , "  \\phinoConclusion{ \\phinoContextualize{ n }{ e }{ n_1 } }"
           , "\\end{phinoContextualizationInference}"
           ]
@@ -552,7 +561,7 @@ spec = do
           [ "\\begin{phinoDataizationInference}"
           , "  \\phinoName{delta}"
           , "  \\phinoLabel{\\Delta}"
-          , "  \\phinoConclusion{ \\phinoDataize{ [[ B_1, D> \\delta, B_2 ]] }{ e }{ s }{ \\delta }{ s } }"
+          , "  \\phinoConclusion{ \\phinoDataize{ [[ B_1, D> \\delta, B_2 ]] }{ e }{ s }{ \\gamma }{ \\delta }{ s } }"
           , "\\end{phinoDataizationInference}"
           ]
 
@@ -594,7 +603,7 @@ spec = do
           "\n"
           [ "\\begin{phinoMorphingInference}"
           , "  \\phinoName{morph2}"
-          , "  \\phinoPremise{ \\phinoDataize{ n }{ e }{ s_1 }{ \\delta }{ s_2 } }"
-          , "  \\phinoConclusion{ \\phinoMorph{ n }{ e }{ s_1 }{ n }{ s_2 } }"
+          , "  \\phinoPremise{ \\phinoDataize{ n }{ e }{ s_1 }{ \\gamma }{ \\delta }{ s_2 } }"
+          , "  \\phinoConclusion{ \\phinoMorph{ n }{ e }{ s_1 }{ \\gamma }{ n }{ s_2 } }"
           , "\\end{phinoMorphingInference}"
           ]

@@ -35,7 +35,7 @@ protocol: |
       𝕄(ξ.right🌵):
         remembered 𝑛·1·2 ≡ Φ.throw  # ⟦ message ↦ ∅, λ ⤍ L_throw ⟧
         𝑛·1·3 ≔ Φ.throw( message ↦ "bad" )
-        𝑛·1·4 ≔ ⟦ message ↦ "bad", λ ⤍ L_throw ⟧
+        𝑛·1·4 ≔ ⟦ λ ⤍ L_throw, message ↦ "bad" ⟧
         remembered 𝑛·1·4 ≡ 𝑛·1·2( message ↦ "bad" )
         morphed 𝑛·1·5 ≔ 𝑛·1·4
       𝑛2·1 ≔ 𝑛·1·4  # 𝕄(ξ.right🌵)

@@ -7,10 +7,11 @@ module ContextualizeSpec where
 
 import AST
 import Contextualize (concluded, contextualize)
-import Control.Exception (SomeException)
+import Control.Exception (SomeException, evaluate)
 import Control.Monad (forM_)
 import Data.Either (fromRight)
 import Data.List (isInfixOf)
+import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy, shouldThrow)
 
 spec :: Spec
@@ -42,6 +43,14 @@ spec = do
             )
           ]
           (\(desc, expr, context, expected) -> it desc (contextualize expr context `shouldReturn` expected))
+  describe "contextualize a term holding the level below it twice" $
+    it "contextualizes every distinct part once, not once per place it stands" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "wu")) (ArTau (AtLabel "ka") inner)) (ArTau (AtLabel "zo") inner)
+          around :: Expression
+          around = ExFormation [BiVoid AtRho, BiTau (AtLabel "ve") ExRoot]
+      timeout 10000000 (contextualize (iterate doubled (ExDispatch ExXi (AtLabel "go")) !! 60) around >>= evaluate . hashExpression)
+        `shouldReturn` Just (hashExpression (iterate doubled (ExDispatch around (AtLabel "go")) !! 60))
   describe "contextualize a term no rule matches" $ do
     it "refuses a meta, since no contextualization rule matches it" $
       contextualize (ExMeta "e7") (ExFormation [BiVoid AtRho])

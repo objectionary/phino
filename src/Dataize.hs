@@ -1,7 +1,7 @@
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE RecordWildCards #-}
+{-# LANGUAGE TupleSections #-}
 {-# OPTIONS_GHC -Wno-name-shadowing #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
@@ -20,9 +20,8 @@ import Deps (Evaluation (..), Judgment (..), State (..), resited)
 import Engine (Engine (..))
 import qualified Inference as In
 import Locator (locatedExpression)
-import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, onward, opening, parking, severing, universed, vetted)
+import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, overseen, parked, parking, primed, salvaged, severing, starting, supervised, universed, vetted)
 import Rewriter (Rewritten)
-import Sides (spelled)
 
 type Dataized = (Bytes, [Rewritten])
 
@@ -34,34 +33,36 @@ data Outcome
   deriving stock (Eq, Show)
 
 dataize :: Expression -> State -> ReduceContext -> IO (Outcome, [Rewritten], State)
-dataize universe state ctx@ReduceContext{..} = do
-  expr <- locatedExpression _locator universe
+dataize universe state ctx = try (supervised ctx (reduced universe state ctx)) >>= either residual (\((bytes, seq), state') -> pure (Dataized bytes, reverse seq, state'))
+  where
+    residual :: ReduceException -> IO (Outcome, [Rewritten], State)
+    residual failure = do
+      (seq, state') <- parked universe state ctx failure
+      residue <- salvaged ctx =<< locatedExpression ctx._locator (fst (NE.head seq))
+      pure (Residual residue, reverse (NE.toList seq), state')
+
+reduced :: Expression -> State -> ReduceContext -> IO (Dataized, State)
+reduced universe state ctx = do
+  expr <- locatedExpression ctx._locator universe
   vetted Dataization expr ctx
-  result <- try (dataize' (expr, (universe, Nothing) :| []) universe state ctx)
-  case result of
-    Right ((bytes, seq), state') -> pure (Dataized bytes, reverse seq, state')
-    Left (StuckAt func seq parked) | _partial -> residual seq parked{_stuck = Just func}
-    Left (OutOfStepsAt _ seq parked) | _partial -> residual seq parked
-    Left (OutOfSteps _) | _partial -> pure (Residual expr, [(universe, Nothing)], state)
-    Left (LoopingAt _ seq parked) | _partial -> residual seq parked
-    Left (Undataizable term seq parked) | _partial -> do
-      unless (dead `elem` _parked) (_saveEval (EvStuck _nesting dead Dataization term))
-      residual seq parked{_stuck = Just dead}
-    Left failure -> throwIO (failure :: ReduceException)
+  starting ctx expr
+  try (dataize' (expr, (universe, Nothing) :| []) universe state ctx) >>= either stranded pure
   where
     dead :: T.Text
     dead = "⊥"
-    residual :: NonEmpty Rewritten -> State -> IO (Outcome, [Rewritten], State)
-    residual seq parked = do
-      residue <- spelled _sides =<< locatedExpression _locator (fst (NE.head seq))
-      pure (Residual residue, reverse (NE.toList seq), parked)
+    stranded :: ReduceException -> IO (Dataized, State)
+    stranded (Undataizable term seq state') | ctx._partial = do
+      unless (dead `elem` ctx._parked) (parking ctx seq state' (ctx._saveEval (EvStuck ctx._nesting dead Dataization term)))
+      throwIO (StuckAt dead seq state')
+    stranded failure = throwIO failure
 
 dataize' :: Dataizable -> Expression -> State -> ReduceContext -> IO (Dataized, State)
-dataize' (start, seq) univ held caller = do
+dataize' (given, seq) univ held caller = do
   let (state, aware) = carried held caller
-  (expr, entered) <- severing start univ state =<< parking seq state (universed univ aware{_judgment = Dataization})
+  start <- parking caller seq state (primed given caller)
+  (expr, entered) <- severing start univ state =<< parking aware seq state (universed univ aware{_judgment = Dataization})
   ctx <- opening Dataization =<< deeper entered
-  parking seq state $ case unknown expr of
+  parking ctx seq state $ case unknown expr of
     Just idx -> manufactured idx state ctx
     Nothing -> do
       reached <- inferred expr univ state ctx ctx._engine._dataization
@@ -93,13 +94,8 @@ dataize' (start, seq) univ held caller = do
 
 reduction :: ReductionFunc
 reduction univ ctx expr state = do
-  (universe, aiming) <- insideUniverse expr univ ctx
-  (outcome, _, state') <- dataize universe state aiming
-  pure (reached outcome, state')
-  where
-    reached :: Outcome -> Maybe Bytes
-    reached (Dataized bytes) = Just bytes
-    reached (Residual _) = Nothing
+  (universe, aiming, _) <- insideUniverse expr univ =<< lending expr ctx
+  try (overseen aiming (reduced universe state aiming)) >>= either (fmap ((Nothing,) . snd) . parked universe state aiming) (\((bytes, _), state') -> pure (Just bytes, state'))
 
 datum :: Bytes
 datum = BtMany ["40", "45", "00", "00", "00", "00", "00", "00"]

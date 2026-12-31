@@ -365,3 +365,46 @@ spec = do
           expr = ExFormation [BiTau (AtLabel "a") site, BiTau (AtLabel "b") nested]
       replaced <- timeout 5000000 (evaluate (replaceExpression (expr, site : replicate 1001 nested, map const (ExRoot : replicate 1001 ExXi)) == ExFormation [BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "b") ExXi]))
       replaced `shouldBe` Just True
+
+  describe "replace expression past a part a term holds twice" $
+    it "walks every distinct part once, not once per place it stands" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "qu") inner, BiTau (AtLabel "vi") inner]
+          leaf :: Expression
+          leaf = ExDispatch (ExFormation [BiVoid (AtLabel "ob")]) (AtLabel "ze")
+          site :: Expression
+          site = ExDispatch ExTermination (AtLabel "wy")
+          expr :: Expression
+          expr = ExFormation [BiTau (AtLabel "ha") (iterate doubled leaf !! 60), BiTau (AtLabel "ko") site]
+      replaced <- timeout 10000000 (evaluate (replaceExpression (expr, [site], [const ExRoot]) == ExFormation [BiTau (AtLabel "ha") (iterate doubled leaf !! 60), BiTau (AtLabel "ko") ExRoot]))
+      replaced `shouldBe` Just True
+
+  describe "replace expression at a site holding a part twice" $
+    it "counts the sites a replaced site holds over every distinct part once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "ny") inner, BiTau (AtLabel "pe") inner]
+          leaf :: Expression
+          leaf = ExDispatch (ExFormation [BiVoid (AtLabel "ug")]) (AtLabel "si")
+          site :: Expression
+          site = ExDispatch (iterate doubled leaf !! 60) (AtLabel "ro")
+          other :: Expression
+          other = ExDispatch ExTermination (AtLabel "fa")
+          expr :: Expression
+          expr = ExFormation [BiTau (AtLabel "bu") site, BiTau (AtLabel "le") other]
+      replaced <- timeout 10000000 (evaluate (replaceExpression (expr, [site, other], [const ExRoot, const ExXi]) == ExFormation [BiTau (AtLabel "bu") ExRoot, BiTau (AtLabel "le") ExXi]))
+      replaced `shouldBe` Just True
+
+  describe "replace everywhere" $ do
+    it "puts the result at every place the pattern stands" $
+      replaceEverywhere (ExApplication (ExDispatch ExTermination (AtLabel "wy")) (ArTau (AtLabel "ka") (ExDispatch ExTermination (AtLabel "wy"))), [ExDispatch ExTermination (AtLabel "wy")], [const ExRoot])
+        `shouldBe` ExApplication ExRoot (ArTau (AtLabel "ka") ExRoot)
+    it "leaves alone a site that a replaced site holds, but not where it stands alone" $
+      replaceEverywhere (ExFormation [BiTau (AtLabel "jo") (ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec")), BiTau (AtLabel "ti") (ExDispatch ExXi (AtLabel "pu"))], [ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec"), ExDispatch ExXi (AtLabel "pu")], [const ExRoot, const ExTermination])
+        `shouldBe` ExFormation [BiTau (AtLabel "jo") ExRoot, BiTau (AtLabel "ti") ExTermination]
+    it "replaces a site that a term holds at every place of a doubling chain, walking every distinct part once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "gu") inner, BiTau (AtLabel "ri") inner]
+          site :: Expression
+          site = ExDispatch ExTermination (AtLabel "ow")
+      replaced <- timeout 10000000 (evaluate (replaceEverywhere (iterate doubled site !! 60, [site], [const ExXi]) == iterate doubled ExXi !! 60))
+      replaced `shouldBe` Just True

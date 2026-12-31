@@ -1,0 +1,140 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# A fork built as in EO holds 'right🌵 ↦ ξ.v🌵right', and both its sides go
+# through 'stay', 'evaluate', 'rewrite', 'undress', 'symbolize', 'defer' and
+# 'cast' before the join. The right one is the ⊥ of the empty void 'cant',
+# called with an argument, and the join names it (#2731).
+acyclic: true
+symbolic: |
+  - λ: L_fork
+    site: $.site🌵
+    terminators: [L_throw]
+    dataize:
+      𝛿1: $.on🌵
+    morph:
+      𝑛1: $.left🌵
+      𝑛2: $.right🌵
+    undress:
+      𝑛15: 𝑛9
+      𝑛16: 𝑛10
+    stay:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    evaluate:
+      𝑛5: 𝑛3
+      𝑛6: 𝑛4
+    rewrite:
+      𝑛9:
+        of: 𝑛5
+        rules: &rules
+          - name: literal
+            pattern: ⟦ 𝐵1, truth ↦ 𝑒1 ⟧
+            result: ⟦ 𝐵1, truth ↦ ⟦ Δ ⤍ FF- ⟧ ⟧
+      𝑛10:
+        of: 𝑛6
+        rules: *rules
+    symbolize:
+      𝑛11: 𝑛15
+      𝑛12: 𝑛16
+    defer:
+      𝑛13: 𝑛11
+      𝑛14: 𝑛12
+    cast:
+      𝑛19: 𝑛13
+      𝑛20: 𝑛14
+    join:
+      'on': 𝛿1
+      left: 𝑛19
+      right: 𝑛20
+      otherwise: L_fork
+location: Q.app
+input: |-
+  ⟦
+    num(v) ↦ ⟦ ⟧,
+    yes ↦ ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎1 ⟧, left🌵 ↦ ξ.v🌵left, right🌵 ↦ ξ.v🌵right ⟧,
+    door(cant) ↦ ⟦ go ↦ Φ.yes( v🌵left ↦ Φ.num( v ↦ ⟦ Δ ⤍ 02- ⟧ ), v🌵right ↦ ξ.cant( x ↦ ⟦ Δ ⤍ 07- ⟧ ), site🌵 ↦ ⟦ Δ ⤍ A1- ⟧ ) ⟧,
+    app ↦ Φ.door.go.v
+  ⟧
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.yes( v🌵left ↦ Φ.num( v ↦ 02-:Δ ), v🌵right ↦ cant( x ↦ 07-:Δ ), site🌵 ↦ A1-:Δ ) ⟧  # Φ.door
+    emptied 𝑛·0·2 ≔ 𝑛·0·1.cant( x ↦ 07-:Δ )  # ⊥
+    normalized 𝑛·0·3 ≔ Φ.yes( v🌵left ↦ Φ.num( v ↦ 02-:Δ ), v🌵right ↦ 𝑛·0·2, site🌵 ↦ A1-:Δ )  # 𝑛·0·1.go
+    remembered 𝑛·0·4 ≡ Φ.yes  # ⟦ v🌵left ↦ ∅, v🌵right ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right ⟧
+    𝑛·0·5 ≔ Φ.yes( v🌵left ↦ Φ.num( v ↦ 02-:Δ ) )
+    𝑛·0·6 ≔ ⟦ v🌵right ↦ ∅, site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.num( v ↦ 02-:Δ ) ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·4( v🌵left ↦ Φ.num( v ↦ 02-:Δ ) )
+    𝑛·0·7 ≔ 𝑛·0·5( v🌵right ↦ 𝑛·0·2 )
+    𝑛·0·8 ≔ ⟦ site🌵 ↦ ∅, λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.num( v ↦ 02-:Δ ), v🌵right ↦ 𝑛·0·2 ⟧
+    remembered 𝑛·0·8 ≡ 𝑛·0·6( v🌵right ↦ 𝑛·0·2 )
+    𝑛·0·9 ≔ 𝑛·0·7( site🌵 ↦ A1-:Δ )
+    𝑛·0·10 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ v🌵left, right🌵 ↦ v🌵right, v🌵left ↦ Φ.num( v ↦ 02-:Δ ), v🌵right ↦ 𝑛·0·2, site🌵 ↦ A1-:Δ ⟧
+    remembered 𝑛·0·10 ≡ 𝑛·0·8( site🌵 ↦ A1-:Δ )
+    𝔼(L_fork):
+      𝔻(ξ.on🌵):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on🌵)
+      𝕄(ξ.left🌵):
+        normalized 𝑛·1·1 ≔ ∅:v  # Φ.num
+        𝑛·1·2 ≔ Φ.num( v ↦ 02-:Δ )
+        𝑛·1·3 ≔ 02-:Δ:v
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      𝑛1·1 ≔ 𝑛·1·4  # 𝕄(ξ.left🌵)
+      𝕄(ξ.right🌵):
+        morphed 𝑛·1·5 ≔ ⊥
+      𝑛2·1 ≔ ⊥  # 𝕄(ξ.right🌵)
+      guarded 𝛿1·1 ? 𝑛·1·4 : ⊥  # where ⊥ is ⊥ raised by 𝑛·0·2
+      𝑛·1·6 ≔ 𝑛·1·4
+      remembered 𝑛·1·6 ≡ 𝑛·0·10
+      memoized 𝑛·0·10 ⇛ 𝑛·1·6
+      evaluated 𝑛·1·7 ≔ 𝑛·1·6  # 𝑛·0·10
+    normalized 𝑛·0·11 ≔ 02-:Δ  # 𝑛·1·7.v
+    morphed 𝑛·0·12 ≔ 02-:Δ
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <normalized meta="𝑛·0·1" of="Φ.door">Φ.door</normalized>
+    <emptied meta="𝑛·0·2" of="𝑛·0·1" attr="cant"><datum attr="x">07-</datum></emptied>
+    <applied meta="𝑒·0·1" of="Φ.num"><datum attr="v">02-</datum></applied>
+    <applied meta="𝑒·0·2" of="Φ.yes"><meta attr="v🌵left">𝑒·0·1</meta><meta attr="v🌵right">𝑛·0·2</meta><datum attr="site🌵">A1-</datum><ref attr="ρ">Φ.door</ref></applied>
+    <normalized meta="𝑛·0·3" of="𝑛·0·1.go">𝑒·0·2</normalized>
+    <remembered meta="𝑛·0·4" as="Φ.yes"/>
+    <applied meta="𝑛·0·5" by="morph" at="Φ.app" of="Φ.yes"><meta attr="v🌵left">𝑒·0·1</meta></applied>
+    <formed meta="𝑛·0·6" of="Φ.yes"><meta attr="v🌵left">𝑒·0·1</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·4"><meta attr="v🌵left">𝑒·0·1</meta></applied>
+    <remembered of="𝑛·0·6" as="𝑒·0·3"/>
+    <applied meta="𝑛·0·7" by="morph" at="Φ.app" of="𝑛·0·5"><meta attr="v🌵right">𝑛·0·2</meta></applied>
+    <formed meta="𝑛·0·8" of="Φ.yes"><meta attr="v🌵left">𝑒·0·1</meta><meta attr="v🌵right">𝑛·0·2</meta></formed>
+    <applied meta="𝑒·0·4" of="𝑛·0·6"><meta attr="v🌵right">𝑛·0·2</meta></applied>
+    <remembered of="𝑛·0·8" as="𝑒·0·4"/>
+    <applied meta="𝑛·0·9" by="morph" at="Φ.app" of="𝑛·0·7"><datum attr="site🌵">A1-</datum></applied>
+    <formed meta="𝑛·0·10" of="Φ.yes"><datum attr="site🌵">A1-</datum><meta attr="v🌵left">𝑒·0·1</meta><meta attr="v🌵right">𝑛·0·2</meta></formed>
+    <applied meta="𝑒·0·5" of="𝑛·0·8"><datum attr="site🌵">A1-</datum></applied>
+    <remembered of="𝑛·0·10" as="𝑒·0·5"/>
+    <evaluate λ="L_fork" by="morph" at="Φ.app">
+      <dataize at="ξ.on🌵">
+        <manufactured meta="𝛿·1·1">𝜎1</manufactured>
+      </dataize>
+      <bound meta="𝛿1·1">𝛿·1·1</bound>
+      <morph at="ξ.left🌵">
+        <normalized meta="𝑛·1·1" of="Φ.num">Φ.num</normalized>
+        <applied meta="𝑛·1·2" by="morph" at="ξ.left🌵" of="Φ.num"><datum attr="v">02-</datum></applied>
+        <formed meta="𝑛·1·3"><datum attr="v">02-</datum></formed>
+        <morphed meta="𝑛·1·4">𝑛·1·3</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑛·1·4</bound>
+      <morph at="ξ.right🌵">
+        <morphed meta="𝑛·1·5">⊥</morphed>
+      </morph>
+      <bound meta="𝑛2·1">⊥</bound>
+      <guarded on="𝛿1·1" left="𝑛·1·4" right="⊥" terminator="right" raised="𝑛·0·2"/>
+      <answered meta="𝑛·1·6">𝑛·1·4</answered>
+      <remembered of="𝑛·1·6" as="𝑛·0·10"/>
+      <memoized of="𝑛·0·10" as="𝑛·1·6"/>
+      <evaluated meta="𝑛·1·7" of="𝑛·0·10">𝑛·1·6</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·11" of="𝑛·1·7.v">02-</normalized>
+    <morphed meta="𝑛·0·12">02-</morphed>
+  </morph>

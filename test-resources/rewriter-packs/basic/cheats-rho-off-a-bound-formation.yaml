@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# A formation that already binds ρ keeps it, as 'stay' says, so the ρ that
+# 'dot' applies to it is never read, and a cheating run drops it (#2630).
+rules:
+  basic:
+    - dot
+cheat: true
+input: |
+  ⟦ a ↦ ⟦ m ↦ 01-:Δ, ρ ↦ Φ.parent ⟧ ⟧.a
+output: |-
+  ⟦ m ↦ 01-:Δ, ρ ↦ Φ.parent ⟧

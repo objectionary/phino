@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Each argument holds the one before it twice under names. The join walks a
+# part held twice once, and gives the parts it made names again, so the answer
+# does not double at every level (#2752).
+cheat: true
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      'on': 𝛿1
+      left: $.l
+      right: $.r
+location: Q.app
+input: |-
+  ⟦
+    duo(m, k) ↦ ⟦⟧,
+    last(p, q) ↦ ⟦ φ ↦ ξ.q ⟧,
+    g0(x) ↦ ⟦ go ↦ Φ.last( p ↦ ξ.x, q ↦ ⟦ Δ ⤍ 01- ⟧ ) ⟧,
+    g1(x) ↦ ⟦ go ↦ Φ.g0( x ↦ Φ.last( p ↦ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ ξ.d, k ↦ ξ.d ) ⟧( d ↦ ξ.x ).r, q ↦ ⟦ Δ ⤍ 01- ⟧ ) ).go ⟧,
+    g2(x) ↦ ⟦ go ↦ Φ.g1( x ↦ Φ.last( p ↦ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ ξ.d, k ↦ ξ.d ) ⟧( d ↦ ξ.x ).r, q ↦ ⟦ Δ ⤍ 01- ⟧ ) ).go ⟧,
+    pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, l ↦ Φ.g2( x ↦ ⟦ λ ⤍ 𝜎3 ⟧ ).go, r ↦ Φ.g2( x ↦ ⟦ λ ⤍ 𝜎4 ⟧ ).go ⟧,
+    app ↦ Φ.pick.p
+  ⟧
+result: '⟦ φ ↦ q, p ↦ Φ.duo( m ↦ Φ.last( p ↦ Φ.duo( m ↦ 𝜎5:λ, k ↦ 𝜎5:λ ), q ↦ 01-:Δ ), k ↦ Φ.last( p ↦ Φ.duo( m ↦ 𝜎5:λ, k ↦ 𝜎5:λ ), q ↦ 01-:Δ ) ), q ↦ 01-:Δ ⟧'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, l ↦ Φ.g2( x ↦ 𝜎3:λ ).go, r ↦ Φ.g2( x ↦ 𝜎4:λ ).go ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.l):
+        normalized 𝑛·1·1 ≔ ⟦ x ↦ ∅, go ↦ Φ.g1( x ↦ Φ.last( p ↦ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ x ).r, q ↦ 01-:Δ ) ).go ⟧  # Φ.g2
+        𝑛·1·2 ≔ Φ.g2( x ↦ 𝜎3:λ )
+        𝑛·1·3 ≔ ⟦ go ↦ Φ.g1( x ↦ Φ.last( p ↦ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ x ).r, q ↦ 01-:Δ ) ).go, x ↦ 𝜎3:λ ⟧
+        shared 𝑛·1 ≔ ⟦ r ↦ Φ.duo( m ↦ d, k ↦ d ), d ↦ 𝜎3:λ ⟧.r
+        𝑛·1·4 ≔ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ 𝜎3:λ )
+        𝑛·1·5 ≔ ⟦ r ↦ Φ.duo( m ↦ d, k ↦ d ), d ↦ 𝜎3:λ ⟧
+        normalized 𝑛·1·6 ≔ Φ.g1( x ↦ Φ.last( p ↦ 𝑛·1, q ↦ 01-:Δ ) ).go  # 𝑛·1·3.go
+        normalized 𝑛·1·7 ≔ ⟦ x ↦ ∅, go ↦ Φ.g0( x ↦ Φ.last( p ↦ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ x ).r, q ↦ 01-:Δ ) ).go ⟧  # Φ.g1
+        shared 𝑛·2 ≔ Φ.last( p ↦ 𝑛·1, q ↦ 01-:Δ )
+        𝑛·1·8 ≔ Φ.g1( x ↦ 𝑛·2 )
+        𝑛·1·9 ≔ ⟦ go ↦ Φ.g0( x ↦ Φ.last( p ↦ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ x ).r, q ↦ 01-:Δ ) ).go, x ↦ 𝑛·2 ⟧
+        shared 𝑛·3 ≔ ⟦ r ↦ Φ.duo( m ↦ d, k ↦ d ), d ↦ 𝑛·2 ⟧.r
+        𝑛·1·10 ≔ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ 𝑛·2 )
+        𝑛·1·11 ≔ ⟦ r ↦ Φ.duo( m ↦ d, k ↦ d ), d ↦ 𝑛·2 ⟧
+        normalized 𝑛·1·12 ≔ Φ.g0( x ↦ Φ.last( p ↦ 𝑛·3, q ↦ 01-:Δ ) ).go  # 𝑛·1·9.go
+        normalized 𝑛·1·13 ≔ ⟦ x ↦ ∅, go ↦ Φ.last( p ↦ x, q ↦ 01-:Δ ) ⟧  # Φ.g0
+        shared 𝑛·4 ≔ Φ.last( p ↦ 𝑛·3, q ↦ 01-:Δ )
+        𝑛·1·14 ≔ Φ.g0( x ↦ 𝑛·4 )
+        𝑛·1·15 ≔ ⟦ go ↦ Φ.last( p ↦ x, q ↦ 01-:Δ ), x ↦ 𝑛·4 ⟧
+        shared 𝑛·5 ≔ 𝑛·4:x.x
+        normalized 𝑛·1·16 ≔ Φ.last( p ↦ 𝑛·5, q ↦ 01-:Δ )  # 𝑛·1·15.go
+        remembered 𝑛·1·17 ≡ Φ.last  # ⟦ p ↦ ∅, q ↦ ∅, φ ↦ q ⟧
+        𝑛·1·18 ≔ Φ.last( p ↦ 𝑛·5 )
+        𝑛·1·19 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·5 ⟧
+        remembered 𝑛·1·19 ≡ 𝑛·1·17( p ↦ 𝑛·5 )
+        𝑛·1·20 ≔ 𝑛·1·19( q ↦ 01-:Δ )
+        𝑛·1·21 ≔ ⟦ φ ↦ q, p ↦ 𝑛·5, q ↦ 01-:Δ ⟧
+        remembered 𝑛·1·21 ≡ 𝑛·1·20
+        morphed 𝑛·1·22 ≔ 𝑛·1·21
+      𝕄(ξ.r):
+        𝑛·1·23 ≔ Φ.g2( x ↦ 𝜎4:λ )
+        𝑛·1·24 ≔ ⟦ go ↦ Φ.g1( x ↦ Φ.last( p ↦ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ x ).r, q ↦ 01-:Δ ) ).go, x ↦ 𝜎4:λ ⟧
+        shared 𝑛·6 ≔ ⟦ r ↦ Φ.duo( m ↦ d, k ↦ d ), d ↦ 𝜎4:λ ⟧.r
+        𝑛·1·25 ≔ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ 𝜎4:λ )
+        𝑛·1·26 ≔ ⟦ r ↦ Φ.duo( m ↦ d, k ↦ d ), d ↦ 𝜎4:λ ⟧
+        normalized 𝑛·1·27 ≔ Φ.g1( x ↦ Φ.last( p ↦ 𝑛·6, q ↦ 01-:Δ ) ).go  # 𝑛·1·24.go
+        shared 𝑛·7 ≔ Φ.last( p ↦ 𝑛·6, q ↦ 01-:Δ )
+        𝑛·1·28 ≔ Φ.g1( x ↦ 𝑛·7 )
+        𝑛·1·29 ≔ ⟦ go ↦ Φ.g0( x ↦ Φ.last( p ↦ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ x ).r, q ↦ 01-:Δ ) ).go, x ↦ 𝑛·7 ⟧
+        shared 𝑛·8 ≔ ⟦ r ↦ Φ.duo( m ↦ d, k ↦ d ), d ↦ 𝑛·7 ⟧.r
+        𝑛·1·30 ≔ ⟦ d ↦ ∅, r ↦ Φ.duo( m ↦ d, k ↦ d ) ⟧( d ↦ 𝑛·7 )
+        𝑛·1·31 ≔ ⟦ r ↦ Φ.duo( m ↦ d, k ↦ d ), d ↦ 𝑛·7 ⟧
+        normalized 𝑛·1·32 ≔ Φ.g0( x ↦ Φ.last( p ↦ 𝑛·8, q ↦ 01-:Δ ) ).go  # 𝑛·1·29.go
+        shared 𝑛·9 ≔ Φ.last( p ↦ 𝑛·8, q ↦ 01-:Δ )
+        𝑛·1·33 ≔ Φ.g0( x ↦ 𝑛·9 )
+        𝑛·1·34 ≔ ⟦ go ↦ Φ.last( p ↦ x, q ↦ 01-:Δ ), x ↦ 𝑛·9 ⟧
+        shared 𝑛·10 ≔ 𝑛·9:x.x
+        normalized 𝑛·1·35 ≔ Φ.last( p ↦ 𝑛·10, q ↦ 01-:Δ )  # 𝑛·1·34.go
+        𝑛·1·36 ≔ Φ.last( p ↦ 𝑛·10 )
+        𝑛·1·37 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·10 ⟧
+        remembered 𝑛·1·37 ≡ 𝑛·1·17( p ↦ 𝑛·10 )
+        𝑛·1·38 ≔ 𝑛·1·37( q ↦ 01-:Δ )
+        𝑛·1·39 ≔ ⟦ φ ↦ q, p ↦ 𝑛·10, q ↦ 01-:Δ ⟧
+        remembered 𝑛·1·39 ≡ 𝑛·1·38
+        morphed 𝑛·1·40 ≔ 𝑛·1·39
+      joined 𝜎5 ≔ 𝛿1·1 ? 𝜎3 : 𝜎4
+      shared 𝑛·11 ≔ Φ.last( p ↦ Φ.duo( m ↦ 𝜎5:λ, k ↦ 𝜎5:λ ), q ↦ 01-:Δ )
+      shared 𝑛·12 ≔ Φ.duo( m ↦ 𝑛·11, k ↦ 𝑛·11 )
+      shared 𝑛·13 ≔ Φ.last( p ↦ 𝑛·12, q ↦ 01-:Δ )
+      shared 𝑛·14 ≔ 𝑛·13
+      𝑛·1·41 ≔ ⟦ φ ↦ q, p ↦ 𝑛·14, q ↦ 01-:Δ ⟧
+      remembered 𝑛·1·41 ≡ 𝑛·0·1
+      evaluated 𝑛·1·42 ≔ 𝑛·1·41  # 𝑛·0·1
+    normalized 𝑛·0·2 ≔ Φ.last( p ↦ 𝑛·12, q ↦ 01-:Δ )  # 𝑛·1·42.p
+    𝑛·0·3 ≔ Φ.last( p ↦ 𝑛·12 )
+    𝑛·0·4 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·12 ⟧
+    remembered 𝑛·0·4 ≡ 𝑛·1·17( p ↦ 𝑛·12 )
+    𝑛·0·5 ≔ 𝑛·0·4( q ↦ 01-:Δ )
+    𝑛·0·6 ≔ ⟦ φ ↦ q, p ↦ 𝑛·12, q ↦ 01-:Δ ⟧
+    remembered 𝑛·0·6 ≡ 𝑛·0·5
+    morphed 𝑛·0·7 ≔ 𝑛·0·6

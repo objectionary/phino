@@ -27,11 +27,11 @@ module XMIR
 where
 
 import AST
-import Bytes (btsIsUtf8, btsSize, btsToNum, btsToStr, bytesToBts)
+import Bytes (btsIsUtf8, btsSize, btsToNum, btsToStr)
 import Control.Exception (Exception (displayException), throwIO)
 import Control.Monad (unless, when)
 import Data.Bifunctor (bimap)
-import Data.Char (isAsciiLower, isDigit)
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Foldable (foldlM)
 import Data.List (find, groupBy, intercalate, nub)
 import qualified Data.Map as M
@@ -44,7 +44,7 @@ import Data.Time.Format (defaultTimeLocale, formatTime)
 import Data.Version (showVersion)
 import Development.GitRev (gitHash)
 import Misc
-import Parser (parseAttribute)
+import Parser (parseAttribute, parseBytes)
 import Paths_phino (version)
 import Printer
 import Text.Printf (printf)
@@ -178,6 +178,7 @@ formationBinding (BiTau AtPhi expr) ctx = Just <$> namedBinding (show AtPhi) exp
 formationBinding (BiDelta bytes) _ = pure (Just (NodeContent (T.pack (printBytes bytes))))
 formationBinding (BiLambda (Function name)) XmirContext{..} =
   pure (Just (object (maybe [] (\atom -> [("atom", atom)]) (M.lookup name _atoms) ++ [("name", show AtLambda)]) [NodeContent name]))
+formationBinding (BiLambda (FnSymbol idx)) _ = pure (Just (object [("name", show AtLambda)] [NodeContent (T.pack ('𝜎' : show idx))]))
 formationBinding (BiVoid AtRho) _ = pure (Just (object [("name", show AtRho), ("base", "∅")] []))
 formationBinding (BiVoid AtPhi) _ = pure (Just (object [("name", show AtPhi), ("base", "∅")] []))
 formationBinding (BiVoid (AtLabel label)) _ = pure (Just (object [("name", T.unpack label), ("base", "∅")] []))
@@ -266,9 +267,9 @@ documentWith XmirContext{..} pckg expr rootsIO = do
   let text = _listing expr
       listing =
         if _omitListing
-          then show (length (lines text)) ++ " line(s)"
-          else text
-      listing' = NodeElement (element "listing" [] [NodeContent (T.pack listing)])
+          then T.pack (show (length (lines text)) ++ " line(s)")
+          else T.replace "\xFFFE" "\\uFFFE" (T.replace "\xFFFF" "\\uFFFF" (T.pack text))
+      listing' = NodeElement (element "listing" [] [NodeContent listing])
       metas = metasWithPackage (intercalate "." pckg)
       ms :: Int
       ms = round (diffUTCTime now started * 1000)
@@ -494,11 +495,9 @@ xmirToFormationBinding derived cur fqn
   | not (hasAttr "base" cur) = do
       name <- getAttr "name" cur
       case name of
-        "λ" -> BiLambda . Function <$> lambdaName derived cur fqn
+        "λ" -> BiLambda <$> lambdaName derived cur fqn
         "φ" -> BiTau AtPhi <$> xmirToFormation derived cur (name : fqn)
         "ρ" -> BiTau AtRho <$> xmirToFormation derived cur (name : fqn)
-        ('+' : test) -> toAttr test cur >> BiTau (AtLabel (T.pack name)) <$> xmirToFormation derived cur (name : fqn)
-        ('-' : test) -> toAttr test cur >> BiTau (AtLabel (T.pack name)) <$> xmirToFormation derived cur (name : fqn)
         _ -> toAttr name cur >>= \attr -> BiTau attr <$> xmirToFormation derived cur (name : fqn)
   | otherwise = do
       name <- getAttr "name" cur
@@ -506,8 +505,6 @@ xmirToFormationBinding derived cur fqn
       attr <- case name of
         "φ" -> pure AtPhi
         "ρ" -> pure AtRho
-        ('+' : test) -> toAttr test cur >> pure (AtLabel (T.pack name))
-        ('-' : test) -> toAttr test cur >> pure (AtLabel (T.pack name))
         _ -> toAttr name cur
       case base of
         "∅" -> pure (BiVoid attr)
@@ -517,10 +514,19 @@ xmirToFormationBinding derived cur fqn
 
 type Derived = M.Map [String] T.Text
 
-lambdaName :: Derived -> C.Cursor -> [String] -> IO T.Text
+lambdaName :: Derived -> C.Cursor -> [String] -> IO Function
 lambdaName derived cur fqn
-  | hasText cur = T.strip . T.pack <$> getText cur
-  | otherwise = pure (M.findWithDefault (spelled fqn) fqn derived)
+  | hasText cur = do
+      name <- T.strip . T.pack <$> getText cur
+      case T.unpack name of
+        ('𝜎' : digits@(first : _)) | all isDigit digits && first /= '0' && (read digits :: Integer) <= toInteger (maxBound :: Int) -> pure (FnSymbol (read digits))
+        text | grammatical text -> pure (Function name)
+        _ -> throwIO (InvalidXMIRFormat (printf "The λ name '%s' is neither a function name nor a symbol the phi grammar reads" (T.unpack name)) cur)
+  | otherwise = pure (Function (M.findWithDefault (spelled fqn) fqn derived))
+  where
+    grammatical :: String -> Bool
+    grammatical (first : rest) = isAsciiUpper first && all (\ch -> isDigit ch || isAsciiLower ch || ch == '_' || ch == 'φ') rest
+    grammatical [] = False
 
 spelled :: [String] -> T.Text
 spelled fqn = T.pack (intercalate "_" ("L" : map (map spell) (reverse fqn)))
@@ -567,7 +573,12 @@ xmirAtoms xmir = M.fromList . concat <$> mapM entries markers
     derived = derivedNames xmir
     entries :: C.Cursor -> IO [(T.Text, String)]
     entries cur = do
-      name <- lambdaName derived cur (lambdaPath cur)
+      function <- lambdaName derived cur (lambdaPath cur)
+      case function of
+        Function name -> described cur name
+        _ -> pure []
+    described :: C.Cursor -> T.Text -> IO [(T.Text, String)]
+    described cur name = do
       atom <- if hasAttr "atom" cur then (\value -> [(name, value)]) <$> getAttr "atom" cur else pure []
       pure
         ( atom
@@ -588,10 +599,18 @@ xmirToFormation derived cur fqn = do
     nested node = not (null (C.element (toName "o") node))
     binding :: [C.Cursor] -> IO [Binding]
     binding [node] | nested node = pure <$> xmirToFormationBinding derived node fqn
-    binding nodes = pure [BiDelta (bytesToBts (T.unpack text)) | not (T.null text)]
+    binding nodes
+      | T.null text = pure []
+      | otherwise = case parseBytes (T.unpack text) of
+          Right BtMeta{} -> invalid
+          Right BtAny{} -> invalid
+          Right bytes -> pure [BiDelta bytes]
+          Left _ -> invalid
       where
         text :: T.Text
         text = T.strip (T.concat [content | NodeContent content <- map C.node nodes])
+        invalid :: IO [Binding]
+        invalid = throwIO (InvalidXMIRFormat (printf "The data '%s' is not a sequence of bytes, such as '01-AB'" text) cur)
 
 xmirToExpression :: Derived -> C.Cursor -> [String] -> IO Expression
 xmirToExpression derived cur fqn

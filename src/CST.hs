@@ -2,6 +2,7 @@
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE MultiParamTypeClasses #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE PatternSynonyms #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# OPTIONS_GHC -Wno-partial-fields -Wno-name-shadowing #-}
 
@@ -148,9 +149,17 @@ data APP_ARGUMENT
   | AA_TAUS BINDING
   deriving (Eq, Show)
 
+data LOCATOR = LO_GLOBAL GLOBAL | LO_XI XI
+  deriving (Eq, Show)
+
+pattern EX_GLOBAL :: GLOBAL -> EXPRESSION
+pattern EX_GLOBAL token = EX_LOCATOR (LO_GLOBAL token)
+
+pattern EX_XI :: XI -> EXPRESSION
+pattern EX_XI token = EX_LOCATOR (LO_XI token)
+
 data EXPRESSION
-  = EX_GLOBAL {global :: GLOBAL}
-  | EX_XI {xi :: XI}
+  = EX_LOCATOR {locator :: LOCATOR}
   | EX_ATTR {attr :: ATTRIBUTE}
   | EX_TERMINATION {termination :: TERMINATION}
   | EX_FORMATION {lsb :: LSB, eol :: EOL, tab :: TAB, binding :: BINDING, eol' :: EOL, tab' :: TAB, rsb :: RSB}
@@ -290,14 +299,18 @@ exMetaHead :: T.Text -> META_HEAD
 exMetaHead mt
   | T.isPrefixOf "n" mt = N
   | T.isPrefixOf "k" mt = K
+  | T.isPrefixOf "s" mt = S
   | otherwise = E
 
 class ToCST a b where
   toCST :: a -> (Int, EOL) -> b
 
+instance ToCST Locator LOCATOR where
+  toCST Root _ = LO_GLOBAL Φ
+  toCST Xi _ = LO_XI XI
+
 instance ToCST Expression EXPRESSION where
-  toCST ExRoot _ = EX_GLOBAL Φ
-  toCST ExXi _ = EX_XI XI
+  toCST (ExLocator loc) ctx = EX_LOCATOR (toCST loc ctx)
   toCST (ExMeta mt) _ = EX_META (META NO_EXCL (exMetaHead mt) (metaTail mt))
   toCST (ExAny (Slot kind _)) _ = EX_META (anyMeta (exMetaHead kind))
   toCST ExTermination _ = EX_TERMINATION DEAD
@@ -324,7 +337,7 @@ instance ToCST Expression EXPRESSION where
       single [BiTau AtDelta _] = Nothing
       single [BiTau AtLambda _] = Nothing
       single [bd@(BiTau _ ExFormation{})] | inlined (toCST bd ctx) = Nothing
-      single [BiTau attr expr] = Just (PA_TAU (toCST attr ctx) ARROW (toCST expr ctx))
+      single [BiPair (PaTau arg)] = Just (toCST arg ctx)
       single [BiVoid AtRho] = Nothing
       single [bd@(BiVoid _)] = Just (toCST bd ctx)
       single [bd@(BiDelta _)] = Just (toCST bd ctx)
@@ -411,7 +424,12 @@ instance ToCST [Binding] BINDINGS where
   toCST (bd : bds) ctx@(tabs, eol) = BDS_PAIR eol (TAB tabs) (toCST bd ctx) (toCST bds ctx)
 
 instance ToCST Binding PAIR where
-  toCST (BiTau attr exp@(ExFormation bds)) ctx =
+  toCST (BiPair item) ctx = toCST item ctx
+  toCST (BiMeta mt) _ = error $ "BiMeta binding " ++ T.unpack mt ++ " cannot be converted to PAIR"
+  toCST (BiAny _) _ = error "An anonymous meta binding cannot be converted to PAIR"
+
+instance ToCST Pair PAIR where
+  toCST (PaTau (ArTau attr exp@(ExFormation bds))) ctx@(tabs, _) =
     let (run, after) = span positionless bds
         seen = scanl (\acc bd -> acc || named bd) False run
         left = drop 1 (scanr (\bd acc -> named bd || acc) False run)
@@ -427,8 +445,11 @@ instance ToCST Binding PAIR where
               attr'
               (map (`toCST` ctx) voids')
               ARROW
-              (toCST (ExFormation (others ++ rest)) ctx)
+              (body (others ++ rest))
     where
+      body :: [Binding] -> EXPRESSION
+      body [] = EX_FORMATION LSB NO_EOL NO_TAB (BI_EMPTY (TAB (tabs + 1))) NO_EOL NO_TAB RSB
+      body bindings = toCST (ExFormation bindings) ctx
       positionless :: Binding -> Bool
       positionless (BiVoid (AtLabel _)) = True
       positionless (BiVoid AtPhi) = True
@@ -443,16 +464,14 @@ instance ToCST Binding PAIR where
       isVoid :: Binding -> Bool
       isVoid BiVoid{} = True
       isVoid _ = False
-  toCST (BiTau attr exp) ctx = PA_TAU (toCST attr ctx) ARROW (toCST exp ctx)
-  toCST (BiVoid attr) ctx = PA_VOID (toCST attr ctx) ARROW EMPTY
-  toCST (BiDelta bts) ctx = PA_DELTA (toCST bts ctx)
-  toCST (BiLambda (Function name)) _ = PA_LAMBDA name
-  toCST (BiLambda (FnMeta mt)) _ = PA_META_LAMBDA (META NO_EXCL F (metaTail mt))
-  toCST (BiLambda (FnAny _)) _ = PA_META_LAMBDA (anyMeta F)
-  toCST (BiLambda (FnSymbol idx)) _ = PA_META_LAMBDA (META NO_EXCL S (T.pack (show idx)))
-  toCST (BiLambda (FnFresh _)) _ = PA_META_LAMBDA (anyMeta S)
-  toCST (BiMeta mt) _ = error $ "BiMeta binding " ++ T.unpack mt ++ " cannot be converted to PAIR"
-  toCST (BiAny _) _ = error "An anonymous meta binding cannot be converted to PAIR"
+  toCST (PaTau arg) ctx = toCST arg ctx
+  toCST (PaVoid attr) ctx = PA_VOID (toCST attr ctx) ARROW EMPTY
+  toCST (PaDelta bts) ctx = PA_DELTA (toCST bts ctx)
+  toCST (PaLambda (Function name)) _ = PA_LAMBDA name
+  toCST (PaLambda (FnMeta mt)) _ = PA_META_LAMBDA (META NO_EXCL F (metaTail mt))
+  toCST (PaLambda (FnAny _)) _ = PA_META_LAMBDA (anyMeta F)
+  toCST (PaLambda (FnSymbol idx)) _ = PA_META_LAMBDA (META NO_EXCL S (T.pack (show idx)))
+  toCST (PaLambda (FnFresh _)) _ = PA_META_LAMBDA (anyMeta S)
 
 instance ToCST Argument PAIR where
   toCST (ArTau attr exp) ctx = PA_TAU (toCST attr ctx) ARROW (toCST exp ctx)

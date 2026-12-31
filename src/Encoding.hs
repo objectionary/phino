@@ -17,9 +17,12 @@ withEncoding ASCII node = toASCII node
 class ToASCII a where
   toASCII :: a -> a
 
+instance ToASCII LOCATOR where
+  toASCII (LO_GLOBAL _) = LO_GLOBAL Q
+  toASCII (LO_XI _) = LO_XI DOLLAR
+
 instance ToASCII EXPRESSION where
-  toASCII EX_GLOBAL{} = EX_GLOBAL Q
-  toASCII EX_XI{} = EX_XI DOLLAR
+  toASCII EX_LOCATOR{..} = EX_LOCATOR (toASCII locator)
   toASCII EX_ATTR{..} = EX_ATTR (toASCII attr)
   toASCII EX_TERMINATION{} = EX_TERMINATION T
   toASCII EX_FORMATION{..} = EX_FORMATION LSB' eol tab (toASCII binding) eol' tab' RSB'
@@ -28,6 +31,7 @@ instance ToASCII EXPRESSION where
   toASCII EX_NONFINITE{..} = EX_NONFINITE Q nonfinite tab rhos
   toASCII EX_META{meta = META{hd = N, ..}} = EX_META (META EXCL N' rest)
   toASCII EX_META{meta = META{hd = K, ..}} = EX_META (META EXCL K' rest)
+  toASCII EX_META{meta = META{hd = S, ..}} = EX_META (META EXCL S' rest)
   toASCII EX_META{..} = EX_META (META EXCL E' (rest meta))
   toASCII EX_PHI_MEET{..} = EX_PHI_MEET prefix idx (toASCII expr)
   toASCII EX_PHI_AGAIN{..} = EX_PHI_AGAIN prefix idx (toASCII expr)

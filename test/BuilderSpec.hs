@@ -7,14 +7,15 @@ module BuilderSpec where
 
 import AST
 import Builder
-import Control.Exception (SomeException)
+import Control.Exception (SomeException, evaluate)
 import Control.Monad
 import Data.Either (isLeft)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Matcher
-import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, anyException, describe, it, shouldBe, shouldSatisfy, shouldThrow)
+import System.Timeout (timeout)
+import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, anyException, describe, it, shouldBe, shouldReturn, shouldSatisfy, shouldThrow)
 
 test :: (Show a, Eq a) => (a -> Subst -> Either String a) -> [(String, a, [(T.Text, MetaValue)], Either String a)] -> SpecWith (Arg Expectation)
 test function useCases =
@@ -220,9 +221,32 @@ spec = do
       formed [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")] `shouldBe` ExFormation [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")]
     it "refuses bindings carrying one attribute twice" $
       print (formed [BiVoid (AtLabel "ee"), BiTau (AtLabel "ee") ExXi]) `shouldThrow` anyException
+  describe "validated" $
+    it "refuses a formation carrying one attribute twice" $
+      evaluate (validated (ExFormation [BiVoid (AtLabel "pq"), BiTau (AtLabel "pq") ExRoot])) `shouldThrow` anyException
   describe "nameIn" $ do
     it "leaves a formation as it is where no world is known" $
       nameIn Nothing (ExFormation [BiVoid (AtLabel "vy")]) `shouldBe` ExFormation [BiVoid (AtLabel "vy")]
     it "names a formation by its path in the world" $
       nameIn (Just (ExFormation [BiTau (AtLabel "sd") (ExFormation [BiVoid (AtLabel "vy")])])) (ExFormation [BiVoid (AtLabel "vy")])
         `shouldBe` ExDispatch ExRoot (AtLabel "sd")
+    it "names a copy whose bindings stand in another order than in the world, with its arguments in the order of the world" $
+      nameIn
+        (Just (ExFormation [BiTau (AtLabel "pf") (ExFormation [BiVoid (AtLabel "ka"), BiVoid (AtLabel "wo"), BiVoid (AtLabel "zu")])]))
+        (ExFormation [BiTau (AtLabel "zu") ExTermination, BiVoid (AtLabel "wo"), BiTau (AtLabel "ka") ExRoot])
+        `shouldBe` ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "pf")) (ArTau (AtLabel "ka") ExRoot)) (ArTau (AtLabel "zu") ExTermination)
+    it "leaves a copy taking a dispatch off a name as its argument as it is" $
+      nameIn
+        (Just (ExFormation [BiTau (AtLabel "mo") (ExFormation [BiVoid (AtLabel "ve")])]))
+        (ExFormation [BiTau (AtLabel "ve") (ExDispatch (ExMeta "n·7") (AtLabel "zo"))])
+        `shouldBe` ExFormation [BiTau (AtLabel "ve") (ExDispatch (ExMeta "n·7") (AtLabel "zo"))]
+    it "names a copy whose argument holds the level below it twice without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "wu")) (ArTau (AtLabel "hy") inner)) (ArTau (AtLabel "vo") inner)
+          deep :: Expression
+          deep = iterate doubled (ExDispatch ExRoot (AtLabel "lk")) !! 60
+          called :: Expression -> Maybe Expression
+          called (ExApplication target _) = Just target
+          called _ = Nothing
+      timeout 10000000 (evaluate (called (nameIn (Just (ExFormation [BiTau (AtLabel "bz") (ExFormation [BiVoid (AtLabel "qe")])])) (ExFormation [BiTau (AtLabel "qe") deep]))))
+        `shouldReturn` Just (Just (ExDispatch ExRoot (AtLabel "bz")))

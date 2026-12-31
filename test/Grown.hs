@@ -1,18 +1,24 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TupleSections #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Grown (Grown (..)) where
+module Grown (Grown (..), Shuffled (..), reversed) where
 
 import AST
 import Bytes (numToBts, strToBts)
+import Data.Functor.Identity (Identity (..))
 import Data.List (nub)
 import Data.Text qualified as T
 import Test.QuickCheck (Arbitrary (..), Gen, chooseInt, elements, frequency, shrinkList, shuffle, sized, suchThat, vectorOf)
 
 newtype Grown = Grown Expression
+  deriving (Show)
+
+newtype Shuffled = Shuffled (Expression, Expression)
   deriving (Show)
 
 instance Arbitrary Grown where
@@ -55,7 +61,7 @@ instance Arbitrary Grown where
       attribute :: Gen Attribute
       attribute = frequency [(6, AtLabel <$> label), (1, pure AtPhi), (1, pure AtRho), (1, AtMeta <$> meta "t")]
       label :: Gen T.Text
-      label = T.pack <$> spelt ['a' .. 'z'] (['a' .. 'z'] ++ ['0' .. '9'] ++ "-_")
+      label = T.pack <$> spelt ['a' .. 'z'] (['a' .. 'z'] ++ ['0' .. '9'] ++ "-🌵")
       function :: Gen Function
       function = frequency [(4, Function . T.pack <$> spelt ['A' .. 'Z'] (['a' .. 'z'] ++ ['0' .. '9'] ++ "_")), (1, FnMeta <$> meta "F"), (2, FnSymbol <$> chooseInt (1, 99))]
       bytes :: Gen Bytes
@@ -81,3 +87,25 @@ instance Arbitrary Grown where
       held (ArTau _ inner) = inner
       argued :: Argument -> [Argument]
       argued (ArTau attr inner) = ArTau attr <$> smaller inner
+
+instance Arbitrary Shuffled where
+  arbitrary = do
+    Grown term <- arbitrary
+    Shuffled . (term,) <$> stirred shuffle term
+  shrink (Shuffled (term, _)) = [Shuffled (smaller, reversed smaller) | Grown smaller <- shrink (Grown term)]
+
+reversed :: Expression -> Expression
+reversed = runIdentity . stirred (Identity . reverse)
+
+stirred :: forall stir. (Monad stir) => ([Binding] -> stir [Binding]) -> Expression -> stir Expression
+stirred turn = goExpr
+  where
+    goExpr :: Expression -> stir Expression
+    goExpr = \case
+      ExFormation bds -> ExFormation <$> (mapM goBinding bds >>= turn)
+      ExDispatch inner attr -> (`ExDispatch` attr) <$> goExpr inner
+      ExApplication inner (ArTau attr arg) -> ExApplication <$> goExpr inner <*> (ArTau attr <$> goExpr arg)
+      term -> pure term
+    goBinding :: Binding -> stir Binding
+    goBinding (BiTau attr inner) = BiTau attr <$> goExpr inner
+    goBinding bd = pure bd

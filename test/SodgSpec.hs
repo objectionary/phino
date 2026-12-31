@@ -58,8 +58,8 @@ spec = do
       expr <- parseExpressionThrows "⟦ a ↦ Φ.f( x ↦ ⟦ y ↦ ⟦ n🌵no ↦ ∅, z ↦ Φ.u ⟧ ⟧ ).g, p🌵it ↦ ⟦ q ↦ Φ.v ⟧ ⟧"
       expected <- parseExpressionThrows "⟦ a ↦ Φ.f( x ↦ ⟦ y ↦ ⟦ z ↦ Φ.u ⟧ ⟧ ).g ⟧"
       untested expr `shouldBe` expected
-    it "drops the tests the XMIR reader names with a sign" $
-      untested (ExFormation [BiTau (AtLabel "+ok") ExRoot, BiTau (AtLabel "x") ExRoot, BiVoid (AtLabel "-bad")])
+    it "drops both kinds of EO tests and keeps ordinary attributes" $
+      untested (ExFormation [BiTau (AtLabel "p🌵ok") ExRoot, BiTau (AtLabel "x") ExRoot, BiVoid (AtLabel "n🌵bad")])
         `shouldBe` ExFormation [BiTau (AtLabel "x") ExRoot]
 
   describe "sodg keeps its four promises on any program" $ do

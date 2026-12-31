@@ -236,6 +236,8 @@ instance ToSalty BINDINGS where
 instance ToSalty PAIR where
   toSalty PA_TAU{..} = PA_TAU attr arrow (toSalty expr)
   toSalty PA_FORMATION{voids, attr, arrow, expr = EX_SINGLE{formation}} = toSalty (PA_FORMATION attr voids arrow formation)
+  toSalty PA_FORMATION{voids = voids@(_ : _), attr, arrow, expr = EX_FORMATION{lsb, tab = NO_TAB, binding = body@BI_EMPTY{tab = inside@(TAB depth)}, rsb}} =
+    toSalty (PA_FORMATION attr voids arrow (EX_FORMATION lsb EOL inside body EOL (TAB (depth - 1)) rsb))
   toSalty PA_FORMATION{voids, attr, arrow, expr = EX_FORMATION{..}} =
     PA_TAU attr arrow (toSalty (EX_FORMATION lsb eol tab (joinToBinding voids binding) eol' tab' rsb))
     where

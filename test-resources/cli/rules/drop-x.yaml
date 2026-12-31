@@ -2,5 +2,5 @@
 # SPDX-License-Identifier: MIT
 ---
 name: drop-x
-pattern: ⟦ 𝐵1, x ↦ 𝑒1, 𝐵2 ⟧
-result: ⟦ 𝐵1, 𝐵2 ⟧
+pattern: ⟦ 𝐵1, x ↦ 𝑒1 ⟧
+result: ⟦ 𝐵1 ⟧

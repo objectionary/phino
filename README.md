@@ -34,7 +34,7 @@ Install [Cabal][cabal] first and then:
 
 ```bash
 cabal update
-cabal install --overwrite-policy=always phino-0.0.171
+cabal install --overwrite-policy=always phino-0.0.184
 phino --version
 ```
 
@@ -59,7 +59,7 @@ In a [GitHub Actions][gha] workflow, one step downloads the binary
 for the runner and puts it on the `PATH`:
 
 ```yaml
-- uses: objectionary/phino@0.0.171
+- uses: objectionary/phino@0.0.184
   with:
     version-file: phino-version.txt
 - run: phino --version
@@ -137,6 +137,10 @@ file:
 
 * `λ` is a regular expression that matches the whole λ name.
   No two entries may match the same name.
+* An optional `alias` names the function in `--minutes`, including `--terse`
+  and its LaTeX output. For example, `alias: EQ` prints `𝔼(EQ):` for a firing
+  of `L_number_eq`. All names matched by one entry share its alias.
+  Matching, memoization, `--protocol` and the result keep the original names.
 * `dataize` binds a bytes meta to the data a term comes down to through
   dataization, 𝔻.
   The term is a path from `$`, as in `𝛿1: $.ρ`, or a meta another line binds,
@@ -180,7 +184,12 @@ file:
 * `terminators` lists λ names that only raise, as in `[L_throw]`.
   A term holding one of them, or an application of one, passes every line
   as it is, and `join` takes it for a side that raises, as it takes `⊥`.
+  A name listed by one entry raises inside every other entry too.
   No entry of the file may answer such a name.
+* `site` is a path of one attribute from `$`, as in `$.site🌵`, naming the
+  place of the `if` a fork comes from.
+  Under `--acyclic`, a formation of the entry repeats one above it
+  only when both hold the same site, and `symbolize` leaves the site as it is.
 
 An entry holds either `𝑛` or `join`, never both.
 The lines of all blocks run in the order of the metas they read, not in the
@@ -241,10 +250,13 @@ Five options stop a run that goes on for too long:
 * `--max-seconds` bounds how many seconds the whole run may take,
   such as `0.5`;
 * `--max-nodes` bounds how many nodes the term of the run may grow to;
-* `--max-memory` bounds the live heap of the run, such as `8G`.
+* `--max-memory` bounds the live heap of the run, `4G` by default.
 
 `--partial` leaves a site in place when it runs out of steps, firings,
 seconds, nodes or memory.
+A program that cannot be read, or a finished result that cannot be printed,
+within `--max-seconds` and `--max-memory` fails the run, even with `--partial`.
+`--max-seconds` does not limit the printing of what `--partial` left.
 
 ## Morph
 
@@ -261,7 +273,7 @@ $ cat two.phi
 $ phino dataize --symbolic=atoms.yaml --sweet --hide-rho two.phi
 40-45-00-00-00-00-00-00
 $ phino morph --symbolic=atoms.yaml --locator=Q.φ --sweet --hide-rho two.phi
-⟦ x ↦ 7.0, λ ⤍ L_number_plus ⟧
+⟦ λ ⤍ L_number_plus, x ↦ 7.0 ⟧
 ```
 
 The inner `5.plus( x ↦ 6 )` fires, because `.plus` is dispatched on its
@@ -275,20 +287,16 @@ It takes every option of `dataize`.
 `phino` stops no recursion by itself, so a run that never ends fails once
 `--max-steps` runs out, with `Morphing did not finish before reaching the
 limit of steps: --max-steps=<n>`.
-The `--acyclic=<mode>` option makes the run notice a loop instead.
+The `--acyclic` option makes the run notice a loop instead.
 When a reduction is about to enter a formation it is already inside, the run
 answers a copy of an object binding φ with a fresh symbol and goes on, and
 stops at any other formation and leaves the term in place, as `--partial`
 does.
-The mode says when two formations are the same:
-
-* `proven` means equal up to a renaming of symbols;
-* `plausible` also means that the later one holds the earlier one under
-  wrappers it gained, such as a growing accumulator, so it may cut a
-  recursion that would have stopped.
-
-Under `plausible`, a formation is fired only once, and a later firing of it
-takes the answer of the first one.
+It is the same formation when it is equal to one the run is inside, or when it
+is one more copy of an object, made at the same place of the program by a
+call the run is inside.
+A formation is fired only once, and a later firing of it takes the answer of
+the first one.
 The `--max-loops=<n>` option lets a reduction enter such a formation `n` more
 times before it is cut.
 `dataize` takes `--acyclic` too, and fails on a term left in place unless
@@ -302,47 +310,46 @@ The `--minutes` option writes the same tree as indented text, and one run
 may take both.
 With `--profile`, every record of the minutes ends with the milliseconds
 it took, the time since the start, and the memory in use.
-Here, `L_down` answers with a call of its own object over a fresh symbol, so
+Here, `L_down` answers with a call of its own object over the same argument, so
 without `--acyclic` the run would go on until `--max-steps` runs out:
 
 ```bash
 $ cat down.yaml
 - λ: L_down
-  dataize:
-    𝛿1: $.x
-  𝑛: Φ.down( x ↦ ⟦ λ ⤍ 𝜎 ⟧ )
+  morph:
+    𝑛1: $.x
+  𝑛: Φ.down( x ↦ 𝑛1 )
 $ cat down.phi
 ⟦
   down ↦ ⟦ x ↦ ∅, λ ⤍ L_down ⟧,
   y ↦ Φ.down( x ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).φ
 ⟧
-$ phino morph --symbolic=down.yaml --locator=Q.y --acyclic=proven \
+$ phino morph --symbolic=down.yaml --locator=Q.y --acyclic \
     --minutes=down.txt --sweet --hide-rho down.phi
-𝜎3:λ
+𝜎2:λ
 $ cat down.txt
 𝕄(Φ.y):
   remembered 𝑛·0·1 ≡ Φ.down  # ⟦ x ↦ ∅, λ ⤍ L_down ⟧
   𝑛·0·2 ≔ Φ.down( x ↦ 𝜎1:λ )
-  𝑛·0·3 ≔ ⟦ x ↦ 𝜎1:λ, λ ⤍ L_down ⟧
+  𝑛·0·3 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎1:λ ⟧
   remembered 𝑛·0·3 ≡ 𝑛·0·1( x ↦ 𝜎1:λ )
   𝔼(L_down):
-    𝔻(ξ.x):
-      𝛿·1·1 ≔ 𝔻(𝜎1:λ)
-    𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.x)
-    𝑛·1·1 ≔ Φ.down( x ↦ 𝜎2:λ )  # 𝑛 of L_down
-    𝕄(𝑛·1·1):
-      𝑛·1·2 ≔ Φ.down( x ↦ 𝜎2:λ )
-      𝑛·1·3 ≔ ⟦ x ↦ 𝜎2:λ, λ ⤍ L_down ⟧
-      remembered 𝑛·1·3 ≡ 𝑛·0·1( x ↦ 𝜎2:λ )
-      morphed 𝑛·1·4 ≔ 𝑛·1·3
-    𝑛·1·5 ≔ 𝑛·1·3  # 𝕄(𝑛·1·1)
-    remembered 𝑛·1·3 ≡ 𝑛·0·3
-    evaluated 𝑛·1·6 ≔ 𝑛·1·3  # 𝑛·0·3
-  recalled 𝑛·1·3 ⇒ 𝑛·0·3
+    𝕄(ξ.x):
+      morphed 𝑛·1·1 ≔ 𝜎1:λ
+    𝑛1·1 ≔ 𝑛·1·1  # 𝕄(ξ.x)
+    𝑛·1·2 ≔ 𝑛·0·2  # 𝑛 of L_down
+    𝕄(𝑛·1·2):
+      𝑛·1·3 ≔ Φ.down( x ↦ 𝜎1:λ )
+      𝑛·1·4 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎1:λ ⟧
+      morphed 𝑛·1·5 ≔ 𝑛·1·4
+    𝑛·1·6 ≔ 𝑛·1·4  # 𝕄(𝑛·1·2)
+    remembered 𝑛·1·4 ≡ 𝑛·1·4
+    memoized 𝑛·1·4 ⇛ 𝑛·1·4
+    evaluated 𝑛·1·7 ≔ 𝑛·1·4  # 𝑛·1·4
   recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ 𝜎1:λ )
   recalled 𝑛·0·1 ⇒ Φ.down
-  looped 𝜎3 ≔ 𝑛·0·2.φ  # proven, repeats 𝑛·0·3
-  morphed 𝑛·0·4 ≔ 𝜎3:λ
+  looped 𝜎2 ≔ 𝑛·1·3.φ  # repeats 𝑛·1·4
+  morphed 𝑛·0·4 ≔ 𝜎2:λ
 ```
 
 In a name such as `𝑛·1·2`, the first number counts the firings, `0` outside
@@ -372,6 +379,8 @@ A protocol may hold these lines:
   comment names the formation fired.
 * `normalized …` is the term a normalization came to, where no line named it
   before, and the comment names the term it came from.
+* `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )` names the `⊥` that reading an
+  empty void gave, with the arguments the void was given.
 * `joined …`, `fabricated …`, `diverged …` and `unripe …` are what a `join`
   made of its two sides, or why it could not join them.
 * `deferred …` and `symbolized …` are the symbols a `defer` or a `symbolize`
@@ -382,18 +391,20 @@ A protocol may hold these lines:
   nothing can fire; the comment names the term 𝕄 or 𝔻 worked on.
   `opaque 𝜎2:λ ≔ 𝜎1:λ.foo` is the new symbol an attribute of a symbol gives.
 * `stuck …` closes a firing that got stuck, and `stall …` stands under one
-  that `--acyclic=plausible` answered with an earlier stall.
+  that `--acyclic` answered with an earlier stall.
 * `remembered 𝑛·0·1 ≡ Φ.down` is a fact the run keeps: the term on the
   left came from the one on the right, a path or a call of the world, or
   a formation it was the answer of.
-* `memoized 𝑛·0·5 ⇛ 𝑛·1·9` is what `--acyclic=plausible` keeps: the
+* `memoized 𝑛·0·5 ⇛ 𝑛·1·9` is what `--acyclic` keeps: the
   formation on the left fired to the term on the right.
 * `renamed 𝑛·1·10 ⇛ 𝜎5:λ` is a memo entry used for a formation alike it up
-  to symbols, with the symbols the comment lists renamed.
+  to symbols, with the symbols the comment lists renamed; one renamed inside
+  it, as `renamed 𝜎5:λ`, names no formation.
 * `recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ ⟦⟧ )` is a fact or a memo entry used again,
   spelled as its `remembered` or `memoized` line spelled it.
 * `looped …` is where `--acyclic` cut a loop, and `looped 𝜎1 ≔ …` names
-  the call of the object it answered with that symbol, when a fact names it.
+  the call of the object it answered with that symbol, when a fact names it,
+  or else the copy itself.
 * `passed 𝑛·1·2 ≔ …` is where an operand came to an object `--acyclic`
   takes for a loop, handed on as it is.
 * `starved …`, `spent …`, `timeout …`, `oversized …` and `blown …` are
@@ -401,6 +412,70 @@ A protocol may hold these lines:
   `--max-memory` ran out.
 * `msec …`, `firings …` and `fps …` close the file, and the listing above
   leaves them and the `# …` lines out, since they differ from run to run.
+
+The XML closes with the same three numbers and then, unlike the text, with
+the `<statistics>` of the run.
+Here they are for `two.phi`, dataized as [above](#morph):
+
+```xml
+<statistics>
+  <lambda λ="L_number_plus" firings="2"/>
+  <formations>14</formations>
+  <applications>12</applications>
+  <dispatches>25</dispatches>
+  <loops>0</loops>
+</statistics>
+```
+
+* `<lambda>` tells how many times one λ function fired, the most fired first.
+  There is one for every name an `<evaluate>` element holds, its `firings`
+  is the number of such elements, and all of them sum up to `<firings>`.
+* `<applications>` is how many times a formation got an argument for one of
+  its void attributes other than `ρ`, so a call with two arguments counts
+  twice.
+  It is the number of `<applied>` elements that have a `by` attribute, since
+  those with no `by` only name a term.
+* `<dispatches>` is how many times the run took an attribute off a
+  formation, `φ`, `ρ` and every name of a path such as `Φ.number` included.
+  A dispatch has no element of its own, and one that ends in `⊥` or is
+  taken off a symbol does not count.
+* `<formations>` is how many new formations the run made by filling a void
+  of another one: one per application, and one per formation whose void `ρ`
+  got the object it was dispatched from.
+  A formation written in the answer of a λ function, or fabricated by
+  a `join`, does not count.
+* `<loops>` is how many loops `--acyclic` cut, the number of `<looped>`
+  elements.
+
+A rewrite or dispatch step handles equal terms once, wherever they stand, so
+they count once.
+A firing answered from memory counts as a firing, but the applications and
+the dispatches it did not repeat do not.
+A symbolic run fires both sides of a fork, so its totals are not those of
+a real execution.
+
+With `--terse`, the minutes hold nothing but one line per new symbol, and
+the symbols are numbered from one, in the order they appear:
+
+```bash
+$ cat terse.phi
+⟦
+  bytes ↦ ⟦ φ ↦ ∅ ⟧,
+  number ↦ ⟦ φ ↦ ∅, plus(ρ, x) ↦ ⟦ λ ⤍ L_number_plus ⟧ ⟧,
+  φ ↦ 5.plus( x ↦ 6 ).plus( x ↦ 7 )
+⟧
+$ phino dataize --symbolic=atoms.yaml --quiet \
+    --minutes=terse.txt --terse terse.phi
+$ cat terse.txt
+𝜎1 ≔ L_number_plus(5.0, 6.0)
+𝜎2 ≔ L_number_plus(𝜎1, 7.0)
+```
+
+If `--locator` points to a call, such as `Φ.power( x ↦ …, n ↦ … )`, the minutes
+start with it, as `power(𝜎1, 𝜎2):`, and its arguments are numbered first.
+
+With `--output=latex`, the same lines make one `equation`, for the `mathtools`
+and `eolang` packages.
 
 The `--abridged` option folds every formation longer than sixty-four
 characters, or than `--abridged=WIDTH`, into its `φ`, `Δ` and `λ` and a count
@@ -440,6 +515,11 @@ to normalize expressions, alone or together with your own rules:
 ```bash
 phino rewrite --normalize --rule=my-rule.yaml hello.phi
 ```
+
+Normalization leaves dispatch of a bound attribute to morphing.
+For example, `rewrite --normalize` leaves `⟦ a ↦ ⟦⟧ ⟧.a` intact.
+The `morph` command applies [`dot`](resources/morphing/dot.yaml) and then
+[`skip`](resources/normalize/skip.yaml) to return `⟦⟧`.
 
 Some rules mint fresh names with the `random-string` function, and `--seed`
 picks the seed of its random generator, `0` by default.
@@ -565,6 +645,32 @@ The compiled rules take exactly the same steps as the YAML ones.
 A binary built this way refuses to run once the built-in rules changed after
 the last `compile`.
 To test the whole suite against the compiled rules, run `make compiled`.
+
+## EBNF
+
+`phino ebnf` prints the canonical Unicode (SALTY) grammar as plain text by
+default (`--output=text`). It reads no input program. The productions come from
+the same rules as the parser and omit ASCII aliases, syntactic sugar,
+and rule-pattern variables. Slashes enclose the regular expressions for
+labels, function names, and bytes. A label starts with a lowercase ASCII letter.
+The remaining characters may be uppercase or lowercase ASCII letters, digits,
+hyphens, underscores, dollar signs, at signs, percent signs, or `🌵`.
+
+Use `--output=latex` to wrap the grammar in a LaTeX `ebnf` environment.
+
+```bash
+phino ebnf --output=latex --target grammar.tex
+```
+
+Include the file in a LaTeX document as follows.
+
+```latex
+\documentclass{article}
+\usepackage{naive-ebnf,amssymb,stmaryrd,upgreek}
+\begin{document}
+\input{grammar.tex}
+\end{document}
+```
 
 ## Explain
 
@@ -713,7 +819,9 @@ This is the list of supported meta variables:
                 form (ranges over `𝒦 ⊆ 𝒩`); behaves like `!e`/`𝑒` but only
                 binds an absolute sub-expression, so no explicit `absolute:`
                 or `nf:` guard is needed
-* `!B` || `𝐵` - list of bindings
+* `!B` || `𝐵` - list of bindings, at most one in a formation, which has
+                no order, unless `--preserve-order` of
+                `rewrite` or `match`
 * `!d` || `𝛿` - bytes in meta delta binding
 * `!F` || `𝑓` - function name in meta lambda binding
 * `!S` || `𝜎` - a symbol standing where a λ name stands (see
@@ -756,119 +864,223 @@ entries of `benchmark/demo.phi` symbolically, one case per entry.
 === parse/phi ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      1817079.413 μs
-  avg:        181707.941 μs
-  min:        164807.231 μs
-  max:        205518.423 μs
-  std dev:    17870.767 μs
+  total:      1749991.480 μs
+  avg:        174999.148 μs
+  min:        161784.472 μs
+  max:        194920.418 μs
+  std dev:    13353.891 μs
 === parse/xmir ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      7860141.670 μs
-  avg:        786014.167 μs
-  min:        739622.130 μs
-  max:        892586.550 μs
-  std dev:    51459.020 μs
+  total:      7183937.201 μs
+  avg:        718393.720 μs
+  min:        668040.637 μs
+  max:        766807.162 μs
+  std dev:    36788.753 μs
 === rewrite/normalize ===
   warmup:     3 iterations
-  batches:    10 x 1
-  total:      11.371 μs
-  avg:        1.137 μs
-  min:        1.053 μs
-  max:        1.537 μs
-  std dev:    0.136 μs
+  batches:    10 x 15
+  total:      30707.552 μs
+  avg:        204.717 μs
+  min:        199.935 μs
+  max:        211.312 μs
+  std dev:    3.867 μs
+=== rewrite/compiled/normalize ===
+  warmup:     3 iterations
+  batches:    10 x 438
+  total:      141809.245 μs
+  avg:        32.377 μs
+  min:        32.061 μs
+  max:        32.772 μs
+  std dev:    0.232 μs
 === print/sweet/multiline ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      1476341.035 μs
-  avg:        147634.104 μs
-  min:        143163.468 μs
-  max:        159257.458 μs
-  std dev:    4796.363 μs
+  total:      1240984.747 μs
+  avg:        124098.475 μs
+  min:        118120.740 μs
+  max:        129398.049 μs
+  std dev:    3881.349 μs
 === print/sweet/flat ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      780800.712 μs
-  avg:        78080.071 μs
-  min:        65787.616 μs
-  max:        96222.881 μs
-  std dev:    9333.636 μs
+  total:      600214.580 μs
+  avg:        60021.458 μs
+  min:        57374.628 μs
+  max:        71124.789 μs
+  std dev:    4225.304 μs
 === print/salty/multiline ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      5808590.269 μs
-  avg:        580859.027 μs
-  min:        546062.759 μs
-  max:        625821.280 μs
-  std dev:    24899.656 μs
+  total:      4634174.743 μs
+  avg:        463417.474 μs
+  min:        453818.464 μs
+  max:        476348.529 μs
+  std dev:    7135.527 μs
 === morph/symbolic/demo/e1 ===
   warmup:     3 iterations
-  batches:    10 x 13
-  total:      15407.077 μs
-  avg:        118.516 μs
-  min:        110.364 μs
-  max:        124.315 μs
-  std dev:    4.525 μs
+  batches:    10 x 10
+  total:      17340.232 μs
+  avg:        173.402 μs
+  min:        167.233 μs
+  max:        183.072 μs
+  std dev:    3.918 μs
 === morph/symbolic/demo/e2 ===
   warmup:     3 iterations
-  batches:    10 x 148
-  total:      196118.294 μs
-  avg:        132.512 μs
-  min:        110.295 μs
-  max:        187.052 μs
-  std dev:    21.211 μs
+  batches:    10 x 97
+  total:      167409.076 μs
+  avg:        172.587 μs
+  min:        171.702 μs
+  max:        174.014 μs
+  std dev:    0.750 μs
 === morph/symbolic/demo/e3 ===
   warmup:     3 iterations
-  batches:    10 x 148
-  total:      171831.495 μs
-  avg:        116.102 μs
-  min:        111.857 μs
-  max:        122.684 μs
-  std dev:    3.360 μs
+  batches:    10 x 93
+  total:      163243.910 μs
+  avg:        175.531 μs
+  min:        174.011 μs
+  max:        180.234 μs
+  std dev:    1.835 μs
 === morph/symbolic/demo/e4 ===
   warmup:     3 iterations
-  batches:    10 x 151
-  total:      176286.007 μs
-  avg:        116.746 μs
-  min:        110.924 μs
-  max:        121.950 μs
-  std dev:    3.950 μs
+  batches:    10 x 101
+  total:      171316.806 μs
+  avg:        169.621 μs
+  min:        168.002 μs
+  max:        171.522 μs
+  std dev:    1.098 μs
 === morph/symbolic/demo/e5 ===
   warmup:     3 iterations
-  batches:    10 x 116
-  total:      166326.077 μs
-  avg:        143.385 μs
-  min:        124.257 μs
-  max:        170.471 μs
-  std dev:    14.090 μs
+  batches:    10 x 88
+  total:      173867.324 μs
+  avg:        197.577 μs
+  min:        196.183 μs
+  max:        200.072 μs
+  std dev:    1.260 μs
 === morph/symbolic/native/e5 ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      126809.762 μs
-  avg:        12680.976 μs
-  min:        12033.615 μs
-  max:        13380.528 μs
-  std dev:    385.658 μs
+  total:      2162.840 μs
+  avg:        216.284 μs
+  min:        185.079 μs
+  max:        340.959 μs
+  std dev:    45.907 μs
 === morph/symbolic/accum/0 ===
   warmup:     3 iterations
-  batches:    10 x 78
-  total:      75701.566 μs
-  avg:        97.053 μs
-  min:        93.905 μs
-  max:        106.537 μs
-  std dev:    3.774 μs
+  batches:    10 x 77
+  total:      115478.013 μs
+  avg:        149.971 μs
+  min:        148.525 μs
+  max:        151.810 μs
+  std dev:    0.951 μs
 === morph/symbolic/accum/400 ===
   warmup:     3 iterations
+  batches:    10 x 49
+  total:      76560.753 μs
+  avg:        156.246 μs
+  min:        155.234 μs
+  max:        158.075 μs
+  std dev:    0.737 μs
+=== dataize/symbolic/fork/0 ===
+  warmup:     3 iterations
+  batches:    10 x 13
+  total:      109973.541 μs
+  avg:        845.950 μs
+  min:        778.481 μs
+  max:        1316.431 μs
+  std dev:    157.011 μs
+=== dataize/symbolic/fork/12 ===
+  warmup:     3 iterations
+  batches:    10 x 4
+  total:      203450.234 μs
+  avg:        5086.256 μs
+  min:        5018.453 μs
+  max:        5182.100 μs
+  std dev:    43.778 μs
+=== morph/compiled/demo/e1 ===
+  warmup:     3 iterations
+  batches:    10 x 106
+  total:      114726.372 μs
+  avg:        108.232 μs
+  min:        107.692 μs
+  max:        110.361 μs
+  std dev:    0.769 μs
+=== morph/compiled/demo/e2 ===
+  warmup:     3 iterations
+  batches:    10 x 154
+  total:      169584.018 μs
+  avg:        110.119 μs
+  min:        109.516 μs
+  max:        110.698 μs
+  std dev:    0.304 μs
+=== morph/compiled/demo/e3 ===
+  warmup:     3 iterations
+  batches:    10 x 149
+  total:      168763.632 μs
+  avg:        113.264 μs
+  min:        112.895 μs
+  max:        113.795 μs
+  std dev:    0.299 μs
+=== morph/compiled/demo/e4 ===
+  warmup:     3 iterations
+  batches:    10 x 139
+  total:      151402.329 μs
+  avg:        108.923 μs
+  min:        107.128 μs
+  max:        115.741 μs
+  std dev:    2.367 μs
+=== morph/compiled/demo/e5 ===
+  warmup:     3 iterations
+  batches:    10 x 106
+  total:      133411.644 μs
+  avg:        125.860 μs
+  min:        125.350 μs
+  max:        126.626 μs
+  std dev:    0.357 μs
+=== morph/compiled/native/e5 ===
+  warmup:     3 iterations
+  batches:    10 x 117
+  total:      148078.054 μs
+  avg:        126.562 μs
+  min:        125.769 μs
+  max:        127.747 μs
+  std dev:    0.582 μs
+=== morph/compiled/accum/0 ===
+  warmup:     3 iterations
+  batches:    10 x 147
+  total:      139553.045 μs
+  avg:        94.934 μs
+  min:        94.228 μs
+  max:        97.651 μs
+  std dev:    0.942 μs
+=== morph/compiled/accum/400 ===
+  warmup:     3 iterations
   batches:    10 x 63
-  total:      68593.670 μs
-  avg:        108.879 μs
-  min:        106.440 μs
-  max:        115.421 μs
-  std dev:    2.429 μs
+  total:      63406.299 μs
+  avg:        100.645 μs
+  min:        99.588 μs
+  max:        102.380 μs
+  std dev:    0.762 μs
+=== dataize/compiled/fork/0 ===
+  warmup:     3 iterations
+  batches:    10 x 35
+  total:      161984.507 μs
+  avg:        462.813 μs
+  min:        459.081 μs
+  max:        467.784 μs
+  std dev:    3.101 μs
+=== dataize/compiled/fork/12 ===
+  warmup:     3 iterations
+  batches:    10 x 7
+  total:      185014.178 μs
+  avg:        2643.060 μs
+  min:        2558.332 μs
+  max:        2729.306 μs
+  std dev:    53.064 μs
 ```
 
 The results were calculated in [this GHA job][benchmark-gha]
-on 2026-11-25 at 12:54,
+on 2026-12-30 at 21:16,
 on Linux with 4 CPUs.
 
 <!-- benchmark_end -->
@@ -911,4 +1123,4 @@ or [Stack ≥ 3.0][stack] installed.
 [jna]: https://github.com/java-native-access/jna
 [jna-native]: https://github.com/java-native-access/jna/blob/master/src/com/sun/jna/Native.java
 [jeo]: https://github.com/objectionary/jeo-maven-plugin
-[benchmark-gha]: https://github.com/objectionary/phino/actions/runs/45615140704
+[benchmark-gha]: https://github.com/objectionary/phino/actions/runs/52839693020

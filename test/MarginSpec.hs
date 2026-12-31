@@ -11,11 +11,15 @@ import CST
 import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.Text qualified as T
+import Grown (Grown (..))
 import Lining (LineFormat (..), toSingleLine)
 import Margin (withLines, withMargin)
 import Render (render)
+import Sugar (SugarType (SALTY), withSugarType)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe)
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (chooseInt, forAll)
 import Text.Printf (printf)
 
 bigLabel :: Attribute
@@ -112,6 +116,12 @@ spec = do
           call inner = EX_APPLICATION inner NO_SPACE EOL (TAB 1) (AA_TAUS (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leaf) (BDS_EMPTY NO_TAB) NO_TAB)) EOL (TAB 0) 1
       result <- timeout 5000000 (evaluate (T.count "(" (render (withMargin 80 nested))))
       result `shouldBe` Just 10000
+
+  describe "withMargin changes only the layout" $
+    prop "keeps the single line of any term" $
+      forAll (chooseInt (1, 120)) $ \margin (Grown term) ->
+        let cst = withSugarType SALTY (expressionToCST term)
+         in render (toSingleLine (withMargin margin cst)) `shouldBe` render (toSingleLine cst)
 
   describe "withMargin on EX_FORMATION" $ do
     it "leaves an empty formation untouched at any margin" $

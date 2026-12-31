@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+# yamllint disable rule:line-length
+---
+latex: |-
+  \begin{phinoMorphingInference}
+    \phinoName{dot}
+    \phinoCondition{ [ D \char44{} L ] \not\subseteq B }
+    \phinoPremise{ \phinoContextualize{ n_1 }{ [[ B ]] }{ e_2 } }
+    \phinoPremise{ \phinoNormalize{ e_2 ( \phiTerminal{\rho} -> [[ B, \tau -> n_1 ]] ) }{ n_2 } }
+    \phinoPremise{ \phinoMorph{ n_2 }{ e_1 }{ s_1 }{ \gamma }{ n_3 }{ s_2 } }
+    \phinoConclusion{ \phinoMorph{ [[ B, \tau -> n_1 ]] . \tau }{ e_1 }{ s_1 }{ \gamma }{ n_3 }{ s_2 } }
+  \end{phinoMorphingInference}

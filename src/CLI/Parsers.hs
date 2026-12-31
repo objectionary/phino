@@ -7,7 +7,8 @@ import CLI.Types
 import Data.Char (isDigit, toLower, toUpper)
 import Data.List (intercalate)
 import Data.Version (showVersion)
-import Deps (Acyclic, Duration (..), certainty)
+import Deps (Duration (..), sized)
+import qualified Ebnf
 import LaTeX (defaultMeetLength, defaultMeetPopularity)
 import Lining (LineFormat (..))
 import Logger
@@ -138,13 +139,14 @@ optMaxNodes =
         (long "max-nodes" <> metavar "NODES" <> help "Maximum number of nodes the term of the run may grow to, unlimited unless given")
     )
 
-optMaxMemory :: Parser (Maybe Int)
+defaultMaxMemory :: Int
+defaultMaxMemory = 4 * 1024 * 1024 * 1024
+
+optMaxMemory :: Parser Int
 optMaxMemory =
-  optional
-    ( option
-        (eitherReader bytes >>= validateIntOption (> 0) "--max-memory must be positive")
-        (long "max-memory" <> metavar "BYTES" <> help "Maximum size of the live heap the run may grow to, such as 512M or 8G, unlimited unless given")
-    )
+  option
+    (eitherReader bytes >>= validateIntOption (> 0) "--max-memory must be positive")
+    (long "max-memory" <> metavar "BYTES" <> help "Maximum size of the live heap the run may grow to, such as 512M or 8G" <> value defaultMaxMemory <> showDefaultWith sized)
   where
     bytes :: String -> Either String Int
     bytes spelling = case span isDigit spelling of
@@ -275,13 +277,8 @@ optStepsDir = optional (strOption (long "steps-dir" <> metavar "FILE" <> help "D
 optPartial :: Parser Bool
 optPartial = switch (long "partial" <> help "Partial evaluation: compute what the known inputs decide and, instead of failing on a λ function that cannot fire (no entry of the --symbolic file answers it), leave it in place and print the residual 𝜑-program")
 
-optAcyclic :: Parser (Maybe Acyclic)
-optAcyclic = optional (option parseAcyclic (long "acyclic" <> metavar "MODE" <> help "Stop reducing as soon as the reduction enters a formation it is already inside (fires its λ function or dataizes its φ body again) instead of going round until --max-steps runs out, answering a copy of an object binding φ with a fresh symbol and leaving any other term in place the way --partial leaves a λ function that cannot fire; 'proven' takes it for the same one up to a renaming of symbols, 'plausible' also when it holds the earlier one under wrappers it gained, such as a growing accumulator"))
-  where
-    parseAcyclic :: ReadM Acyclic
-    parseAcyclic = eitherReader $ \mode -> case filter ((== map toLower mode) . certainty) [minBound .. maxBound] of
-      found : _ -> Right found
-      [] -> Left (printf "The value '%s' can't be used for '--acyclic' option, use --help to check possible values" mode)
+optAcyclic :: Parser Bool
+optAcyclic = switch (long "acyclic" <> help "Stop reducing as soon as the reduction enters a formation it is already inside (fires its λ function or dataizes its φ body again), or one more copy made at the place of the program where the copies it is inside were made, instead of going round until --max-steps runs out, answering a copy of an object binding φ with a fresh symbol and leaving any other term in place the way --partial leaves a λ function that cannot fire")
 
 optMaxLoops :: Parser Int
 optMaxLoops =
@@ -358,6 +355,16 @@ optProfile =
           "Close every record of the --minutes file with a comment holding the milliseconds since the record \
           \above and since the start, the depth of the record, the firings so far, the live heap and the peak memory, \
           \so a slow or memory-hungry spot shows next to the lines that caused it"
+    )
+
+optTerse :: Parser Bool
+optTerse =
+  switch
+    ( long "terse"
+        <> help
+          "Write to the --minutes file nothing but one line per new symbol, telling where it came from, with \
+          \the symbols numbered from one in the order they appear; with --output=latex the lines make one LaTeX \
+          \environment"
     )
 
 optAbridged :: Parser (Maybe Int)
@@ -441,6 +448,18 @@ optCompress = switch (long "compress" <> help "Compress expressions in LaTeX out
 _intermediateOptions :: String
 _intermediateOptions = intercalate ", " ["--sequence", "--steps-dir"]
 
+ebnfParser :: Parser Command
+ebnfParser = CmdEbnf <$> (OptsEbnf <$> optLogLevel <*> optLogLines <*> output <*> optTarget)
+  where
+    output =
+      option
+        (eitherReader parse)
+        (long "output" <> metavar "FORMAT" <> help "Grammar output format (text, latex)" <> value Ebnf.Plain <> showDefaultWith (const "text"))
+    parse name = case map toLower name of
+      "text" -> Right Ebnf.Plain
+      "latex" -> Right Ebnf.Latex
+      _ -> Left (printf "Unknown grammar format '%s', use text or latex" name)
+
 explainParser :: Parser Command
 explainParser =
   CmdExplain
@@ -506,6 +525,7 @@ dataizeParser =
             <*> optProtocol
             <*> optMinutes
             <*> optProfile
+            <*> optTerse
             <*> optAbridged
             <*> optAbridgedData
             <*> optSymbolic
@@ -561,6 +581,7 @@ morphParser =
             <*> optProtocol
             <*> optMinutes
             <*> optProfile
+            <*> optTerse
             <*> optAbridged
             <*> optAbridgedData
             <*> optSymbolic
@@ -587,6 +608,7 @@ rewriteParser =
             <*> optOmitComments
             <*> optDepthSensitive
             <*> optCheat
+            <*> switch (long "preserve-order" <> help "Match the bindings of every formation of a --rule pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs")
             <*> optNonumber
             <*> switch (long "in-place" <> help "Edit file in-place instead of printing to output")
             <*> switch (long "update" <> help "Skip rewriting if --target file is newer than the input file")
@@ -643,6 +665,7 @@ matchParser =
             <*> optLineFormat'
             <*> optional (strOption (long "pattern" <> metavar "EXPRESSION" <> help "Pattern expression to match against"))
             <*> optional (strOption (long "when" <> metavar "CONDITION" <> help "Predicate for matched substitutions"))
+            <*> switch (long "preserve-order" <> help "Match the bindings of every formation of the --pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs")
             <*> argInputFile
             <*> optSeed
         )
@@ -654,7 +677,7 @@ sodgParser =
             <$> optLogLevel
             <*> optLogLines
             <*> optInputFormat
-            <*> switch (long "drop-tests" <> help "Drop the unit tests of every object, the attributes named p🌵…, n🌵…, +… or -…, with all they hold")
+            <*> switch (long "drop-tests" <> help "Drop the unit tests of every object, the attributes named p🌵… or n🌵…, with all they hold")
             <*> argInputFile
         )
 
@@ -674,6 +697,7 @@ commandParser =
     ( command "rewrite" (info rewriteParser (progDesc "Rewrite the 𝜑-expression"))
         <> command "dataize" (info dataizeParser (progDesc "Dataize the 𝜑-expression"))
         <> command "morph" (info morphParser (progDesc "Morph the 𝜑-expression"))
+        <> command "ebnf" (info ebnfParser (progDesc "Print the canonical 𝜑 grammar in EBNF"))
         <> command "explain" (info explainParser (progDesc "Explain rules in LaTeX format"))
         <> command "merge" (info mergeParser (progDesc "Merge 𝜑-expressions into single one by merging their top level formations"))
         <> command "match" (info matchParser (progDesc "Match 𝜑-expression against provided pattern and build matched substitutions"))

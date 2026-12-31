@@ -8,7 +8,7 @@
 SHELL := bash
 
 JNA_VERSION := 5.19.1
-JEO_VERSION := 0.15.3
+JEO_VERSION := 0.16.0
 ifeq ($(OS),Windows_NT)
   MVNW := $(CURDIR)/benchmark/mvnw.cmd
   BIN_EXT := .exe
@@ -43,7 +43,7 @@ hlint:
 
 .SILENT:
 fourmolu:
-	fourmolu --mode check src app test
+	fourmolu --mode check src app test benchmark compiled/stub
 
 .SILENT:
 ruff:
@@ -63,7 +63,8 @@ coverage:
 
 .SILENT:
 bench: benchmark/tmp/native.phi
-	cabal bench --enable-benchmarks
+	cabal run exe:phino -f -compiled -- compile
+	cabal bench --enable-benchmarks -f compiled --builddir=dist-compiled
 
 benchmark/tmp/native.phi: benchmark/tmp/Native.xmir
 	phino rewrite --input xmir --sweet benchmark/tmp/Native.xmir > benchmark/tmp/native.phi

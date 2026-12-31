@@ -51,12 +51,12 @@ renderFailure action = do
 
 spec :: Spec
 spec = do
-  describe "parse a label with a leading sign, the way EO names a test" $
+  describe "parse test labels and signed numbers" $
     test
       parseExpression
-      [ ("⟦ +foo ↦ Φ.x ⟧", Just (ExFormation [BiTau (AtLabel "+foo") (ExDispatch ExRoot (AtLabel "x"))]))
-      , ("⟦ -bar ↦ ∅ ⟧", Just (ExFormation [BiVoid (AtLabel "-bar")]))
-      , ("⟦ x ↦ ξ.+foo ⟧", Just (ExFormation [BiTau (AtLabel "x") (ExDispatch ExXi (AtLabel "+foo"))]))
+      [ ("⟦ +foo ↦ Φ.x ⟧", Nothing)
+      , ("⟦ -bar ↦ ∅ ⟧", Nothing)
+      , ("⟦ x ↦ ξ.+foo ⟧", Nothing)
       , ("⟦ x ↦ -5 ⟧", Just (ExFormation [BiTau (AtLabel "x") (DataNumber (numToBts (-5)))]))
       , ("⟦ +Foo ↦ Φ.x ⟧", Nothing)
       ]
@@ -64,7 +64,11 @@ spec = do
   describe "parse expression" $
     test
       parseExpression
-      [ ("[[]]", Just (ExFormation []))
+      [ ("Φ.f(x ↦ ξ).y", Just (ExDispatch (ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") ExXi)) (AtLabel "y")))
+      , ("Φ", Just (ExLocator Root))
+      , ("ξ", Just (ExLocator Xi))
+      , ("Q.x(a -> $)", Just (ExApplication (ExDispatch (ExLocator Root) (AtLabel "x")) (ArTau (AtLabel "a") (ExLocator Xi))))
+      , ("[[]]", Just (ExFormation []))
       , ("T(x -> Q)", Just (ExApplication ExTermination (ArTau (AtLabel "x") ExRoot)))
       , ("Q.org.eolang", Just (ExDispatch (ExDispatch ExRoot (AtLabel "org")) (AtLabel "eolang")))
       , ("[[x -> $, y -> ?]]", Just (ExFormation [BiTau (AtLabel "x") ExXi, BiVoid (AtLabel "y")]))
@@ -357,13 +361,19 @@ spec = do
       , ("zz-", Nothing)
       ]
 
+  it "uses the same τ-pair for a bound attribute and an application" $ do
+    let pair = ArTau (AtLabel "target") ExXi
+    parseExpression "⟦ target ↦ ξ ⟧(target ↦ ξ)" `shouldBe` Right (ExApplication (ExFormation [BiPair (PaTau pair)]) pair)
+
   describe "parse binding" $
     test
       parseBinding
-      [ ("x -> $", Just (BiTau (AtLabel "x") ExXi))
+      [ ("x->Q", Just (BiTau (AtLabel "x") ExRoot))
+      , ("a-b->Q", Just (BiTau (AtLabel "a-b") ExRoot))
+      , ("x -> $", Just (BiTau (AtLabel "x") ExXi))
       , ("y -> Q", Just (BiTau (AtLabel "y") ExRoot))
       , ("z -> ?", Just (BiVoid (AtLabel "z")))
-      , ("w -> ∅", Just (BiVoid (AtLabel "w")))
+      , ("w -> ∅", Just (BiPair (PaVoid (AtLabel "w"))))
       , ("^ -> T", Just (BiTau AtRho ExTermination))
       , ("@ -> $", Just (BiTau AtPhi ExXi))
       , ("ρ -> Q", Just (BiTau AtRho ExRoot))
@@ -375,11 +385,11 @@ spec = do
       , ("D> 01-02-03", Just (BiDelta (BtMany ["01", "02", "03"])))
       , ("D> !d1", Just (BiDelta (BtMeta "d1")))
       , ("Δ ⤍ FF-", Just (BiDelta (BtOne "FF")))
-      , ("Δ ⤍ --", Just (BiDelta BtEmpty))
+      , ("Δ ⤍ --", Just (BiPair (PaDelta BtEmpty)))
       , ("L> Func", Just (BiLambda (Function "Func")))
       , ("L> Function_name", Just (BiLambda (Function "Function_name")))
       , ("L> Aφ", Just (BiLambda (Function "Aφ")))
-      , ("λ ⤍ Test", Just (BiLambda (Function "Test")))
+      , ("λ ⤍ Test", Just (BiPair (PaLambda (Function "Test"))))
       , ("L> !F1", Just (BiLambda (FnMeta "F1")))
       , ("L> !F2", Just (BiLambda (FnMeta "F2")))
       , ("λ ⤍ 𝑓1", Just (BiLambda (FnMeta "F1")))
@@ -411,8 +421,17 @@ spec = do
       parseAttribute
       [ ("x", Just (AtLabel "x"))
       , ("foo", Just (AtLabel "foo"))
+      , ("j$com", Just (AtLabel "j$com"))
+      , ("$", Nothing)
       , ("camelCase", Just (AtLabel "camelCase"))
       , ("with_underscore", Just (AtLabel "with_underscore"))
+      , ("j$Native_debug", Just (AtLabel "j$Native_debug"))
+      , ("jm$object@init@", Just (AtLabel "jm$object@init@"))
+      , ("annotation-0-Ljava%2Flang%2FDeprecated%3B", Just (AtLabel "annotation-0-Ljava%2Flang%2FDeprecated%3B"))
+      , ("@init", Nothing)
+      , ("%2F", Nothing)
+      , ("Native_debug", Nothing)
+      , ("_debug", Nothing)
       , ("with-dash", Just (AtLabel "with-dash"))
       , ("^", Just AtRho)
       , ("ρ", Just AtRho)
@@ -453,6 +472,22 @@ spec = do
       ( \(tight, spaced) ->
           it tight (parseExpression tight `shouldBe` parseExpression spaced)
       )
+
+  describe "a whitespace ends an attribute name" $
+    forM_
+      [ ("⟦ a\x00A0↦ ∅, b ↦ ξ.a ⟧", "⟦ a ↦ ∅, b ↦ ξ.a ⟧")
+      , ("⟦ a\f↦ ∅ ⟧", "⟦ a ↦ ∅ ⟧")
+      , ("⟦ x ↦ ξ.a\x00A0⟧", "⟦ x ↦ ξ.a ⟧")
+      , ("⟦ x ↦ ∅:a\x00A0⟧", "⟦ x ↦ ∅:a ⟧")
+      ]
+      ( \(tight, spaced) ->
+          it tight $ do
+            parseExpression spaced `shouldSatisfy` isRight
+            parseExpression tight `shouldBe` parseExpression spaced
+      )
+
+  it "rejects a control character in an attribute name" $
+    parseAttribute "a\NULb" `shouldSatisfy` isLeft
 
   describe "an arrow ends a meta variable" $
     forM_
@@ -564,6 +599,12 @@ spec = do
       , ("\"line1\\nline2\"", Just (DataString (BtMany ["6C", "69", "6E", "65", "31", "0A", "6C", "69", "6E", "65", "32"])))
       ]
 
+  it "reads a standalone dollar sign as ξ" $
+    parseExpression "$" `shouldBe` Right ExXi
+
+  it "reads a standalone at sign as φ" $
+    parseExpression "@" `shouldBe` Right (ExDispatch ExXi AtPhi)
+
   describe "parse unicode syntax" $
     test
       parseExpression
@@ -582,8 +623,8 @@ spec = do
       [ ("foo123", Just (ExDispatch ExXi (AtLabel "foo123")))
       , ("with-dash", Just (ExDispatch ExXi (AtLabel "with-dash")))
       , ("with_underscore", Just (ExDispatch ExXi (AtLabel "with_underscore")))
-      , ("aкирилиця", Just (ExDispatch ExXi (AtLabel "aкирилиця")))
-      , ("a日本語", Just (ExDispatch ExXi (AtLabel "a日本語")))
+      , ("aкирилиця", Nothing)
+      , ("a日本語", Nothing)
       , ("name123_test", Just (ExDispatch ExXi (AtLabel "name123_test")))
       ]
 

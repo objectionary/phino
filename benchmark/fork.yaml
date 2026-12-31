@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# The λ function of the fork that recurses through its left side in
+# benchmark/fork.phi, the world of #2503: every round hands the argument
+# twice to the next one, so a walk over its terms as trees doubles per round
+- λ: L_fork
+  morph:
+    𝑛1: $.left🌵
+    𝑛2: $.right🌵
+  evaluate:
+    𝑛5: 𝑛1
+    𝑛6: 𝑛2
+  join:
+    'on': $.on🌵
+    left: 𝑛5
+    right: 𝑛6
+    otherwise: L_fork

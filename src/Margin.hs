@@ -5,11 +5,11 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Margin (defaultMargin, withMargin, withLines, WithMargin) where
+module Margin (defaultMargin, withMargin, withLines, withLinesFrom, WithMargin) where
 
 import CST
-import Lining (LineFormat (..), ToSingleLine (..))
-import Render (Render (..), displayWidth, lastLineWidthAtMost, widthAtMost)
+import Lining (LineFormat (..), ToSingleLine, toSingleLine, withLineFormat)
+import Render (Render (..), displayWidth, lastLineWidthAtMostFrom, widthAtMost)
 
 defaultMargin :: Int
 defaultMargin = 80
@@ -18,8 +18,11 @@ withMargin :: (WithMargin a) => Int -> a -> a
 withMargin margin = withMargin' (0, margin)
 
 withLines :: (WithMargin a, ToSingleLine a) => LineFormat -> Int -> a -> a
-withLines SINGLELINE _ = toSingleLine
-withLines MULTILINE margin = withMargin margin
+withLines = withLinesFrom 0
+
+withLinesFrom :: (WithMargin a, ToSingleLine a) => Int -> LineFormat -> Int -> a -> a
+withLinesFrom offset MULTILINE margin = withMargin' (offset, margin)
+withLinesFrom _ line _ = withLineFormat line
 
 class WithMargin a where
   withMargin' :: (Int, Int) -> a -> a
@@ -39,15 +42,15 @@ instance WithMargin EXPRESSION where
     let single = toSingleLine ex
         wide = withMargin' (extra + lengthOf attr + 1, margin) expr
         narrow = withMargin' (extra, margin - lengthOf attr - 1) expr
-        asset = if lastLineWidthAtMost margin wide + lengthOf attr + 1 <= margin then wide else narrow
+        asset = if lastLineWidthAtMostFrom extra margin wide + lengthOf attr + 1 <= margin then wide else narrow
      in if fits extra margin single then single else EX_SINGLE (PA_TAU attr arrow asset) space (withMargin' cfg formation)
   withMargin' cfg@(extra, margin) ex@EX_APPLICATION{tab = tab@(TAB indt), ..} =
     let single = toSingleLine ex
         main = withMargin' cfg expr
-        singleMain = toSingleLine main
-        extra' = lastLineWidthAtMost margin main + 4
+        singleMain = toSingleLine expr
+        extra' = lastLineWidthAtMostFrom extra margin main + 4
         arg' = withMargin' (2 * indt, margin) argument
-        singleArg = toSingleLine arg'
+        singleArg = toSingleLine argument
      in if
           | fits extra margin single -> single
           | fits (extra + 1) margin singleMain -> EX_APPLICATION singleMain space EOL tab arg' EOL tab' indent

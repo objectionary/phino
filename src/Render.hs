@@ -6,7 +6,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Render (Render (..), Rendering, union, displayWidth, lastLineWidthAtMost, widthAtMost) where
+module Render (Render (..), Rendering, union, displayWidth, lastLineWidthAtMost, lastLineWidthAtMostFrom, lengthAtMost, pieces, widthAtMost) where
 
 import Bytes (nonFiniteName)
 import CST
@@ -38,12 +38,15 @@ intercalate separator = mconcat . intersperse separator
 
 class Render a where
   render :: a -> Text
-  render = T.concat . flip (forwards . rendering) []
+  render = T.concat . pieces
 
   rendering :: a -> Rendering
   rendering = text . render
 
   {-# MINIMAL render | rendering #-}
+
+pieces :: Render a => a -> [Text]
+pieces = flip (forwards . rendering) []
 
 widthAtMost :: Render a => Int -> a -> Int
 widthAtMost limit = go 0 . flip (backwards . rendering) []
@@ -56,11 +59,25 @@ widthAtMost limit = go 0 . flip (backwards . rendering) []
         | width + charWidth character > limit -> limit + 1
         | otherwise -> go (width + charWidth character) (prefix : rest)
 
+lengthAtMost :: Render a => Int -> a -> Int
+lengthAtMost limit = go 0 . flip (forwards . rendering) []
+  where
+    go :: Int -> [Text] -> Int
+    go size [] = size
+    go size (chunk : rest)
+      | size + T.length chunk > limit = limit + 1
+      | otherwise = go (size + T.length chunk) rest
+
 lastLineWidthAtMost :: Render a => Int -> a -> Int
-lastLineWidthAtMost limit = go True 0 . flip (backwards . rendering) []
+lastLineWidthAtMost = lastLineWidthAtMostFrom 0
+
+lastLineWidthAtMostFrom :: Render a => Int -> Int -> a -> Int
+lastLineWidthAtMostFrom extra limit = go True 0 . flip (backwards . rendering) []
   where
     go :: Bool -> Int -> [Text] -> Int
-    go _ width [] = width
+    go _ width []
+      | extra /= 0 && extra > limit - width = limit + 1
+      | otherwise = width + extra
     go atEnd width (chunk : rest) = case T.unsnoc chunk of
       Nothing -> go atEnd width rest
       Just (prefix, character)
@@ -227,9 +244,12 @@ instance Render APP_ARGUMENT where
   rendering (AA_TAU tau) = rendering tau
   rendering (AA_TAUS taus) = rendering taus
 
+instance Render LOCATOR where
+  rendering (LO_GLOBAL token) = rendering token
+  rendering (LO_XI token) = rendering token
+
 instance Render EXPRESSION where
-  rendering EX_GLOBAL{..} = rendering global
-  rendering EX_XI{..} = rendering xi
+  rendering EX_LOCATOR{..} = rendering locator
   rendering EX_ATTR{..} = rendering attr
   rendering EX_TERMINATION{..} = rendering termination
   rendering EX_FORMATION{..} = rendering lsb <> rendering eol <> rendering tab <> rendering binding <> rendering eol' <> rendering tab' <> rendering rsb

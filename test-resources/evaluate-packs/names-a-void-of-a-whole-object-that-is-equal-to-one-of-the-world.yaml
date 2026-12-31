@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 'L_give' hands over a whole object equal to 'Φ.g', which 'dot' spells as
+# that path. Nothing was taken off it but 'e', whose body holds no ξ, so the
+# void keeps its name (#2759).
+symbolic: |
+  - λ: L_duo
+    𝑛: ⟦⟧
+  - λ: L_give
+    𝑛: ⟦ cant ↦ ∅, e ↦ ⟦ ρ ↦ ∅, q ↦ ξ.ρ ⟧ ⟧.e.q
+  - λ: L_hold
+    morph:
+      𝑛1: $.o
+    evaluate:
+      𝑛2: 𝑛1
+    𝑛: Φ.duo( l ↦ 𝑛2.cant, r ↦ ⟦ cant ↦ ∅, e ↦ ⟦ ρ ↦ ∅, q ↦ ξ.ρ ⟧ ⟧.cant )
+location: Q.y
+input: |-
+  ⟦
+    g ↦ ⟦ cant ↦ ∅, e ↦ ⟦ ρ ↦ ∅, q ↦ ξ.ρ ⟧ ⟧,
+    duo(l, r) ↦ ⟦ λ ⤍ L_duo ⟧,
+    y ↦ ⟦ o ↦ ⟦ λ ⤍ L_give ⟧, λ ⤍ L_hold ⟧.φ
+  ⟧
+protocol: |
+  𝕄(Φ.y):
+    𝔼(L_hold):
+      𝕄(ξ.o):
+        morphed 𝑛·1·1 ≔ L_give:λ
+      𝑛1·1 ≔ L_give:λ  # 𝕄(ξ.o)
+      𝔼(L_give):  # 𝔼(𝑛1 of L_hold)
+        𝑛·2·1 ≔ ⟦ cant ↦ ∅, e ↦ ρ:q ⟧.e.q  # 𝑛 of L_give
+        𝕄(𝑛·2·1):
+          normalized 𝑛·2·2 ≔ ⟦ cant ↦ ∅, e ↦ ρ:q ⟧  # Φ.g
+          morphed 𝑛·2·3 ≔ 𝑛·2·2
+        𝑛·2·4 ≔ 𝑛·2·3  # 𝕄(𝑛·2·1)
+        evaluated 𝑛·2·5 ≔ 𝑛·2·4  # L_give:λ
+      𝑛2·1 ≔ 𝑛·2·5  # 𝔼(𝑛1 of L_hold)
+      𝑛·1·2 ≔ Φ.duo( l ↦ 𝑛·2·5.cant, r ↦ 𝑛·2·5.cant )  # 𝑛 of L_hold
+      𝕄(𝑛·1·2):
+        emptied 𝑛·1·3 ≔ 𝑛·2·5.cant  # ⊥
+        remembered 𝑛·1·4 ≡ Φ.duo  # ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_duo ⟧
+        𝑛·1·5 ≔ Φ.duo( l ↦ 𝑛·1·3 )
+        𝑛·1·6 ≔ ⟦ r ↦ ∅, λ ⤍ L_duo, l ↦ 𝑛·1·3 ⟧
+        remembered 𝑛·1·6 ≡ 𝑛·1·4( l ↦ 𝑛·1·3 )
+        𝑛·1·7 ≔ 𝑛·1·5( r ↦ 𝑛·1·3 )
+        𝑛·1·8 ≔ ⟦ λ ⤍ L_duo, l ↦ 𝑛·1·3, r ↦ 𝑛·1·3 ⟧
+        remembered 𝑛·1·8 ≡ 𝑛·1·6( r ↦ 𝑛·1·3 )
+        morphed 𝑛·1·9 ≔ 𝑛·1·8
+      𝑛·1·10 ≔ 𝑛·1·8  # 𝕄(𝑛·1·2)
+      evaluated 𝑛·1·11 ≔ 𝑛·1·8  # ⟦ o ↦ L_give:λ, λ ⤍ L_hold ⟧
+    𝔼(L_duo):
+      𝑛·3·1 ≔ ⟦⟧  # 𝑛 of L_duo
+      𝕄(𝑛·3·1):
+        morphed 𝑛·3·2 ≔ ⟦⟧
+      𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
+      remembered 𝑛·3·3 ≡ 𝑛·1·8
+      evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·1·8
+    normalized 𝑛·0·1 ≔ ⊥  # 𝑛·3·4.φ
+    morphed 𝑛·0·2 ≔ ⊥
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.y">
+    <evaluate λ="L_hold" by="morph" at="Φ.y">
+      <morph at="ξ.o">
+        <formed meta="𝑒·1·1" λ="L_give"/>
+        <morphed meta="𝑛·1·1">𝑒·1·1</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑒·1·1</bound>
+      <evaluate λ="L_give" by="evaluate" at="𝑛1">
+        <built meta="𝑛·2·1">Φ.g.e.q</built>
+        <morph at="𝑛·2·1">
+          <normalized meta="𝑛·2·2" of="Φ.g">Φ.g</normalized>
+          <morphed meta="𝑛·2·3">𝑛·2·2</morphed>
+        </morph>
+        <answered meta="𝑛·2·4">𝑛·2·3</answered>
+        <evaluated meta="𝑛·2·5" of="𝑒·1·1">𝑛·2·4</evaluated>
+      </evaluate>
+      <bound meta="𝑛2·1">𝑛·2·5</bound>
+      <applied meta="𝑒·1·2" of="Φ.duo"><ref attr="l">𝑛·2·5.cant</ref><ref attr="r">𝑛·2·5.cant</ref></applied>
+      <built meta="𝑛·1·2">𝑒·1·2</built>
+      <morph at="𝑛·1·2">
+        <emptied meta="𝑛·1·3" of="𝑛·2·5" attr="cant"/>
+        <remembered meta="𝑛·1·4" as="Φ.duo"/>
+        <applied meta="𝑛·1·5" by="morph" at="𝑛·1·2" of="Φ.duo"><meta attr="l">𝑛·1·3</meta></applied>
+        <formed meta="𝑛·1·6" of="Φ.duo"><meta attr="l">𝑛·1·3</meta></formed>
+        <applied meta="𝑒·1·3" of="𝑛·1·4"><meta attr="l">𝑛·1·3</meta></applied>
+        <remembered of="𝑛·1·6" as="𝑒·1·3"/>
+        <applied meta="𝑛·1·7" by="morph" at="𝑛·1·2" of="𝑛·1·5"><meta attr="r">𝑛·1·3</meta></applied>
+        <formed meta="𝑛·1·8" of="Φ.duo"><meta attr="l">𝑛·1·3</meta><meta attr="r">𝑛·1·3</meta></formed>
+        <applied meta="𝑒·1·4" of="𝑛·1·6"><meta attr="r">𝑛·1·3</meta></applied>
+        <remembered of="𝑛·1·8" as="𝑒·1·4"/>
+        <morphed meta="𝑛·1·9">𝑛·1·8</morphed>
+      </morph>
+      <answered meta="𝑛·1·10">𝑛·1·8</answered>
+      <formed meta="𝑒·1·5" λ="L_hold"><meta attr="o">𝑒·1·1</meta></formed>
+      <evaluated meta="𝑛·1·11" of="𝑒·1·5">𝑛·1·8</evaluated>
+    </evaluate>
+    <evaluate λ="L_duo" by="morph" at="Φ.y">
+      <formed meta="𝑒·3·1"/>
+      <built meta="𝑛·3·1">𝑒·3·1</built>
+      <morph at="𝑛·3·1">
+        <morphed meta="𝑛·3·2">𝑒·3·1</morphed>
+      </morph>
+      <answered meta="𝑛·3·3">𝑛·3·2</answered>
+      <remembered of="𝑛·3·3" as="𝑛·1·8"/>
+      <evaluated meta="𝑛·3·4" of="𝑛·1·8">𝑛·3·3</evaluated>
+    </evaluate>
+    <normalized meta="𝑛·0·1" of="𝑛·3·4.φ">⊥</normalized>
+    <morphed meta="𝑛·0·2">⊥</morphed>
+  </morph>

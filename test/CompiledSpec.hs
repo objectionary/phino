@@ -12,6 +12,7 @@ import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (filterM, (>=>))
 import Data.Aeson (FromJSON)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Yaml qualified as Yaml
@@ -22,12 +23,14 @@ import Files (allPathsIn)
 import Fixtures (defaultReduceContext, linked, withLambdasOf)
 import GHC.Generics (Generic)
 import Lambdas (Lambdas, readLambdas)
+import Matcher (sites, substEmpty)
 import Morph (ReduceContext (..), Steps (..), emptyState, morph')
 import Must (Must (MtDisabled))
 import Parser (Form (MONOFORM), parseExpressionThrows')
 import Rewriter (RewriteContext (RewriteContext), rewrite)
-import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule)
+import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, matchFirst)
 import System.Random (StdGen, mkStdGen, randomR)
+import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
 import Yaml qualified as Y
 
@@ -52,8 +55,24 @@ spec =
     it "normalizes random terms holding metas into the chains the rules of YAML make" $
       filterM (\seed -> (/=) <$> chain linked Nothing (term True seed) <*> chain yaml Nothing (term True seed)) [801 .. 1200]
         `shouldReturn` []
+    it "contextualizes every distinct part of a term holding the level below it twice once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "jy")) (ArTau (AtLabel "mo") inner)) (ArTau (AtLabel "qe") inner)
+          around :: Expression
+          around = ExFormation [BiVoid AtRho, BiTau (AtLabel "ub") ExXi]
+      timeout 10000000 (_contextualize linked (iterate doubled (ExDispatch ExXi (AtLabel "zi")) !! 60) around >>= evaluate . hashExpression)
+        `shouldReturn` Just (hashExpression (iterate doubled (ExDispatch around (AtLabel "zi")) !! 60))
     it "names every built-in rule matching somewhere in a random term" $
       filterM (\seed -> not . (`Set.isSubsetOf` _matching linked Nothing (term False seed)) <$> matched (term False seed)) [1 .. 3000]
+        `shouldReturn` []
+    it "names every built-in rule matching somewhere in a random term holding names" $
+      filterM (\seed -> not . (`Set.isSubsetOf` _matching linked Nothing (named (term False seed))) <$> exhaustive (named (term False seed))) [1 .. 3000]
+        `shouldReturn` []
+    it "tells a normal form of a term holding names the way the rules of YAML do" $
+      filter (\seed -> _normal linked (named (term False seed)) /= _normal yaml (named (term False seed))) [1 .. 3000]
+        `shouldBe` []
+    it "normalizes random terms holding names into the chains the rules of YAML make" $
+      filterM (\seed -> (/=) <$> chain linked Nothing (named (term False seed)) <*> chain yaml Nothing (named (term False seed))) [1201 .. 1600]
         `shouldReturn` []
     it "tells a normal form the way the rules of YAML do" $
       filter (\seed -> _normal linked (term False seed) /= _normal yaml (term False seed)) [1 .. 3000]
@@ -89,6 +108,8 @@ spec =
         )
     nested :: Expression -> Bool
     nested expr = isNF expr (RuleContext (building yaml) Nothing nested False)
+    exhaustive :: Expression -> IO (Set.Set Int)
+    exhaustive expr = Set.fromList . map fst <$> filterM (\(_, rule) -> or <$> mapM (\(part, _) -> isJust <$> matchFirst [substEmpty] part rule (RuleContext (building yaml) Nothing (_normal yaml) False)) (sites False (const [()]) expr)) (zip [0 ..] Y.normalizationRules)
     matched :: Expression -> IO (Set.Set Int)
     matched expr = Set.fromList . map fst <$> filterM (\(_, rule) -> not . null <$> matchExpressionWithRule expr rule (RuleContext (building yaml) Nothing (_normal yaml) False)) (zip [0 ..] Y.normalizationRules)
     morphed :: Lambdas -> Engine -> Expression -> IO (Either String String)
@@ -103,6 +124,14 @@ spec =
     contextualized engine expr context = settled (show <$> _contextualize engine expr context)
     settled :: IO String -> IO (Either String String)
     settled action = either (Left . show) Right <$> (try (action >>= \text -> evaluate (length text) >> pure text) :: IO (Either SomeException String))
+    named :: Expression -> Expression
+    named (ExFormation bds) = ExFormation (map (\bd -> case bd of BiTau attr expr -> BiTau attr (placed expr); _ -> bd) bds)
+    named (ExDispatch expr attr) = ExDispatch (named expr) attr
+    named (ExApplication expr (ArTau attr arg)) = ExApplication (named expr) (ArTau attr (placed arg))
+    named expr = expr
+    placed :: Expression -> Expression
+    placed ExTermination = ExMeta "n·1·2"
+    placed expr = named expr
     term :: Bool -> Int -> Expression
     term metas seed = fst (grown metas (4 :: Int) (mkStdGen seed))
     grown :: Bool -> Int -> StdGen -> (Expression, StdGen)

@@ -9,10 +9,14 @@ import AST
 import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
+import Grown (Grown (..))
 import Matcher
 import System.Timeout (timeout)
-import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, describe, it, shouldBe)
+import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, describe, it, shouldBe, shouldReturn, shouldSatisfy)
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (NonNegative (..))
 
 substs :: [[(T.Text, MetaValue)]] -> [Subst]
 substs = map (Subst . Map.mapKeys Named . Map.fromList)
@@ -74,8 +78,8 @@ spec = do
             ]
         )
       ,
-        ( "⟦!B1, !t ↦ ∅, !B2⟧.!t => ⟦ x ↦ ξ.t, t ↦ ∅ ⟧.t(ρ ↦ ⟦ x ↦ ξ.t, t ↦ ∅ ⟧) => [(!B1 >> ⟦x ↦ ξ.t⟧, !t >> t, !B2 >> ⟦⟧ )]"
-        , ExDispatch (ExFormation [BiMeta "B1", BiVoid (AtMeta "t"), BiMeta "B2"]) (AtMeta "t")
+        ( "⟦!B1, !t ↦ ∅⟧.!t => ⟦ x ↦ ξ.t, t ↦ ∅ ⟧.t(ρ ↦ ⟦ x ↦ ξ.t, t ↦ ∅ ⟧) => [(!B1 >> ⟦x ↦ ξ.t⟧, !t >> t)]"
+        , ExDispatch (ExFormation [BiMeta "B1", BiVoid (AtMeta "t")]) (AtMeta "t")
         , ExApplication
             ( ExDispatch
                 ( ExFormation
@@ -97,7 +101,6 @@ spec = do
             [
               [ ("B1", MvBindings [BiTau (AtLabel "x") (ExDispatch ExXi (AtLabel "t"))])
               , ("t", MvAttribute (AtLabel "t"))
-              , ("B2", MvBindings [])
               ]
             ]
         )
@@ -201,9 +204,91 @@ spec = do
           it desc $ matchExpression' ptn tgt `shouldBe` expected
       )
 
-  describe "matchBindings: [binding] => [binding] => substitution" $
+  describe "MetaValue Eq instance" $
+    it "takes two lists of the same bindings in another order for the same bindings" $
+      MvBindings [BiVoid (AtLabel "gu"), BiTau (AtLabel "ni") ExXi] `shouldBe` MvBindings [BiTau (AtLabel "ni") ExXi, BiVoid (AtLabel "gu")]
+
+  describe "crowded" $ do
+    it "finds a formation holding two binding metas deep in a term" $
+      crowded (ExDispatch (ExFormation [BiTau (AtLabel "pe") (ExFormation [BiMeta "B1", BiVoid (AtLabel "lo"), BiAny (Slot "B" 3)])]) (AtLabel "pe")) `shouldBe` True
+    it "does not find one where every formation holds one binding meta" $
+      crowded (ExApplication (ExFormation [BiMeta "B1", BiVoid (AtLabel "lo")]) (ArTau (AtLabel "lo") (ExFormation [BiMeta "B2"]))) `shouldBe` False
+
+  describe "matchBindings in any order: [binding] => [binding] => substitution" $
     test
-      matchBindings
+      (matchBindings Unordered)
+      [
+        ( "[[]] => [[]] => ()"
+        , []
+        , []
+        , substs [[]]
+        )
+      ,
+        ( "[[!B]] => T:[[x -> ?, D> 01-, L> Func]] => (!B >> T)"
+        , [BiMeta "B"]
+        , [BiVoid (AtLabel "x"), BiDelta (BtOne "01"), BiLambda (Function "Func")]
+        , substs [[("B", MvBindings [BiVoid (AtLabel "x"), BiDelta (BtOne "01"), BiLambda (Function "Func")])]]
+        )
+      ,
+        ( "[[D> 4E-]] => [[D> 4E-, L> Gq]] => []"
+        , [BiDelta (BtOne "4E")]
+        , [BiDelta (BtOne "4E"), BiLambda (Function "Gq")]
+        , substs []
+        )
+      ,
+        ( "[[L> Wd, D> 7A-]] => [[D> 7A-, L> Wd]] => ()"
+        , [BiLambda (Function "Wd"), BiDelta (BtOne "7A")]
+        , [BiDelta (BtOne "7A"), BiLambda (Function "Wd")]
+        , substs [[]]
+        )
+      ,
+        ( "[[ok -> ?, !B]] => [[ve -> ?, ok -> ?]] => (!B >> [[ve -> ?]])"
+        , [BiVoid (AtLabel "ok"), BiMeta "B"]
+        , [BiVoid (AtLabel "ve"), BiVoid (AtLabel "ok")]
+        , substs [[("B", MvBindings [BiVoid (AtLabel "ve")])]]
+        )
+      ,
+        ( "[[!B1, jo -> ?]] => [[jo -> ?, wy -> Q]] => (!B1 >> [[wy -> Q]])"
+        , [BiMeta "B1", BiVoid (AtLabel "jo")]
+        , [BiVoid (AtLabel "jo"), BiTau (AtLabel "wy") ExRoot]
+        , substs [[("B1", MvBindings [BiTau (AtLabel "wy") ExRoot])]]
+        )
+      ,
+        ( "[[!B, !t -> ?]] => [[ar -> ?, fi -> ?, mu -> ?]] => [(!t >> ar, !B >> [[fi, mu]]), (!t >> fi, !B >> [[ar, mu]]), (!t >> mu, !B >> [[ar, fi]])]"
+        , [BiMeta "B", BiVoid (AtMeta "t")]
+        , [BiVoid (AtLabel "ar"), BiVoid (AtLabel "fi"), BiVoid (AtLabel "mu")]
+        , substs
+            [ [("t", MvAttribute (AtLabel "ar")), ("B", MvBindings [BiVoid (AtLabel "fi"), BiVoid (AtLabel "mu")])]
+            , [("t", MvAttribute (AtLabel "fi")), ("B", MvBindings [BiVoid (AtLabel "ar"), BiVoid (AtLabel "mu")])]
+            , [("t", MvAttribute (AtLabel "mu")), ("B", MvBindings [BiVoid (AtLabel "ar"), BiVoid (AtLabel "fi")])]
+            ]
+        )
+      ,
+        ( "[[!x -> ?, !y -> ?]] => [[ce -> ?, ub -> ?]] => [(!x >> ce, !y >> ub), (!x >> ub, !y >> ce)]"
+        , [BiVoid (AtMeta "x"), BiVoid (AtMeta "y")]
+        , [BiVoid (AtLabel "ce"), BiVoid (AtLabel "ub")]
+        , substs
+            [ [("x", MvAttribute (AtLabel "ce")), ("y", MvAttribute (AtLabel "ub"))]
+            , [("x", MvAttribute (AtLabel "ub")), ("y", MvAttribute (AtLabel "ce"))]
+            ]
+        )
+      ,
+        ( "[[ha -> ?]] => [[ha -> ?, ri -> ?]] => []"
+        , [BiVoid (AtLabel "ha")]
+        , [BiVoid (AtLabel "ha"), BiVoid (AtLabel "ri")]
+        , substs []
+        )
+      ,
+        ( "[[!B1, sa -> ?, !B2]] => [[sa -> ?, ku -> ?]] => []"
+        , [BiMeta "B1", BiVoid (AtLabel "sa"), BiMeta "B2"]
+        , [BiVoid (AtLabel "sa"), BiVoid (AtLabel "ku")]
+        , substs []
+        )
+      ]
+
+  describe "matchBindings in order: [binding] => [binding] => substitution" $
+    test
+      (matchBindings Ordered)
       [
         ( "[[]] => [[]] => ()"
         , []
@@ -437,8 +522,8 @@ spec = do
             ]
         )
       ,
-        ( "[[!B1, !t ↦ !e1, !B2]](!t ↦ !e2) => ⟦ t ↦ ξ.k, x ↦ ξ.t, k ↦ ∅ ⟧(x ↦ ξ) => [(!B1 >> [[ t -> $.k ]], !t >> x, !B2 >> [[ k -> ? ]], !e1 >> $.t, !e2 >> $)]"
-        , ExApplication (ExFormation [BiMeta "B1", BiTau (AtMeta "t") (ExMeta "e1"), BiMeta "B2"]) (ArTau (AtMeta "t") (ExMeta "e2"))
+        ( "[[!B1, !t ↦ !e1]](!t ↦ !e2) => ⟦ t ↦ ξ.k, x ↦ ξ.t, k ↦ ∅ ⟧(x ↦ ξ) => [(!B1 >> [[ t -> $.k, k -> ? ]], !t >> x, !e1 >> $.t, !e2 >> $)]"
+        , ExApplication (ExFormation [BiMeta "B1", BiTau (AtMeta "t") (ExMeta "e1")]) (ArTau (AtMeta "t") (ExMeta "e2"))
         , ExApplication
             ( ExFormation
                 [ BiTau (AtLabel "t") (ExDispatch ExXi (AtLabel "k"))
@@ -449,9 +534,8 @@ spec = do
             (ArTau (AtLabel "x") ExXi)
         , substs
             [
-              [ ("B1", MvBindings [BiTau (AtLabel "t") (ExDispatch ExXi (AtLabel "k"))])
+              [ ("B1", MvBindings [BiTau (AtLabel "t") (ExDispatch ExXi (AtLabel "k")), BiVoid (AtLabel "k")])
               , ("t", MvAttribute (AtLabel "x"))
-              , ("B2", MvBindings [BiVoid (AtLabel "k")])
               , ("e1", MvExpression (ExDispatch ExXi (AtLabel "t")))
               , ("e2", MvExpression ExXi)
               ]
@@ -462,7 +546,7 @@ spec = do
   describe "matches an anonymous meta independently at every occurrence" $
     forM_
       [
-        ( "[[ !t -> !e, !t -> !e ]] => [[ a -> Q, b -> $ ]] => both bindings bind their own slots"
+        ( "[[ !t -> !e, !t -> !e ]] => [[ a -> Q, b -> $ ]] => both bindings bind their own slots, in either order"
         , ExFormation
             [ BiTau (AtAny (Slot "t" 1)) (ExAny (Slot "e" 2))
             , BiTau (AtAny (Slot "t" 3)) (ExAny (Slot "e" 4))
@@ -478,6 +562,14 @@ spec = do
                   , (Anon (Slot "e" 2), MvExpression ExRoot)
                   , (Anon (Slot "t" 3), MvAttribute (AtLabel "b"))
                   , (Anon (Slot "e" 4), MvExpression ExXi)
+                  ]
+              )
+          , Subst
+              ( Map.fromList
+                  [ (Anon (Slot "t" 1), MvAttribute (AtLabel "b"))
+                  , (Anon (Slot "e" 2), MvExpression ExXi)
+                  , (Anon (Slot "t" 3), MvAttribute (AtLabel "a"))
+                  , (Anon (Slot "e" 4), MvExpression ExRoot)
                   ]
               )
           ]
@@ -610,26 +702,67 @@ spec = do
       matchExpression' dot (ExDispatch (ExFormation [BiTau (AtLabel "pa") ExRoot, BiTau (AtLabel "ap") ExXi, BiVoid AtRho]) (AtLabel "ap"))
         `shouldBe` substs
           [
-            [ ("B1", MvBindings [BiTau (AtLabel "pa") ExRoot])
+            [ ("B1", MvBindings [BiTau (AtLabel "pa") ExRoot, BiVoid AtRho])
             , ("t1", MvAttribute (AtLabel "ap"))
             , ("n1", MvExpression ExXi)
-            , ("B2", MvBindings [BiVoid AtRho])
             ]
           ]
   describe "sites" $ do
     it "finds the places a rule matches at in the order the deep matcher finds them" $
       map fst (sites False (\expr -> [() | ExDispatch _ _ <- [expr]]) (ExDispatch (ExFormation [BiTau (AtLabel "wq") (ExDispatch ExXi (AtLabel "h"))]) (AtLabel "r")))
         `shouldBe` [ExDispatch (ExFormation [BiTau (AtLabel "wq") (ExDispatch ExXi (AtLabel "h"))]) (AtLabel "r"), ExDispatch ExXi (AtLabel "h")]
+    it "finds a place the term holds twice once" $
+      sites False (\expr -> [() | ExXi <- [expr]]) (ExApplication ExXi (ArTau (AtLabel "ag") ExXi))
+        `shouldBe` [(ExXi, ())]
     it "keeps what the rule makes of a place beside it, once for every way it matches" $
       sites False (\expr -> [idx | ExXi <- [expr], idx <- [7, 3 :: Int]]) (ExApplication ExRoot (ArTau (AtLabel "u") ExXi))
         `shouldBe` [(ExXi, 7), (ExXi, 3)]
     it "never looks inside an inert term when the rule is a redex" $
       sites True (\expr -> [() | ExXi <- [expr]]) (ExFormation [BiTau (AtLabel "zk") (ExFormation [BiDelta (BtOne "1F")])])
         `shouldBe` []
+  describe "matchExpressionOnce" $ do
+    it "matches a part the term holds at every place of a doubling chain once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "fe") inner, BiTau (AtLabel "nu") inner]
+      matched <- timeout 10000000 (evaluate (length (matchExpressionOnce False (ExDispatch (ExMeta "e1") (AtLabel "zo")) (iterate doubled (ExDispatch ExXi (AtLabel "zo")) !! 60))))
+      matched `shouldBe` Just 1
+    it "matches every distinct part in the order the deep matcher meets them" $
+      matchExpressionOnce False (ExDispatch (ExMeta "e1") (AtLabel "ky")) (ExApplication (ExDispatch ExRoot (AtLabel "ky")) (ArTau (AtLabel "wa") (ExDispatch ExXi (AtLabel "ky"))))
+        `shouldBe` [substSingle "e1" (MvExpression ExRoot), substSingle "e1" (MvExpression ExXi)]
+
+  describe "reachable' over a doubling chain" $
+    it "tells no pattern stands there, walking every distinct part once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "sa") inner, BiTau (AtLabel "ve") inner]
+      reached <- timeout 10000000 (evaluate (reachable' False (ExDispatch (ExMeta "e1") (AtLabel "ib")) (iterate doubled ExXi !! 60)))
+      reached `shouldBe` Just False
+
+  describe "spot" $ do
+    prop "finds the first place equal to a part of the term, as sites does" $ \(Grown whole) (NonNegative idx) ->
+      let parts = map fst (sites False (const [()]) whole)
+          wanted = parts !! (idx `mod` length parts)
+       in spot False wanted whole `shouldBe` fmap fst (listToMaybe (sites False (\expr -> [() | expr == wanted]) whole))
+    prop "never finds a term inside an inert term when it looks for a redex, as sites does" $ \(Grown whole) (NonNegative idx) ->
+      let parts = map fst (sites False (const [()]) whole)
+          wanted = parts !! (idx `mod` length parts)
+       in spot True wanted whole `shouldBe` fmap fst (listToMaybe (sites True (\expr -> [() | expr == wanted]) whole))
+    it "spells the place as the term does, not as the term it looks for" $
+      spot False (ExFormation [BiVoid (AtLabel "yo"), BiTau (AtLabel "eb") ExRoot]) (ExDispatch (ExFormation [BiTau (AtLabel "eb") ExRoot, BiVoid (AtLabel "yo")]) (AtLabel "gu"))
+        `shouldSatisfy` (\found -> fmap show found == Just (show (ExFormation [BiTau (AtLabel "eb") ExRoot, BiVoid (AtLabel "yo")])))
+    it "finds a place after a part held twice at every level without walking it as a tree" $ do
+      let doubled :: Expression -> Expression
+          doubled half = ExApplication (ExDispatch ExXi (AtLabel "ri")) (ArTau (AtLabel "ow") (ExFormation [BiTau (AtLabel "fa") half, BiTau (AtLabel "ke") half]))
+      timeout 10000000 (evaluate (spot False (ExDispatch ExRoot (AtLabel "lu")) (ExFormation [BiTau (AtLabel "na") (iterate doubled ExXi !! 60), BiTau (AtLabel "pi") (ExDispatch ExRoot (AtLabel "lu"))])))
+        `shouldReturn` Just (Just (ExDispatch ExRoot (AtLabel "lu")))
   describe "hits" $ do
     it "finds every rule matching deep inside the term in the order one walk meets them" $
       hits [(7, False, \_ expr -> [() | ExTermination <- [expr]]), (3, False, \_ expr -> [() | ExRoot <- [expr]]), (5, False, \_ expr -> [() | ExXi <- [expr]])] Nothing (ExDispatch (ExApplication ExXi (ArTau (AtLabel "zw") ExTermination)) (AtLabel "y"))
         `shouldBe` [5, 7]
+    it "walks every distinct part of a doubling chain once" $ do
+      let doubled :: Expression -> Expression
+          doubled inner = ExFormation [BiTau (AtLabel "co") inner, BiTau (AtLabel "di") inner]
+      found <- timeout 10000000 (evaluate (length (hits [(2, False, \_ expr -> [() | ExTermination <- [expr]])] Nothing (iterate doubled ExXi !! 60))))
+      found `shouldBe` Just 0
     it "never asks a rule that is a redex inside an inert term" $
       hits [(4, True, \_ expr -> [() | ExXi <- [expr]]), (9, False, \_ expr -> [() | ExXi <- [expr]])] Nothing (ExFormation [BiTau (AtLabel "zk") ExXi])
         `shouldBe` [9]
@@ -639,12 +772,12 @@ spec = do
     it "stops the walk at the first rule it finds" $
       take 1 (hits [(6, False, \_ expr -> [() | ExRoot <- [expr]]), (1, False, error "the walk went on past the first rule it found")] Nothing ExRoot)
         `shouldBe` [6]
-  describe "splits" $
-    it "cuts the bindings in two, the shortest leading run first" $
-      splits [BiVoid (AtLabel "a"), BiVoid AtRho]
-        `shouldBe` [([], [BiVoid (AtLabel "a"), BiVoid AtRho]), ([BiVoid (AtLabel "a")], [BiVoid AtRho]), ([BiVoid (AtLabel "a"), BiVoid AtRho], [])]
+  describe "picks" $
+    it "pairs every binding with all the others in their order" $
+      picks [BiVoid (AtLabel "ow"), BiVoid AtRho, BiTau (AtLabel "wo") ExXi]
+        `shouldBe` [(BiVoid (AtLabel "ow"), [BiVoid AtRho, BiTau (AtLabel "wo") ExXi]), (BiVoid AtRho, [BiVoid (AtLabel "ow"), BiTau (AtLabel "wo") ExXi]), (BiTau (AtLabel "wo") ExXi, [BiVoid (AtLabel "ow"), BiVoid AtRho])]
   where
     dot :: Expression
-    dot = ExDispatch (ExFormation [BiMeta "B1", BiTau (AtMeta "t1") (ExMeta "n1"), BiMeta "B2"]) (AtMeta "t1")
+    dot = ExDispatch (ExFormation [BiMeta "B1", BiTau (AtMeta "t1") (ExMeta "n1")]) (AtMeta "t1")
     crowd :: Int -> Expression
     crowd size = ExFormation [BiTau (AtLabel (T.pack ("d" <> show idx))) (ExFormation [BiDelta (BtOne "00")]) | idx <- [1 .. size]]

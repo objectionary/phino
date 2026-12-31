@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# One side of the fork under 'r' leads back to that fork through 'x', and the
+# other one leaves 'n' void. The search for 'a' starts at the fork, meets 'x'
+# inside the circle and finds nothing there. The search for 'q' starts at 'x'
+# itself and goes through the fork to that void, so it must not take the
+# answer 'x' gave inside the circle (#2790).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ r ↦ ⟦ left🌵 ↦ ⟦ p ↦ ⟦ k ↦ Φ.x ⟧ ⟧, right🌵 ↦ ⟦ p ↦ ⟦ k ↦ ⟦ n ↦ ∅, e ↦ ξ.n ⟧ ⟧ ⟧, p ↦ ⟦ ρ ↦ ∅, λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎3 ⟧, left🌵 ↦ ξ.ρ.left🌵.p, right🌵 ↦ ξ.ρ.right🌵.p ⟧ ⟧, x ↦ Φ.r.p.k, z ↦ Φ.x, pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, left ↦ ⟦ a ↦ Φ.r.p.k, q ↦ Φ.x ⟧, right ↦ ⟦ q ↦ Φ.z ⟧ ⟧, y ↦ Φ.pick.q( n ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎9 ⟧ ⟧ ).n.φ ⟧'
+result: '𝜎9:λ'
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, left ↦ ⟦ a ↦ Φ.r.p.k, q ↦ Φ.x ⟧, right ↦ Φ.z:q ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        morphed 𝑛·1·1 ≔ ⟦ a ↦ Φ.r.p.k, q ↦ Φ.x ⟧
+      𝕄(ξ.right):
+        morphed 𝑛·1·2 ≔ Φ.z:q
+      shared 𝑛·1 ≔ ⟦ a ↦ Φ.r.p.k, q ↦ Φ.x ⟧
+      shared 𝑛·2 ≔ Φ.z:q
+      fabricated 𝑛·1·3 ≔ 𝑛·1·1 and 𝑛·1·2  # ⟦ left🌵 ↦ 𝑛·1·1, right🌵 ↦ 𝑛·1·2, a(n) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.a( n ↦ n ), right🌵 ↦ ρ.right🌵.a( n ↦ n ) ⟧, q(n) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.q( n ↦ n ), right🌵 ↦ ρ.right🌵.q( n ↦ n ) ⟧ ⟧
+      remembered 𝑛·1·3 ≡ 𝑛·0·1
+      evaluated 𝑛·1·4 ≔ 𝑛·1·3  # 𝑛·0·1
+    remembered 𝑛·0·2 ≡ 𝑛·1·4.q  # ⟦ λ ⤍ L_fork, n ↦ ∅, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.q( n ↦ n ), right🌵 ↦ ρ.right🌵.q( n ↦ n ) ⟧
+    𝑛·0·3 ≔ 𝑛·0·2( n ↦ 𝜎9:λ:φ )
+    𝑛·0·4 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.q( n ↦ n ), right🌵 ↦ ρ.right🌵.q( n ↦ n ), n ↦ 𝜎9:λ:φ ⟧
+    remembered 𝑛·0·4 ≡ 𝑛·0·3
+    remembered 𝑛·0·5 ≡ 𝑛·0·4.n  # 𝜎9:λ:φ
+    normalized 𝑛·0·6 ≔ 𝜎9:λ  # 𝑛·0·5.φ
+    morphed 𝑛·0·7 ≔ 𝑛·0·6
