@@ -3,7 +3,7 @@
 
 module Lexical (Token (..), label, function, byte) where
 
-import Data.Char (isAsciiLower, isDigit)
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import qualified Data.Text as T
 import Data.Void (Void)
 import Text.Megaparsec hiding (Token, label)
@@ -12,12 +12,12 @@ import Text.Megaparsec.Char
 data Token a = Token String String (Parsec Void T.Text a)
 
 label :: Token T.Text
-label = Token "Label" "[a-z][a-z0-9$🌵-]*" $ do
+label = Token "Label" "[a-z][a-zA-Z0-9_$🌵-]*" $ do
   first <- satisfy isAsciiLower
   rest <- many (satisfy allowed <|> try (char '-' <* notFollowedBy (char '>')))
   return (T.pack (first : rest))
   where
-    allowed ch = isAsciiLower ch || isDigit ch || ch == '$' || ch == '🌵'
+    allowed ch = isAsciiLower ch || isAsciiUpper ch || isDigit ch || ch `elem` "_$🌵"
 
 function :: Token String
 function =

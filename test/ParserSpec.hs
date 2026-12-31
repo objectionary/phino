@@ -423,8 +423,11 @@ spec = do
       , ("foo", Just (AtLabel "foo"))
       , ("j$com", Just (AtLabel "j$com"))
       , ("$", Nothing)
-      , ("camelCase", Nothing)
-      , ("with_underscore", Nothing)
+      , ("camelCase", Just (AtLabel "camelCase"))
+      , ("with_underscore", Just (AtLabel "with_underscore"))
+      , ("j$Native_debug", Just (AtLabel "j$Native_debug"))
+      , ("Native_debug", Nothing)
+      , ("_debug", Nothing)
       , ("with-dash", Just (AtLabel "with-dash"))
       , ("^", Just AtRho)
       , ("ρ", Just AtRho)
@@ -612,10 +615,10 @@ spec = do
       parseExpression
       [ ("foo123", Just (ExDispatch ExXi (AtLabel "foo123")))
       , ("with-dash", Just (ExDispatch ExXi (AtLabel "with-dash")))
-      , ("with_underscore", Nothing)
+      , ("with_underscore", Just (ExDispatch ExXi (AtLabel "with_underscore")))
       , ("aкирилиця", Nothing)
       , ("a日本語", Nothing)
-      , ("name123_test", Nothing)
+      , ("name123_test", Just (ExDispatch ExXi (AtLabel "name123_test")))
       ]
 
   describe "parse complex formations" $

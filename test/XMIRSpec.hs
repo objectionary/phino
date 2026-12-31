@@ -326,6 +326,7 @@ spec = do
       , ("keeps Δ data between sibling bindings", "[[ top -> [[ a -> [[]], D> 01-02, b -> [[]] ]] ]]")
       , ("keeps a bare 'Q' bound to a named attribute", "[[ x -> Q ]]")
       , ("keeps a dollar sign inside a label", "[[ j$com -> Q ]]")
+      , ("keeps uppercase letters and underscores inside a label", "[[ j$Native_debug -> Q ]]")
       , ("keeps a formation bound to φ", "[[ k -> [[ @ -> [[ L> S8 ]] ]] ]]")
       , ("keeps byte data and sibling bindings in an application argument", "[[ x -> Q.y(a -> [[ D> 01-02, b -> Q.z ]]) ]]")
       , ("keeps data after an application argument's sibling binding", "[[ top -> [[ @ -> ⊥(a -> [[ x -> [[]], D> 00-FF ]]) ]] ]]")
@@ -547,7 +548,7 @@ spec = do
         Left exc -> displayException exc `shouldContain` "Couldn't traverse though given XMIR"
         Right _ -> expectationFailure "expected an exception"
 
-  forM_ ["aB", "a_b", "a/"] $ \name ->
+  forM_ ["Ab", "_a", "a/"] $ \name ->
     it ("rejects the invalid XMIR label " ++ name) $
       (parseXMIRThrows ("<object><o name=\"" ++ name ++ "\" base=\"∅\"/></object>") >>= xmirToPhi)
         `shouldThrow` anyException
