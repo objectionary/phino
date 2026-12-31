@@ -932,14 +932,14 @@ spec = do
       ms `shouldSatisfy` (all isDigit)
 
     it "rewrites as LaTeX" $
-      withStdin "[[ x_o -> Q.z(y -> 5), q$ -> T, w -> $, ^ -> Q, @ -> 1, y -> \"H$@^M\", L> Fu_nc ]]" $
+      withStdin "[[ x-o -> Q.z(y -> 5), q9 -> T, w -> $, ^ -> Q, @ -> 1, y -> \"H$@^M\", L> Fu_nc ]]" $
         testCLISucceeded
           ["rewrite", "--output=latex", "--sweet"]
           [ unlines
               [ "\\begin{phiquation}"
               , "[["
-              , "  |x\\char95{}o| -> Q . |z| ( |y| -> |5.0| ),"
-              , "  |q\\char36{}| -> T,"
+              , "  |x-o| -> Q . |z| ( |y| -> |5.0| ),"
+              , "  |q9| -> T,"
               , "  |w| -> \\phiTerminal{\\xi},"
               , "  \\phiTerminal{\\rho} -> Q,"
               , "  @ -> |1.0|,"
@@ -2625,11 +2625,11 @@ spec = do
           testCLIFailed ["morph", "--terse", "--profile", "--minutes=минуты.txt", "--quiet"] ["The options --terse and --profile cannot be used together"]
 
       forM_
-        [ ("writes one line per symbol", [], "x.foo(Φ.o_z):\n𝜎1 ≔ L_ni_ma(2.0, 0A-0B)\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2(k🌵 ↦ Φ.o_z)\n")
+        [ ("writes one line per symbol", [], "x.foo(Φ.o-z):\n𝜎1 ≔ L_ni_ma(2.0, 0A-0B)\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2(k🌵 ↦ Φ.o-z)\n")
         ,
           ( "writes one LaTeX environment"
           , ["--output=latex", "--nonumber"]
-          , "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{equation*}\n\\begin{split}\n  \\MoveEqLeft[1] \\texttt{x.foo}(\\text{\\phiq{Q . |o\\char95{}z|}})\\colon \\\\\n  \\sigma_{1} &\\coloneqq \\texttt{L\\char95{}ni\\char95{}ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
+          , "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{equation*}\n\\begin{split}\n  \\MoveEqLeft[1] \\texttt{x.foo}(\\text{\\phiq{Q . |o-z|}})\\colon \\\\\n  \\sigma_{1} &\\coloneqq \\texttt{L\\char95{}ni\\char95{}ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o-z| )}}\n\\end{split}\n\\end{equation*}\n"
           )
         ]
         ( \(desc, options, expected) ->
@@ -2637,7 +2637,7 @@ spec = do
               withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
                 hClose stream
                 withLambdasOf (T.pack "- λ: L_ni_ma\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
-                  withStdin "⟦ bytes(φ) ↦ ⟦⟧, number(φ) ↦ ⟦⟧, o_z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 2, b ↦ 0A-0B:Δ ⟧, app ↦ Φ.x.foo( k🌵 ↦ Φ.o_z ) ⟧" $
+                  withStdin "⟦ bytes(φ) ↦ ⟦⟧, number(φ) ↦ ⟦⟧, o-z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 2, b ↦ 0A-0B:Δ ⟧, app ↦ Φ.x.foo( k🌵 ↦ Φ.o-z ) ⟧" $
                     testCLISucceeded (["morph", "--symbolic=" ++ file, "--locator=Q.app", "--terse", "--minutes=" ++ path, "--quiet"] ++ options) []
                 records <- readUtf8 path
                 records `shouldBe` expected

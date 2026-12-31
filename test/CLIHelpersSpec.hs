@@ -172,14 +172,14 @@ spec = do
   describe "aimed" $ do
     forM_ [("a quick", 0), ("a slow", 20000000)] $ \(pace, delay) -> it ("records once the limit that cut the term of --inside, given " ++ pace ++ " header") $ do
       told <- newIORef []
-      target <- parseInput "Φ.zю" PHI MONOFORM
+      target <- parseInput "Φ.z🌵" PHI MONOFORM
       now <- getZonedTime
       deadline <- overdue 53
       ctx <- defaultReduceContext ExRoot
       let record :: Evaluation -> IO ()
           record EvHeader{} = threadDelay delay
           record report = modifyIORef' told (report :)
-      (announcement, universe, aiming) <- aimed (testPrintContext PHI) Morphing (Header "7" Nothing now [] (World Nothing 1 2 3 4) Nothing) (Just "⟦ sщ ↦ ⟦ ⟧ ⟧.sщ") (ExFormation [BiTau (AtLabel "zю") target]) ctx{_deadline = Just deadline, _partial = True, _saveEval = record}
+      (announcement, universe, aiming) <- aimed (testPrintContext PHI) Morphing (Header "7" Nothing now [] (World Nothing 1 2 3 4) Nothing) (Just "⟦ s🌵 ↦ ⟦ ⟧ ⟧.s🌵") (ExFormation [BiTau (AtLabel "z🌵") target]) ctx{_deadline = Just deadline, _partial = True, _saveEval = record}
       _ <- timeout 10000000 (embarked aiming universe id announcement (pure (ExRoot, [], emptyState)))
       records <- readIORef told
       length [() | EvTimeout{} <- records] `shouldBe` 1

@@ -174,10 +174,14 @@ spec = do
       expressionToLaTeX meta defaultLatexContext
         `shouldBe` "\\begin{phiquation}\ne_{174} : |x|{.}\n\\end{phiquation}"
 
-    it "escapes '@' and '^' in an attribute label, same as '$' and '_'" $ do
-      let weird = ExFormation [BiTau (AtLabel "a@b^c") ExRoot]
+    it "escapes a Greek letter in an attribute supplied by the AST" $
+      expressionToLaTeX (ExFormation [BiTau (AtLabel "nameφ") ExRoot]) defaultLatexContext
+        `shouldBe` "\\begin{phiquation}\nQ : |name[U+03C6]|{.}\n\\end{phiquation}"
+
+    it "escapes punctuation in an attribute supplied by the AST" $ do
+      let weird = ExFormation [BiTau (AtLabel "a@b^c_$") ExRoot]
       expressionToLaTeX weird defaultLatexContext
-        `shouldBe` "\\begin{phiquation}\nQ : |a\\char64{}b\\char94{}c|{.}\n\\end{phiquation}"
+        `shouldBe` "\\begin{phiquation}\nQ : |a\\char64{}b\\char94{}c\\char95{}\\char36{}|{.}\n\\end{phiquation}"
 
     forM_
       [

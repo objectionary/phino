@@ -3,8 +3,8 @@
 # yamllint disable rule:line-length
 ---
 expression: |
-  [[ xρ -> [[ L> Fφ ]] ]]
+  [[ x9 -> [[ L> Fφ ]] ]]
 result: |-
   \begin{phiquation}
-  |F[U+03C6]| : L : |x[U+03C1]|{.}
+  |F[U+03C6]| : L : |x9|{.}
   \end{phiquation}

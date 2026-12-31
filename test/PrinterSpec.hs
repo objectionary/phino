@@ -445,7 +445,7 @@ spec = do
       , "⟦ x ↦ ⟦ λ ⤍ Fn, ρ ↦ ⟦ φ ↦ ξ ⟧ ⟧, y ↦ ∅ ⟧"
       , "⟦ x ↦ ⟦ 𝜏1 ↦ ∅, a ↦ ∅ ⟧ ⟧"
       , "⟦ x ↦ ⟦ a ↦ ∅, 𝜏1 ↦ ∅ ⟧ ⟧"
-      , "⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ.x(y ↦ ⟦ aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ ⟧) ⟧"
+      , "⟦ a-very-long-attribute-name-that-wont-fit-on-one-line ↦ Φ.x(y ↦ ⟦ a-very-long-attribute-name-that-wont-fit-on-one-line ↦ Φ ⟧) ⟧"
       ]
       ( \src -> it src $ do
           let expr = either error id (parseExpression src)
