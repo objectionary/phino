@@ -1260,6 +1260,19 @@ spec = do
           ["rewrite", "--output=xmir", "--omit-comments", "--sweet", "--flat"]
           ["  <listing>[[ app -&gt; [[]] ]]</listing>"]
 
+    describe "noncharacters in an XMIR listing" $ do
+      let source = "⟦ a ↦ \"x\xFFFEy\xFFFFz & < >\\uFFFE\" ⟧"
+      it "spells both noncharacters as phi escapes in the listing" $
+        withStdin source $
+          testCLISucceeded
+            ["rewrite", "--output=xmir"]
+            ["<listing>⟦ a ↦ \"x\\uFFFEy\\uFFFFz &amp; &lt; &gt;\\uFFFE\" ⟧</listing>"]
+      it "keeps the original string bytes when reading back the XMIR" $ do
+        (encoded, _) <- withStdin source $ withStdout (runCLI ["rewrite", "--output=xmir"])
+        (actual, _) <- withStdin encoded $ withStdout (runCLI ["rewrite", "--input=xmir", "--sweet", "--flat"])
+        unless (actual == "\"x\\ufffey\\uffffz & < >\\ufffe\":a\n") $
+          expectationFailure ("The XMIR did not round-trip the string bytes, got " ++ show actual)
+
     it "print expression in listing in XMIRs with --sequence" $
       withStdin "[[ x -> \"foo\" ]]" $
         testCLISucceeded
