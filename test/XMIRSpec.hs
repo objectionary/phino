@@ -354,6 +354,28 @@ spec = do
         expr <- parseXMIRThrows ("<object><o name=\"a\"> \n  " ++ datum ++ "\n </o></object>") >>= xmirToPhi
         parseExpressionThrows (printExpression expr) `shouldReturn` expected
 
+  describe "XMIR based objects" $ do
+    forM_
+      [ ("a named dispatch with text", "<o base=\"Φ.x\" name=\"a\">AB-CD</o>", "It's illegal in XMIR to have @base and text() at the same time")
+      , ("a void with text", "<o base=\"∅\" name=\"a\">AB-CD</o>", "A void binding can't contain text or child objects")
+      , ("a void with a child object", "<o base=\"∅\" name=\"a\"><o name=\"b\"/></o>", "A void binding can't contain text or child objects")
+      ]
+      ( \(description, element, message) -> it ("rejects " ++ description) $ do
+          result <- try (void (parseXMIRThrows ("<object>" ++ element ++ "</object>") >>= xmirToPhi)) :: IO (Either SomeException ())
+          let diagnostic = either displayException (const "") result
+          unless (all (`isInfixOf` diagnostic) [message, takeWhile (/= '>') element ++ ">"]) $
+            expectationFailure ("The reader did not reject invalid content with its XMIR element, got " ++ show result)
+      )
+    it "preserves the diagnostic for a based application argument with text" $
+      (parseXMIRThrows "<object><o name=\"a\" base=\"Φ.x\"><o as=\"b\" base=\"ξ\">AB-CD</o></o></object>" >>= xmirToPhi)
+        `shouldThrow` (\exception -> "It's illegal in XMIR to have @base and text() at the same time" `isInfixOf` displayException (exception :: SomeException))
+    it "keeps a named argument next to whitespace and a comment" $ do
+      expected <- parseExpressionThrows "⟦ a ↦ Φ.x( b ↦ ξ ) ⟧"
+      (parseXMIRThrows "<object><o name=\"a\" base=\"Φ.x\">\n <!-- argument --> <o as=\"b\" base=\"ξ\"/>\n </o></object>" >>= xmirToPhi) `shouldReturn` expected
+    it "reads a void binding containing whitespace and a comment" $ do
+      expected <- parseExpressionThrows "⟦ a ↦ ∅ ⟧"
+      (parseXMIRThrows "<object><o name=\"a\" base=\"∅\">\n <!-- void --> \n </o></object>" >>= xmirToPhi) `shouldReturn` expected
+
   describe "XMIR exception messages" $
     forM_
       [
