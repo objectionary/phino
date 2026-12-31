@@ -26,7 +26,7 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text qualified as T
 import Data.Time (getZonedTime)
 import Data.Yaml qualified as Decode
-import Deps (Duration (..), Evaluation (EvHeader, EvJoined, EvRun), Header (Header), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), World (World))
+import Deps (Duration (..), Evaluation (EvEmptied, EvHeader, EvJoined, EvRun), Header (Header), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), World (World))
 import Encoding (Encoding (UNICODE))
 import Engine qualified
 import Files (allPathsIn)
@@ -273,6 +273,33 @@ testShares pth = do
 spec :: Spec
 spec = do
   known <- runIO fixtureLambdas
+
+  describe "names a void in an object handed over after losing an attribute" $ do
+    let program = "⟦ done ↦ ⟦⟧, pair(l,r) ↦ ⟦ λ ⤍ L_pair ⟧, app ↦ ⟦ b ↦ ⟦ λ ⤍ L_next, o ↦ ⟦ λ ⤍ L_give ⟧ ⟧, λ ⤍ L_hold ⟧.φ ⟧"
+        rules object =
+          "- λ: L_hold\n  morph:\n    𝑛1: $.b\n  evaluate:\n    𝑛3: 𝑛1\n  𝑛: ⟦ φ ↦ 𝑛1 ⟧\n- λ: L_give\n  𝑛: \"⟦ cant ↦ ∅, i ↦ Φ, b ↦ ξ ⟧.b\"\n- λ: L_next\n  morph:\n    𝑛5: $.o\n  evaluate:\n    𝑛2: 𝑛5\n  𝑛: Φ.pair( l ↦ 𝑛2.cant, r ↦ ⟦ cant ↦ ∅, i ↦ " <> object <> " ⟧.cant )\n"
+        emptied cheat' object = do
+          expr <- parseExpressionThrows' MONOFORM program
+          table <- withLambdasOf (rules object) readLambdas
+          facts <- factual False
+          events <- newIORef []
+          base <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+          let record (EvEmptied _ name source) = modifyIORef' events ((name, source) :)
+              record _ = pure ()
+              ctx = base{_symbolic = table, _facts = Just facts, _saveEval = record, _engine = if cheat' then Engine.cheat base._engine else base._engine}
+          started expr ctx
+          _ <- morph expr emptyState ctx
+          found <- reverse <$> readIORef events
+          length found `shouldBe` 2
+          length (nub (map fst found)) `shouldBe` 2
+          map (shedSource . snd) found `shouldBe` [True, False]
+        shedSource (ExDispatch (ExFormation bds) (AtLabel "cant")) = Just (AtLabel "b") `elem` map attributeFromBinding bds
+        shedSource _ = False
+    forM_ [False, True] $ \cheat' -> do
+      it ("names two voids with equal retained attributes, cheat=" <> show cheat') $
+        emptied cheat' "Φ"
+      it ("names two voids with unequal retained attributes, cheat=" <> show cheat') $
+        emptied cheat' "Φ.done"
 
   describe "evaluate with the λ functions of '--symbolic'" $ do
     let resources = "test-resources/evaluate-packs"
