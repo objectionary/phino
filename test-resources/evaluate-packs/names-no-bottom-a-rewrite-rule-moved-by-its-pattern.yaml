@@ -105,11 +105,11 @@ markup: |
         <morphed meta="𝑛·1·10">𝑒·1·4</morphed>
       </morph>
       <answered meta="𝑛·1·11">𝑒·1·4</answered>
-      <remembered of="𝑒·1·4" as="𝑛·0·9"/>
-      <evaluated meta="𝑛·1·12" of="𝑛·0·9">𝑒·1·4</evaluated>
+      <remembered meta="𝑛·1·12" of="𝑒·1·4" as="𝑛·0·9"/>
+      <evaluated meta="𝑛·1·13" of="𝑛·0·9">𝑛·1·12</evaluated>
     </evaluate>
     <applied meta="𝑒·0·4" of="𝑛·1·4"><ref attr="d">Φ.keep</ref></applied>
     <applied meta="𝑒·0·5" of="Φ.keep"><meta attr="ρ">𝑒·0·4</meta></applied>
-    <normalized meta="𝑛·0·10" of="𝑒·1·4.d">𝑒·0·5</normalized>
+    <normalized meta="𝑛·0·10" of="𝑛·1·12.d">𝑒·0·5</normalized>
     <morphed meta="𝑛·0·11">𝑛·1·1</morphed>
   </morph>

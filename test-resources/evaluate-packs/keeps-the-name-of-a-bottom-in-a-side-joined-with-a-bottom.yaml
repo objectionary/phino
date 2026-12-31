@@ -5,7 +5,8 @@
 # The left side of the join is a copy of 'keep' where the ⊥ in 'v' came from
 # the empty void 'cant' and the ⊥ in 'w' from an attribute 'door' does not
 # have. The right side is ⊥ as a whole, so the joined term has the shape of
-# the left one: it keeps the name in 'v' and leaves 'w' bare (#2695).
+# the left one: it keeps the name in 'v' and leaves 'w' bare (#2695). The right
+# side is 'z', so the 'joined' line names 'cant', which raised it (#2731).
 symbolic: |
   - λ: L_pick
     dataize:
@@ -61,7 +62,7 @@ protocol: |
       𝕄(ξ.r):
         morphed 𝑛·1·9 ≔ ⊥
       𝑛2·1 ≔ ⊥  # 𝕄(ξ.r)
-      joined 𝜎4 ≔ 𝛿1·1 ? 𝜎2 : 𝜎3  # where 𝜎3 is ⊥
+      joined 𝜎4 ≔ 𝛿1·1 ? 𝜎2 : 𝜎3  # where 𝜎3 is ⊥ raised by 𝑛·0·2
       𝑛·1·10 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, w ↦ ⊥, d ↦ 𝜎4:λ ⟧
       remembered 𝑛·1·11 ≡ 𝑛·0·10  # ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, w ↦ ⊥, d ↦ 𝜎4:λ ⟧
       evaluated 𝑛·1·12 ≔ 𝑛·1·11  # 𝑛·0·10
@@ -113,12 +114,12 @@ markup: |
         <morphed meta="𝑛·1·9">⊥</morphed>
       </morph>
       <bound meta="𝑛2·1">⊥</bound>
-      <joined symbol="𝜎4" on="𝛿1·1" left="𝜎2" right="𝜎3" terminator="𝜎3"/>
+      <joined symbol="𝜎4" on="𝛿1·1" left="𝜎2" right="𝜎3" terminator="𝜎3" raised="𝑛·0·2"/>
       <formed meta="𝑒·1·4" of="Φ.keep"><symbol attr="d">𝜎4</symbol><meta attr="v">𝑛·0·2</meta><bottom attr="w"/></formed>
       <answered meta="𝑛·1·10">𝑒·1·4</answered>
-      <remembered of="𝑒·1·4" as="𝑛·0·10"/>
-      <evaluated meta="𝑛·1·11" of="𝑛·0·10">𝑒·1·4</evaluated>
+      <remembered meta="𝑛·1·11" of="𝑒·1·4" as="𝑛·0·10"/>
+      <evaluated meta="𝑛·1·12" of="𝑛·0·10">𝑛·1·11</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·11" of="𝑒·1·4.d">𝜎4</normalized>
+    <normalized meta="𝑛·0·11" of="𝑛·1·11.d">𝜎4</normalized>
     <morphed meta="𝑛·0·12">𝜎4</morphed>
   </morph>

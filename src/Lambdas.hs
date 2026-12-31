@@ -1,7 +1,9 @@
 {-# LANGUAGE DeriveAnyClass #-}
 {-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TupleSections #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
@@ -20,6 +22,8 @@ module Lambdas
   , matched
   , minted
   , readLambdas
+  , readings
+  , rebuilt
   , retraced
   , sited
   , rewritten
@@ -59,15 +63,16 @@ import qualified Data.Yaml as Yaml
 import Forks (Fabric (Fabric), fabric)
 import Language (Language, language, shared)
 import Logger (logDebug)
-import Matcher (MetaValue (..), Subst (..), crowded, substEmpty)
+import Matcher (MetaValue (..), Subst (..), crowded, substEmpty, subterms)
 import qualified Matcher
 import Metas (Metas (metas))
 import Parser (parseBinding, parseBytes, parseExpression)
-import Rule (RuleContext, matchExpressionWithRule')
+import Rule (RuleContext, matchFirst)
 import Slots (Slots (slots))
 import Text.Printf (printf)
 import Text.Regex.PCRE (matchTest)
 import Text.Regex.PCRE.ByteString (Regex, compUTF8, compile, execBlank)
+import Voids (remade)
 import Yaml (referenceless)
 import qualified Yaml as Y
 
@@ -93,6 +98,7 @@ data Ending
 
 data Lambda = Lambda
   { _key :: Text
+  , _alias :: Maybe Text
   , _dataized :: [(Meta, Expression)]
   , _morphed :: [(Meta, Expression)]
   , _undressed :: [(Meta, Expression)]
@@ -116,12 +122,13 @@ instance FromJSON Lambda where
   parseJSON = withObject "Lambda" $ \entry -> do
     key <- entry .:? "λ" >>= maybe (fail "The entry has no 'λ' key") pure
     unknown (T.unpack key) entry
+    alias <- entry .:? "alias"
     (dataized, weighing) <- partitionEithers <$> reductions key bytesMeta Dataized entry "dataize"
     ending <- concluded (T.unpack key) dataized entry
     (morphed, reading) <- partitionEithers <$> reductions key expressionMeta Morphed entry "morph"
     (undressed, peeling) <- partitionEithers <$> reductions key expressionMeta Undressed entry "undress"
     lambda <-
-      Lambda key dataized morphed undressed
+      Lambda key alias dataized morphed undressed
         <$> (written (T.unpack key) entry >>= ordered (T.unpack key) (map (_name . fst) (morphed ++ undressed)) . ((weighing ++ reading ++ peeling) ++))
         <*> entry .:? "terminators" .!= []
         <*> (entry .:? "site" >>= traverse (located (T.unpack key)))
@@ -139,7 +146,7 @@ instance FromJSON Lambda where
         name : _ -> fail (printf "The key '%s' of λ function '%s' is none of the keys an entry reads: %s" (T.unpack name) key (T.unpack (T.intercalate ", " known)))
         where
           known :: [Text]
-          known = ["λ", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "site", "𝑛"]
+          known = ["λ", "alias", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "site", "𝑛"]
       located :: String -> Text -> Yaml.Parser Attribute
       located key spelling = case parseExpression (T.unpack spelling) of
         Right (ExDispatch ExXi attr@(AtLabel _)) -> pure attr
@@ -485,6 +492,16 @@ unread known bds = case [name | BiLambda (Function name) <- bds] of
   [name] | Just entry <- matched known name -> [body | BiTau _ body <- ignored entry bds]
   _ -> []
 
+readings :: [Either Int Bytes] -> Lambda -> [(Expression, Maybe Int)]
+readings operands entry = zip (map snd entry._dataized) (map (either Just (const Nothing)) operands ++ repeat Nothing) ++ map (,Nothing) (map snd (entry._morphed ++ entry._undressed) ++ sided entry._ending)
+  where
+    sided :: Ending -> [Expression]
+    sided (Answering _) = []
+    sided (Joining on left right _) = [side | side <- either (const id) (:) on [left, right], not (metal side)]
+    metal :: Expression -> Bool
+    metal (ExMeta _) = True
+    metal _ = False
+
 ignored :: Lambda -> [Binding] -> [Binding]
 ignored entry bds = [bd | bd@(BiTau attr _) <- bds, attr /= AtRho, Just attr /= entry._located, attr `notElem` used]
   where
@@ -606,11 +623,10 @@ rewritten ctx rules whole = do
       | otherwise = pure (made, Fired rule subst)
     goRules :: Expression -> [Y.Rule] -> IO (Maybe (Y.Rule, Subst, Expression))
     goRules _ [] = pure Nothing
-    goRules expr (rule : rest) = do
-      substs <- matchExpressionWithRule' [substEmpty] expr rule ctx
-      case substs of
-        subst : _ -> Just . (,,) rule subst <$!> buildExpressionThrows rule.result subst
-        [] -> goRules expr rest
+    goRules expr (rule : rest) =
+      matchFirst [substEmpty] expr rule ctx >>= \case
+        Just subst -> Just . (,,) rule subst <$!> buildExpressionThrows rule.result subst
+        Nothing -> goRules expr rest
     goInside :: Expression -> Rewriting (Expression, Spot)
     goInside term@(ExFormation bds) = (\found -> (intact bds term ExFormation (map fst found), below (map snd found))) <$> mapM goBinding bds
     goInside term@(ExApplication expr arg) = (\(inner, spot) (arg', spot') -> (intact (expr, arg) term (uncurry ExApplication) (inner, arg'), below [spot, spot'])) <$> goExpr expr <*> goArgument arg
@@ -631,6 +647,16 @@ rewritten ctx rules whole = do
     touched Untouched = False
     touched _ = True
 
+rebuilt :: Trace -> IO [Expression]
+rebuilt (Trace table) = concat <$> sequence [remade <$> spelled [rule.pattern] subst <*> spelled (rule.result : extras rule) subst | (_, (_, Fired rule subst)) <- concat (IntMap.elems table)]
+  where
+    spelled :: [Expression] -> Subst -> IO [Expression]
+    spelled shapes subst = mapM (`buildExpressionThrows` subst) [shape | shape@(ExFormation _) <- concatMap within shapes]
+    extras :: Y.Rule -> [Expression]
+    extras rule = [arg | extra <- fromMaybe [] rule.where_, Y.ArgExpression arg <- extra.args]
+    within :: Expression -> [Expression]
+    within shape = shape : concatMap within (subterms shape)
+
 retraced :: RuleContext -> (Expression -> Expression) -> Trace -> Expression -> Expression -> IO Expression
 retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow) IntMap.empty
   where
@@ -645,10 +671,9 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
         >>= maybe (walk >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression shade) [((term, shade), made)])) pure
     goFired :: Y.Rule -> Subst -> Expression -> Expression -> Expression -> IO Expression
     goFired rule subst made redex shade
-      | blind rule = do
-          substs <- matchExpressionWithRule' [substEmpty] (evalState (goOrdered redex shade) IntMap.empty) rule ctx
-          case substs of
-            subst' : _ | agreeing subst subst' -> buildExpressionThrows rule.result subst' >>= \built -> if plain built == made then pure built else goCarried rule subst made redex shade
+      | blind rule =
+          matchFirst [substEmpty] (evalState (goOrdered redex shade) IntMap.empty) rule ctx >>= \case
+            Just subst' | agreeing subst subst' -> buildExpressionThrows rule.result subst' >>= \built -> if plain built == made then pure built else goCarried rule subst made redex shade
             _ -> goCarried rule subst made redex shade
       | otherwise = goCarried rule subst made redex shade
     goOrdered :: Expression -> Expression -> State (IntMap.IntMap [((Expression, Expression), Expression)]) Expression

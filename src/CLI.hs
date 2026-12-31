@@ -51,6 +51,7 @@ runCLI args = handle handler $ do
     CmdRewrite opts -> runRewrite opts
     CmdDataize opts -> runDataize args opts
     CmdMorph opts -> runMorph args opts
+    CmdEbnf opts -> runEbnf opts
     CmdExplain opts -> runExplain opts
     CmdMerge opts -> runMerge opts
     CmdMatch opts -> runMatch opts
@@ -75,6 +76,7 @@ runCLI args = handle handler $ do
             CmdRewrite OptsRewrite{_logLevel, _logLines} -> (_logLevel, _logLines)
             CmdDataize OptsDataize{_logLevel, _logLines} -> (_logLevel, _logLines)
             CmdMorph OptsMorph{_logLevel, _logLines} -> (_logLevel, _logLines)
+            CmdEbnf OptsEbnf{_logLevel, _logLines} -> (_logLevel, _logLines)
             CmdExplain OptsExplain{_logLevel, _logLines} -> (_logLevel, _logLines)
             CmdMerge OptsMerge{_logLevel, _logLines} -> (_logLevel, _logLines)
             CmdMatch OptsMatch{_logLevel, _logLines} -> (_logLevel, _logLines)

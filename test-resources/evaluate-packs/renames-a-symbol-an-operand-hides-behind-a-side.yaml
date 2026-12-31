@@ -1,0 +1,173 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# 'L_op' got '𝜎5' for '.foo' of '𝜎3', and no firing minted it. The operand of
+# 'L_id' comes to a copy of 'L_fork', which holds '𝜎5' behind the name of a side
+# alone, so the fork takes '𝜎5' for a symbol of its own. The second call reads
+# '.foo' of '𝜎4', so the memo gives it another symbol. If the memo looked behind
+# that name, it would take '𝜎5' for a symbol the fork only read, nobody would
+# own it, and both calls would share it (#2752).
+acyclic: true
+symbolic: |
+  - λ: L_hold
+    morph:
+      𝑛1: $.a
+      𝑛2: $.b
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛3, y ↦ 𝑛4 ⟧ ⟧
+  - λ: L_op
+    morph:
+      𝑛1: $.x
+    𝑛: ⟦ w ↦ ⟦ z ↦ ⟦ s ↦ 𝑛1 ⟧ ⟧ ⟧
+  - λ: L_id
+    morph:
+      𝑛1: $.x
+    evaluate:
+      𝑛2: 𝑛1
+    𝑛: ⟦ got ↦ 𝑛2 ⟧
+  - λ: L_if
+    dataize:
+      𝛿1: $.on
+    morph:
+      𝑛1: $.l
+      𝑛2: $.r
+    join:
+      'on': 𝛿1
+      left: 𝑛1
+      right: 𝑛2
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      'on': 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: Q.app
+input: |-
+  ⟦
+    op(x) ↦ ⟦ λ ⤍ L_op ⟧,
+    id(x) ↦ ⟦ λ ⤍ L_id ⟧,
+    if(l) ↦ ⟦ λ ⤍ L_if, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, r ↦ ⟦ z ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧ ⟧,
+    a ↦ Φ.id( x ↦ Φ.if( l ↦ Φ.op( x ↦ ⟦ λ ⤍ 𝜎3 ⟧.foo ).w ).z ),
+    b ↦ Φ.id( x ↦ Φ.if( l ↦ Φ.op( x ↦ ⟦ λ ⤍ 𝜎4 ⟧.foo ).w ).z ),
+    go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.a, b ↦ Φ.b ⟧,
+    app ↦ Φ.go.out
+  ⟧
+result: '⟦ x ↦ 𝜎5:λ:s:got, y ↦ 𝜎6:λ:s:got ⟧'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.go  # ⟦ λ ⤍ L_hold, a ↦ Φ.a, b ↦ Φ.b ⟧
+    𝔼(L_hold):
+      𝕄(ξ.a):
+        normalized 𝑛·1·1 ≔ Φ.id( x ↦ Φ.if( l ↦ Φ.op( x ↦ 𝜎3:λ.foo ).w ).z )  # Φ.a
+        remembered 𝑛·1·2 ≡ Φ.id  # ⟦ x ↦ ∅, λ ⤍ L_id ⟧
+        shared 𝑛·1 ≔ 𝜎3:λ.foo
+        shared 𝑛·2 ≔ Φ.op( x ↦ 𝑛·1 ).w
+        shared 𝑛·3 ≔ Φ.if( l ↦ 𝑛·2 ).z
+        𝑛·1·3 ≔ Φ.id( x ↦ 𝑛·3 )
+        𝑛·1·4 ≔ ⟦ λ ⤍ L_id, x ↦ 𝑛·3 ⟧
+        remembered 𝑛·1·4 ≡ 𝑛·1·2( x ↦ 𝑛·3 )
+        morphed 𝑛·1·5 ≔ 𝑛·1·4
+      𝑛1·1 ≔ 𝑛·1·4  # 𝕄(ξ.a)
+      𝕄(ξ.b):
+        normalized 𝑛·1·6 ≔ Φ.id( x ↦ Φ.if( l ↦ Φ.op( x ↦ 𝜎4:λ.foo ).w ).z )  # Φ.b
+        shared 𝑛·4 ≔ 𝜎4:λ.foo
+        shared 𝑛·5 ≔ Φ.op( x ↦ 𝑛·4 ).w
+        shared 𝑛·6 ≔ Φ.if( l ↦ 𝑛·5 ).z
+        𝑛·1·7 ≔ Φ.id( x ↦ 𝑛·6 )
+        𝑛·1·8 ≔ ⟦ λ ⤍ L_id, x ↦ 𝑛·6 ⟧
+        remembered 𝑛·1·8 ≡ 𝑛·1·2( x ↦ 𝑛·6 )
+        morphed 𝑛·1·9 ≔ 𝑛·1·8
+      𝑛2·1 ≔ 𝑛·1·8  # 𝕄(ξ.b)
+      recalled 𝑛·1·4 ⇒ 𝑛·1·2( x ↦ 𝑛·3 )
+      recalled 𝑛·1·2 ⇒ Φ.id
+      𝔼(L_id):  # 𝔼(𝑛1 of L_hold)
+        𝕄(ξ.x):
+          remembered 𝑛·2·1 ≡ Φ.if  # ⟦ l ↦ ∅, λ ⤍ L_if, on ↦ 𝜎2:λ, r ↦ 𝜎1:λ:z ⟧
+          𝑛·2·2 ≔ Φ.if( l ↦ 𝑛·2 )
+          𝑛·2·3 ≔ ⟦ λ ⤍ L_if, on ↦ 𝜎2:λ, r ↦ 𝜎1:λ:z, l ↦ 𝑛·2 ⟧
+          remembered 𝑛·2·3 ≡ 𝑛·2·1( l ↦ 𝑛·2 )
+          𝔼(L_if):
+            𝔻(ξ.on):
+              𝛿·3·1 ≔ 𝔻(𝜎2:λ)
+            𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.on)
+            𝕄(ξ.l):
+              remembered 𝑛·3·1 ≡ Φ.op  # ⟦ x ↦ ∅, λ ⤍ L_op ⟧
+              𝑛·3·2 ≔ Φ.op( x ↦ 𝑛·1 )
+              𝑛·3·3 ≔ ⟦ λ ⤍ L_op, x ↦ 𝑛·1 ⟧
+              remembered 𝑛·3·3 ≡ 𝑛·3·1( x ↦ 𝑛·1 )
+              𝔼(L_op):
+                𝕄(ξ.x):
+                  opaque 𝜎5:λ ≔ 𝜎3:λ.foo
+                  morphed 𝑛·4·1 ≔ 𝜎5:λ
+                𝑛1·4 ≔ 𝑛·4·1  # 𝕄(ξ.x)
+                𝑛·4·2 ≔ 𝜎5:λ:s:z:w  # 𝑛 of L_op
+                𝕄(𝑛·4·2):
+                  morphed 𝑛·4·3 ≔ 𝜎5:λ:s:z:w
+                𝑛·4·4 ≔ 𝑛·4·3  # 𝕄(𝑛·4·2)
+                remembered 𝑛·4·4 ≡ 𝑛·3·3
+                memoized 𝑛·3·3 ⇛ 𝑛·4·4
+                evaluated 𝑛·4·5 ≔ 𝑛·4·4  # 𝑛·3·3
+              normalized 𝑛·3·4 ≔ 𝜎5:λ:s:z  # 𝑛·4·5.w
+              morphed 𝑛·3·5 ≔ 𝑛·3·4
+            𝑛1·3 ≔ 𝑛·3·5  # 𝕄(ξ.l)
+            𝕄(ξ.r):
+              morphed 𝑛·3·6 ≔ 𝜎1:λ:z
+            𝑛2·3 ≔ 𝑛·3·6  # 𝕄(ξ.r)
+            shared 𝑛·7 ≔ 𝜎5:λ:s:z
+            shared 𝑛·8 ≔ 𝜎1:λ:z
+            fabricated 𝑛·3·7 ≔ 𝑛1·3 and 𝑛2·3  # ⟦ left🌵 ↦ 𝑛·3·5, right🌵 ↦ 𝑛·3·6, z ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.z, right🌵 ↦ ρ.right🌵.z ⟧ ⟧
+            remembered 𝑛·3·7 ≡ 𝑛·2·3
+            memoized 𝑛·2·3 ⇛ 𝑛·3·7
+            evaluated 𝑛·3·8 ≔ 𝑛·3·7  # 𝑛·2·3
+          remembered 𝑛·2·4 ≡ 𝑛·3·8.z  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎2:λ, left🌵 ↦ ρ.left🌵.z, right🌵 ↦ ρ.right🌵.z ⟧
+          morphed 𝑛·2·5 ≔ 𝑛·2·4
+        𝑛1·2 ≔ 𝑛·2·4  # 𝕄(ξ.x)
+        recalled 𝑛·2·4 ⇒ 𝑛·3·8.z
+        𝔼(L_fork):  # 𝔼(𝑛1 of L_id)
+          𝔻(ξ.on🌵):
+            𝛿·5·1 ≔ 𝔻(𝜎2:λ)
+          𝛿1·5 ≔ 𝛿·5·1  # 𝔻(ξ.on🌵)
+          𝕄(ξ.left🌵):
+            morphed 𝑛·5·1 ≔ 𝜎5:λ:s
+          𝕄(ξ.right🌵):
+            morphed 𝑛·5·2 ≔ 𝜎1:λ
+          assumed 𝜎1:λ ≡ 𝑛·5·1
+          𝑛·5·3 ≔ 𝑛·5·1
+          remembered 𝑛·5·3 ≡ 𝑛·2·4
+          memoized 𝑛·2·4 ⇛ 𝑛·5·3
+          evaluated 𝑛·5·4 ≔ 𝑛·5·3  # 𝑛·2·4
+        𝑛2·2 ≔ 𝑛·5·4  # 𝔼(𝑛1 of L_id)
+        𝑛·2·6 ≔ 𝑛·5·4:got  # 𝑛 of L_id
+        𝕄(𝑛·2·6):
+          morphed 𝑛·2·7 ≔ 𝑛·5·4:got
+        𝑛·2·8 ≔ 𝑛·2·7  # 𝕄(𝑛·2·6)
+        remembered 𝑛·2·8 ≡ 𝑛·1·4
+        memoized 𝑛·1·4 ⇛ 𝑛·2·8
+        evaluated 𝑛·2·9 ≔ 𝑛·2·8  # 𝑛·1·4
+      𝑛3·1 ≔ 𝑛·2·9  # 𝔼(𝑛1 of L_hold)
+      recalled 𝑛·1·8 ⇒ 𝑛·1·2( x ↦ 𝑛·6 )
+      recalled 𝑛·1·2 ⇒ Φ.id
+      𝔼(L_id):  # 𝔼(𝑛2 of L_hold)
+        𝔼(L_fork):  # 𝔼(𝑛2 of L_id)
+          renamed 𝜎6:λ:s  # from 𝑛·2·4, 𝜎5 as 𝜎6
+        renamed 𝑛·1·8 ⇛ 𝜎6:λ:s:got  # from 𝑛·1·4, 𝜎3 as 𝜎4, 𝜎5 as 𝜎6
+        𝑛·6·1 ≔ 𝜎6:λ:s:got  # 𝑛 of L_id
+        𝑛·6·2 ≔ 𝜎6:λ:s:got  # 𝕄(𝑛·6·1)
+        remembered 𝑛·6·2 ≡ 𝑛·1·8
+        evaluated 𝑛·6·3 ≔ 𝑛·6·2  # 𝑛·1·8
+      𝑛4·1 ≔ 𝑛·6·3  # 𝔼(𝑛2 of L_hold)
+      𝑛·1·10 ≔ ⟦ x ↦ 𝑛·2·9, y ↦ 𝑛·6·3 ⟧:out  # 𝑛 of L_hold
+      𝕄(𝑛·1·10):
+        morphed 𝑛·1·11 ≔ ⟦ x ↦ 𝑛·2·9, y ↦ 𝑛·6·3 ⟧:out
+      𝑛·1·12 ≔ 𝑛·1·11  # 𝕄(𝑛·1·10)
+      remembered 𝑛·1·12 ≡ 𝑛·0·1
+      memoized 𝑛·0·1 ⇛ 𝑛·1·12
+      evaluated 𝑛·1·13 ≔ 𝑛·1·12  # 𝑛·0·1
+    normalized 𝑛·0·2 ≔ ⟦ x ↦ 𝑛·2·9, y ↦ 𝑛·6·3 ⟧  # 𝑛·1·13.out
+    morphed 𝑛·0·3 ≔ 𝑛·0·2

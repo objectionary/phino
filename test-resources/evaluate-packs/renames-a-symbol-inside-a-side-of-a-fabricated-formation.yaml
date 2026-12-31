@@ -1,0 +1,197 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The symbol of 01- stands in a side of the first answer, behind the name of
+# that side. The second call holds 02- there, which is another value (#2752).
+acyclic: true
+symbolic: |
+  - λ: L_hold
+    dataize:
+      𝛿1: $.p
+      𝛿2: $.q
+    morph:
+      𝑛1: $.a
+      𝑛2: $.b
+    evaluate:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛3, y ↦ 𝑛4 ⟧ ⟧
+  - λ: L_add
+    dataize:
+      𝛿1: $.x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    morph:
+      𝑛1: $.l
+      𝑛2: $.r
+    symbolize:
+      𝑛3: 𝑛1
+      𝑛4: 𝑛2
+    join:
+      'on': 𝛿1
+      left: 𝑛3
+      right: 𝑛4
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      'on': 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: Q.app
+input: |-
+  ⟦
+    add(x) ↦ ⟦ λ ⤍ L_add ⟧,
+    fork(on, l, r) ↦ ⟦ λ ⤍ L_pick ⟧,
+    a ↦ Φ.fork( on ↦ ⟦ λ ⤍ 𝜎5 ⟧, l ↦ ⟦ φ ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ), v ↦ ⟦⟧ ⟧, r ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧, w ↦ ⟦⟧ ⟧ ),
+    b ↦ Φ.fork( on ↦ ⟦ λ ⤍ 𝜎6 ⟧, l ↦ ⟦ φ ↦ Φ.add( x ↦ ⟦ Δ ⤍ 02- ⟧ ), v ↦ ⟦⟧ ⟧, r ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧, w ↦ ⟦⟧ ⟧ ),
+    go ↦ ⟦ λ ⤍ L_hold, p ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ), q ↦ Φ.add( x ↦ ⟦ Δ ⤍ 02- ⟧ ), a ↦ Φ.a.φ, b ↦ Φ.b.φ ⟧,
+    app ↦ Φ.go.out
+  ⟧
+result: '⟦ x ↦ ⟦ λ ⤍ L_add, x ↦ 𝜎9:λ ⟧, y ↦ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧ ⟧'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.go  # ⟦ λ ⤍ L_hold, p ↦ Φ.add( x ↦ 01-:Δ ), q ↦ Φ.add( x ↦ 02-:Δ ), a ↦ Φ.a.φ, b ↦ Φ.b.φ ⟧
+    𝔼(L_hold):
+      𝔻(ξ.p):
+        𝕄(ξ.p):
+          remembered 𝑛·1·1 ≡ Φ.add  # ⟦ x ↦ ∅, λ ⤍ L_add ⟧
+          𝑛·1·2 ≔ Φ.add( x ↦ 01-:Δ )
+          𝑛·1·3 ≔ ⟦ λ ⤍ L_add, x ↦ 01-:Δ ⟧
+          remembered 𝑛·1·3 ≡ 𝑛·1·1( x ↦ 01-:Δ )
+          morphed 𝑛·1·4 ≔ 𝑛·1·3
+        𝔼(L_add):
+          𝔻(ξ.x):
+            𝛿·2·1 ≔ 01-
+          𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.x)
+          𝑛·2·1 ≔ 𝜎7:λ  # 𝑛 of L_add
+          𝕄(𝑛·2·1):
+            morphed 𝑛·2·2 ≔ 𝜎7:λ
+          𝑛·2·3 ≔ 𝑛·2·2  # 𝕄(𝑛·2·1)
+          memoized 𝑛·1·3 ⇛ 𝜎7:λ
+          evaluated 𝑛·2·4 ≔ 𝑛·2·3  # 𝑛·1·3
+        𝛿·1·1 ≔ 𝔻(𝜎7:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.p)
+      𝔻(ξ.q):
+        𝕄(ξ.q):
+          𝑛·1·5 ≔ Φ.add( x ↦ 02-:Δ )
+          𝑛·1·6 ≔ ⟦ λ ⤍ L_add, x ↦ 02-:Δ ⟧
+          remembered 𝑛·1·6 ≡ 𝑛·1·1( x ↦ 02-:Δ )
+          morphed 𝑛·1·7 ≔ 𝑛·1·6
+        𝔼(L_add):
+          𝔻(ξ.x):
+            𝛿·3·1 ≔ 02-
+          𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.x)
+          𝑛·3·1 ≔ 𝜎8:λ  # 𝑛 of L_add
+          𝕄(𝑛·3·1):
+            morphed 𝑛·3·2 ≔ 𝜎8:λ
+          𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
+          memoized 𝑛·1·6 ⇛ 𝜎8:λ
+          evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·1·6
+        𝛿·1·2 ≔ 𝔻(𝜎8:λ)
+      𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.q)
+      𝕄(ξ.a):
+        normalized 𝑛·1·8 ≔ Φ.fork( on ↦ 𝜎5:λ, l ↦ ⟦ φ ↦ 𝑛·1·2, v ↦ ⟦⟧ ⟧, r ↦ ⟦ φ ↦ 𝜎1:λ, w ↦ ⟦⟧ ⟧ )  # Φ.a
+        remembered 𝑛·1·9 ≡ Φ.fork  # ⟦ on ↦ ∅, l ↦ ∅, r ↦ ∅, λ ⤍ L_pick ⟧
+        𝑛·1·10 ≔ Φ.fork( on ↦ 𝜎5:λ )
+        𝑛·1·11 ≔ ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎5:λ ⟧
+        remembered 𝑛·1·11 ≡ 𝑛·1·9( on ↦ 𝜎5:λ )
+        𝑛·1·12 ≔ 𝑛·1·10( l ↦ ⟦ φ ↦ 𝑛·1·2, v ↦ ⟦⟧ ⟧ )
+        𝑛·1·13 ≔ ⟦ r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎5:λ, l ↦ ⟦ φ ↦ 𝑛·1·2, v ↦ ⟦⟧ ⟧ ⟧
+        remembered 𝑛·1·13 ≡ 𝑛·1·11( l ↦ ⟦ φ ↦ 𝑛·1·2, v ↦ ⟦⟧ ⟧ )
+        𝑛·1·14 ≔ 𝑛·1·12( r ↦ ⟦ φ ↦ 𝜎1:λ, w ↦ ⟦⟧ ⟧ )
+        𝑛·1·15 ≔ ⟦ λ ⤍ L_pick, on ↦ 𝜎5:λ, l ↦ ⟦ φ ↦ 𝑛·1·2, v ↦ ⟦⟧ ⟧, r ↦ ⟦ φ ↦ 𝜎1:λ, w ↦ ⟦⟧ ⟧ ⟧
+        remembered 𝑛·1·15 ≡ 𝑛·1·13( r ↦ ⟦ φ ↦ 𝜎1:λ, w ↦ ⟦⟧ ⟧ )
+        𝔼(L_pick):
+          𝔻(ξ.on):
+            𝛿·4·1 ≔ 𝔻(𝜎5:λ)
+          𝛿1·4 ≔ 𝛿·4·1  # 𝔻(ξ.on)
+          𝕄(ξ.l):
+            morphed 𝑛·4·1 ≔ ⟦ φ ↦ 𝑛·1·2, v ↦ ⟦⟧ ⟧
+          𝑛1·4 ≔ 𝑛·4·1  # 𝕄(ξ.l)
+          𝕄(ξ.r):
+            morphed 𝑛·4·2 ≔ ⟦ φ ↦ 𝜎1:λ, w ↦ ⟦⟧ ⟧
+          𝑛2·4 ≔ 𝑛·4·2  # 𝕄(ξ.r)
+          symbolized 𝜎9 ≔ 01-
+          𝑛3·4 ≔ ⟦ φ ↦ Φ.add( x ↦ 𝜎9:λ ), v ↦ ⟦⟧ ⟧  # symbolize(𝑛1 of L_pick)
+          shared 𝑛·1 ≔ ⟦ φ ↦ Φ.add( x ↦ 𝜎9:λ ), v ↦ ⟦⟧ ⟧
+          shared 𝑛·2 ≔ ⟦ φ ↦ 𝜎1:λ, w ↦ ⟦⟧ ⟧
+          fabricated 𝑛·4·3 ≔ 𝑛3·4 and 𝑛2·4  # ⟦ left🌵 ↦ 𝑛3·4, right🌵 ↦ 𝑛·4·2, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, v ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.v, right🌵 ↦ ρ.right🌵.v ⟧, w ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧ ⟧
+          remembered 𝑛·4·3 ≡ 𝑛·1·15
+          memoized 𝑛·1·15 ⇛ 𝑛·4·3
+          evaluated 𝑛·4·4 ≔ 𝑛·4·3  # 𝑛·1·15
+        remembered 𝑛·1·16 ≡ 𝑛·4·4.φ  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎5:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
+        morphed 𝑛·1·17 ≔ 𝑛·1·16
+      𝑛1·1 ≔ 𝑛·1·16  # 𝕄(ξ.a)
+      𝕄(ξ.b):
+        normalized 𝑛·1·18 ≔ Φ.fork( on ↦ 𝜎6:λ, l ↦ ⟦ φ ↦ 𝑛·1·5, v ↦ ⟦⟧ ⟧, r ↦ 𝑛·4·2 )  # Φ.b
+        𝑛·1·19 ≔ Φ.fork( on ↦ 𝜎6:λ )
+        𝑛·1·20 ≔ ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎6:λ ⟧
+        remembered 𝑛·1·20 ≡ 𝑛·1·9( on ↦ 𝜎6:λ )
+        𝑛·1·21 ≔ 𝑛·1·19( l ↦ ⟦ φ ↦ 𝑛·1·5, v ↦ ⟦⟧ ⟧ )
+        𝑛·1·22 ≔ ⟦ r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎6:λ, l ↦ ⟦ φ ↦ 𝑛·1·5, v ↦ ⟦⟧ ⟧ ⟧
+        remembered 𝑛·1·22 ≡ 𝑛·1·20( l ↦ ⟦ φ ↦ 𝑛·1·5, v ↦ ⟦⟧ ⟧ )
+        𝑛·1·23 ≔ 𝑛·1·21( r ↦ 𝑛·4·2 )
+        𝑛·1·24 ≔ ⟦ λ ⤍ L_pick, on ↦ 𝜎6:λ, l ↦ ⟦ φ ↦ 𝑛·1·5, v ↦ ⟦⟧ ⟧, r ↦ 𝑛·4·2 ⟧
+        remembered 𝑛·1·24 ≡ 𝑛·1·22( r ↦ 𝑛·4·2 )
+        𝔼(L_pick):
+          𝔻(ξ.on):
+            𝛿·5·1 ≔ 𝔻(𝜎6:λ)
+          𝛿1·5 ≔ 𝛿·5·1  # 𝔻(ξ.on)
+          𝕄(ξ.l):
+            morphed 𝑛·5·1 ≔ ⟦ φ ↦ 𝑛·1·5, v ↦ ⟦⟧ ⟧
+          𝑛1·5 ≔ 𝑛·5·1  # 𝕄(ξ.l)
+          𝕄(ξ.r):
+            morphed 𝑛·5·2 ≔ 𝑛2·4
+          𝑛2·5 ≔ 𝑛2·4  # 𝕄(ξ.r)
+          symbolized 𝜎10 ≔ 02-
+          𝑛3·5 ≔ ⟦ φ ↦ Φ.add( x ↦ 𝜎10:λ ), v ↦ ⟦⟧ ⟧  # symbolize(𝑛1 of L_pick)
+          shared 𝑛·3 ≔ ⟦ φ ↦ Φ.add( x ↦ 𝜎10:λ ), v ↦ ⟦⟧ ⟧
+          fabricated 𝑛·5·3 ≔ 𝑛3·5 and 𝑛2·5  # ⟦ left🌵 ↦ 𝑛3·5, right🌵 ↦ 𝑛·5·2, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, v ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.v, right🌵 ↦ ρ.right🌵.v ⟧, w ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧ ⟧
+          remembered 𝑛·5·3 ≡ 𝑛·1·24
+          memoized 𝑛·1·24 ⇛ 𝑛·5·3
+          evaluated 𝑛·5·4 ≔ 𝑛·5·3  # 𝑛·1·24
+        remembered 𝑛·1·25 ≡ 𝑛·5·4.φ  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
+        morphed 𝑛·1·26 ≔ 𝑛·1·25
+      𝑛2·1 ≔ 𝑛·1·25  # 𝕄(ξ.b)
+      recalled 𝑛·1·16 ⇒ 𝑛·4·4.φ
+      𝔼(L_fork):  # 𝔼(𝑛1 of L_hold)
+        𝔻(ξ.on🌵):
+          𝛿·6·1 ≔ 𝔻(𝜎5:λ)
+        𝛿1·6 ≔ 𝛿·6·1  # 𝔻(ξ.on🌵)
+        remembered 𝑛3·4 ≡ 𝑛·4·4.left🌵
+        𝕄(ξ.left🌵):
+          𝑛·6·1 ≔ Φ.add( x ↦ 𝜎9:λ )
+          𝑛·6·2 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎9:λ ⟧
+          remembered 𝑛·6·2 ≡ 𝑛·1·1( x ↦ 𝜎9:λ )
+          morphed 𝑛·6·3 ≔ 𝑛·6·2
+        remembered 𝑛·5·2 ≡ 𝑛·4·4.right🌵
+        𝕄(ξ.right🌵):
+          morphed 𝑛·6·4 ≔ 𝜎1:λ
+        assumed 𝜎1:λ ≡ 𝑛·6·2
+        𝑛·6·5 ≔ 𝑛·6·2
+        remembered 𝑛·6·2 ≡ 𝑛·1·16
+        memoized 𝑛·1·16 ⇛ 𝑛·6·2
+        evaluated 𝑛·6·6 ≔ 𝑛·6·2  # 𝑛·1·16
+      𝑛3·1 ≔ 𝑛·6·2  # 𝔼(𝑛1 of L_hold)
+      recalled 𝑛·1·25 ⇒ 𝑛·5·4.φ
+      𝔼(L_fork):  # 𝔼(𝑛2 of L_hold)
+        renamed 𝑛·1·25 ⇛ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧  # from 𝑛·1·16, 𝜎5 as 𝜎6, 𝜎9 as 𝜎10
+        𝑛·7·1 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧
+        remembered 𝑛·7·2 ≡ 𝑛·1·25  # ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧
+        evaluated 𝑛·7·3 ≔ 𝑛·7·2  # 𝑛·1·25
+      𝑛4·1 ≔ 𝑛·7·2  # 𝔼(𝑛2 of L_hold)
+      𝑛·1·27 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ 𝑛·7·2 ⟧:out  # 𝑛 of L_hold
+      𝕄(𝑛·1·27):
+        morphed 𝑛·1·28 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ 𝑛·7·2 ⟧:out
+      𝑛·1·29 ≔ 𝑛·1·28  # 𝕄(𝑛·1·27)
+      remembered 𝑛·1·29 ≡ 𝑛·0·1
+      memoized 𝑛·0·1 ⇛ 𝑛·1·29
+      evaluated 𝑛·1·30 ≔ 𝑛·1·29  # 𝑛·0·1
+    normalized 𝑛·0·2 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ 𝑛·7·2 ⟧  # 𝑛·1·30.out
+    morphed 𝑛·0·3 ≔ 𝑛·0·2

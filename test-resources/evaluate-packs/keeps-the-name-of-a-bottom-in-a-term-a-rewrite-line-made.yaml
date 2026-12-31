@@ -103,9 +103,9 @@ markup: |
         <morphed meta="𝑛·1·10">𝑒·1·4</morphed>
       </morph>
       <answered meta="𝑛·1·11">𝑒·1·4</answered>
-      <remembered of="𝑒·1·4" as="𝑛·0·8"/>
-      <evaluated meta="𝑛·1·12" of="𝑛·0·8">𝑒·1·4</evaluated>
+      <remembered meta="𝑛·1·12" of="𝑒·1·4" as="𝑛·0·8"/>
+      <evaluated meta="𝑛·1·13" of="𝑛·0·8">𝑛·1·12</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·9" of="𝑒·1·4.d">⊥</normalized>
+    <normalized meta="𝑛·0·9" of="𝑛·1·12.d">⊥</normalized>
     <morphed meta="𝑛·0·10">⊥</morphed>
   </morph>

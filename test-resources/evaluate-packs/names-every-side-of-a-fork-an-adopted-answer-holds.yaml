@@ -116,6 +116,7 @@ protocol: |
         shared 𝑛·4 ≔ ⟦ ok ↦ 𝜎6:λ, y ↦ 02-:Δ ⟧
         renamed 𝑛·1·19 ⇛ ⟦ left🌵 ↦ 𝑛·3, right🌵 ↦ 𝑛·4, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, x ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧, y ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.y, right🌵 ↦ ρ.right🌵.y ⟧ ⟧  # from 𝑛·1·9, 𝜎1 as 𝜎4, 𝜎2 as 𝜎5, 𝜎3 as 𝜎6
         𝑛·3·1 ≔ ⟦ left🌵 ↦ 𝑛·3, right🌵 ↦ 𝑛·4, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, x ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧, y ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.y, right🌵 ↦ ρ.right🌵.y ⟧ ⟧
+        remembered 𝑛·3·1 ≡ 𝑛·1·19
         evaluated 𝑛·3·2 ≔ 𝑛·3·1  # 𝑛·1·19
       𝑛4·1 ≔ 𝑛·3·2  # 𝔼(𝑛2 of L_fork)
       shared 𝑛·5 ≔ ⟦ left🌵 ↦ 𝑛·1, right🌵 ↦ 𝑛·2, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, x ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧, y ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.y, right🌵 ↦ ρ.right🌵.y ⟧ ⟧
@@ -224,11 +225,11 @@ markup: |
         <formed meta="𝑒·2·3" of="Φ.choose"><ref attr="left🌵">ρ.left🌵.y</ref><symbol attr="on🌵">𝜎1</symbol><ref attr="right🌵">ρ.right🌵.y</ref><datum attr="site🌵">A1-</datum></formed>
         <formed meta="𝑒·2·4"><meta attr="left🌵">𝑛·2·1</meta><meta attr="right🌵">𝑛·2·2</meta><meta attr="ok">𝑒·2·1</meta><meta attr="x">𝑒·2·2</meta><meta attr="y">𝑒·2·3</meta></formed>
         <fabricated meta="𝑛·2·3" left="𝑛·2·1" right="𝑛·2·2">𝑒·2·4</fabricated>
-        <remembered meta="𝑛·2·4" as="𝑛·1·9"/>
-        <memoized of="𝑛·1·9" as="𝑛·2·4"/>
-        <evaluated meta="𝑛·2·5" of="𝑛·1·9">𝑛·2·4</evaluated>
+        <remembered of="𝑛·2·3" as="𝑛·1·9"/>
+        <memoized of="𝑛·1·9" as="𝑛·2·3"/>
+        <evaluated meta="𝑛·2·4" of="𝑛·1·9">𝑛·2·3</evaluated>
       </evaluate>
-      <bound meta="𝑛3·1">𝑛·2·5</bound>
+      <bound meta="𝑛3·1">𝑛·2·4</bound>
       <recalled of="𝑛·1·19" as="𝑒·1·14"/>
       <recalled of="𝑛·1·17" as="𝑒·1·13"/>
       <recalled of="𝑛·1·15" as="𝑒·1·12"/>
@@ -243,20 +244,21 @@ markup: |
         <formed meta="𝑒·3·4"><meta attr="left🌵">𝑛·3</meta><meta attr="right🌵">𝑛·4</meta><meta attr="ok">𝑒·3·1</meta><meta attr="x">𝑒·3·2</meta><meta attr="y">𝑒·3·3</meta></formed>
         <renamed of="𝑛·1·19" as="𝑒·3·4" from="𝑛·1·9"><as symbol="𝜎1" by="𝜎4"/><as symbol="𝜎2" by="𝜎5"/><as symbol="𝜎3" by="𝜎6"/></renamed>
         <answered meta="𝑛·3·1">𝑒·3·4</answered>
+        <remembered of="𝑛·3·1" as="𝑛·1·19"/>
         <evaluated meta="𝑛·3·2" of="𝑛·1·19">𝑛·3·1</evaluated>
       </evaluate>
       <bound meta="𝑛4·1">𝑛·3·2</bound>
-      <shared meta="𝑛·5">𝑛·2·5</shared>
+      <shared meta="𝑛·5">𝑛·2·4</shared>
       <shared meta="𝑛·6">𝑛·3·2</shared>
       <formed meta="𝑒·1·15" of="Φ.choose"><ref attr="left🌵">ρ.left🌵.ok</ref><symbol attr="on🌵">𝜎7</symbol><ref attr="right🌵">ρ.right🌵.ok</ref><datum attr="site🌵">A2-</datum></formed>
       <formed meta="𝑒·1·16" of="Φ.choose"><ref attr="left🌵">ρ.left🌵.x</ref><symbol attr="on🌵">𝜎7</symbol><ref attr="right🌵">ρ.right🌵.x</ref><datum attr="site🌵">A2-</datum></formed>
       <formed meta="𝑒·1·17" of="Φ.choose"><ref attr="left🌵">ρ.left🌵.y</ref><symbol attr="on🌵">𝜎7</symbol><ref attr="right🌵">ρ.right🌵.y</ref><datum attr="site🌵">A2-</datum></formed>
-      <formed meta="𝑒·1·18"><meta attr="left🌵">𝑛·2·5</meta><meta attr="right🌵">𝑛·3·2</meta><meta attr="ok">𝑒·1·15</meta><meta attr="x">𝑒·1·16</meta><meta attr="y">𝑒·1·17</meta></formed>
+      <formed meta="𝑒·1·18"><meta attr="left🌵">𝑛·2·4</meta><meta attr="right🌵">𝑛·3·2</meta><meta attr="ok">𝑒·1·15</meta><meta attr="x">𝑒·1·16</meta><meta attr="y">𝑒·1·17</meta></formed>
       <fabricated meta="𝑛·1·21" left="𝑛3·1" right="𝑛4·1">𝑒·1·18</fabricated>
-      <remembered meta="𝑛·1·22" as="𝑛·0·9"/>
-      <memoized of="𝑛·0·9" as="𝑛·1·22"/>
-      <evaluated meta="𝑛·1·23" of="𝑛·0·9">𝑛·1·22</evaluated>
+      <remembered of="𝑛·1·21" as="𝑛·0·9"/>
+      <memoized of="𝑛·0·9" as="𝑛·1·21"/>
+      <evaluated meta="𝑛·1·22" of="𝑛·0·9">𝑛·1·21</evaluated>
     </evaluate>
-    <remembered meta="𝑛·0·10" as="𝑛·1·23.ok"/>
+    <remembered meta="𝑛·0·10" as="𝑛·1·22.ok"/>
     <morphed meta="𝑛·0·11">𝑛·0·10</morphed>
   </morph>

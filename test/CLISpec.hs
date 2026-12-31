@@ -13,6 +13,7 @@ import Control.Exception
 import Control.Monad (forM_, unless)
 import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
 import Data.Char (isDigit)
+import Data.Int (Int64)
 import Data.List (intercalate, isInfixOf, isPrefixOf, nub, sort, stripPrefix)
 import Data.String (fromString)
 import Data.Text qualified as T
@@ -29,6 +30,7 @@ import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileE
 import System.Exit (ExitCode (ExitFailure))
 import System.FilePath (takeFileName, (</>))
 import System.IO
+import System.Mem (getAllocationCounter)
 import System.Timeout (timeout)
 import Test.Hspec
 import Text.Printf (printf)
@@ -269,10 +271,10 @@ spec = do
   describe "--cheat" $ do
     it "drops a ρ applied to a term that already ends with one" $
       withStdin "[[ a -> Q(^ -> [[ ]]), b -> [[ ]] ]].a" $
-        testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet", "--cheat"] ["Φ( ρ ↦ ⟦⟧ )"]
+        testCLISucceeded ["morph", "--partial", "--max-steps=5", "--flat", "--sweet", "--cheat"] ["Φ( ρ ↦ ⟦⟧ )"]
     it "keeps every ρ the rules prescribe without it" $
       withStdin "[[ a -> Q.x(^ -> [[ ]]), b -> [[ ]] ]].a" $
-        testCLISucceeded ["rewrite", "--normalize", "--flat", "--sweet"] ["Φ.x( ρ ↦ ⟦⟧, ρ ↦ ⟦ b ↦ ⟦⟧, a ↦ Φ.x( ρ ↦ ⟦⟧ ) ⟧ )"]
+        testCLISucceeded ["morph", "--partial", "--max-steps=5", "--flat", "--sweet"] ["Φ.x( ρ ↦ ⟦⟧, ρ ↦ ⟦ b ↦ ⟦⟧, a ↦ Φ.x( ρ ↦ ⟦⟧ ) ⟧ )"]
     it "fires a call read directly and through a sibling once" $
       withTempFileContent "cheat-atomsXXXXXX.yaml" "---\n- λ: L_fork\n  site: $.site🌵\n  dataize:\n    𝛿1: $.on🌵\n  morph:\n    𝑛1: $.left🌵\n    𝑛2: $.right🌵\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  symbolize:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  defer:\n    𝑛7: 𝑛5\n    𝑛8: 𝑛6\n  join:\n    'on': 𝛿1\n    left: 𝑛7\n    right: 𝑛8\n    otherwise: L_fork\n- λ: L_plus\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.num( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n- λ: L_at\n  dataize:\n    𝛿1: $.i\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_two\n  dataize:\n    𝛿1: $.a\n    𝛿2: $.b\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_one\n  dataize:\n    𝛿1: $.a\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" $ \atoms ->
         withStdin "⟦ if(on🌵, left🌵, right🌵, site🌵) ↦ ⟦ λ ⤍ L_fork ⟧, num(φ) ↦ ⟦ plus(ρ, x) ↦ L_plus:λ ⟧, at(i) ↦ ⟦ λ ⤍ L_at ⟧, one(a) ↦ ⟦ λ ⤍ L_one ⟧, two(a, b) ↦ ⟦ λ ⤍ L_two ⟧, r ↦ ⟦ skip(ρ, i) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ ρ.skip( i ↦ i.plus( x ↦ Φ.num( φ ↦ 01-:Δ ) ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ) ⟧, p(ρ, j) ↦ ⟦ h ↦ ρ.skip( i ↦ j ), q ↦ Φ.one( a ↦ h ), φ ↦ Φ.two( a ↦ h, b ↦ q ) ⟧ ⟧, e ↦ Φ.r.p( j ↦ Φ.num( φ ↦ 𝜎1:λ ) ) ⟧" $
@@ -422,7 +424,7 @@ spec = do
         , ("with a --max-cycles value above maxBound Int", "", ["rewrite", "--max-cycles=18446744073709551617"], ["value must be between", "9223372036854775807"])
         ,
           ( "with --normalize and --must=1"
-          , "[[ x -> [[ y -> 5 ]].y ]].x"
+          , "⊥.y.x"
           , ["rewrite", "--max-cycles=2", "--max-depth=1", "--normalize", "--must=1"]
           , ["it's expected rewriting cycles to be in range [1], but rewriting has already reached 2"]
           )
@@ -542,8 +544,16 @@ spec = do
           , ["rewrite", "--nonumber", "--output=xmir"]
           , ["The --nonumber option can stay together with --output=latex only"]
           )
-        , ("with --omit-listing and --output != xmir", ["rewrite", "--omit-listing", "--output=phi"], ["--omit-listing"])
-        , ("with --omit-comments and --output != xmir", ["rewrite", "--omit-comments", "--output=phi"], ["--omit-comments"])
+        ,
+          ( "with --omit-listing and --output != xmir"
+          , ["rewrite", "--omit-listing", "--output=phi"]
+          , ["The --omit-listing option can be used only with --output=xmir"]
+          )
+        ,
+          ( "with --omit-comments and --output != xmir"
+          , ["rewrite", "--omit-comments", "--output=phi"]
+          , ["The --omit-comments option can be used only with --output=xmir"]
+          )
         ,
           ( "with --expression and --output != latex"
           , ["rewrite", "--expression=foo", "--output=phi"]
@@ -721,7 +731,7 @@ spec = do
 
     it "gives the saved steps the --canonize and --hide of the printed ones" $
       withTempDirectory "phino-steps-filtered" $ \dir ->
-        withStdin "[[ m -> [[ x -> [[ L> Plus ]], y -> $.x ]].y, k -> [[ L> Minus ]] ]]" $ do
+        withStdin "[[ m -> [[ L> Plus ]](^ -> [[ ]]), k -> [[ L> Minus ]] ]]" $ do
           testCLISucceeded
             ["rewrite", "--normalize", "--hide=Q.k", "--canonize", "--steps-dir=" ++ dir, "--flat"]
             ["Fn1"]
@@ -733,14 +743,13 @@ spec = do
 
     it "keeps the name a function has under --sequence in every --steps-dir file under --canonize" $
       withTempDirectory "phino-steps-canonized" $ \dir ->
-        withStdin "[[ a -> [[ x -> [[ L> Fa ]] ]].q, b -> [[ y -> [[ L> Fb ]] ]].y ]]" $ do
+        withStdin "[[ a -> [[ x -> [[ L> Fa ]] ]].q, b -> [[ L> Fb ]](^ -> [[ ]]) ]]" $ do
           testCLISucceeded
             ["rewrite", "--normalize", "--sequence", "--canonize", "--flat", "--steps-dir=" ++ dir]
             ["⟦ a ↦ ⊥, b ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧"]
-          saved <- traverse (readUtf8 . (dir </>)) ["00001.phi", "00002.phi", "00003.phi"]
+          saved <- traverse (readUtf8 . (dir </>)) ["00001.phi", "00002.phi"]
           map (filter (/= '\n')) saved
-            `shouldBe` [ "⟦ a ↦ ⟦ x ↦ ⟦ λ ⤍ Fn1 ⟧ ⟧.q, b ↦ ⟦ λ ⤍ Fn2 ⟧( ρ ↦ ⟦ y ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧ ) ⟧"
-                       , "⟦ a ↦ ⟦ x ↦ ⟦ λ ⤍ Fn1 ⟧ ⟧.q, b ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧"
+            `shouldBe` [ "⟦ a ↦ ⟦ x ↦ ⟦ λ ⤍ Fn1 ⟧ ⟧.q, b ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧"
                        , "⟦ a ↦ ⊥, b ↦ ⟦ λ ⤍ Fn2 ⟧ ⟧"
                        ]
 
@@ -755,7 +764,7 @@ spec = do
 
     it "gives the saved steps the --focus of the printed ones" $
       withTempDirectory "phino-steps-focused" $ \dir ->
-        withStdin "⟦ x ↦ ⟦ k ↦ ⟦ q ↦ ⟦⟧ ⟧ ⟧.k, y ↦ ⟦ z ↦ ⟦⟧ ⟧ ⟧" $ do
+        withStdin "⟦ x ↦ ⊥.k, y ↦ ⟦ z ↦ ⟦⟧ ⟧ ⟧" $ do
           testCLISucceeded
             ["rewrite", "--normalize", "--sweet", "--flat", "--focus=Q.y", "--sequence", "--steps-dir=" ++ dir]
             ["⟦⟧:z"]
@@ -870,15 +879,13 @@ spec = do
         ["rewrite", "--normalize", resource "normalize.phi", "--margin=25"]
         [ unlines
             [ "⟦"
-            , "  x ↦ ⟦"
-            , "    ρ ↦ ⟦ y ↦ ⟦ ρ ↦ ∅ ⟧ ⟧"
-            , "  ⟧"
+            , "  x ↦ ⟦ y ↦ ⟦ ρ ↦ ∅ ⟧ ⟧.y"
             , "⟧"
             ]
         ]
 
     it "normalizes and applies --rule at the same time" $
-      withStdin "⟦ k ↦ ⟦ m ↦ ⟦ Δ ⤍ 01- ⟧ ⟧.m, j ↦ ⟦ λ ⤍ Marker ⟧ ⟧" $
+      withStdin "⟦ k ↦ ⟦ Δ ⤍ 01- ⟧(ρ ↦ ⟦⟧), j ↦ ⟦ λ ⤍ Marker ⟧ ⟧" $
         testCLISucceeded
           ["rewrite", "--normalize", rule "marker.yaml", "--sweet"]
           ["⟦ k ↦ 01-:Δ, j ↦ FF-:Δ ⟧"]
@@ -933,14 +940,14 @@ spec = do
       ms `shouldSatisfy` (all isDigit)
 
     it "rewrites as LaTeX" $
-      withStdin "[[ x_o -> Q.z(y -> 5), q$ -> T, w -> $, ^ -> Q, @ -> 1, y -> \"H$@^M\", L> Fu_nc ]]" $
+      withStdin "[[ x-o -> Q.z(y -> 5), q9 -> T, w -> $, ^ -> Q, @ -> 1, y -> \"H$@^M\", L> Fu_nc ]]" $
         testCLISucceeded
           ["rewrite", "--output=latex", "--sweet"]
           [ unlines
               [ "\\begin{phiquation}"
               , "[["
-              , "  |x\\char95{}o| -> Q . |z| ( |y| -> |5.0| ),"
-              , "  |q\\char36{}| -> T,"
+              , "  |x-o| -> Q . |z| ( |y| -> |5.0| ),"
+              , "  |q9| -> T,"
               , "  |w| -> \\phiTerminal{\\xi},"
               , "  \\phiTerminal{\\rho} -> Q,"
               , "  @ -> |1.0|,"
@@ -1131,33 +1138,27 @@ spec = do
           ]
 
     it "prints meet prefix with --meet-prefix=foo in LaTeX" $
-      withStdin "[[ x -> ?, y -> $.x ]](x -> [[ D> 42- ]]).y" $
+      withStdin "[[ x -> ?, y -> [[ a -> [[ D> 12- ]], b -> [[ D> 34- ]] ]] ]](x -> [[ D> 42- ]])(^ -> [[]])" $
         testCLISucceeded
           ["rewrite", "--normalize", "--sweet", "--sequence", "--output=latex", "--flat", "--compress", "--meet-prefix=foo"]
           [ unlines
               [ "\\begin{phiquation}"
-              , "[[ |x| -> ?, |y| -> |x| ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize \\phinoMeet{foo:1}{ [[ |y| -> |x|, |x| -> |42-| : D ]] } . |y| \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |42-| : D : |x| . |x| ( \\phiTerminal{\\rho} -> \\phinoAgain{foo:1} ) \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> |42-| : D : |x|, \\phiTerminal{\\rho} -> \\phinoAgain{foo:1} ) \\phiNormalize[\\nameref{r:skip}]"
-              , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> \\phinoAgain{foo:1} ) \\phiNormalize[\\nameref{r:skip}]"
-              , "  \\phiNormalize |42-| : D{.}"
+              , "[[ |x| -> ?, |y| -> \\phinoMeet{foo:1}{ [[ |a| -> |12-| : D, |b| -> |34-| : D ]] } ]] ( |x| -> |42-| : D, \\phiTerminal{\\rho} -> [[]] ) \\phiNormalize[\\nameref{r:copy}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{foo:1}, |x| -> |42-| : D ]] ( \\phiTerminal{\\rho} -> [[]] ) \\phiNormalize[\\nameref{r:skip}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{foo:1}, |x| -> |42-| : D ]]{.}"
               , "\\end{phiquation}"
               ]
           ]
 
     it "prints with compressed expressions in LaTeX" $
-      withStdin "[[ x -> ?, y -> $.x ]](x -> [[ D> 42- ]]).y" $
+      withStdin "[[ x -> ?, y -> [[ a -> [[ D> 12- ]], b -> [[ D> 34- ]] ]] ]](x -> [[ D> 42- ]])(^ -> [[]])" $
         testCLISucceeded
           ["rewrite", "--normalize", "--sweet", "--sequence", "--output=latex", "--flat", "--compress"]
           [ unlines
               [ "\\begin{phiquation}"
-              , "[[ |x| -> ?, |y| -> |x| ]] ( |x| -> |42-| : D ) . |y| \\phiNormalize[\\nameref{r:copy}]"
-              , "  \\phiNormalize \\phinoMeet{1}{ [[ |y| -> |x|, |x| -> |42-| : D ]] } . |y| \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |42-| : D : |x| . |x| ( \\phiTerminal{\\rho} -> \\phinoAgain{1} ) \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> |42-| : D : |x|, \\phiTerminal{\\rho} -> \\phinoAgain{1} ) \\phiNormalize[\\nameref{r:skip}]"
-              , "  \\phiNormalize |42-| : D ( \\phiTerminal{\\rho} -> \\phinoAgain{1} ) \\phiNormalize[\\nameref{r:skip}]"
-              , "  \\phiNormalize |42-| : D{.}"
+              , "[[ |x| -> ?, |y| -> \\phinoMeet{1}{ [[ |a| -> |12-| : D, |b| -> |34-| : D ]] } ]] ( |x| -> |42-| : D, \\phiTerminal{\\rho} -> [[]] ) \\phiNormalize[\\nameref{r:copy}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{1}, |x| -> |42-| : D ]] ( \\phiTerminal{\\rho} -> [[]] ) \\phiNormalize[\\nameref{r:skip}]"
+              , "  \\phiNormalize [[ |y| -> \\phinoAgain{1}, |x| -> |42-| : D ]]{.}"
               , "\\end{phiquation}"
               ]
           ]
@@ -1226,20 +1227,20 @@ spec = do
           ]
 
     it "shows exceeding of limits in latex" $
-      withStdin "[[ x -> $.y, y -> $.x ]].x" $
+      withStdin "⊥.y.x" $
         testCLISucceeded
           ["rewrite", "--normalize", "--flat", "--sequence", "--output=latex", "--sweet", "--max-depth=1", "--max-cycles=1"]
           [ unlines
               [ "\\begin{phiquation}"
-              , "[[ |x| -> |y|, |y| -> |x| ]] . |x| \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize |x| : |y| . |y| ( \\phiTerminal{\\rho} -> [[ |y| -> |x|, |x| -> |y| ]] ) \\phiNormalize"
+              , "T . |y| . |x| \\phiNormalize[\\nameref{r:dd}]"
+              , "  \\phiNormalize T . |x| \\phiNormalize"
               , "  \\phiNormalize \\dots"
               , "\\end{phiquation}"
               ]
           ]
 
     it "ends the last step with a period when --max-cycles lands on the normal form" $
-      withStdin "⟦ a ↦ ⟦ x ↦ ∅ ⟧( x ↦ ⟦⟧ ).x ⟧" $
+      withStdin "⟦ a ↦ ⟦⟧(ρ ↦ ⟦⟧) ⟧" $
         testCLISucceeded
           ["rewrite", "--normalize", "--max-cycles=1", "--sequence", "--output=latex"]
           ["  \\phiNormalize [[ |a| -> [[]] ]]{.}"]
@@ -1267,6 +1268,19 @@ spec = do
           ["rewrite", "--output=xmir", "--omit-comments", "--sweet", "--flat"]
           ["  <listing>[[ app -&gt; [[]] ]]</listing>"]
 
+    describe "noncharacters in an XMIR listing" $ do
+      let source = "⟦ a ↦ \"x\xFFFEy\xFFFFz & < >\\uFFFE\" ⟧"
+      it "spells both noncharacters as phi escapes in the listing" $
+        withStdin source $
+          testCLISucceeded
+            ["rewrite", "--output=xmir"]
+            ["<listing>⟦ a ↦ \"x\\uFFFEy\\uFFFFz &amp; &lt; &gt;\\uFFFE\" ⟧</listing>"]
+      it "keeps the original string bytes when reading back the XMIR" $ do
+        (encoded, _) <- withStdin source $ withStdout (runCLI ["rewrite", "--output=xmir"])
+        (actual, _) <- withStdin encoded $ withStdout (runCLI ["rewrite", "--input=xmir", "--sweet", "--flat"])
+        unless (actual == "\"x\\ufffey\\uffffz & < >\\ufffe\":a\n") $
+          expectationFailure ("The XMIR did not round-trip the string bytes, got " ++ show actual)
+
     it "print expression in listing in XMIRs with --sequence" $
       withStdin "[[ x -> \"foo\" ]]" $
         testCLISucceeded
@@ -1276,7 +1290,7 @@ spec = do
     describe "must range tests" $ do
       describe "fails" $ do
         it "when cycles exceed range ..1" $
-          withStdin "[[ x -> [[ y -> 5 ]].y ]].x" $
+          withStdin "⊥.y.x" $
             testCLIFailed
               ["rewrite", "--max-depth=1", "--max-cycles=2", "--normalize", "--must=..1"]
               ["it's expected rewriting cycles to be in range [..1], but rewriting has already reached 2"]
@@ -1480,7 +1494,7 @@ spec = do
           ["rewrite", "--sweet", "--flat"]
           ["⟦ x ↦ 5.0, y ↦ \"hey\", z ↦ ⟦⟧:w ⟧"]
 
-    it "removes unnecessary rho bindings in primitive applications" $
+    it "defers dispatch of a primitive application" $
       withStdin
         ( unlines
             [ "[["
@@ -1491,7 +1505,7 @@ spec = do
         )
         ( testCLISucceeded
             ["rewrite", "--sweet", "--normalize", "--flat"]
-            ["⟦ z ↦ 42.0, org ↦ ⟦ bytes(data) ↦ ⟦⟧, number(as-bytes) ↦ ⟦⟧ ⟧:eolang ⟧"]
+            ["⟦ z ↦ 42.0:t.t:x.x, org ↦ ⟦ bytes(data) ↦ ⟦⟧, number(as-bytes) ↦ ⟦⟧ ⟧:eolang ⟧"]
         )
 
     it "reduces log message" $
@@ -1528,10 +1542,10 @@ spec = do
           ]
 
     it "rewrites by locator" $
-      withStdin "[[ ex -> [[ x -> [[ y -> 5 ]].y ]], abc -> [[ x -> ? ]](x -> 5) ]]" $
+      withStdin "[[ ex -> [[ x -> [[ D> 05- ]](^ -> [[ ]]) ]], abc -> [[ x -> ? ]](x -> 5) ]]" $
         testCLISucceeded
           ["rewrite", "--sweet", "--flat", "--locator=Q.ex", "--normalize"]
-          ["⟦ ex ↦ 5.0:x, abc ↦ ∅:x( x ↦ 5.0 ) ⟧"]
+          ["⟦ ex ↦ 05-:Δ:x, abc ↦ ∅:x( x ↦ 5.0 ) ⟧"]
 
     it "returns original expression on --breakpoint" $
       withStdin "[[ x -> ?, y -> $.x ]](x -> [[ D> 42- ]]).y" $
@@ -1556,18 +1570,18 @@ spec = do
           testCLISucceeded ["rewrite", "--rule=" ++ fix, "--max-depth=1", "--depth-sensitive", "--flat"] ["⟦ x ↦ Φ ⟧"]
 
     it "keeps the rewritten expression when the --breakpoint rule fired" $
-      withStdin "⟦ a ↦ ⟦ b ↦ Φ ⟧.b ⟧" $
+      withStdin "⟦ a ↦ ⟦⟧(ρ ↦ ⟦⟧) ⟧" $
         testCLISucceeded
-          ["rewrite", "--flat", "--normalize", "--breakpoint=dot"]
-          ["⟦ a ↦ Φ( ρ ↦ ⟦ b ↦ Φ ⟧ ) ⟧"]
+          ["rewrite", "--flat", "--normalize", "--breakpoint=skip"]
+          ["⟦ a ↦ ⟦⟧ ⟧"]
 
     it "reads back an application of ξ as it is" $
       withStdin "[[ a -> [[ x -> ∅ ]], b -> $(x -> [[ ]]) ]]" $
         testCLISucceeded ["rewrite", "--flat"] ["⟦ a ↦ ⟦ x ↦ ∅ ⟧, b ↦ ξ( x ↦ ⟦⟧ ) ⟧"]
 
-    it "keeps the ρ that dot applies to Φ, and reads it back" $ do
+    it "defers dispatch of Φ and reads back Φ with a parent" $ do
       withStdin "[[ x -> [[ y -> Q ]].y ]]" $
-        testCLISucceeded ["rewrite", "--normalize", "--flat"] ["⟦ x ↦ Φ( ρ ↦ ⟦ y ↦ Φ ⟧ ) ⟧"]
+        testCLISucceeded ["rewrite", "--normalize", "--flat"] ["⟦ x ↦ ⟦ y ↦ Φ ⟧.y ⟧"]
       withStdin "⟦ x ↦ Φ( ρ ↦ ⟦ y ↦ Φ ⟧ ) ⟧" $
         testCLISucceeded ["rewrite", "--flat"] ["⟦ x ↦ Φ( ρ ↦ ⟦ y ↦ Φ ⟧ ) ⟧"]
 
@@ -1589,17 +1603,17 @@ spec = do
       testCLIFailed ["rewrite", "--hide=Q.nope"] ["Can't find object by locator: 'Φ.nope'"]
 
   it "names the term dataization cannot take, and says a normal form is expected" $
-    withStdin "⟦ x ↦ ⟦ b ↦ ⟦ Δ ⤍ 01- ⟧ ⟧.b ⟧" $
-      testCLIFailed ["dataize", "--locator=Q.x"] ["Dataization expects a normal form, but the term at the locator is not one: 01-:Δ:b.b"]
+    withStdin "⟦ x ↦ ⊥.b ⟧" $
+      testCLIFailed ["dataize", "--locator=Q.x"] ["Dataization expects a normal form, but the term at the locator is not one: ⊥.b"]
 
   describe "--partial parks a universe that --max-cycles stops" $ do
-    let heavy = "⟦ simple ↦ ⟦ Δ ⤍ 01- ⟧, heavy ↦ ⟦ a ↦ ⟦ b ↦ ⟦ c ↦ ⟦ Δ ⤍ 02- ⟧ ⟧ ⟧ ⟧.a.b.c ⟧"
+    let heavy = "⟦ simple ↦ ⟦ Δ ⤍ 01- ⟧, heavy ↦ ⊥.a.b.c ⟧"
     it "in dataize" $
       withStdin heavy $
-        testCLISucceeded ["dataize", "--locator=Q.simple", "--max-cycles=1", "--partial", "--flat"] ["⟦ Δ ⤍ 01- ⟧"]
+        testCLISucceeded ["dataize", "--locator=Q.simple", "--max-cycles=1", "--max-depth=1", "--partial", "--flat"] ["⟦ Δ ⤍ 01- ⟧"]
     it "in morph" $
       withStdin heavy $
-        testCLISucceeded ["morph", "--locator=Q.simple", "--max-cycles=1", "--partial", "--flat"] ["⟦ Δ ⤍ 01- ⟧"]
+        testCLISucceeded ["morph", "--locator=Q.simple", "--max-cycles=1", "--max-depth=1", "--partial", "--flat"] ["⟦ Δ ⤍ 01- ⟧"]
 
   describe "dataize" $ do
     it "prints help" $
@@ -1658,6 +1672,17 @@ spec = do
         filter (\record -> any (`isPrefixOf` record) ["<minted ", "<joined "]) (map (dropWhile (== ' ')) (lines protocol))
           `shouldBe` ["<minted symbol=\"𝜎2\"/>", "<minted symbol=\"𝜎3\"/>", "<joined symbol=\"𝜎4\" on=\"𝛿1·1\" left=\"𝜎2\" right=\"𝜎3\"/>"]
 
+    it "prints a residue no longer after twelve rounds that hold their argument twice than after one" $
+      withLambdasOf (T.pack "- λ: L_pick\n  dataize: {𝛿1: $.on}\n  join: {'on': 𝛿1, left: $.left, right: $.right, otherwise: L_fork}\n") $ \file -> do
+        let rounds :: Int -> IO Int
+            rounds count =
+              length . lines . fst
+                <$> withStdin
+                  ("⟦ pair(l, r) ↦ ⟦ v ↦ ⟦⟧ ⟧, one(p) ↦ ⟦ u ↦ 01-:Δ ⟧, two(p) ↦ ⟦ u ↦ 02-:Δ ⟧, step(acc) ↦ ⟦ k ↦ Φ.step( acc ↦ Φ.pair( l ↦ ξ.acc, r ↦ ξ.acc ).v ), pick ↦ ⟦ λ ⤍ L_pick, ρ ↦ ∅, on ↦ 𝜎1:λ, left ↦ Φ.one( p ↦ ξ.ρ.acc ), right ↦ Φ.two( p ↦ ξ.ρ.acc ) ⟧ ⟧, app ↦ Φ.step( acc ↦ ⟦⟧ )" ++ concat (replicate count ".k") ++ ".pick.u ⟧")
+                  (withStdout (runCLI ["dataize", "--partial", "--sweet", "--max-memory=2G", "--symbolic=" ++ file, "--locator=Q.app"]))
+        short <- rounds 1
+        rounds 12 >>= (`shouldBe` short)
+
     it "keeps unread arguments lazy when the rule reads another argument" $
       withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
         hClose stream
@@ -1703,6 +1728,15 @@ spec = do
             testCLISucceeded ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<joined symbol=\"𝜎7\" on=\"𝜎4\" left=\"𝜎8\" right=\"𝜎2\" terminator=\"𝜎8\"/>"]
+
+    it "defines the datum of a renamed symbol before the answer uses it" $
+      withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+        hClose stream
+        withLambdasOf (T.pack "- λ: L_add\n  dataize:\n    𝛿1: $.x\n    𝛿2: $.y\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_h\n  morph:\n    𝑛1: $.c\n    𝑛2: ⟦ Δ ⤍ 05- ⟧\n  symbolize:\n    𝑛3: 𝑛2\n  𝑛: ⟦ got ↦ Φ.add( x ↦ 𝑛1, y ↦ 𝑛3 ), raw ↦ 𝑛3 ⟧\n- λ: L_hold\n  morph:\n    𝑛1: $.k1.got\n    𝑛2: $.k2.got\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛3, y ↦ 𝑛4 ⟧ ⟧\n") $ \file ->
+          withStdin "⟦ add(x, y) ↦ ⟦ λ ⤍ L_add ⟧, h(c) ↦ ⟦ λ ⤍ L_h ⟧, go ↦ ⟦ λ ⤍ L_hold, k1 ↦ Φ.h( c ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), k2 ↦ Φ.h( c ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ⟧, app ↦ Φ.go.out ⟧" $
+            testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
+        protocol <- readProtocol path
+        takeWhile (not . isPrefixOf "<renamed ") (map (dropWhile (== ' ')) (lines protocol)) `shouldContain` ["<symbolized symbol=\"𝜎4\">05-</symbolized>"]
 
     it "writes no minted record for a symbol a renamed answer holds in place of a datum it symbolized" $
       withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
@@ -1792,6 +1826,22 @@ spec = do
                        , "  𝛿·0·1 ≔ 𝔻(𝜎1:λ)"
                        ]
 
+      it "remembers a fact a defer line met in silence before recalling it at the cut" $
+        withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_two\n  morph: {𝑛1: $.v}\n  defer: {𝑛2: 𝑛1}\n  𝑛: ⟦ z ↦ Φ.fun( x ↦ ⟦ ⟧ ) ⟧\n") $ \file ->
+            withStdin "⟦ box(a) ↦ ⟦ φ ↦ ξ.a ⟧, two(v, w) ↦ ⟦ λ ⤍ L_two ⟧, fun(x) ↦ ⟦ φ ↦ Φ.fun( x ↦ ξ.x ), g ↦ ⟦ ⟧ ⟧, app ↦ Φ.two( v ↦ Φ.box( a ↦ Φ.fun( x ↦ ⟦ ⟧ ) ), w ↦ ⟦ ⟧ ).z ⟧" $
+              testCLISucceeded
+                ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--minutes=" ++ path, "--sweet", "--hide-rho", "--quiet"]
+                []
+          records <- readProtocol path
+          filter (\line -> any (`isPrefixOf` line) ["remembered 𝑛·0·7", "remembered 𝑛·0·9", "recalled"]) (map (dropWhile (== ' ')) (lines records))
+            `shouldBe` [ "remembered 𝑛·0·7 ≡ Φ.fun  # ⟦ x ↦ ∅, φ ↦ Φ.fun( x ↦ x ), g ↦ ⟦⟧ ⟧"
+                       , "remembered 𝑛·0·9 ≡ 𝑛·0·7( x ↦ ⟦⟧ )"
+                       , "recalled 𝑛·0·9 ⇒ 𝑛·0·7( x ↦ ⟦⟧ )"
+                       , "recalled 𝑛·0·7 ⇒ Φ.fun"
+                       ]
+
       it "writes the cut to the XML protocol with the formation in an element of its own" $
         withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
           hClose stream
@@ -1850,7 +1900,7 @@ spec = do
                 ["dataize", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--protocol=" ++ path, "--sweet", "--hide-rho", "--quiet"]
                 []
           records <- readProtocol path
-          lines records `shouldContain` ["  <looped symbol=\"𝜎3\" by=\"dataize\" at=\"𝑛·0·7\" of=\"𝑛·1·6\" object=\"𝑛·2·6\"/>"]
+          lines records `shouldContain` ["  <looped symbol=\"𝜎3\" by=\"dataize\" at=\"𝑛·0·7\" of=\"𝑛·1·7\" object=\"𝑛·2·7\"/>"]
 
       it "refuses a value given to the flag" $
         withStdin "⟦ t ↦ ⟦ Δ ⤍ 01-02 ⟧ ⟧" $
@@ -1923,6 +1973,27 @@ spec = do
           recorded "v" >>= (`shouldSatisfy` maybe False (elem "renamed 𝑛·1·14 ⇛ 𝜎5:λ  # from 𝑛·1·5, 𝜎1 as 𝜎2, 𝜎3 as 𝜎5"))
         it "takes the answer of a firing of the same operands without walking the shared values as a tree" $
           recorded "w" >>= (`shouldSatisfy` maybe False (elem "recalled 𝑛·1·5 ⇒ 𝜎3:λ"))
+
+      describe "over a join whose sides hold the level below them twice" $
+        it "abridges the protocol without walking the shared sides as a tree" $ do
+          let level :: Int -> String
+              level index = printf "g%d(x, y) ↦ ⟦ go ↦ Φ.g%d( x ↦ Φ.pair( l ↦ ξ.x, r ↦ ξ.x ), y ↦ Φ.pair( l ↦ ξ.y, r ↦ ξ.y ) ).go ⟧, " index (pred index)
+              world :: Int -> String
+              world depth = "⟦ pair(l, r) ↦ L_pair:λ, pick(on, a, b) ↦ L_pick:λ, g0(x, y) ↦ ⟦ go ↦ Φ.pick( on ↦ 𝜎1:λ, a ↦ ξ.x, b ↦ ξ.y ).l ⟧, " ++ concatMap level [1 .. depth] ++ printf "app ↦ Φ.g%d( x ↦ 𝜎2:λ, y ↦ 𝜎3:λ ).go ⟧" depth
+              atoms = T.pack "- λ: L_pick\n  dataize: {𝛿1: $.on}\n  morph: {𝑛1: $.a, 𝑛2: $.b}\n  join: {'on': 𝛿1, left: 𝑛1, right: 𝑛2}\n"
+              spent :: Int -> IO Int64
+              spent depth =
+                withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+                  hClose stream
+                  opening <- getAllocationCounter
+                  withLambdasOf atoms $ \file ->
+                    withStdin (world depth) $
+                      testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--partial", "--quiet", "--hide-rho", "--max-memory=2G", "--minutes=" ++ path, "--abridged=100"] []
+                  closing <- getAllocationCounter
+                  pure (opening - closing)
+          small <- spent 8
+          large <- spent 16
+          large `shouldSatisfy` (< 4 * small)
 
       describe "over a recursion that hands its own growing call to an atom" $ do
         let world = "⟦ go(x) ↦ ⟦ λ ⤍ L_go ⟧, seq(i) ↦ ⟦ ok ↦ Φ.go( x ↦ Φ.seq( i ↦ i.next ).ok ) ⟧, app ↦ Φ.seq( i ↦ 𝜎1:λ ).ok ⟧"
@@ -2331,9 +2402,9 @@ spec = do
               "\n"
               [ "\\begin{phiquation}"
               , "[[ @ -> |f| ( |y| -> [[]] ), |f|(|y|) -> |00-| : D ]] \\phiDataize[\\nameref{r:box}]"
-              , "  \\phiDataize [[ @ -> |f| ( |y| -> [[]] ), |f|(|y|) -> |00-| : D ]] . @ \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize [[ |f|(|y|) -> |00-| : D ]] . |f| ( |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize [[ D> |00-|, |y| -> ? ]] ( \\phiTerminal{\\rho} -> [[ |f|(|y|) -> |00-| : D ]], |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:skip}]"
+              , "  \\phiDataize [[ @ -> |f| ( |y| -> [[]] ), |f|(|y|) -> |00-| : D ]] . @ \\phiMorph[\\nameref{r:dot}]"
+              , "  \\phiMorph [[ |f|(|y|) -> |00-| : D ]] . |f| ( |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiMorph[\\nameref{r:dot}]"
+              , "  \\phiMorph [[ D> |00-|, |y| -> ? ]] ( \\phiTerminal{\\rho} -> [[ |f|(|y|) -> |00-| : D ]], |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:skip}]"
               , "  \\phiNormalize [[ D> |00-|, |y| -> ? ]] ( |y| -> [[]], \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:copy}]"
               , "  \\phiNormalize [[ D> |00-|, |y| -> [[]] ]] ( \\phiTerminal{\\rho} -> Q ) \\phiNormalize[\\nameref{r:skip}]"
               , "  \\phiNormalize [[ D> |00-|, |y| -> [[]] ]] \\phiDataize[\\nameref{r:delta}]"
@@ -2502,6 +2573,54 @@ spec = do
         withStdin "[[ D> 01- ]]" $
           testCLISucceeded ["morph", "--headers", "--sequence"] ["=== Step #1"]
 
+    describe "symbolic aliases" $ do
+      let world = "⟦ bool(φ) ↦ ⟦⟧, number(φ) ↦ ⟦ eq(ρ, x) ↦ ⟦ λ ⤍ L_number_eq ⟧ ⟧, app ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).eq( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ).φ ⟧"
+          equality = "- λ: L_number_eq\n  alias: EQ\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.bool( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )"
+          recordedCall :: String -> String -> String -> [String] -> IO (String, String, String)
+          recordedCall command input table options =
+            withTempFile "minutesXXXXXX.txt" $ \(minutes, one) ->
+              withTempFile "protocolXXXXXX.xml" $ \(xml, two) -> do
+                mapM_ hClose [one, two]
+                (out, ()) <- withLambdasOf (T.pack table) $ \file ->
+                  withStdin input $
+                    withStdout (runCLI ([command, "--partial", "--locator=Q.app", "--symbolic=" ++ file, "--minutes=" ++ minutes, "--protocol=" ++ xml] ++ options))
+                text <- readUtf8 minutes
+                markup <- readUtf8 xml
+                pure (out, text, markup)
+      it "names the firing and its entry lines in full minutes, keeping the real name in XML" $ do
+        (out, text, markup) <- recordedCall "dataize" world equality []
+        out `shouldBe` "40-45-00-00-00-00-00-00\n"
+        text `shouldContain` "𝔼(EQ):"
+        text `shouldContain` "# 𝑛 of EQ\n"
+        text `shouldNotContain` "𝔼(L_number_eq)"
+        text `shouldNotContain` " of L_number_eq"
+        markup `shouldContain` "<evaluate λ=\"L_number_eq\""
+        markup `shouldContain` "<lambda λ=\"L_number_eq\" firings=\"1\"/>"
+        markup `shouldNotContain` "λ=\"EQ\""
+      it "prints the alias in terse minutes and keeps the same answer" $ do
+        (out, text, _) <- recordedCall "morph" world equality ["--terse"]
+        out `shouldBe` "⟦ λ ⤍ 𝜎3 ⟧\n"
+        text `shouldBe` "𝜎3 ≔ EQ(𝜎1, 𝜎2)\n"
+      it "keeps the real name when the entry has no alias" $ do
+        (_, text, _) <- recordedCall "morph" world "- λ: L_number_eq\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.bool( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )" ["--terse"]
+        text `shouldBe` "𝜎3 ≔ L_number_eq(𝜎1, 𝜎2)\n"
+      it "escapes the alias as a function name in LaTeX" $ do
+        (_, text, _) <- recordedCall "morph" world "- λ: L_number_eq\n  alias: IS_EQ\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.bool( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )" ["--terse", "--output=latex"]
+        lines text `shouldContain` ["  \\sigma_{3} &\\coloneqq \\texttt{IS\\char95{}EQ}(\\sigma_{1}, \\sigma_{2})"]
+      it "keeps the real name in a returned formation" $ do
+        (out, _, _) <- recordedCall "morph" "⟦ bool(φ) ↦ ⟦⟧, number(φ) ↦ ⟦ eq(ρ, x) ↦ ⟦ λ ⤍ L_number_eq ⟧ ⟧, app ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).eq( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ⟧" equality ["--terse"]
+        out `shouldBe` "⟦ λ ⤍ L_number_eq, ρ ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧\n"
+      it "shares an alias across a pattern while recalling only the same function" $ do
+        let input = "⟦ number(φ) ↦ ⟦ plus(ρ, x) ↦ ⟦ λ ⤍ L_number_plus ⟧, times(ρ, x) ↦ ⟦ λ ⤍ L_number_times ⟧ ⟧, app ↦ ⟦ λ ⤍ L_collect, a ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).plus( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), b ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).times( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ), c ↦ Φ.number( φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ).plus( x ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ⟧.φ ⟧"
+            table = "- λ: L_number_(plus|times)\n  alias: OP\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.number( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n- λ: L_collect\n  dataize: {𝛿1: $.a, 𝛿2: $.b, 𝛿3: $.c}\n  𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
+        (out, text, markup) <- recordedCall "morph" input table ["--acyclic", "--terse"]
+        out `shouldBe` "⟦ λ ⤍ 𝜎5 ⟧\n"
+        lines text `shouldBe` ["𝜎3 ≔ OP(𝜎1, 𝜎2)", "𝜎4 ≔ OP(𝜎1, 𝜎2)", "𝜎5 ≔ L_collect(𝜎3, 𝜎4, 𝜎3)"]
+        markup `shouldContain` "<lambda λ=\"L_number_plus\" firings=\"2\"/>"
+        markup `shouldContain` "<lambda λ=\"L_number_times\" firings=\"1\"/>"
+        markup `shouldContain` "<recalled of=\"𝑛·1·6\" as=\"𝑛·2·10\"/>"
+        markup `shouldNotContain` "λ=\"OP\""
+
     describe "--protocol" $ do
       let sum' = "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], @ -> 5.plus(x -> 6) ]]"
           chained = "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], @ -> 5.plus(x -> 6).plus(x -> 7) ]]"
@@ -2536,11 +2655,11 @@ spec = do
           testCLIFailed ["morph", "--terse", "--profile", "--minutes=минуты.txt", "--quiet"] ["The options --terse and --profile cannot be used together"]
 
       forM_
-        [ ("writes one line per symbol", [], "x.foo(Φ.o_z):\n𝜎1 ≔ L_ni_ma(2.0, 0A-0B)\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2(k🌵 ↦ Φ.o_z)\n")
+        [ ("writes one line per symbol", [], "x.foo(Φ.o-z):\n𝜎1 ≔ L_ni_ma(2.0, 0A-0B)\n𝜎2 ≔ 𝜎1.foo\n𝜎3 ≔ 𝜎2(k🌵 ↦ Φ.o-z)\n")
         ,
           ( "writes one LaTeX environment"
           , ["--output=latex", "--nonumber"]
-          , "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{equation*}\n\\begin{split}\n  \\MoveEqLeft[1] \\texttt{x.foo}(\\text{\\phiq{Q . |o\\char95{}z|}})\\colon \\\\\n  \\sigma_{1} &\\coloneqq \\texttt{L\\char95{}ni\\char95{}ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o\\char95{}z| )}}\n\\end{split}\n\\end{equation*}\n"
+          , "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{equation*}\n\\begin{split}\n  \\MoveEqLeft[1] \\texttt{x.foo}(\\text{\\phiq{Q . |o-z|}})\\colon \\\\\n  \\sigma_{1} &\\coloneqq \\texttt{L\\char95{}ni\\char95{}ma}(2.0, \\texttt{0A-0B}) \\\\\n  \\sigma_{2} &\\coloneqq \\text{\\phiq{\\sigma_1 . |foo|}} \\\\\n  \\sigma_{3} &\\coloneqq \\text{\\phiq{\\sigma_2 ( |k[U+1F335]| -> Q . |o-z| )}}\n\\end{split}\n\\end{equation*}\n"
           )
         ]
         ( \(desc, options, expected) ->
@@ -2548,7 +2667,7 @@ spec = do
               withTempFile "minutesXXXXXX.txt" $ \(path, stream) -> do
                 hClose stream
                 withLambdasOf (T.pack "- λ: L_ni_ma\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n") $ \file ->
-                  withStdin "⟦ bytes(φ) ↦ ⟦⟧, number(φ) ↦ ⟦⟧, o_z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 2, b ↦ 0A-0B:Δ ⟧, app ↦ Φ.x.foo( k🌵 ↦ Φ.o_z ) ⟧" $
+                  withStdin "⟦ bytes(φ) ↦ ⟦⟧, number(φ) ↦ ⟦⟧, o-z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 2, b ↦ 0A-0B:Δ ⟧, app ↦ Φ.x.foo( k🌵 ↦ Φ.o-z ) ⟧" $
                     testCLISucceeded (["morph", "--symbolic=" ++ file, "--locator=Q.app", "--terse", "--minutes=" ++ path, "--quiet"] ++ options) []
                 records <- readUtf8 path
                 records `shouldBe` expected
@@ -4373,13 +4492,25 @@ spec = do
         withStdin "" $
           testCLIFailed
             ["dataize", "--omit-listing", "--output=phi"]
-            ["--omit-listing"]
+            ["The --omit-listing option can be used only with --output=xmir"]
 
       it "with --omit-comments and --output != xmir" $
         withStdin "" $
           testCLIFailed
             ["dataize", "--omit-comments", "--output=phi"]
-            ["--omit-comments"]
+            ["The --omit-comments option can be used only with --output=xmir"]
+
+      it "with --omit-listing and --output = latex" $
+        withStdin "" $
+          testCLIFailed
+            ["dataize", "--omit-listing", "--output=latex"]
+            ["The --omit-listing option can be used only with --output=xmir"]
+
+      it "with --omit-comments and --output = latex" $
+        withStdin "" $
+          testCLIFailed
+            ["dataize", "--omit-comments", "--output=latex"]
+            ["The --omit-comments option can be used only with --output=xmir"]
 
       it "with --expression and --output != latex" $
         withStdin "" $
@@ -4510,8 +4641,8 @@ spec = do
               "\n"
               [ "\\begin{phiquation}"
               , "[[ |q| -> [[]], |k| -> Q . |q| ]] \\phiMorph[\\nameref{r:md}]"
-              , "  \\phiMorph [[ |q| -> [[]], |k| -> [[ |q| -> [[]], |k| -> Q . |q| ]] . |q| ]] \\phiNormalize[\\nameref{r:dot}]"
-              , "  \\phiNormalize [[ |q| -> [[]], |k| -> [[]] ( \\phiTerminal{\\rho} -> Q ) ]] \\phiNormalize[\\nameref{r:skip}]"
+              , "  \\phiMorph [[ |q| -> [[]], |k| -> [[ |q| -> [[]], |k| -> Q . |q| ]] . |q| ]] \\phiMorph[\\nameref{r:dot}]"
+              , "  \\phiMorph [[ |q| -> [[]], |k| -> [[]] ( \\phiTerminal{\\rho} -> Q ) ]] \\phiNormalize[\\nameref{r:skip}]"
               , "  \\phiNormalize [[ |q| -> [[]], |k| -> [[]] ]] \\phiMorph[\\nameref{r:mf}]"
               , "  \\phiMorph [[ |q| -> [[]], |k| -> [[]] ]]{.}"
               , "\\end{phiquation}"
@@ -4698,6 +4829,9 @@ spec = do
           rungs = "⟦ " ++ intercalate ", " [printf "l%d ↦ ⟦ λ ⤍ L_split, n ↦ Φ.l%d ⟧" rung (rung + 1) | rung <- [0 .. 23 :: Int]] ++ ", l24 ↦ ⟦⟧, x ↦ Φ.l0.foo ⟧"
           bounded :: Expectation -> Expectation
           bounded check = timeout 60000000 check >>= (`shouldBe` Just ())
+          large :: String -> String
+          large "xmir" = "<object><o><o name=\"x\" base=\"Φ.o\"/><o name=\"o\"/><o name=\"big\">" ++ concat [printf "<o name=\"q%d\"><o name=\"c\" base=\"Φ.o.k%d\"/></o>" idx idx | idx <- [0 .. 29999 :: Int]] ++ "</o></o></object>"
+          large _ = "⟦ x ↦ Φ.o, o ↦ ⟦ ⟧, big ↦ ⟦ " ++ intercalate ", " [printf "q%d ↦ ⟦ c ↦ Φ.o.k%d ⟧" idx idx | idx <- [0 .. 39999 :: Int]] ++ " ⟧ ⟧"
       it "fails with non-positive --max-seconds" $
         withStdin rungs $
           testCLIFailed ["morph", "--max-seconds=0"] ["--max-seconds must be positive"]
@@ -4801,6 +4935,66 @@ spec = do
             document <- X.readFile X.def path
             X.nameLocalName (X.elementName (X.documentRoot document)) `shouldBe` T.pack "protocol"
 
+      forM_ [("morph", 6 :: Int, "⟦ z ↦ ∅ ⟧", []), ("dataize", 5, "⟦ z ↦ ∅, Δ ⤍ 01- ⟧", ["--sequence"])] $ \(command, height, holder, options) ->
+        it ("prints nothing of a result " ++ command ++ " cannot spell within --max-seconds") $
+          bounded $
+            withStdin ("⟦ pick(p, q) ↦ ⟦ φ ↦ ξ.q ⟧, pair(v, w) ↦ ⟦ ⟧, g0(x) ↦ ⟦ go ↦ Φ.pick( p ↦ ξ.x, q ↦ " ++ holder ++ "( z ↦ ξ.x ) ) ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go ⟧, " rung (pred rung) | rung <- [1 .. height]] ++ printf "x ↦ Φ.g%d( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go ⟧" height) $ do
+              (out, result) <- withStdout (try (runCLI ([command, "--locator=Q.x", "--max-seconds=0.2", "--max-memory=500M"] ++ options)) :: IO (Either ExitCode ()))
+              (result, lines out) `shouldBe` (Left (ExitFailure 1), ["[ERROR]: Evaluation did not finish before reaching the limit of seconds: --max-seconds=0.2"])
+
+      forM_ [("morph", "Q.y"), ("dataize", "Q.x")] $ \(command, locator) ->
+        it ("prints the residue of " ++ command ++ " whose spelling outlasts --max-seconds") $
+          bounded $
+            withStdin ("⟦ pick(p, q) ↦ ⟦ φ ↦ ξ.q ⟧, pair(v, w) ↦ ⟦ ⟧, g0(x) ↦ ⟦ go ↦ Φ.pick( p ↦ ξ.x, q ↦ ⟦ z ↦ ∅, λ ⤍ L_none ⟧( z ↦ ξ.x ) ) ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ Φ.pick( p ↦ ξ.x, q ↦ Φ.pair( v ↦ ξ.x, w ↦ ξ.x ) ) ).go ⟧, " rung (pred rung) | rung <- [1 .. 6 :: Int]] ++ "x ↦ Φ.g6( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go, y ↦ Φ.x.lost ⟧") $ do
+              (out, result) <- withStdout (try (runCLI [command, "--partial", "--locator=" ++ locator, "--max-seconds=0.2", "--max-memory=500M"]) :: IO (Either ExitCode ()))
+              (result, null out) `shouldBe` (Right (), False)
+
+      it "leaves in place what morph came to when --max-nodes stops it from being finished" $
+        withStdin ("⟦ keep(v) ↦ ⟦ φ ↦ ⟦ Δ ⤍ 05- ⟧ ⟧, run ↦ ⟦ p ↦ ⟦ " ++ concat [printf "a%d ↦ ξ.a%d, " idx (succ idx) | idx <- [0 .. 39 :: Int]] ++ "a40 ↦ Φ.o ⟧, go ↦ Φ.keep( v ↦ ξ.p.a0 ) ⟧, y ↦ Φ.run.go ⟧") $
+          testCLISucceeded ["morph", "--cheat", "--partial", "--max-nodes=320", "--locator=Q.y", "--flat", "--sweet"] ["⟦ φ ↦ 05-:Δ, v ↦ ⟦ a0 ↦ a1,"]
+
+      forM_ [("morph", "phi"), ("dataize", "phi"), ("morph", "xmir"), ("dataize", "xmir")] $ \(command, format) ->
+        forM_ [("--max-seconds=0.01", "seconds"), ("--max-memory=1K", "memory")] $ \(limit, gauge) ->
+          it (printf "fails %s of a large %s program that %s cuts before it is read" command format limit) $
+            withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+              hPutStr stream "untouched"
+              hClose stream
+              bounded $
+                withStdin (large format) $ do
+                  (out, result) <- withStdout (try (runCLI [command, "--partial", "--locator=Q.x", "--input=" ++ format, limit, "--minutes=" ++ path]) :: IO (Either ExitCode ()))
+                  records <- readProtocol path
+                  (result, lines out, records) `shouldBe` (Left (ExitFailure 1), [printf "[ERROR]: Evaluation did not finish before reaching the limit of %s: %s" gauge limit], "untouched")
+
+      forM_ ["morph", "dataize"] $ \command ->
+        it ("fails " ++ command ++ " that --max-seconds cuts before the table of --symbolic is read") $
+          withLambdasOf (T.pack (concat [printf "- λ: L_a%d\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" idx | idx <- [1 .. 3000 :: Int]])) $ \table ->
+            bounded $
+              withStdin "⟦ x ↦ ⟦ λ ⤍ L_a7 ⟧ ⟧" $
+                testCLIFailed [command, "--partial", "--locator=Q.x", "--symbolic=" ++ table, "--max-seconds=0.01"] ["limit of seconds: --max-seconds=0.01"]
+
+      it "writes no answer of a rule whose condition --max-seconds cut" $
+        withLambdasOf (T.pack "- λ: L_pick\n  morph:\n    𝑛1: $.x\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n      rules:\n        - name: mark\n          pattern: ⟦ v ↦ 𝑒1, 𝐵1 ⟧\n          when:\n            and:\n              - not:\n                  part-of:\n                    - Φ.nope\n                    - 𝐵1\n              - formation: 𝑒1\n          result: ⟦ marked ↦ ⟦⟧ ⟧\n  𝑛: ⟦ φ ↦ 𝑛2 ⟧\n") $ \table ->
+          withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+            hClose stream
+            bounded $
+              withStdin ("⟦ g0(x) ↦ ⟦ go ↦ ξ.x ⟧, " ++ concat [printf "g%d(x) ↦ ⟦ go ↦ Φ.g%d( x ↦ ⟦ v ↦ ∅, w ↦ ∅ ⟧( v ↦ ξ.x, w ↦ ξ.x ) ).go ⟧, " rung (pred rung) | rung <- [1 .. 27 :: Int]] ++ "y ↦ ⟦ x ↦ Φ.g27( x ↦ ⟦ Δ ⤍ 07- ⟧ ).go, λ ⤍ L_pick ⟧.φ ⟧") $
+                testCLIFailed
+                  ["morph", "--max-seconds=0.3", "--max-memory=1G", "--locator=Q.y", "--symbolic=" ++ table, "--minutes=" ++ path, "--quiet"]
+                  ["--max-seconds=0.3"]
+            records <- readProtocol path
+            filter (isInfixOf "𝑛2·1") (lines records) `shouldBe` []
+
+      forM_ ["--minutes", "--protocol"] $ \option ->
+        it ("records with " ++ option ++ " the limit that cut the normalization of --inside") $
+          withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+            hClose stream
+            withStdin rungs $
+              testCLIFailed
+                ["morph", "--inside=⟦ y ↦ ⟦ z ↦ ∅ ⟧( z ↦ Φ.x ) ⟧", "--max-seconds=0.000001", option ++ "=" ++ path]
+                ["--max-seconds=0.000001"]
+            records <- readProtocol path
+            length (filter (isInfixOf "timeout") (lines records)) `shouldBe` 1
+
     it "parks the spent budget as a residual with --partial" $
       withStdin "⟦ φ ↦ 5.gt(b ↦ Φ.nan) ⟧" $
         testCLISucceeded
@@ -4881,6 +5075,46 @@ spec = do
       it "names an argument of a deferred copy by the object its morph answered" $ do
         records <- recordedWith (joining <> counting) [] "⟦ box(x, w) ↦ ⟦ φ ↦ x.next ⟧, num(φ) ↦ ⟦⟧, inc(x) ↦ ⟦ λ ⤍ L_inc ⟧, items ↦ ⟦ tail ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧, y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎2 ⟧, a ↦ ⟦ Δ ⤍ 01- ⟧, b ↦ Φ.box( x ↦ Φ.items.tail, w ↦ Φ.inc( x ↦ ⟦ Δ ⤍ 2A- ⟧ ) ), λ ⤍ L_fork ⟧ ⟧"
         filter (isInfixOf "<deferred") records `shouldBe` ["    <deferred symbol=\"𝜎4\" by=\"morph\" at=\"𝑛2.φ\" of=\"Φ.box\"><with><symbol attr=\"x\">𝜎1</symbol><meta attr=\"w\">𝑛·2·7</meta></with></deferred>"]
+
+    describe "a 'cast' line reading a meta a 'defer' line bound" $ do
+      let pairing = T.pack "- λ: L_pair\n  morph:\n    𝑛1: $.x\n    𝑛2: $.y\n  defer:\n    𝑛3: 𝑛1\n  cast:\n    𝑛4: 𝑛3\n    𝑛5: 𝑛2\n  𝑛: ⟦ o ↦ 𝑛4 ⟧\n"
+          program = "⟦ same(i) ↦ ⟦ φ ↦ ξ.i ⟧, pair(x, y) ↦ ⟦ λ ⤍ L_pair ⟧, app ↦ Φ.pair( x ↦ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), y ↦ ⟦ φ ↦ ⟦ Δ ⤍ 01- ⟧, k ↦ ⟦⟧ ⟧ ).o ⟧"
+          recorded :: T.Text -> String -> String -> IO ([String], [String])
+          recorded entries world answer =
+            withTempFile "minutesXXXXXX.txt" $ \(text, one) ->
+              withTempFile "protocolXXXXXX.xml" $ \(xml, two) -> do
+                hClose one
+                hClose two
+                withLambdasOf entries $ \file ->
+                  withStdin world $
+                    testCLISucceeded ["morph", "--partial", "--locator=Q.app", "--symbolic=" ++ file, "--minutes=" ++ text, "--protocol=" ++ xml] [answer]
+                (,) <$> (lines <$> readProtocol text) <*> (lines <$> readProtocol xml)
+      it "names the fresh symbol a 'defer' line bound where a 'cast' line read that meta, in the minutes and in the protocol" $ do
+        (minutes, protocol) <- recorded pairing program "⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧"
+        minutes `shouldContain` ["    deferred 𝜎2 ≔ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ )  # 𝕄(𝑛1.φ)", "    cast 𝑛4·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧  # ⟦ λ ⤍ 𝜎2 ⟧ up to 𝑛2·1"]
+        filter (isInfixOf "𝑛3·1") minutes `shouldBe` []
+        protocol `shouldContain` ["    <cast meta=\"𝑛4·1\" of=\"𝜎2\" up-to=\"𝑛2·1\">𝑒·1·2</cast>"]
+        filter (isInfixOf "𝑛3·1") protocol `shouldBe` []
+      it "keeps naming a meta a 'morph' line bound where a 'cast' line read it without a 'defer' line" $ do
+        (minutes, protocol) <- recorded (T.pack "- λ: L_pair\n  morph: {𝑛1: $.x, 𝑛2: $.y}\n  cast: {𝑛4: 𝑛1, 𝑛5: 𝑛2}\n  𝑛: ⟦ o ↦ 𝑛4 ⟧\n") "⟦ pair(x, y) ↦ ⟦ λ ⤍ L_pair ⟧, app ↦ Φ.pair( x ↦ ⟦ λ ⤍ 𝜎1 ⟧, y ↦ ⟦ φ ↦ ⟦ Δ ⤍ 01- ⟧, k ↦ ⟦⟧ ⟧ ).o ⟧" "⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧, k ↦ ⟦⟧ ⟧"
+        minutes `shouldContain` ["    cast 𝑛4·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧, k ↦ ⟦⟧ ⟧  # 𝑛1·1 up to 𝑛2·1"]
+        protocol `shouldContain` ["    <cast meta=\"𝑛4·1\" of=\"𝑛1·1\" up-to=\"𝑛2·1\">𝑒·1·1</cast>"]
+      it "names the first of two fresh symbols two 'defer' lines bound to the same meta where a 'cast' line read it" $ do
+        (minutes, protocol) <- recorded (T.pack "- λ: L_pair\n  morph: {𝑛1: $.x, 𝑛2: $.y}\n  defer: {𝑛3: 𝑛1, 𝑛6: 𝑛1}\n  cast: {𝑛4: 𝑛3, 𝑛5: 𝑛2}\n  𝑛: ⟦ o ↦ 𝑛4, p ↦ 𝑛6 ⟧\n") program "⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧"
+        filter (isInfixOf "deferred 𝜎") minutes `shouldBe` ["    deferred 𝜎2 ≔ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ )  # 𝕄(𝑛1.φ)", "    deferred 𝜎3 ≔ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ )  # 𝕄(𝑛1.φ)"]
+        minutes `shouldContain` ["    cast 𝑛4·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧  # ⟦ λ ⤍ 𝜎2 ⟧ up to 𝑛2·1"]
+        protocol `shouldContain` ["    <cast meta=\"𝑛4·1\" of=\"𝜎2\" up-to=\"𝑛2·1\">𝑒·1·2</cast>"]
+        filter (isInfixOf "𝑛3·1") (minutes ++ protocol) `shouldBe` []
+      it "names the fresh symbol through two 'defer' lines where a 'cast' line read the second of them" $ do
+        (minutes, protocol) <- recorded (T.pack "- λ: L_pair\n  morph: {𝑛1: $.x, 𝑛2: $.y}\n  defer: {𝑛3: 𝑛1, 𝑛6: 𝑛3}\n  cast: {𝑛4: 𝑛6, 𝑛5: 𝑛2}\n  𝑛: ⟦ o ↦ 𝑛4 ⟧\n") program "⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧"
+        minutes `shouldContain` ["    cast 𝑛4·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧  # ⟦ λ ⤍ 𝜎2 ⟧ up to 𝑛2·1"]
+        protocol `shouldContain` ["    <cast meta=\"𝑛4·1\" of=\"𝜎2\" up-to=\"𝑛2·1\">𝑒·1·2</cast>"]
+        filter (isInfixOf "𝑛6·1") (minutes ++ protocol) `shouldBe` []
+      it "names the fresh symbol a 'defer' line of a join bound where a 'cast' line read that meta" $ do
+        (minutes, protocol) <- recorded (T.pack "- λ: L_fork\n  dataize: {𝛿1: $.c}\n  morph: {𝑛1: $.a, 𝑛2: $.b}\n  defer: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  cast: {𝑛5: 𝑛3, 𝑛6: 𝑛4}\n  join: {on: 𝛿1, left: 𝑛5, right: 𝑛6}\n") "⟦ same(i) ↦ ⟦ φ ↦ ξ.i ⟧, app ↦ ⟦ λ ⤍ L_fork, c ↦ ⟦ λ ⤍ 𝜎9 ⟧, a ↦ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), b ↦ ⟦ φ ↦ ⟦ Δ ⤍ 01- ⟧, k ↦ ⟦⟧ ⟧ ⟧.φ ⟧" "λ ⤍ L_fork"
+        minutes `shouldContain` ["    cast 𝑛5·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎10 ⟧, k ↦ ⟦⟧ ⟧  # ⟦ λ ⤍ 𝜎10 ⟧ up to 𝑛·1·5"]
+        protocol `shouldContain` ["    <cast meta=\"𝑛5·1\" of=\"𝜎10\" up-to=\"𝑛·1·5\">𝑒·1·4</cast>"]
+        filter (isInfixOf "𝑛3·1") (minutes ++ protocol) `shouldBe` []
 
     describe "--acyclic" $ do
       let twins = "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], pair(a, b) -> [[ L> L_pair ]], t -> Φ.pair( a -> 7.plus( x -> 5.plus( x -> 6 ) ), b -> 7.plus( x -> 5.plus( x -> 6 ) ) ).φ ]]"
@@ -4975,6 +5209,30 @@ spec = do
             ["morph", "--nonumber", "--output=xmir"]
             ["The --nonumber option can stay together with --output=latex only"]
 
+      it "with --omit-listing and --output != xmir" $
+        withStdin "" $
+          testCLIFailed
+            ["morph", "--omit-listing", "--output=phi"]
+            ["The --omit-listing option can be used only with --output=xmir"]
+
+      it "with --omit-comments and --output != xmir" $
+        withStdin "" $
+          testCLIFailed
+            ["morph", "--omit-comments", "--output=phi"]
+            ["The --omit-comments option can be used only with --output=xmir"]
+
+      it "with --omit-listing and --output = latex" $
+        withStdin "" $
+          testCLIFailed
+            ["morph", "--omit-listing", "--output=latex"]
+            ["The --omit-listing option can be used only with --output=xmir"]
+
+      it "with --omit-comments and --output = latex" $
+        withStdin "" $
+          testCLIFailed
+            ["morph", "--omit-comments", "--output=latex"]
+            ["The --omit-comments option can be used only with --output=xmir"]
+
       it "with --show used more than once" $
         withStdin "" $
           testCLIFailed
@@ -4986,6 +5244,44 @@ spec = do
           testCLIFailed
             ["morph", "--locator=Q.x(k -> Q.y)"]
             ["[ERROR]:", "Only dispatch expression started with Φ (or Q) can be used in --locator"]
+
+  describe "ebnf" $ do
+    it "prints plain Unicode productions by default" $ do
+      (grammar, _) <- withStdout (runCLI ["ebnf"])
+      take 1 (lines grammar) `shouldBe` ["<Expression> := <Formation> | <Application> | <Dispatch> | <Locator> | \"⊥\""]
+
+    it "defines the root and current object as locators" $
+      testCLISucceeded ["ebnf"] ["<Locator> := \"Φ\" | \"ξ\"\n"]
+
+    it "prints a complete LaTeX grammar without an input program" $
+      testCLISucceeded
+        ["ebnf", "--output=latex"]
+        [ "\\begin{ebnf}"
+        , "<Expression> := <Formation> | <Application> | <Dispatch> | <Locator> | \"\\(\\bot\\)\""
+        , "<Attribute> := <Label> | \"\\(\\uprho\\)\" | \"\\(\\upvarphi\\)\""
+        , "<LambdaPair> := \"\\(\\uplambda\\)\" \"\\(\\dashrightarrow\\)\" <Function>"
+        , "<Function> := /[A-Z][0-9a-z\\_\\(\\upvarphi\\)]*/"
+        , "<Locator> := \"\\(\\Phi\\)\" | \"\\(\\upxi\\)\""
+        , "<Label> := /[a-z]"
+        , "<Byte> := /[0-9A-F]\\{2\\}/"
+        , "\\end{ebnf}\n"
+        ]
+
+    forM_ ["text", "latex"] $ \format ->
+      it ("writes the same " ++ format ++ " grammar to a file and to stdout") $
+        withTempFile "grammarXXXXXX" $ \(path, h) -> do
+          hClose h
+          let args = ["ebnf", "--output=" ++ format]
+          (console, _) <- withStdout (runCLI args)
+          (output, _) <- withStdout (runCLI (args ++ ["--target", path]))
+          content <- readFile path
+          (output, content) `shouldBe` ("", console)
+
+    it "rejects XMIR as a grammar format" $
+      testCLIFailed ["ebnf", "--output=xmir"] ["--output", "xmir"]
+
+    it "rejects an input program" $
+      testCLIFailed ["ebnf", "program.phi"] ["Invalid argument", "program.phi"]
 
   describe "explain" $ do
     forM_
@@ -5177,7 +5473,7 @@ spec = do
         createDirectoryIfMissing True dir
         simple <- makeAbsolute "test-resources/cli/rules/simple.yaml"
         withCurrentDirectory dir (runCLI ["compile", "--rule=" ++ simple, "--target=Compiled.hs"])
-        readFile' (dir </> "Compiled.hs") >>= (`shouldSatisfy` ("R.direct \"foo\"" `isInfixOf`))
+        readFile' (dir </> "Compiled.hs") >>= (`shouldSatisfy` ("R.directed \"foo\"" `isInfixOf`))
     it "turns the flag on in a new cabal.project.local" $
       withTempDirectory "phino-compile" $ \dir -> do
         createDirectoryIfMissing True dir
@@ -5242,7 +5538,7 @@ spec = do
         testCLISucceeded ["sodg", "--drop-tests"] ["F η0 a\nF η1 x\nP η0 a η1\n"]
 
     it "drops the tests of XMIR with --drop-tests" $
-      withStdin "<object><o name=\"app\"><o name=\"x\" base=\"Φ.number\"/><o name=\"+works\"><o name=\"φ\" base=\"Φ.true\"/></o></o></object>" $
+      withStdin "<object><o name=\"app\"><o name=\"x\" base=\"Φ.number\"/><o name=\"p🌵works\"><o name=\"φ\" base=\"Φ.true\"/></o></o></object>" $
         testCLISucceeded ["sodg", "--input=xmir", "--drop-tests"] ["F η0 app\nF η1 x\nD η2 η0 number\nP η1 x η2\nP η0 app η1\n"]
 
     it "keeps the tests without --drop-tests" $
@@ -5370,6 +5666,27 @@ spec = do
         testCLIFailed
           ["match", "--pattern=[[ !B1 ]]", "--when=eq(length(!B2),1)"]
           ["[ERROR]: The --when condition reads the meta '!B2' it never binds, since neither --pattern binds it"]
+
+    describe "disjoint in --when" $
+      forM_
+        [
+          ( "accepts a single attribute and binding"
+          , "⟦ a ↦ ⟦ b ↦ ∅ ⟧ ⟧"
+          , "disjoint(zzz, !B1)"
+          , ["B1 >> ⟦ a ↦ ⟦ b ↦ ∅ ⟧ ⟧", "------", "B1 >> ⟦ b ↦ ∅ ⟧"]
+          )
+        ,
+          ( "filters formations with any of the listed attributes"
+          , "⟦ a ↦ ⟦ λ ⤍ L_fun, b ↦ ∅ ⟧, c ↦ ⟦ Δ ⤍ 00-, d ↦ ∅ ⟧, e ↦ ⟦ f ↦ ∅ ⟧ ⟧"
+          , "disjoint([λ, Δ, a], [!B1])"
+          , ["B1 >> ⟦ f ↦ ∅ ⟧"]
+          )
+        ]
+        ( \(description, source, condition, expected) -> it description $ do
+            actual <- withStdin source $ withStdout (try (runCLI ["match", "--pattern=⟦ !B1 ⟧", "--when=" ++ condition]) :: IO (Either ExitCode ()))
+            unless (actual == (unlines expected, Right ())) $
+              expectationFailure ("The condition did not return the expected matches, got " ++ show actual)
+        )
 
     it "fails on parsing --when condition" $
       withStdin "[[]]" $

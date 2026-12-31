@@ -613,6 +613,13 @@ spec = do
           deep = iterate doubled (ExFormation [BiLambda (FnSymbol 5), BiTau (AtLabel "ny") (ExFormation [BiLambda (FnSymbol 4)])]) !! 60
       timeout 10000000 (let found = symbols deep in found <$ evaluate (length found))
         `shouldReturn` Just [5, 4]
+    it "looks behind the names a term holds" $ do
+      let look :: T.Text -> Maybe Expression
+          look "n·6" = Just (ExDispatch (ExMeta "n·7") (AtLabel "жэ"))
+          look "n·7" = Just (ExFormation [BiLambda (FnSymbol 31)])
+          look _ = Nothing
+      symbols' look (ExFormation [BiTau (AtLabel "øm") (ExMeta "n·6"), BiTau (AtLabel "wé") (ExFormation [BiLambda (FnSymbol 17)]), BiTau (AtLabel "çu") (ExMeta "n·8")])
+        `shouldBe` [31, 17]
 
   describe "Expression Show instance" $
     it "does not show what a node carries besides its parts" $

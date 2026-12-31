@@ -60,6 +60,7 @@ library
     CST
     Dataize
     Deps
+    Ebnf
     Emit
     Encoding
     Engine
@@ -68,10 +69,12 @@ library
     Filter
     Forks
     Functions
+    Grammar
     Inference
     Lambdas
     Language
     LaTeX
+    Lexical
     Lining
     Locator
     Logger
@@ -98,6 +101,7 @@ library
     Tau
     Terse
     Voids
+    Watch
     World
     XMIR
     Yaml
@@ -178,6 +182,7 @@ test-suite spec
     CSTSpec
     DataizeSpec
     DepsSpec
+    EbnfSpec
     EmitSpec
     EncodingSpec
     EngineSpec
@@ -188,10 +193,12 @@ test-suite spec
     Fixtures
     FunctionsSpec
     Grown
+    GrammarSpec
     InferenceSpec
     LambdasSpec
     LanguageSpec
     LaTeXSpec
+    LexicalSpec
     LiningSpec
     LocatorSpec
     LoggerSpec
@@ -218,6 +225,7 @@ test-suite spec
     TauSpec
     TerseSpec
     VoidsSpec
+    WatchSpec
     WorldSpec
     XMIRSpec
     YamlSpec
