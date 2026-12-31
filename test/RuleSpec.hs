@@ -12,7 +12,7 @@ module RuleSpec where
 import AST (Argument (..), Attribute (..), Binding (..), Bytes (..), Expression (..), Function (..), Slot (..), inert)
 import Builder (buildExpressionThrows)
 import Control.Concurrent (MVar, newEmptyMVar, putMVar, readMVar)
-import Control.Exception (evaluate)
+import Control.Exception (evaluate, throw)
 import Control.Monad
 import Data.Aeson
 import Data.List (isInfixOf)
@@ -104,6 +104,51 @@ spec = do
       buildE1 (Yaml.Or [raising, unmatched]) `shouldReturn` []
     it "stays not met under 'not' when an item raises" $
       buildE1 (Yaml.Not (Yaml.Or [raising, unmatched])) `shouldReturn` []
+
+  describe "an 'and' condition does not depend on the order of its items" $ do
+    let ctx = RuleContext buildTerm Nothing (_normal linked) False
+        rule :: Yaml.Condition -> Yaml.Rule
+        rule cond =
+          Yaml.Rule
+            "and-order"
+            Nothing
+            Nothing
+            (ExFormation [BiTau (AtLabel "s") (ExMeta "e1")])
+            (ExFormation [BiTau (AtLabel "ok") (ExFormation [])])
+            (Just cond)
+            Nothing
+            Nothing
+        term = ExFormation [BiTau (AtLabel "s") (ExFormation [BiVoid (AtLabel "q")])]
+        inner = ExFormation [BiVoid (AtLabel "q")]
+        raising = Yaml.Matches "x" (ExMeta "e1")
+        met = Yaml.Eq (Yaml.CmpNum (Yaml.Literal 1)) (Yaml.CmpNum (Yaml.Literal 1))
+        unmatched = Yaml.Eq (Yaml.CmpNum (Yaml.Literal 1)) (Yaml.CmpNum (Yaml.Literal 2))
+        buildE1 cond = mapM (buildExpressionThrows (ExMeta "e1")) =<< matchExpressionWithRule term (rule cond) ctx
+    it "keeps the same binding in both orders under 'not'" $
+      traverse (buildE1 . Yaml.Not . Yaml.And) [[raising, unmatched], [unmatched, raising]]
+        `shouldReturn` [[inner], [inner]]
+    it "keeps the substitution under 'not' when a normal form check raises lazily and another item is false" $ do
+      let context = RuleContext buildTerm Nothing (const (throw (userError "Normal form check failed"))) False
+          delayed = Yaml.NF ExRoot
+          check items = meetCondition (Yaml.Not (Yaml.And items)) [substEmpty] context
+      traverse check [[delayed, unmatched], [unmatched, delayed]]
+        `shouldReturn` [[substEmpty], [substEmpty]]
+    it "stays not met in both orders when an item is false" $
+      traverse (buildE1 . Yaml.And) [[raising, unmatched], [unmatched, raising]]
+        `shouldReturn` [[], []]
+    it "keeps the binding when every item is met" $
+      buildE1 (Yaml.And [met, met]) `shouldReturn` [inner]
+    it "stays not met under 'not' when every item is met" $
+      buildE1 (Yaml.Not (Yaml.And [met, met])) `shouldReturn` []
+    it "stays not met when an item raises and none is false" $
+      traverse (buildE1 . Yaml.And) [[raising, met], [met, raising]]
+        `shouldReturn` [[], []]
+    it "stays not met under 'not' when an item raises and none is false" $
+      traverse (buildE1 . Yaml.Not . Yaml.And) [[raising, met], [met, raising]]
+        `shouldReturn` [[], []]
+    it "stays not met when an item is false and none raises" $
+      traverse (buildE1 . Yaml.And) [[met, unmatched], [unmatched, met]]
+        `shouldReturn` [[], []]
 
   describe "a condition cut while it is asked" $ do
     let gated :: MVar Bool -> RuleContext
