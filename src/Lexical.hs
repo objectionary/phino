@@ -12,11 +12,10 @@ import Text.Megaparsec.Char
 data Token a = Token String String (Parsec Void T.Text a)
 
 label :: Token T.Text
-label = Token "Label" "[+-]?[a-z][^][,.|':;!?}{)(⟧⟦↦⤍>\"ξΦ⊥\\p{Zs}\\p{Cc}]*" $ do
-  sign <- optional (try (oneOf ['+', '-'] <* lookAhead (oneOf ['a' .. 'z'])))
+label = Token "Label" "[a-z][^][,.|':;!?}{)(⟧⟦↦⤍>\"ξΦ⊥\\p{Zs}\\p{Cc}]*" $ do
   first <- oneOf ['a' .. 'z']
   rest <- many (choice [try (char '-' <* notFollowedBy (char '>')), satisfy allowed] <?> "allowed character")
-  return (T.pack (maybe id (:) sign (first : rest)))
+  return (T.pack (first : rest))
   where
     allowed :: Char -> Bool
     allowed ch = ch `notElem` ",.|':;!?][}{)(⟧⟦-↦⤍>\"ξΦ⊥" && not (isSpace ch) && not (isControl ch)

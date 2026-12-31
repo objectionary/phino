@@ -51,12 +51,12 @@ renderFailure action = do
 
 spec :: Spec
 spec = do
-  describe "parse a label with a leading sign, the way EO names a test" $
+  describe "parse test labels and signed numbers" $
     test
       parseExpression
-      [ ("⟦ +foo ↦ Φ.x ⟧", Just (ExFormation [BiTau (AtLabel "+foo") (ExDispatch ExRoot (AtLabel "x"))]))
-      , ("⟦ -bar ↦ ∅ ⟧", Just (ExFormation [BiVoid (AtLabel "-bar")]))
-      , ("⟦ x ↦ ξ.+foo ⟧", Just (ExFormation [BiTau (AtLabel "x") (ExDispatch ExXi (AtLabel "+foo"))]))
+      [ ("⟦ +foo ↦ Φ.x ⟧", Nothing)
+      , ("⟦ -bar ↦ ∅ ⟧", Nothing)
+      , ("⟦ x ↦ ξ.+foo ⟧", Nothing)
       , ("⟦ x ↦ -5 ⟧", Just (ExFormation [BiTau (AtLabel "x") (DataNumber (numToBts (-5)))]))
       , ("⟦ +Foo ↦ Φ.x ⟧", Nothing)
       ]
