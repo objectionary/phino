@@ -594,11 +594,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
                     goFresh seen term = do
                       stamp <- readIORef guesses
                       forms <- goParts (Set.insert term seen) term
+                      left <- readIORef rest
                       changed <- (/= stamp) <$> readIORef guesses
                       let found = case previous term of
                             [] -> forms
                             prior -> nub (forms ++ prior)
-                      found <$ modifyIORef' (if changed then current else kept) (Map.insert term found)
+                      found <$ when (left >= 0) (modifyIORef' (if changed then current else kept) (Map.insert term found))
                     goParts :: Set Expression -> Expression -> IO [Expression]
                     goParts _ ExRoot = pure [fromMaybe univ ctx._universe]
                     goParts seen name@(ExMeta _) = Sides.opened ctx._sides name >>= goTerm seen

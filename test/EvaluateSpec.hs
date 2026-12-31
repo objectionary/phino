@@ -42,6 +42,7 @@ import Matcher (substEmpty)
 import Morph (Deadline (..), ReduceContext (..), Steps (..), emptyState, execBuildTerm, factual, memoized, morph, tallied)
 import Parser (Form (MONOFORM), parseExpressionThrows')
 import Printer (printExpression, printExpression', printExpressionHidingRho')
+import Sides qualified
 import Sugar (SugarType (SWEET))
 import System.FilePath (makeRelative, takeFileName)
 import System.Timeout (timeout)
@@ -555,6 +556,27 @@ spec = do
       ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "y"))
       (yielded -> morphed, _, _) <- morph expr emptyState ctx
       sides morphed `shouldSatisfy` (\found -> length found == 2 && all named' found)
+
+  it "starves when a fork revisits a dispatch cut short under a barren name" $ do
+    ctx <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+    let left = AtLabel "left🌵"
+        right = AtLabel "right🌵"
+        path attr = ExDispatch (ExDispatch (ExDispatch ExXi AtRho) attr) (AtLabel "p")
+        branches = [BiTau AtRho ExRoot, BiTau left (path left), BiTau right (path right)]
+    name <- Sides.named ctx._sides (ExDispatch (ExFormation branches) right)
+    forM_ [meta | ExMeta meta <- [name]] (Sides.barren ctx._sides)
+    pick <- parseExpressionThrows' MONOFORM "⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, left ↦ ⟦ a ↦ Φ.atom.f, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎4 ⟧ ⟧ ⟧, right ↦ ⟦ a ↦ ⟦⟧, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧ ⟧ ⟧"
+    app <- parseExpressionThrows' MONOFORM "Φ.pick.z.φ"
+    let program =
+          ExFormation
+            [ BiTau left (ExFormation [BiTau (AtLabel "p") name])
+            , BiTau (AtLabel "atom") (ExFormation (BiLambda (Function "L_fork") : branches))
+            , BiTau (AtLabel "pick") pick
+            , BiTau (AtLabel "app") app
+            ]
+    table <- withLambdasOf "- λ: L_pick\n  dataize:\n    𝛿1: $.on\n  join:\n    on: 𝛿1\n    left: $.left\n    right: $.right\n    otherwise: L_fork\n" readLambdas
+    morph program emptyState (withLambdas table ctx{_steps = Steps 7 0})
+      `shouldThrow` (\e -> "--max-steps=7" `isInfixOf` show (e :: SomeException))
   where
     sides :: Expression -> [Expression]
     sides (ExFormation bds) = [side | BiTau AtRho (ExFormation fabricated) <- bds, BiTau (AtLabel label) side <- fabricated, label `elem` ["left🌵", "right🌵"]]
