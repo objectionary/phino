@@ -168,8 +168,12 @@ number = do
 dot :: Grammar g => g String
 dot = symbol "."
 
-root :: Grammar g => g Expression
-root = global *> (exclude Sugar (try labelled) <|> pure ExRoot)
+locator :: Grammar g => g Locator
+locator = rule "Locator" (Root <$ global <|> Xi <$ twofold (symbol "$") (symbol "ξ"))
+
+located :: Locator -> Parser Expression
+located Xi = pure ExXi
+located Root = try labelled <|> pure ExRoot
   where
     labelled :: Parser Expression
     labelled = do
@@ -349,8 +353,7 @@ exHead =
     expect "expression head" $
       choice
         [ ExFormation <$> check formationBindingsOffsets reportDuplicates
-        , ExXi <$ twofold (symbol "$") (symbol "ξ")
-        , root
+        , check locator located
         , ExTermination <$ twofold (ascii 'T') (symbol "⊥")
         , exclude Sugar (lexeme (DataString . strToBts <$> quotedStr))
         , exclude Sugar deltaHead

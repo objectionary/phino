@@ -64,7 +64,10 @@ spec = do
   describe "parse expression" $
     test
       parseExpression
-      [ ("[[]]", Just (ExFormation []))
+      [ ("Φ", Just (ExLocator Root))
+      , ("ξ", Just (ExLocator Xi))
+      , ("Q.x(a -> $)", Just (ExApplication (ExDispatch (ExLocator Root) (AtLabel "x")) (ArTau (AtLabel "a") (ExLocator Xi))))
+      , ("[[]]", Just (ExFormation []))
       , ("T(x -> Q)", Just (ExApplication ExTermination (ArTau (AtLabel "x") ExRoot)))
       , ("Q.org.eolang", Just (ExDispatch (ExDispatch ExRoot (AtLabel "org")) (AtLabel "eolang")))
       , ("[[x -> $, y -> ?]]", Just (ExFormation [BiTau (AtLabel "x") ExXi, BiVoid (AtLabel "y")]))
