@@ -507,7 +507,10 @@ xmirToFormationBinding derived cur fqn
         "ρ" -> pure AtRho
         _ -> toAttr name cur
       case base of
-        "∅" -> pure (BiVoid attr)
+        "∅" -> do
+          when (hasText cur || not (null (cur C.$/ C.element (toName "o")))) $
+            throwIO (InvalidXMIRFormat "A void binding can't contain text or child objects" cur)
+          pure (BiVoid attr)
         _ -> do
           expr <- xmirToExpression derived cur fqn
           pure (BiTau attr expr)
@@ -616,6 +619,7 @@ xmirToExpression :: Derived -> C.Cursor -> [String] -> IO Expression
 xmirToExpression derived cur fqn
   | hasAttr "base" cur = do
       base <- getAttr "base" cur
+      when (hasText cur) (throwIO (baseText cur))
       case base of
         '.' : rest ->
           if null rest
@@ -659,7 +663,7 @@ xmirToApplication derived expr (arg : args) fqn = do
     applied :: IO Expression
     applied
       | hasAttr "name" arg = throwIO (InvalidXMIRFormat "Application argument can't have @name attribute" arg)
-      | hasAttr "base" arg && hasText arg = throwIO (InvalidXMIRFormat "It's illegal in XMIR to have @base and text() at the same time" arg)
+      | hasAttr "base" arg && hasText arg = throwIO (baseText arg)
       | not (hasAttr "base" arg) = do
           key <- asToKey arg
           ExApplication expr . ArTau key <$> xmirToFormation derived arg fqn
@@ -700,6 +704,9 @@ getAttr key cur =
            in if null attr
                 then throwIO (InvalidXMIRFormat (printf "The attribute '%s' is not expected to be empty" key) cur)
                 else pure attr
+
+baseText :: C.Cursor -> XMIRException
+baseText = InvalidXMIRFormat "It's illegal in XMIR to have @base and text() at the same time"
 
 hasText :: C.Cursor -> Bool
 hasText cur = any isNonEmptyTextNode (C.child cur)
