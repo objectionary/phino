@@ -5610,6 +5610,27 @@ spec = do
           ["match", "--pattern=[[ !B1 ]]", "--when=eq(length(!B2),1)"]
           ["[ERROR]: The --when condition reads the meta '!B2' it never binds, since neither --pattern binds it"]
 
+    describe "disjoint in --when" $
+      forM_
+        [
+          ( "accepts a single attribute and binding"
+          , "⟦ a ↦ ⟦ b ↦ ∅ ⟧ ⟧"
+          , "disjoint(zzz, !B1)"
+          , ["B1 >> ⟦ a ↦ ⟦ b ↦ ∅ ⟧ ⟧", "------", "B1 >> ⟦ b ↦ ∅ ⟧"]
+          )
+        ,
+          ( "filters formations with any of the listed attributes"
+          , "⟦ a ↦ ⟦ λ ⤍ L_fun, b ↦ ∅ ⟧, c ↦ ⟦ Δ ⤍ 00-, d ↦ ∅ ⟧, e ↦ ⟦ f ↦ ∅ ⟧ ⟧"
+          , "disjoint([λ, Δ, a], [!B1])"
+          , ["B1 >> ⟦ f ↦ ∅ ⟧"]
+          )
+        ]
+        ( \(description, source, condition, expected) -> it description $ do
+            actual <- withStdin source $ withStdout (try (runCLI ["match", "--pattern=⟦ !B1 ⟧", "--when=" ++ condition]) :: IO (Either ExitCode ()))
+            unless (actual == (unlines expected, Right ())) $
+              expectationFailure ("The condition did not return the expected matches, got " ++ show actual)
+        )
+
     it "fails on parsing --when condition" $
       withStdin "[[]]" $
         testCLIFailed
