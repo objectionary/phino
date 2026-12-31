@@ -267,9 +267,9 @@ documentWith XmirContext{..} pckg expr rootsIO = do
   let text = _listing expr
       listing =
         if _omitListing
-          then show (length (lines text)) ++ " line(s)"
-          else text
-      listing' = NodeElement (element "listing" [] [NodeContent (T.pack listing)])
+          then T.pack (show (length (lines text)) ++ " line(s)")
+          else T.replace "\xFFFE" "\\uFFFE" (T.replace "\xFFFF" "\\uFFFF" (T.pack text))
+      listing' = NodeElement (element "listing" [] [NodeContent listing])
       metas = metasWithPackage (intercalate "." pckg)
       ms :: Int
       ms = round (diffUTCTime now started * 1000)
