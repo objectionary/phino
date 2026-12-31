@@ -5180,16 +5180,25 @@ spec = do
             ["[ERROR]:", "Only dispatch expression started with Φ (or Q) can be used in --locator"]
 
   describe "ebnf" $ do
-    it "prints a complete LaTeX grammar without an input program" $
-      testCLISucceeded ["ebnf"] ["\\begin{ebnf}", "<Head> := <Formation> | \"\\(\\xi\\)\" | \"\\(\\Phi\\)\" | \"\\(\\bot\\)\"", "<Label> := /[a-z]", "<Byte> := /[0-9A-F]\\{2\\}/", "\\end{ebnf}\n"]
+    it "prints plain Unicode productions by default" $ do
+      (grammar, _) <- withStdout (runCLI ["ebnf"])
+      take 2 (lines grammar) `shouldBe` ["<Expression> := <Head> { <Dispatch> | <Application> }", "<Head> := <Formation> | \"ξ\" | \"Φ\" | \"⊥\""]
 
-    it "writes the same grammar to a file and to stdout" $
-      withTempFile "grammarXXXXXX.tex" $ \(path, h) -> do
-        hClose h
-        (console, _) <- withStdout (runCLI ["ebnf"])
-        (output, _) <- withStdout (runCLI ["ebnf", "--target", path])
-        content <- readFile path
-        (output, content) `shouldBe` ("", console)
+    it "prints a complete LaTeX grammar without an input program" $
+      testCLISucceeded ["ebnf", "--output=latex"] ["\\begin{ebnf}", "<Head> := <Formation> | \"\\(\\xi\\)\" | \"\\(\\Phi\\)\" | \"\\(\\bot\\)\"", "<Label> := /[a-z]", "<Byte> := /[0-9A-F]\\{2\\}/", "\\end{ebnf}\n"]
+
+    forM_ ["text", "latex"] $ \format ->
+      it ("writes the same " ++ format ++ " grammar to a file and to stdout") $
+        withTempFile "grammarXXXXXX" $ \(path, h) -> do
+          hClose h
+          let args = ["ebnf", "--output=" ++ format]
+          (console, _) <- withStdout (runCLI args)
+          (output, _) <- withStdout (runCLI (args ++ ["--target", path]))
+          content <- readFile path
+          (output, content) `shouldBe` ("", console)
+
+    it "rejects XMIR as a grammar format" $
+      testCLIFailed ["ebnf", "--output=xmir"] ["--output", "xmir"]
 
     it "rejects an input program" $
       testCLIFailed ["ebnf", "program.phi"] ["Invalid argument", "program.phi"]

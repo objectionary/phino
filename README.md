@@ -648,14 +648,16 @@ To test the whole suite against the compiled rules, run `make compiled`.
 
 ## EBNF
 
-`phino ebnf` prints the canonical Unicode (SALTY) grammar as a LaTeX
-`ebnf` environment. It reads no input program. The productions come from
+`phino ebnf` prints the canonical Unicode (SALTY) grammar as plain text by
+default (`--output=text`). It reads no input program. The productions come from
 the same rules as the parser and omit ASCII aliases, syntactic sugar,
 and rule-pattern variables. Slashes enclose the regular expressions for
 labels, function names, and bytes.
 
+Use `--output=latex` to wrap the grammar in a LaTeX `ebnf` environment.
+
 ```bash
-phino ebnf --target grammar.tex
+phino ebnf --output=latex --target grammar.tex
 ```
 
 Include the file in a LaTeX document as follows.
