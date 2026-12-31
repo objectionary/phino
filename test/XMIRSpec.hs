@@ -348,7 +348,7 @@ spec = do
         let message = either displayException (const "") result
         unless (all (`isInfixOf` message) ["The data '" ++ datum ++ "' is not a sequence of bytes", element]) $
           expectationFailure ("The reader did not reject invalid byte data with its XMIR element, got " ++ show result)
-    forM_ ["--", "A8-", "01-BA-FE"] $ \datum ->
+    forM_ ["--", "A8-", "01-99-FE"] $ \datum ->
       it ("keeps the byte data " ++ datum ++ " when printed as phi") $ do
         expected <- parseExpressionThrows ("⟦ a ↦ ⟦ Δ ⤍ " ++ datum ++ " ⟧ ⟧")
         expr <- parseXMIRThrows ("<object><o name=\"a\"> \n  " ++ datum ++ "\n </o></object>") >>= xmirToPhi
