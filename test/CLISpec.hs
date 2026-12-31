@@ -5188,7 +5188,18 @@ spec = do
       testCLISucceeded ["ebnf"] ["<Locator> := \"Φ\" | \"ξ\"\n"]
 
     it "prints a complete LaTeX grammar without an input program" $
-      testCLISucceeded ["ebnf", "--output=latex"] ["\\begin{ebnf}", "<Expression> := <Formation> | <Application> | <Dispatch> | <Locator> | \"\\(\\bot\\)\"", "<Locator> := \"\\(\\Phi\\)\" | \"\\(\\xi\\)\"", "<Label> := /[a-z]", "<Byte> := /[0-9A-F]\\{2\\}/", "\\end{ebnf}\n"]
+      testCLISucceeded
+        ["ebnf", "--output=latex"]
+        [ "\\begin{ebnf}"
+        , "<Expression> := <Formation> | <Application> | <Dispatch> | <Locator> | \"\\(\\bot\\)\""
+        , "<Attribute> := <Label> | \"\\(\\uprho\\)\" | \"\\(\\upvarphi\\)\""
+        , "<LambdaPair> := \"\\(\\uplambda\\)\" \"\\(\\dashrightarrow\\)\" <Function>"
+        , "<Function> := /[A-Z][0-9a-z\\_\\(\\upvarphi\\)]*/"
+        , "<Locator> := \"\\(\\Phi\\)\" | \"\\(\\upxi\\)\""
+        , "<Label> := /[a-z]"
+        , "<Byte> := /[0-9A-F]\\{2\\}/"
+        , "\\end{ebnf}\n"
+        ]
 
     forM_ ["text", "latex"] $ \format ->
       it ("writes the same " ++ format ++ " grammar to a file and to stdout") $

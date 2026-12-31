@@ -81,7 +81,7 @@ jobs:
           "${e}" ebnf --output=latex --target grammar.tex
           (
             printf '\\documentclass{article}\n'
-            printf '\\usepackage{naive-ebnf,amssymb,stmaryrd}\n'
+            printf '\\usepackage{naive-ebnf,amssymb,stmaryrd,upgreek}\n'
             printf '\\begin{document}\n'
             printf '\\input{grammar.tex}\n'
             printf '\\end{document}\n'
