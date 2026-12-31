@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The program reads 'z' alone, which both sides bind, but they disagree on the
+# void 'n' of 'p'. No formation says what both sides hold under 'p', and
+# whoever gets the fabricated one may read it, so the firing writes 'unripe'
+# and gets stuck here too, as it does for a void of the sides themselves
+# (#2202, #2779).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎1 ⟧, left ↦ ⟦ p ↦ ⟦ n ↦ ⟦⟧ ⟧, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧ ⟧, right ↦ ⟦ p ↦ ⟦ n ↦ ∅ ⟧, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ⟧ ⟧ ⟧, y ↦ Φ.pick.z.φ ⟧'
+fails: "No entry of --symbolic answers the λ function 'L_pick'"
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ ⟦ p ↦ ⟦⟧:n, z ↦ 𝜎2:λ:φ ⟧, right ↦ ⟦ p(n) ↦ ⟦⟧, z ↦ 𝜎3:λ:φ ⟧ ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        morphed 𝑛·1·1 ≔ ⟦ p ↦ ⟦⟧:n, z ↦ 𝜎2:λ:φ ⟧
+      𝕄(ξ.right):
+        morphed 𝑛·1·2 ≔ ⟦ p(n) ↦ ⟦⟧, z ↦ 𝜎3:λ:φ ⟧
+      unripe 𝑛·1·1 vs 𝑛·1·2  # p.n is void on the right and attached on the left

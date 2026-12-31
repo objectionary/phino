@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 env:
   GHC_VERSION: '9.8.4'
-  CABAL_VERSION: '3.12.1.0'
+  CABAL_VERSION: '3.18.2.0'
   BENCH_ROUNDS: '5'
   BENCH_THRESHOLD: '0.20'
 permissions: read-all
@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - run: bash .github/scripts/bench-compare-test.sh
       - id: setup
         uses: ./.github/actions/ghc
         with:
@@ -34,7 +35,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: 25.0.5+8.0.LTS
+          java-version: 27.0.0+35
       - uses: actions/cache@v6
         with:
           path: |
@@ -52,12 +53,18 @@ jobs:
         run: |
           set -e
           git checkout ${{ github.event.pull_request.base.sha }}
-          cabal build all --enable-benchmarks
-          phino_dir=$(dirname "$(cabal list-bin phino)")
+          rm -f cabal.project.local
+          cabal run exe:phino -f -compiled -- compile
+          if ! cabal build all --enable-benchmarks --builddir=dist-compiled; then
+            echo "::warning::bench does not build at the merge-base, so it is built there with benchmark/Main.hs of the PR head"
+            git checkout ${{ github.event.pull_request.head.sha }} -- benchmark/Main.hs
+            cabal build all --enable-benchmarks --builddir=dist-compiled
+          fi
+          phino_dir=$(dirname "$(cabal list-bin phino --builddir=dist-compiled)")
           PATH="$phino_dir:$PATH" make benchmark/tmp/native.phi
           cp benchmark/tmp/native.phi /tmp/native.phi
           cp benchmark/tmp/Native.xmir /tmp/Native.xmir
-          cp "$(cabal list-bin bench --enable-benchmarks)" /tmp/bench-base
+          cp "$(cabal list-bin bench --enable-benchmarks --builddir=dist-compiled)" /tmp/bench-base
           mkdir -p /tmp/base/benchmark/tmp
           cp benchmark/*.phi benchmark/*.yaml /tmp/base/benchmark/
           cp /tmp/native.phi /tmp/Native.xmir /tmp/base/benchmark/tmp/
@@ -65,8 +72,10 @@ jobs:
         run: |
           set -e
           git checkout ${{ github.event.pull_request.head.sha }}
-          cabal build all --enable-benchmarks
-          cp "$(cabal list-bin bench --enable-benchmarks)" /tmp/bench-head
+          rm -f cabal.project.local
+          cabal run exe:phino -f -compiled -- compile
+          cabal build all --enable-benchmarks --builddir=dist-compiled
+          cp "$(cabal list-bin bench --enable-benchmarks --builddir=dist-compiled)" /tmp/bench-head
           mkdir -p benchmark/tmp
           cp /tmp/native.phi benchmark/tmp/native.phi
           cp /tmp/Native.xmir benchmark/tmp/Native.xmir

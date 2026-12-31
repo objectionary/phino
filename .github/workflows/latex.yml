@@ -24,10 +24,10 @@ jobs:
         uses: ./.github/actions/ghc
         with:
           ghc-version: '9.6.7'
-          cabal-version: '3.12.1.0'
-      - uses: zauguin/install-texlive@v4.5.0
+          cabal-version: '3.18.2.0'
+      - uses: zauguin/install-texlive@v4.5.1
         with:
-          packages: scheme-basic eolang mathtools was
+          packages: scheme-basic eolang mathtools was naive-ebnf amsfonts stmaryrd
           texlive_version: 2026
       - uses: actions/cache@v6
         with:
@@ -71,7 +71,19 @@ jobs:
             printf '\\begin{document}\n'
             "${e}" explain --normalize
             printf '[[ x -> [[ y -> ? ]].y ]]' | "${e}" rewrite --normalize --output=latex --sequence
-            printf '[[ @ -> [[ x -> [[ D> 01-, y -> ? ]](y -> [[ ]]) ]].x ]]' | "${e}" dataize --output=latex --sequence --quiet
+            printf '[[ @ -> $.f(y -> [[ ]]), f -> [[ D> 00-, y -> ? ]] ]]' | "${e}" dataize --output=latex --sequence --quiet
+            printf -- '- λ: L_ni_ma\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_fork\n  dataize: {𝛿1: $.c}\n  morph: {𝑛1: $.l, 𝑛2: $.r}\n  join: {"on": 𝛿1, left: 𝑛1, right: 𝑛2}\n' > terse.yaml
+            printf '⟦ o-z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 0A-:Δ, b ↦ 0B-0C:Δ ⟧, app ↦ ⟦ λ ⤍ L_fork, c ↦ Φ.x, l ↦ ⟦ λ ⤍ 𝜎1 ⟧, r ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧.foo( k🌵 ↦ Φ.o-z ) ⟧' | "${e}" morph --symbolic=terse.yaml --locator=Q.app --terse --minutes=terse.tex --output=latex --quiet
+            cat terse.tex
             printf '\\end{document}\n'
           ) > article.tex
           pdflatex -shell-escape -interaction=errorstopmode -halt-on-error article
+          "${e}" ebnf --output=latex --target grammar.tex
+          (
+            printf '\\documentclass{article}\n'
+            printf '\\usepackage{naive-ebnf,amssymb,stmaryrd,upgreek}\n'
+            printf '\\begin{document}\n'
+            printf '\\input{grammar.tex}\n'
+            printf '\\end{document}\n'
+          ) > syntax.tex
+          pdflatex -interaction=nonstopmode -halt-on-error syntax

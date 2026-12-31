@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+input: '⟦ a ↦ Φ.f( x ↦ ⊥ ) ⟧'
+output: |
+  F η0 a
+  D η1 η0 f
+  T η2
+  A η3 η1 x η2
+  P η0 a η3

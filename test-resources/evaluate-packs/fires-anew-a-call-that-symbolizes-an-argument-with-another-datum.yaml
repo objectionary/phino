@@ -1,0 +1,131 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The 'symbolize' line of L_hide hides the datum of its argument behind a
+# symbol. The symbol of 01- must not stand for 02- in the answer of the second
+# call of 'Φ.hide' (#2781).
+acyclic: true
+symbolic: |
+  - λ: L_hold
+    dataize:
+      𝛿1: $.p
+      𝛿2: $.q
+    morph:
+      𝑛1: $.a
+      𝑛2: $.b
+    𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧
+  - λ: L_add
+    dataize:
+      𝛿1: $.x
+    𝑛: ⟦ λ ⤍ 𝜎 ⟧
+  - λ: L_hide
+    morph:
+      𝑛1: $.l
+    symbolize:
+      𝑛2: 𝑛1
+    𝑛: ⟦ got ↦ 𝑛2 ⟧
+location: Q.app
+input: |-
+  ⟦
+    add(x) ↦ ⟦ λ ⤍ L_add ⟧,
+    hide(l) ↦ ⟦ λ ⤍ L_hide ⟧,
+    go ↦ ⟦ λ ⤍ L_hold, p ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ), q ↦ Φ.add( x ↦ ⟦ Δ ⤍ 02- ⟧ ), a ↦ Φ.hide( l ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ) ).got, b ↦ Φ.hide( l ↦ Φ.add( x ↦ ⟦ Δ ⤍ 02- ⟧ ) ).got ⟧,
+    app ↦ Φ.go.out
+  ⟧
+result: '⟦ x ↦ ⟦ λ ⤍ L_add, x ↦ 𝜎3:λ ⟧, y ↦ ⟦ λ ⤍ L_add, x ↦ 𝜎4:λ ⟧ ⟧'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.go  # ⟦ λ ⤍ L_hold, p ↦ Φ.add( x ↦ 01-:Δ ), q ↦ Φ.add( x ↦ 02-:Δ ), a ↦ Φ.hide( l ↦ Φ.add( x ↦ 01-:Δ ) ).got, b ↦ Φ.hide( l ↦ Φ.add( x ↦ 02-:Δ ) ).got ⟧
+    𝔼(L_hold):
+      𝔻(ξ.p):
+        𝕄(ξ.p):
+          remembered 𝑛·1·1 ≡ Φ.add  # ⟦ x ↦ ∅, λ ⤍ L_add ⟧
+          𝑛·1·2 ≔ Φ.add( x ↦ 01-:Δ )
+          𝑛·1·3 ≔ ⟦ λ ⤍ L_add, x ↦ 01-:Δ ⟧
+          remembered 𝑛·1·3 ≡ 𝑛·1·1( x ↦ 01-:Δ )
+          morphed 𝑛·1·4 ≔ 𝑛·1·3
+        𝔼(L_add):
+          𝔻(ξ.x):
+            𝛿·2·1 ≔ 01-
+          𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.x)
+          𝑛·2·1 ≔ 𝜎1:λ  # 𝑛 of L_add
+          𝕄(𝑛·2·1):
+            morphed 𝑛·2·2 ≔ 𝜎1:λ
+          𝑛·2·3 ≔ 𝑛·2·2  # 𝕄(𝑛·2·1)
+          memoized 𝑛·1·3 ⇛ 𝜎1:λ
+          evaluated 𝑛·2·4 ≔ 𝑛·2·3  # 𝑛·1·3
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.p)
+      𝔻(ξ.q):
+        𝕄(ξ.q):
+          𝑛·1·5 ≔ Φ.add( x ↦ 02-:Δ )
+          𝑛·1·6 ≔ ⟦ λ ⤍ L_add, x ↦ 02-:Δ ⟧
+          remembered 𝑛·1·6 ≡ 𝑛·1·1( x ↦ 02-:Δ )
+          morphed 𝑛·1·7 ≔ 𝑛·1·6
+        𝔼(L_add):
+          𝔻(ξ.x):
+            𝛿·3·1 ≔ 02-
+          𝛿1·3 ≔ 𝛿·3·1  # 𝔻(ξ.x)
+          𝑛·3·1 ≔ 𝜎2:λ  # 𝑛 of L_add
+          𝕄(𝑛·3·1):
+            morphed 𝑛·3·2 ≔ 𝜎2:λ
+          𝑛·3·3 ≔ 𝑛·3·2  # 𝕄(𝑛·3·1)
+          memoized 𝑛·1·6 ⇛ 𝜎2:λ
+          evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·1·6
+        𝛿·1·2 ≔ 𝔻(𝜎2:λ)
+      𝛿2·1 ≔ 𝛿·1·2  # 𝔻(ξ.q)
+      𝕄(ξ.a):
+        remembered 𝑛·1·8 ≡ Φ.hide  # ⟦ l ↦ ∅, λ ⤍ L_hide ⟧
+        𝑛·1·9 ≔ Φ.hide( l ↦ 𝑛·1·2 )
+        𝑛·1·10 ≔ ⟦ λ ⤍ L_hide, l ↦ 𝑛·1·2 ⟧
+        remembered 𝑛·1·10 ≡ 𝑛·1·8( l ↦ 𝑛·1·2 )
+        𝔼(L_hide):
+          𝕄(ξ.l):
+            𝑛·4·1 ≔ Φ.add( x ↦ 01-:Δ )
+            𝑛·4·2 ≔ ⟦ λ ⤍ L_add, x ↦ 01-:Δ ⟧
+            morphed 𝑛·4·3 ≔ 𝑛·4·2
+          𝑛1·4 ≔ 𝑛·4·2  # 𝕄(ξ.l)
+          symbolized 𝜎3 ≔ 01-
+          𝑛2·4 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎3:λ ⟧  # symbolize(𝑛1 of L_hide)
+          𝑛·4·4 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎3:λ ⟧:got  # 𝑛 of L_hide
+          𝕄(𝑛·4·4):
+            morphed 𝑛·4·5 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎3:λ ⟧:got
+          𝑛·4·6 ≔ 𝑛·4·5  # 𝕄(𝑛·4·4)
+          remembered 𝑛·4·6 ≡ 𝑛·1·10
+          memoized 𝑛·1·10 ⇛ 𝑛·4·6
+          evaluated 𝑛·4·7 ≔ 𝑛·4·6  # 𝑛·1·10
+        remembered 𝑛·1·11 ≡ 𝑛·4·7.got  # ⟦ λ ⤍ L_add, x ↦ 𝜎3:λ ⟧
+        morphed 𝑛·1·12 ≔ 𝑛·1·11
+      𝑛1·1 ≔ 𝑛·1·11  # 𝕄(ξ.a)
+      𝕄(ξ.b):
+        𝑛·1·13 ≔ Φ.hide( l ↦ 𝑛·1·5 )
+        𝑛·1·14 ≔ ⟦ λ ⤍ L_hide, l ↦ 𝑛·1·5 ⟧
+        remembered 𝑛·1·14 ≡ 𝑛·1·8( l ↦ 𝑛·1·5 )
+        𝔼(L_hide):
+          𝕄(ξ.l):
+            𝑛·5·1 ≔ Φ.add( x ↦ 02-:Δ )
+            𝑛·5·2 ≔ ⟦ λ ⤍ L_add, x ↦ 02-:Δ ⟧
+            morphed 𝑛·5·3 ≔ 𝑛·5·2
+          𝑛1·5 ≔ 𝑛·5·2  # 𝕄(ξ.l)
+          symbolized 𝜎4 ≔ 02-
+          𝑛2·5 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎4:λ ⟧  # symbolize(𝑛1 of L_hide)
+          𝑛·5·4 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎4:λ ⟧:got  # 𝑛 of L_hide
+          𝕄(𝑛·5·4):
+            morphed 𝑛·5·5 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎4:λ ⟧:got
+          𝑛·5·6 ≔ 𝑛·5·5  # 𝕄(𝑛·5·4)
+          remembered 𝑛·5·6 ≡ 𝑛·1·14
+          memoized 𝑛·1·14 ⇛ 𝑛·5·6
+          evaluated 𝑛·5·7 ≔ 𝑛·5·6  # 𝑛·1·14
+        remembered 𝑛·1·15 ≡ 𝑛·5·7.got  # ⟦ λ ⤍ L_add, x ↦ 𝜎4:λ ⟧
+        morphed 𝑛·1·16 ≔ 𝑛·1·15
+      𝑛2·1 ≔ 𝑛·1·15  # 𝕄(ξ.b)
+      𝑛·1·17 ≔ ⟦ x ↦ 𝑛·1·11, y ↦ 𝑛·1·15 ⟧:out  # 𝑛 of L_hold
+      𝕄(𝑛·1·17):
+        morphed 𝑛·1·18 ≔ ⟦ x ↦ 𝑛·1·11, y ↦ 𝑛·1·15 ⟧:out
+      𝑛·1·19 ≔ 𝑛·1·18  # 𝕄(𝑛·1·17)
+      remembered 𝑛·1·19 ≡ 𝑛·0·1
+      memoized 𝑛·0·1 ⇛ 𝑛·1·19
+      evaluated 𝑛·1·20 ≔ 𝑛·1·19  # 𝑛·0·1
+    normalized 𝑛·0·2 ≔ ⟦ x ↦ 𝑛·1·11, y ↦ 𝑛·1·15 ⟧  # 𝑛·1·20.out
+    morphed 𝑛·0·3 ≔ 𝑛·0·2

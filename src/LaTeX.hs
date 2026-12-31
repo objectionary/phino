@@ -15,6 +15,7 @@ module LaTeX
   , explainContextualizeRules
   , rewrittensToLatex
   , expressionToLaTeX
+  , tersely
   , defaultLatexContext
   , defaultMeetLength
   , defaultMeetPopularity
@@ -27,9 +28,9 @@ module LaTeX
 import AST
 import Bytes (nonFiniteName)
 import CST
-import Canonizer (canonize, canonizeExpr)
-import Data.Char (isAscii, ord)
-import Data.List (intercalate, nub, zipWith4)
+import Canonizer (canonize)
+import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, ord)
+import Data.List (intercalate, isInfixOf, nub, zipWith4)
 import Data.Maybe (isJust)
 import qualified Data.Text as T
 import Deps (Judgment (..))
@@ -40,10 +41,12 @@ import Margin (WithMargin, defaultMargin, withLines)
 import Matcher
 import Metas (lonely)
 import Misc
-import Render (Render (render))
+import Printer (printBytes, printExpression')
+import Render (Render (render), pieces)
 import Replacer (replaceExpression)
 import Rewriter (Rewritten, Rewrittens', stepHeaders)
 import Sugar (SugarType (SWEET), ToSalty, withSugarType, withoutRho)
+import Terse (Dialect (..), Origin (..))
 import Text.Printf (printf)
 import Text.Read (readMaybe)
 import qualified Yaml as Y
@@ -95,7 +98,6 @@ meetInExpression expr len = meetIn expr
     meetInBindings (_ : bds) target = meetInBindings bds target
     argExpr :: Argument -> Expression
     argExpr (ArTau _ ex) = ex
-    argExpr (ArAlpha _ ex) = ex
 
 meetInExpressions :: [Expression] -> LatexContext -> [Expression]
 meetInExpressions exprs LatexContext{..} = go exprs 1
@@ -135,7 +137,7 @@ meetInExpressions exprs LatexContext{..} = go exprs 1
     popularity = toDouble _meetPopularity / 100.0
 
 renderToLatex :: (ToSalty a, ToASCII a, ToSingleLine a, ToLaTeX a, WithMargin a, Render a) => a -> LatexContext -> String
-renderToLatex renderable LatexContext{..} = T.unpack $ render (toLaTeX $ withLines _line _margin $ withEncoding ASCII $ withSugarType _sugar renderable)
+renderToLatex renderable LatexContext{..} = concatMap T.unpack $ pieces (toLaTeX $ withLines _line _margin $ withEncoding ASCII $ withSugarType _sugar renderable)
 
 phiquation :: LatexContext -> String
 phiquation LatexContext{_nonumber = True} = "phiquation*"
@@ -209,10 +211,6 @@ canonizedRewrittens :: [Rewritten] -> LatexContext -> [Rewritten]
 canonizedRewrittens rewrittens LatexContext{_canonize = shouldCanonize} =
   if shouldCanonize then canonize rewrittens else rewrittens
 
-canonizedExpressions :: [Expression] -> LatexContext -> [Expression]
-canonizedExpressions exprs LatexContext{_canonize = shouldCanonize} =
-  if shouldCanonize then map canonizeExpr exprs else exprs
-
 compressedExpressions :: [Expression] -> LatexContext -> [Expression]
 compressedExpressions exprs ctx@LatexContext{..} =
   if _compress then meetInExpressions exprs ctx else exprs
@@ -232,7 +230,7 @@ rewrittensToLatex (rewrittens, exceeded) ctx@LatexContext{..} = do
   pure
     ( concat
         [ preamble ctx
-        , body (stepComments rewrittens ctx) (zip (canonizedExpressions (compressedExpressions focused ctx) ctx) rules) (\tabs expr -> renderToLatex (shown ctx (expressionToCSTFrom tabs expr)) ctx)
+        , body (stepComments rewrittens ctx) (canonizedRewrittens (zip (compressedExpressions focused ctx) rules) ctx) (\tabs expr -> renderToLatex (shown ctx (expressionToCSTFrom tabs expr)) ctx)
         , ending exceeded (last (arrows (map snd rewrittens))) ctx
         ]
     )
@@ -250,8 +248,48 @@ expressionToLaTeX ex ctx =
     , period ctx
     ]
 
+tersely :: (SugarType -> EXPRESSION -> EXPRESSION) -> LatexContext -> Dialect
+tersely shape ctx =
+  Dialect
+    (printf "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{%s}\n\\begin{split}\n  " environment)
+    " \\\\\n  "
+    (printf "\n\\end{split}\n\\end{%s}\n" environment)
+    (\name operands -> pure (printf "\\MoveEqLeft[1] %s(%s)\\colon" (typed name) (intercalate ", " (map operand operands))))
+    (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told (operand <$> origin))))
+  where
+    environment :: String
+    environment
+      | ctx._nonumber = "equation*"
+      | otherwise = "equation"
+    told :: Origin String -> String
+    told (Drawn key []) = lambda key
+    told (Drawn key operands) = printf "%s(%s)" (lambda key) (intercalate ", " operands)
+    told (Chosen on left right) = printf "%s \\mathbin{?} %s : %s" on left right
+    told (Cut call) = printf "\\phinoLooped{%s}" call
+    told (Postponed call) = printf "\\phinoDeferred{%s}" call
+    told (Same term) = term
+    lambda :: T.Text -> String
+    lambda key = typed key
+    typed :: T.Text -> String
+    typed = printf "\\texttt{%s}" . toLaTeX
+    operand :: Expression -> String
+    operand (ExMeta name) | Just index <- T.stripPrefix "s" name = printf "\\sigma_{%s}" index
+    operand ExTermination = "\\bot"
+    operand (ExBytes bytes) = printf "\\texttt{%s}" (printBytes bytes)
+    operand term@(DataNumber _)
+      | all (`elem` ("-.0123456789" :: String)) digits = digits
+      where
+        digits :: String
+        digits = printExpression' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
+    operand term = printf "\\text{\\phiq{%s}}" (renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE})
+
 piped :: T.Text -> T.Text
-piped str = "|" <> toLaTeX str <> "|"
+piped str = "|" <> T.concatMap unicode str <> "|"
+  where
+    unicode :: Char -> T.Text
+    unicode ch
+      | ch `elem` ("φρξ" :: String) = T.pack (printf "[U+%04X]" (ord ch))
+      | otherwise = toLaTeX (T.singleton ch)
 
 class ToLaTeX a where
   toLaTeX :: a -> a
@@ -264,13 +302,35 @@ instance ToLaTeX EXPRESSION where
   toLaTeX EX_PHI_MEET{..} = EX_PHI_MEET prefix idx (toLaTeX expr)
   toLaTeX EX_PHI_AGAIN{..} = EX_PHI_AGAIN prefix idx (toLaTeX expr)
   toLaTeX EX_META{..} = EX_META (toLaTeX meta)
-  toLaTeX EX_XI{} = EX_XI XI'
+  toLaTeX (EX_XI _) = EX_XI XI'
   toLaTeX EX_NONFINITE{..} = EX_DISPATCH (EX_GLOBAL global) SPACE (toLaTeX (AT_LABEL (nonFiniteName nonfinite)))
   toLaTeX EX_BYTES{..} = EX_BYTES (toLaTeX bytes)
   toLaTeX EX_SINGLE{..} = EX_SINGLE (toLaTeX pair) SPACE (toLaTeX formation)
-  toLaTeX EX_STRING{..} = EX_STRING (T.unpack (toLaTeX (T.pack str))) tab rhos
+  toLaTeX EX_STRING{..}
+    | plain str = EX_STRING (T.unpack (toLaTeX (T.pack str))) tab rhos
+    | otherwise = EX_ATTR (AT_LABEL (T.pack ("|\\char34{}" ++ concatMap protected str ++ "\\char34{}|")))
   toLaTeX num@EX_NUMBER{} = EX_ATTR (toLaTeX (AT_LABEL (render num)))
   toLaTeX expr = expr
+
+plain :: String -> Bool
+plain str =
+  not (null str)
+    && not (any (`elem` ("?|\">" :: String)) str)
+    && not (any (`isInfixOf` str) ["<<", "==", ":=", "[[", "]]"])
+    && not (any letter (zip3 (' ' : str) str (drop 1 str ++ " ")))
+  where
+    letter :: (Char, Char, Char) -> Bool
+    letter (before, ch, after) = ch `elem` ("QTDL" :: String) && not (alnum before) && not (alnum after)
+
+alnum :: Char -> Bool
+alnum ch = isAsciiUpper ch || isAsciiLower ch || isDigit ch
+
+protected :: Char -> String
+protected ch
+  | alnum ch && ch `notElem` ("QTDL" :: String) = [ch]
+  | ch == ' ' = "\\space{}"
+  | isAscii ch = printf "\\char%d{}" (ord ch)
+  | otherwise = concatMap protected (printf "[U+%04X]" (ord ch) :: String)
 
 instance ToLaTeX ATTRIBUTE where
   toLaTeX AT_LABEL{..} = AT_LABEL (piped label)
@@ -301,11 +361,6 @@ instance ToLaTeX PAIR where
   toLaTeX PA_LAMBDA'{..} = PA_LAMBDA' (piped func)
   toLaTeX PA_VOID{..} = PA_VOID (toLaTeX attr) arrow void
   toLaTeX PA_TAU{..} = PA_TAU (toLaTeX attr) arrow (toLaTeX expr)
-  toLaTeX PA_ALPHA{..} =
-    let subscript = case alpha of
-          AL_IDX _ n -> render n
-          AL_META _ mt -> render (hd mt) <> rest mt
-     in PA_TAU (AT_LABEL ("\\phiTerminal{\\alpha_{" <> subscript <> "}}")) arrow (toLaTeX expr)
   toLaTeX PA_FORMATION{..} = PA_FORMATION (toLaTeX attr) (map toLaTeX voids) arrow (toLaTeX expr)
   toLaTeX PA_META_DELTA{..} = toLaTeX (PA_META_DELTA' meta)
   toLaTeX PA_META_DELTA'{..} = PA_META_DELTA' (toLaTeX meta)
@@ -318,7 +373,7 @@ instance ToLaTeX META where
     let idx = readMaybe (T.unpack rest) :: Maybe Int
         rest'
           | T.length rest == 1 && isJust idx = T.cons '_' rest
-          | T.length rest == 2 && isJust idx = "_{" <> rest <> "}"
+          | T.length rest > 1 && isJust idx = "_{" <> rest <> "}"
           | otherwise = rest
      in META NO_EXCL (toLaTeX hd) rest'
 
@@ -344,14 +399,6 @@ instance ToLaTeX BYTES where
 instance ToLaTeX APP_ARGUMENT where
   toLaTeX (AA_TAU tau) = AA_TAU (toLaTeX tau)
   toLaTeX (AA_TAUS taus) = AA_TAUS (toLaTeX taus)
-  toLaTeX (AA_EXPRS args) = AA_EXPRS (toLaTeX args)
-
-instance ToLaTeX APP_ARG where
-  toLaTeX APP_ARG{..} = APP_ARG (toLaTeX expr) (toLaTeX args)
-
-instance ToLaTeX APP_ARGS where
-  toLaTeX AAS_EXPR{..} = AAS_EXPR eol tab (toLaTeX expr) (toLaTeX args)
-  toLaTeX args = args
 
 instance ToLaTeX T.Text where
   toLaTeX = T.concatMap escape
@@ -379,9 +426,7 @@ instance ToLaTeX SET where
   toLaTeX ST_ATTRIBUTES{..} = ST_ATTRIBUTES (map toLaTeX attrs)
 
 instance ToLaTeX NUMBER where
-  toLaTeX IDX_META{..} = IDX_META (toLaTeX meta)
   toLaTeX LENGTH{..} = LENGTH (toLaTeX binding)
-  toLaTeX DOMAIN{..} = DOMAIN (toLaTeX binding)
   toLaTeX literal@LITERAL{} = literal
 
 instance ToLaTeX COMPARABLE where
@@ -521,16 +566,16 @@ trrule macro label name lhs rhs cond extras =
     labelArg = maybe "" (\symbol -> "[" ++ symbol ++ "]") label
 
 phinoMorph :: String -> String -> String -> String -> String -> String
-phinoMorph input univ sIn sOut output = printf "\\phinoMorph{ %s }{ %s }{ %s }{ %s }{ %s }" input univ sIn output sOut
+phinoMorph input univ sIn sOut output = printf "\\phinoMorph{ %s }{ %s }{ %s }{ \\gamma }{ %s }{ %s }" input univ sIn output sOut
 
 phinoDataize :: String -> String -> String -> String -> String -> String
-phinoDataize input univ sIn sOut output = printf "\\phinoDataize{ %s }{ %s }{ %s }{ %s }{ %s }" input univ sIn output sOut
+phinoDataize input univ sIn sOut output = printf "\\phinoDataize{ %s }{ %s }{ %s }{ \\gamma }{ %s }{ %s }" input univ sIn output sOut
 
 phinoNormalize :: String -> String -> String
 phinoNormalize input = printf "\\phinoNormalize{ %s }{ %s }" input
 
 phinoEvaluate :: String -> String -> String -> String -> String -> String
-phinoEvaluate input univ sIn sOut output = printf "\\phinoEvaluate{ %s }{ %s }{ %s }{ %s }{ %s }" input univ sIn output sOut
+phinoEvaluate input univ sIn sOut output = printf "\\phinoEvaluate{ %s }{ %s }{ %s }{ \\gamma }{ %s }{ %s }" input univ sIn output sOut
 
 phinoContextualize :: String -> String -> String -> String
 phinoContextualize input context = printf "\\phinoContextualize{ %s }{ %s }{ %s }" input context

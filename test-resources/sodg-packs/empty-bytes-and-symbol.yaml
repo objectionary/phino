@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+input: '⟦ a ↦ ⟦ Δ ⤍ --, λ ⤍ 𝜎3 ⟧ ⟧'
+output: |
+  F η0 a
+  F η1
+  Δ η1 --
+  λ η1 𝜎3
+  P η0 a η1

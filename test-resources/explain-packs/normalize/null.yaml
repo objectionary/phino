@@ -4,7 +4,7 @@
 ---
 latex: |-
   \phinoNormalizationRule{null}
-    { [[ B_1, \tau -> ?, B_2 ]] . \tau }
+    { [[ B, \tau -> ? ]] . \tau }
     { T }
     { }
     { }

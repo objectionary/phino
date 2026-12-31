@@ -1,5 +1,5 @@
 ⟦
-  j$Foo ↦ ⟦
+  j-foo ↦ ⟦
     φ ↦ Φ.jeo.class,
     version ↦ 65,
     access ↦ 33,
@@ -8,7 +8,7 @@
       φ ↦ Φ.jeo.seq.of0
     ⟧,
     name ↦ "Foo",
-    j$main ↦ ⟦
+    j-main ↦ ⟦
       φ ↦ Φ.jeo.method,
       access ↦ 9,
       descriptor ↦ "([Ljava/lang/String;)V",
@@ -30,7 +30,7 @@
       body ↦ ⟦
         φ ↦ Φ.jeo.seq.of50,
         instruction30 ↦ ⟦
-          φ ↦ Φ.jeo.opcode.iconst_5,
+          φ ↦ Φ.jeo.opcode.iconst-5,
           val31 ↦ 8
         ⟧,
         instruction178 ↦ ⟦

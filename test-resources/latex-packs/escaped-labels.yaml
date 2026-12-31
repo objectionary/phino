@@ -3,8 +3,8 @@
 # yamllint disable rule:line-length
 ---
 expression: |
-  [[ my_attr -> Q.a@b ]]
+  [[ my-attr -> Q.a🌵b ]]
 result: |-
   \begin{phiquation}
-  Q . |a\char64{}b| : |my\char95{}attr|{.}
+  Q . |a[U+1F335]b| : |my-attr|{.}
   \end{phiquation}
