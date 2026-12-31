@@ -17,9 +17,10 @@ import Control.Exception (Exception, Handler (..), catch, catches, evaluate, thr
 import Control.Monad (foldM, forM_, unless, void, when, (>=>))
 import Data.Bool (bool)
 import Data.Either (fromRight)
-import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (nub, partition)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Set (Set)
@@ -31,7 +32,7 @@ import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), ask
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
 import qualified Matcher
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), Store, adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolvingWith, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolvingWith, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rewriter (RewriteException)
 import Rule (RuleContext (RuleContext))
@@ -89,7 +90,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     carrying :: Answer -> State -> State
     carrying (Answer _ _ shade) current = current{_raiser = shade}
     carrying _ current = current{_raiser = Nothing}
-    adopting :: (Kindred, Map.Map Int Int, Map.Map Int [(Expression, Expression)]) -> IO (Expression, State)
+    adopting :: (Kindred, Map Int Int, Map Int [(Expression, Expression)]) -> IO (Expression, State)
     adopting kin = do
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       answer <- adopted caller kin form
@@ -541,54 +542,83 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             given record@EvOversized{} = resited ctx._site (ExMeta name) record
             given record = record
     leading :: ReduceContext -> IO ((Expression -> Bool) -> Expression -> IO [Expression])
-    leading ctx = sought <$> newIORef Map.empty <*> newIORef 0 <*> newIORef Set.empty
+    leading ctx = sought <$> newIORef Map.empty
       where
-        sought :: IORef (Store ([Expression], Set Expression)) -> IORef Int -> IORef (Set Expression) -> (Expression -> Bool) -> Expression -> IO [Expression]
-        sought known rest rings wanted start = do
-          writeIORef rest ctx._steps._limit
-          goTerm Set.empty start >>= goChain Set.empty
+        sought :: IORef (Map Expression [Expression]) -> (Expression -> Bool) -> Expression -> IO [Expression]
+        sought known wanted start = do
+          rest <- newIORef ctx._steps._limit
+          kept <- newIORef =<< readIORef known
+          round rest kept Map.empty
           where
-            goChain :: Set Expression -> [Expression] -> IO [Expression]
-            goChain _ [] = pure []
-            goChain seen (form : forms)
-              | form `Set.member` seen = goChain seen forms
-              | wanted form = (form :) <$> goChain (Set.insert form seen) forms
-              | otherwise = goTerm seen (ExDispatch form AtPhi) >>= \found -> goChain (Set.insert form seen) (found ++ forms)
-            goTerm :: Set Expression -> Expression -> IO [Expression]
-            goTerm _ form@(ExFormation _) = pure [form]
-            goTerm seen term
-              | term `Set.member` seen = [] <$ modifyIORef' rings (Set.insert term)
-              | otherwise = do
-                  kept <- Map.findWithDefault [] (hashExpression term) <$> readIORef known
-                  case [(found, heads) | (term', (found, heads)) <- kept, term' == term, heads `Set.isSubsetOf` seen] of
-                    ((found, heads) : _) -> found <$ modifyIORef' rings (Set.union heads)
-                    [] -> do
-                      outer <- atomicModifyIORef' rings (Set.empty,)
-                      found <- goParts (Set.insert term seen) term
-                      inner <- Set.delete term <$> readIORef rings
-                      left <- readIORef rest
-                      when (left >= 0) (modifyIORef' known (Map.insertWith (\fresh -> take 16 . (fresh ++)) (hashExpression term) [(term, (found, inner))]))
-                      found <$ writeIORef rings (Set.union outer inner)
-            goParts :: Set Expression -> Expression -> IO [Expression]
-            goParts _ ExRoot = pure [fromMaybe univ ctx._universe]
-            goParts seen name@(ExMeta _) = Sides.opened ctx._sides name >>= goTerm seen
-            goParts seen (ExDispatch (ExFormation bds) attr) = affordable seen >>= bool (pure []) (goAttribute seen attr bds)
-            goParts seen (ExDispatch base attr) = goTerm seen base >>= every (goTerm seen . (`ExDispatch` attr))
-            goParts seen (ExApplication base (ArTau attr body)) = concatMap (filled attr body) <$> goTerm seen base
-            goParts _ _ = pure []
-            goAttribute :: Set Expression -> Attribute -> [Binding] -> IO [Expression]
-            goAttribute seen attr bds
-              | (body : _) <- [body | BiTau label body <- bds, label == attr] = (if xiFree body then pure body else ctx._engine._contextualize body (ExFormation (filter (not . named attr) bds))) >>= goTerm seen >>= every (pure . filled AtRho (ExFormation bds))
-              | any isLambda bds = every (goTerm seen) (asked bds) >>= every (goTerm seen . (`ExDispatch` attr))
-              | attr /= AtPhi && BiVoid attr `notElem` bds && any (named AtPhi) bds = goTerm seen (ExDispatch (ExFormation bds) AtPhi) >>= every (goTerm seen . (`ExDispatch` attr))
-              | otherwise = pure []
-            affordable :: Set Expression -> IO Bool
-            affordable seen = do
+            round :: IORef Int -> IORef (Map Expression [Expression]) -> Map Expression [Expression] -> IO [Expression]
+            round rest kept before = do
+              current <- newIORef Map.empty
+              rings <- newIORef Set.empty
+              guesses <- newIORef 0
+              found <- walk current rings guesses
               left <- readIORef rest
-              writeIORef rest (left - 1)
-              bearable <- if left > 0 then pure True else or <$> mapM (Sides.hopeless ctx._sides) (Set.toList seen)
-              unless bearable (void (deeper ctx{_site = start, _steps = Steps ctx._steps._limit ctx._steps._limit}))
-              pure (left > 0)
+              if left < 0
+                then pure found
+                else do
+                  after <- readIORef current
+                  heads <- readIORef rings
+                  if all (unchanged after) heads
+                    then found <$ (writeIORef known . Map.union after =<< readIORef kept)
+                    else awaited ctx (round rest kept after)
+              where
+                unchanged :: Map Expression [Expression] -> Expression -> Bool
+                unchanged after term = Set.fromList (previous term) == Set.fromList (Map.findWithDefault [] term after)
+                previous :: Expression -> [Expression]
+                previous term = Map.findWithDefault [] term before
+                walk :: IORef (Map Expression [Expression]) -> IORef (Set Expression) -> IORef Int -> IO [Expression]
+                walk current rings guesses = goTerm Set.empty start >>= goChain Set.empty
+                  where
+                    goChain :: Set Expression -> [Expression] -> IO [Expression]
+                    goChain _ [] = pure []
+                    goChain seen (form : forms)
+                      | form `Set.member` seen = goChain seen forms
+                      | wanted form = (form :) <$> goChain (Set.insert form seen) forms
+                      | otherwise = goTerm seen (ExDispatch form AtPhi) >>= \found -> goChain (Set.insert form seen) (found ++ forms)
+                    goTerm :: Set Expression -> Expression -> IO [Expression]
+                    goTerm _ form@(ExFormation _) = pure [form]
+                    goTerm seen term
+                      | term `Set.member` seen = previous term <$ modifyIORef' rings (Set.insert term) <* modifyIORef' guesses succ
+                      | otherwise = do
+                          stable <- Map.lookup term <$> readIORef kept
+                          case stable of
+                            Just found -> pure found
+                            Nothing -> do
+                              answer <- Map.lookup term <$> readIORef current
+                              maybe (goFresh seen term) (\found -> found <$ modifyIORef' guesses succ) answer
+                    goFresh :: Set Expression -> Expression -> IO [Expression]
+                    goFresh seen term = do
+                      stamp <- readIORef guesses
+                      forms <- goParts (Set.insert term seen) term
+                      changed <- (/= stamp) <$> readIORef guesses
+                      let found = case previous term of
+                            [] -> forms
+                            prior -> nub (forms ++ prior)
+                      found <$ modifyIORef' (if changed then current else kept) (Map.insert term found)
+                    goParts :: Set Expression -> Expression -> IO [Expression]
+                    goParts _ ExRoot = pure [fromMaybe univ ctx._universe]
+                    goParts seen name@(ExMeta _) = Sides.opened ctx._sides name >>= goTerm seen
+                    goParts seen (ExDispatch (ExFormation bds) attr) = affordable seen >>= bool (pure []) (goAttribute seen attr bds)
+                    goParts seen (ExDispatch base attr) = goTerm seen base >>= every (goTerm seen . (`ExDispatch` attr))
+                    goParts seen (ExApplication base (ArTau attr body)) = concatMap (filled attr body) <$> goTerm seen base
+                    goParts _ _ = pure []
+                    goAttribute :: Set Expression -> Attribute -> [Binding] -> IO [Expression]
+                    goAttribute seen attr bds
+                      | (body : _) <- [body | BiTau label body <- bds, label == attr] = (if xiFree body then pure body else ctx._engine._contextualize body (ExFormation (filter (not . named attr) bds))) >>= goTerm seen >>= every (pure . filled AtRho (ExFormation bds))
+                      | any isLambda bds = every (goTerm seen) (asked bds) >>= every (goTerm seen . (`ExDispatch` attr))
+                      | attr /= AtPhi && BiVoid attr `notElem` bds && any (named AtPhi) bds = goTerm seen (ExDispatch (ExFormation bds) AtPhi) >>= every (goTerm seen . (`ExDispatch` attr))
+                      | otherwise = pure []
+                    affordable :: Set Expression -> IO Bool
+                    affordable seen = do
+                      left <- readIORef rest
+                      writeIORef rest (left - 1)
+                      bearable <- if left > 0 then pure True else or <$> mapM (Sides.hopeless ctx._sides) (Set.toList seen)
+                      unless bearable (void (deeper ctx{_site = start, _steps = Steps ctx._steps._limit ctx._steps._limit}))
+                      pure (left > 0)
         filled :: Attribute -> Expression -> Expression -> [Expression]
         filled attr body form@(ExFormation bds)
           | BiVoid attr `elem` bds = [ExFormation (map (\bd -> if bd == BiVoid attr then BiTau attr body else bd) bds)]
