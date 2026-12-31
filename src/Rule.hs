@@ -20,7 +20,7 @@ import Builder
   )
 import Bytes (btsToUnescapedStr)
 import Control.Concurrent (myThreadId, throwTo)
-import Control.Exception (Exception (displayException), SomeAsyncException (..), SomeException, fromException, throwIO, try)
+import Control.Exception (Exception (displayException), SomeAsyncException (..), SomeException, evaluate, fromException, throwIO, try)
 import Control.Monad (when)
 import Data.Foldable (foldlM)
 import Data.List (intersect, nub)
@@ -118,7 +118,7 @@ _and conds subst ctx = loop Nothing conds
     loop :: Maybe SomeException -> [Y.Condition] -> IO [Subst]
     loop raised [] = maybe (pure [subst]) throwIO raised
     loop raised (cond : rest) = do
-      met <- attempted (meetCondition' cond subst ctx)
+      met <- attempted (meetCondition' cond subst ctx >>= evaluate)
       case met of
         Right [] -> pure []
         Right _ -> loop raised rest

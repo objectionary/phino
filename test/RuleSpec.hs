@@ -12,7 +12,7 @@ module RuleSpec where
 import AST (Argument (..), Attribute (..), Binding (..), Bytes (..), Expression (..), Function (..), Slot (..), inert)
 import Builder (buildExpressionThrows)
 import Control.Concurrent (MVar, newEmptyMVar, putMVar, readMVar)
-import Control.Exception (evaluate)
+import Control.Exception (evaluate, throw)
 import Control.Monad
 import Data.Aeson
 import Data.List (isInfixOf)
@@ -127,6 +127,12 @@ spec = do
     it "keeps the same binding in both orders under 'not'" $
       traverse (buildE1 . Yaml.Not . Yaml.And) [[raising, unmatched], [unmatched, raising]]
         `shouldReturn` [[inner], [inner]]
+    it "keeps the substitution under 'not' when a normal form check raises lazily and another item is false" $ do
+      let context = RuleContext buildTerm Nothing (const (throw (userError "Normal form check failed"))) False
+          delayed = Yaml.NF ExRoot
+          check items = meetCondition (Yaml.Not (Yaml.And items)) [substEmpty] context
+      traverse check [[delayed, unmatched], [unmatched, delayed]]
+        `shouldReturn` [[substEmpty], [substEmpty]]
     it "stays not met in both orders when an item is false" $
       traverse (buildE1 . Yaml.And) [[raising, unmatched], [unmatched, raising]]
         `shouldReturn` [[], []]
