@@ -24,11 +24,13 @@ import Deps
 import Locator (locatedExpression, withLocatedExpression)
 import Logger (logDebug)
 import Matcher (Order (..), Subst, sites, spot)
+import Metas (metas)
 import Must (Must (..), exceedsUpperBound, inRange)
 import Printer (printExpression)
 import Replacer (ReplaceExpressionFunc, replaceEverywhere, replaceExpression, replaceExpressionFast)
 import Rule (RuleContext (RuleContext), Step (..))
 import qualified Rule as R
+import Slots (slots)
 import Text.Printf (printf)
 import qualified Yaml as Y
 
@@ -147,12 +149,22 @@ fast :: Expression -> Expression -> Bool
 fast (ExFormation _pbds@(pbd : pbds)) (ExFormation _rbds@(rbd : rbds)) =
   startsAndEndsWithMeta _pbds
     && startsAndEndsWithMeta _rbds
-    && not (null (init pbds))
+    && not (null middle)
     && pbd == rbd
-    && last pbds == last rbds
-    && not (hasMetaBindings (init pbds))
+    && end == last rbds
+    && pbd /= end
+    && not (hasMetaBindings middle)
     && not (hasMetaBindings (init rbds))
+    && not (reused pbd || reused end)
   where
+    middle :: [Binding]
+    middle = init pbds
+    end :: Binding
+    end = last pbds
+    reused :: Binding -> Bool
+    reused (BiMeta name) = name `elem` metas middle
+    reused (BiAny slot) = slot `elem` slots middle
+    reused _ = False
     startsAndEndsWithMeta :: [Binding] -> Bool
     startsAndEndsWithMeta [] = False
     startsAndEndsWithMeta bds@(bd : _) =
