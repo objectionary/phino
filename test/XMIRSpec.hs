@@ -13,7 +13,7 @@ import Control.Exception (SomeException, displayException, try)
 import Control.Monad (forM_, unless, void)
 import Data.Aeson
 import Data.Char (isDigit)
-import Data.List (intercalate)
+import Data.List (intercalate, isInfixOf)
 import Data.Map qualified as M
 import Data.Text qualified as T
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
@@ -340,6 +340,20 @@ spec = do
           back `shouldBe` expr
       )
 
+  describe "XMIR byte data" $ do
+    forM_ ["hello", "0a-0b", "ZZ-QQ", "01-02-", "!d1", "!d"] $ \datum ->
+      it ("rejects data written as " ++ show datum) $ do
+        let element = "<o name=\"y\">" ++ datum ++ "</o>"
+        result <- try (void (parseXMIRThrows ("<object><o name=\"x\">" ++ element ++ "</o></object>") >>= xmirToPhi)) :: IO (Either SomeException ())
+        let message = either displayException (const "") result
+        unless (all (`isInfixOf` message) ["The data '" ++ datum ++ "' is not a sequence of bytes", element]) $
+          expectationFailure ("The reader did not reject invalid byte data with its XMIR element, got " ++ show result)
+    forM_ ["--", "A8-", "01-BA-FE"] $ \datum ->
+      it ("keeps the byte data " ++ datum ++ " when printed as phi") $ do
+        expected <- parseExpressionThrows ("⟦ a ↦ ⟦ Δ ⤍ " ++ datum ++ " ⟧ ⟧")
+        expr <- parseXMIRThrows ("<object><o name=\"a\"> \n  " ++ datum ++ "\n </o></object>") >>= xmirToPhi
+        parseExpressionThrows (printExpression expr) `shouldReturn` expected
+
   describe "XMIR exception messages" $
     forM_
       [
@@ -474,8 +488,8 @@ spec = do
       printXMIR xmir' `shouldContain` "<!-- \"foo\" -->"
 
     it "keeps text on both sides of a comment inside an object" $ do
-      split <- parseXMIRThrows "<object><o name=\"x\">foo<!-- note -->bar</o></object>"
-      joined <- parseXMIRThrows "<object><o name=\"x\">foobar</o></object>"
+      split <- parseXMIRThrows "<object><o name=\"x\">01<!-- note -->-02</o></object>"
+      joined <- parseXMIRThrows "<object><o name=\"x\">01-02</o></object>"
       actual <- xmirToPhi split
       expected <- xmirToPhi joined
       actual `shouldBe` expected
