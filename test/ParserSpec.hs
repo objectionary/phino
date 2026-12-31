@@ -368,7 +368,9 @@ spec = do
   describe "parse binding" $
     test
       parseBinding
-      [ ("x -> $", Just (BiTau (AtLabel "x") ExXi))
+      [ ("x->Q", Just (BiTau (AtLabel "x") ExRoot))
+      , ("a-b->Q", Just (BiTau (AtLabel "a-b") ExRoot))
+      , ("x -> $", Just (BiTau (AtLabel "x") ExXi))
       , ("y -> Q", Just (BiTau (AtLabel "y") ExRoot))
       , ("z -> ?", Just (BiVoid (AtLabel "z")))
       , ("w -> ∅", Just (BiPair (PaVoid (AtLabel "w"))))
@@ -419,8 +421,8 @@ spec = do
       parseAttribute
       [ ("x", Just (AtLabel "x"))
       , ("foo", Just (AtLabel "foo"))
-      , ("camelCase", Just (AtLabel "camelCase"))
-      , ("with_underscore", Just (AtLabel "with_underscore"))
+      , ("camelCase", Nothing)
+      , ("with_underscore", Nothing)
       , ("with-dash", Just (AtLabel "with-dash"))
       , ("^", Just AtRho)
       , ("ρ", Just AtRho)
@@ -605,10 +607,10 @@ spec = do
       parseExpression
       [ ("foo123", Just (ExDispatch ExXi (AtLabel "foo123")))
       , ("with-dash", Just (ExDispatch ExXi (AtLabel "with-dash")))
-      , ("with_underscore", Just (ExDispatch ExXi (AtLabel "with_underscore")))
-      , ("aкирилиця", Just (ExDispatch ExXi (AtLabel "aкирилиця")))
-      , ("a日本語", Just (ExDispatch ExXi (AtLabel "a日本語")))
-      , ("name123_test", Just (ExDispatch ExXi (AtLabel "name123_test")))
+      , ("with_underscore", Nothing)
+      , ("aкирилиця", Nothing)
+      , ("a日本語", Nothing)
+      , ("name123_test", Nothing)
       ]
 
   describe "parse complex formations" $

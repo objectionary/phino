@@ -106,6 +106,7 @@ formatted format (Ebnf grammar) = intercalate "\n" $ case format of
 
 latex :: Char -> String
 latex ch = case ch of
+  '🌵' -> concatMap latex "\\x{1F335}"
   '⟦' -> math "llbracket"
   '⟧' -> math "rrbracket"
   '↦' -> math "mapsto"

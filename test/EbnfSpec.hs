@@ -28,5 +28,7 @@ spec = do
     lines (formatted Plain expression) `shouldContain` ["<TauPair> := <Attribute> \"↦\" <Expression>"]
   it "allows an empty binding or a comma-separated list of pairs" $
     lines (formatted Plain expression) `shouldContain` ["<Binding> := [ <Pair> { \",\" <Pair> } ]"]
+  it "restricts label characters to lowercase letters, digits, cactus and hyphen" $
+    lines (formatted Plain expression) `shouldContain` ["<Label> := /[a-z][a-z0-9🌵-]*/"]
   it "omits aliases, sugar and pattern variables" $
     filter (`isInfixOf` ebnf expression) ["[[", "->", "D>", "L>", "\"Q\"", "\"$\"", "𝜏", "!e", "𝐵", "𝜎", "𝛿", "<Number>", "<String>", "\":\""] `shouldBe` []

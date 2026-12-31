@@ -533,11 +533,8 @@ spec = do
         _ -> expectationFailure "expected exactly one argument named yu"
 
     it "escapes XML special characters in attribute values" $ do
-      expr <- parseExpressionThrows "[[ a&b -> \"<quoted>\" ]]"
-      xmir' <- expressionToXMIR expr defaultXmirContext
-      let out = printXMIR xmir'
-      out `shouldContain` "name=\"a&amp;b\""
-      xmirToPhi xmir' `shouldReturn` expr
+      doc <- expressionToXMIR (ExFormation [BiVoid (AtLabel "a&b")]) defaultXmirContext
+      printXMIR doc `shouldContain` "name=\"a&amp;b\""
 
   describe "XMIR malformed input containing a processing instruction" $
     it "embeds a processing instruction verbatim when rendering the offending element" $ do
@@ -548,6 +545,11 @@ spec = do
       case result of
         Left exc -> displayException exc `shouldContain` "Couldn't traverse though given XMIR"
         Right _ -> expectationFailure "expected an exception"
+
+  forM_ ["aB", "a_b", "a/"] $ \name ->
+    it ("rejects the invalid XMIR label " ++ name) $
+      (parseXMIRThrows ("<object><o name=\"" ++ name ++ "\" base=\"∅\"/></object>") >>= xmirToPhi)
+        `shouldThrow` anyException
 
   describe "XMIR name of a test" $ do
     it "rejects a formation with a leading plus" $
