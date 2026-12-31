@@ -375,11 +375,9 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     deferred :: ReduceContext -> Bool -> (Subst, State) -> Meta -> Meta -> IO (Subst, State)
     deferred ctx side (bound, state') meta source = do
       term <- buildExpressionThrows (ExMeta source._name) bound
-      answer <- blanked side ExTermination (postponing ctx state' (ExMeta source._name) term >>= maybe (kept term) pure)
+      answer <- blanked side ExTermination (fromMaybe term <$> postponing ctx state' (ExMeta source._name) term)
+      ctx._saveEval (EvBound ctx._nesting (ExMeta meta._name) answer)
       hold meta answer (bound, blaming source state')
-      where
-        kept :: Expression -> IO Expression
-        kept term = term <$ ctx._saveEval (EvBound ctx._nesting (ExMeta meta._name) term)
     postponing :: ReduceContext -> State -> Expression -> Expression -> IO (Maybe Expression)
     postponing ctx state' site (ExFormation bds)
       | copied bds = do

@@ -5034,6 +5034,46 @@ spec = do
         records <- recordedWith (joining <> counting) [] "⟦ box(x, w) ↦ ⟦ φ ↦ x.next ⟧, num(φ) ↦ ⟦⟧, inc(x) ↦ ⟦ λ ⤍ L_inc ⟧, items ↦ ⟦ tail ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧, y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎2 ⟧, a ↦ ⟦ Δ ⤍ 01- ⟧, b ↦ Φ.box( x ↦ Φ.items.tail, w ↦ Φ.inc( x ↦ ⟦ Δ ⤍ 2A- ⟧ ) ), λ ⤍ L_fork ⟧ ⟧"
         filter (isInfixOf "<deferred") records `shouldBe` ["    <deferred symbol=\"𝜎4\" by=\"morph\" at=\"𝑛2.φ\" of=\"Φ.box\"><with><symbol attr=\"x\">𝜎1</symbol><meta attr=\"w\">𝑛·2·7</meta></with></deferred>"]
 
+    describe "a 'cast' line reading a meta a 'defer' line bound" $ do
+      let pairing = T.pack "- λ: L_pair\n  morph:\n    𝑛1: $.x\n    𝑛2: $.y\n  defer:\n    𝑛3: 𝑛1\n  cast:\n    𝑛4: 𝑛3\n    𝑛5: 𝑛2\n  𝑛: ⟦ o ↦ 𝑛4 ⟧\n"
+          program = "⟦ same(i) ↦ ⟦ φ ↦ ξ.i ⟧, pair(x, y) ↦ ⟦ λ ⤍ L_pair ⟧, app ↦ Φ.pair( x ↦ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), y ↦ ⟦ φ ↦ ⟦ Δ ⤍ 01- ⟧, k ↦ ⟦⟧ ⟧ ).o ⟧"
+          recorded :: T.Text -> String -> String -> IO ([String], [String])
+          recorded entries world answer =
+            withTempFile "minutesXXXXXX.txt" $ \(text, one) ->
+              withTempFile "protocolXXXXXX.xml" $ \(xml, two) -> do
+                hClose one
+                hClose two
+                withLambdasOf entries $ \file ->
+                  withStdin world $
+                    testCLISucceeded ["morph", "--partial", "--locator=Q.app", "--symbolic=" ++ file, "--minutes=" ++ text, "--protocol=" ++ xml] [answer]
+                (,) <$> (lines <$> readProtocol text) <*> (lines <$> readProtocol xml)
+      it "names the fresh symbol a 'defer' line bound where a 'cast' line read that meta, in the minutes and in the protocol" $ do
+        (minutes, protocol) <- recorded pairing program "⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧"
+        minutes `shouldContain` ["    deferred 𝜎2 ≔ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ )  # 𝕄(𝑛1.φ)", "    cast 𝑛4·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧  # ⟦ λ ⤍ 𝜎2 ⟧ up to 𝑛2·1"]
+        filter (isInfixOf "𝑛3·1") minutes `shouldBe` []
+        protocol `shouldContain` ["    <cast meta=\"𝑛4·1\" of=\"𝜎2\" up-to=\"𝑛2·1\">𝑒·1·2</cast>"]
+        filter (isInfixOf "𝑛3·1") protocol `shouldBe` []
+      it "keeps naming a meta a 'morph' line bound where a 'cast' line read it without a 'defer' line" $ do
+        (minutes, protocol) <- recorded (T.pack "- λ: L_pair\n  morph: {𝑛1: $.x, 𝑛2: $.y}\n  cast: {𝑛4: 𝑛1, 𝑛5: 𝑛2}\n  𝑛: ⟦ o ↦ 𝑛4 ⟧\n") "⟦ pair(x, y) ↦ ⟦ λ ⤍ L_pair ⟧, app ↦ Φ.pair( x ↦ ⟦ λ ⤍ 𝜎1 ⟧, y ↦ ⟦ φ ↦ ⟦ Δ ⤍ 01- ⟧, k ↦ ⟦⟧ ⟧ ).o ⟧" "⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧, k ↦ ⟦⟧ ⟧"
+        minutes `shouldContain` ["    cast 𝑛4·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧, k ↦ ⟦⟧ ⟧  # 𝑛1·1 up to 𝑛2·1"]
+        protocol `shouldContain` ["    <cast meta=\"𝑛4·1\" of=\"𝑛1·1\" up-to=\"𝑛2·1\">𝑒·1·1</cast>"]
+      it "names the first of two fresh symbols two 'defer' lines bound to the same meta where a 'cast' line read it" $ do
+        (minutes, protocol) <- recorded (T.pack "- λ: L_pair\n  morph: {𝑛1: $.x, 𝑛2: $.y}\n  defer: {𝑛3: 𝑛1, 𝑛6: 𝑛1}\n  cast: {𝑛4: 𝑛3, 𝑛5: 𝑛2}\n  𝑛: ⟦ o ↦ 𝑛4, p ↦ 𝑛6 ⟧\n") program "⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧"
+        filter (isInfixOf "deferred 𝜎") minutes `shouldBe` ["    deferred 𝜎2 ≔ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ )  # 𝕄(𝑛1.φ)", "    deferred 𝜎3 ≔ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ )  # 𝕄(𝑛1.φ)"]
+        minutes `shouldContain` ["    cast 𝑛4·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧  # ⟦ λ ⤍ 𝜎2 ⟧ up to 𝑛2·1"]
+        protocol `shouldContain` ["    <cast meta=\"𝑛4·1\" of=\"𝜎2\" up-to=\"𝑛2·1\">𝑒·1·2</cast>"]
+        filter (isInfixOf "𝑛3·1") (minutes ++ protocol) `shouldBe` []
+      it "names the fresh symbol through two 'defer' lines where a 'cast' line read the second of them" $ do
+        (minutes, protocol) <- recorded (T.pack "- λ: L_pair\n  morph: {𝑛1: $.x, 𝑛2: $.y}\n  defer: {𝑛3: 𝑛1, 𝑛6: 𝑛3}\n  cast: {𝑛4: 𝑛6, 𝑛5: 𝑛2}\n  𝑛: ⟦ o ↦ 𝑛4 ⟧\n") program "⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧"
+        minutes `shouldContain` ["    cast 𝑛4·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧  # ⟦ λ ⤍ 𝜎2 ⟧ up to 𝑛2·1"]
+        protocol `shouldContain` ["    <cast meta=\"𝑛4·1\" of=\"𝜎2\" up-to=\"𝑛2·1\">𝑒·1·2</cast>"]
+        filter (isInfixOf "𝑛6·1") (minutes ++ protocol) `shouldBe` []
+      it "names the fresh symbol a 'defer' line of a join bound where a 'cast' line read that meta" $ do
+        (minutes, protocol) <- recorded (T.pack "- λ: L_fork\n  dataize: {𝛿1: $.c}\n  morph: {𝑛1: $.a, 𝑛2: $.b}\n  defer: {𝑛3: 𝑛1, 𝑛4: 𝑛2}\n  cast: {𝑛5: 𝑛3, 𝑛6: 𝑛4}\n  join: {on: 𝛿1, left: 𝑛5, right: 𝑛6}\n") "⟦ same(i) ↦ ⟦ φ ↦ ξ.i ⟧, app ↦ ⟦ λ ⤍ L_fork, c ↦ ⟦ λ ⤍ 𝜎9 ⟧, a ↦ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), b ↦ ⟦ φ ↦ ⟦ Δ ⤍ 01- ⟧, k ↦ ⟦⟧ ⟧ ⟧.φ ⟧" "λ ⤍ L_fork"
+        minutes `shouldContain` ["    cast 𝑛5·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎10 ⟧, k ↦ ⟦⟧ ⟧  # ⟦ λ ⤍ 𝜎10 ⟧ up to 𝑛·1·5"]
+        protocol `shouldContain` ["    <cast meta=\"𝑛5·1\" of=\"𝜎10\" up-to=\"𝑛·1·5\">𝑒·1·4</cast>"]
+        filter (isInfixOf "𝑛3·1") (minutes ++ protocol) `shouldBe` []
+
     describe "--acyclic" $ do
       let twins = "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], pair(a, b) -> [[ L> L_pair ]], t -> Φ.pair( a -> 7.plus( x -> 5.plus( x -> 6 ) ), b -> 7.plus( x -> 5.plus( x -> 6 ) ) ).φ ]]"
           pairs = T.pack "- λ: L_number_plus\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.number( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n- λ: L_pair\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: ⟦ φ ↦ ⟦ a ↦ 𝑛3, b ↦ 𝑛4 ⟧ ⟧\n"
