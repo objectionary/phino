@@ -427,6 +427,20 @@ spec = do
           unless (actual == expected) $
             expectationFailure ("The substitution did not render as " ++ show expected ++ ", got " ++ show actual)
       )
+    it "wraps the argument after a prefixed callee that exceeds the margin" $ do
+      let label = T.replicate 63 "f"
+          application = ExApplication (ExDispatch ExRoot (AtLabel label)) (ArTau (AtLabel "x") ExRoot)
+          actual = printSubsts' [Subst (Map.singleton (Named "𝑒1234567890") (MvExpression application))] (SWEET, UNICODE, MULTILINE, defaultMargin)
+          expected = "𝑒1234567890 >> Φ." ++ T.unpack label ++ "(\n  x ↦ Φ\n)"
+      unless (actual == expected) $
+        expectationFailure ("The argument did not wrap after the prefixed callee, got " ++ show actual)
+    it "keeps an argument on the last line of a multiline callee when it fits" $ do
+      let callee = ExFormation [BiTau (AtLabel "wide") ExRoot, BiTau (AtLabel "more") ExXi]
+          application = ExApplication callee (ArTau (AtLabel "x") ExRoot)
+          actual = printSubsts' [Subst (Map.singleton (Named "heading") (MvExpression application))] (SWEET, UNICODE, MULTILINE, 17)
+          expected = "heading >> ⟦\n  wide ↦ Φ,\n  more ↦ ξ\n⟧( x ↦ Φ )"
+      unless (actual == expected) $
+        expectationFailure ("The argument did not stay on the last line of the callee, got " ++ show actual)
     it "counts the prefix of a bindings value" $ do
       let actual = printSubsts' [Subst (Map.singleton (Named "bnd") (MvBindings [BiTau (AtLabel "a") (ExDispatch ExRoot (AtLabel "b")), BiTau (AtLabel "c") (ExDispatch ExRoot (AtLabel "d"))]))] (SWEET, UNICODE, MULTILINE, 22)
       unless (actual == "bnd >> ⟦\n  a ↦ Φ.b,\n  c ↦ Φ.d\n⟧") $

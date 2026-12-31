@@ -9,7 +9,7 @@ module Margin (defaultMargin, withMargin, withLines, withLinesFrom, WithMargin) 
 
 import CST
 import Lining (LineFormat (..), ToSingleLine, toSingleLine, withLineFormat)
-import Render (Render (..), displayWidth, lastLineWidthAtMost, widthAtMost)
+import Render (Render (..), displayWidth, lastLineWidthAtMostFrom, widthAtMost)
 
 defaultMargin :: Int
 defaultMargin = 80
@@ -42,13 +42,13 @@ instance WithMargin EXPRESSION where
     let single = toSingleLine ex
         wide = withMargin' (extra + lengthOf attr + 1, margin) expr
         narrow = withMargin' (extra, margin - lengthOf attr - 1) expr
-        asset = if lastLineWidthAtMost margin wide + lengthOf attr + 1 <= margin then wide else narrow
+        asset = if lastLineWidthAtMostFrom extra margin wide + lengthOf attr + 1 <= margin then wide else narrow
      in if fits extra margin single then single else EX_SINGLE (PA_TAU attr arrow asset) space (withMargin' cfg formation)
   withMargin' cfg@(extra, margin) ex@EX_APPLICATION{tab = tab@(TAB indt), ..} =
     let single = toSingleLine ex
         main = withMargin' cfg expr
         singleMain = toSingleLine expr
-        extra' = lastLineWidthAtMost margin main + 4
+        extra' = lastLineWidthAtMostFrom extra margin main + 4
         arg' = withMargin' (2 * indt, margin) argument
         singleArg = toSingleLine argument
      in if

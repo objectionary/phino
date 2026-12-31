@@ -6,7 +6,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Render (Render (..), Rendering, union, displayWidth, lastLineWidthAtMost, lengthAtMost, pieces, widthAtMost) where
+module Render (Render (..), Rendering, union, displayWidth, lastLineWidthAtMost, lastLineWidthAtMostFrom, lengthAtMost, pieces, widthAtMost) where
 
 import Bytes (nonFiniteName)
 import CST
@@ -69,10 +69,15 @@ lengthAtMost limit = go 0 . flip (forwards . rendering) []
       | otherwise = go (size + T.length chunk) rest
 
 lastLineWidthAtMost :: Render a => Int -> a -> Int
-lastLineWidthAtMost limit = go True 0 . flip (backwards . rendering) []
+lastLineWidthAtMost = lastLineWidthAtMostFrom 0
+
+lastLineWidthAtMostFrom :: Render a => Int -> Int -> a -> Int
+lastLineWidthAtMostFrom extra limit = go True 0 . flip (backwards . rendering) []
   where
     go :: Bool -> Int -> [Text] -> Int
-    go _ width [] = width
+    go _ width []
+      | extra /= 0 && extra > limit - width = limit + 1
+      | otherwise = width + extra
     go atEnd width (chunk : rest) = case T.unsnoc chunk of
       Nothing -> go atEnd width rest
       Just (prefix, character)
