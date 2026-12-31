@@ -498,8 +498,6 @@ xmirToFormationBinding derived cur fqn
         "λ" -> BiLambda <$> lambdaName derived cur fqn
         "φ" -> BiTau AtPhi <$> xmirToFormation derived cur (name : fqn)
         "ρ" -> BiTau AtRho <$> xmirToFormation derived cur (name : fqn)
-        ('+' : test) -> toAttr test cur >> BiTau (AtLabel (T.pack name)) <$> xmirToFormation derived cur (name : fqn)
-        ('-' : test) -> toAttr test cur >> BiTau (AtLabel (T.pack name)) <$> xmirToFormation derived cur (name : fqn)
         _ -> toAttr name cur >>= \attr -> BiTau attr <$> xmirToFormation derived cur (name : fqn)
   | otherwise = do
       name <- getAttr "name" cur
@@ -507,8 +505,6 @@ xmirToFormationBinding derived cur fqn
       attr <- case name of
         "φ" -> pure AtPhi
         "ρ" -> pure AtRho
-        ('+' : test) -> toAttr test cur >> pure (AtLabel (T.pack name))
-        ('-' : test) -> toAttr test cur >> pure (AtLabel (T.pack name))
         _ -> toAttr name cur
       case base of
         "∅" -> pure (BiVoid attr)

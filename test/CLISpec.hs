@@ -5185,7 +5185,7 @@ spec = do
       take 2 (lines grammar) `shouldBe` ["<Expression> := <Head> { <Dispatch> | <Application> }", "<Head> := <Formation> | \"ξ\" | \"Φ\" | \"⊥\""]
 
     it "prints a complete LaTeX grammar without an input program" $
-      testCLISucceeded ["ebnf", "--output=latex"] ["\\begin{ebnf}", "<Head> := <Formation> | \"\\(\\xi\\)\" | \"\\(\\Phi\\)\" | \"\\(\\bot\\)\"", "<Byte> := /[0-9A-F]\\{2\\}/", "\\end{ebnf}\n"]
+      testCLISucceeded ["ebnf", "--output=latex"] ["\\begin{ebnf}", "<Head> := <Formation> | \"\\(\\xi\\)\" | \"\\(\\Phi\\)\" | \"\\(\\bot\\)\"", "<Label> := /[a-z]", "<Byte> := /[0-9A-F]\\{2\\}/", "\\end{ebnf}\n"]
 
     forM_ ["text", "latex"] $ \format ->
       it ("writes the same " ++ format ++ " grammar to a file and to stdout") $
@@ -5458,7 +5458,7 @@ spec = do
         testCLISucceeded ["sodg", "--drop-tests"] ["F η0 a\nF η1 x\nP η0 a η1\n"]
 
     it "drops the tests of XMIR with --drop-tests" $
-      withStdin "<object><o name=\"app\"><o name=\"x\" base=\"Φ.number\"/><o name=\"+works\"><o name=\"φ\" base=\"Φ.true\"/></o></o></object>" $
+      withStdin "<object><o name=\"app\"><o name=\"x\" base=\"Φ.number\"/><o name=\"p🌵works\"><o name=\"φ\" base=\"Φ.true\"/></o></o></object>" $
         testCLISucceeded ["sodg", "--input=xmir", "--drop-tests"] ["F η0 app\nF η1 x\nD η2 η0 number\nP η1 x η2\nP η0 app η1\n"]
 
     it "keeps the tests without --drop-tests" $
