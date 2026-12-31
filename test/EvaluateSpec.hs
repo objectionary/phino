@@ -26,7 +26,7 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text qualified as T
 import Data.Time (getZonedTime)
 import Data.Yaml qualified as Decode
-import Deps (Duration (..), Evaluation (EvHeader, EvJoined, EvRun), Header (Header), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), World (World))
+import Deps (Duration (..), Evaluation (EvEmptied, EvHeader, EvJoined, EvRecalled, EvRun), Header (Header), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), World (World))
 import Encoding (Encoding (UNICODE))
 import Engine qualified
 import Files (allPathsIn)
@@ -273,6 +273,93 @@ testShares pth = do
 spec :: Spec
 spec = do
   known <- runIO fixtureLambdas
+
+  describe "names a void in an object handed over after losing an attribute" $ do
+    let program more = "⟦ done ↦ ⟦⟧, pair(l,r) ↦ ⟦ λ ⤍ L_pair ⟧, app ↦ ⟦ b ↦ ⟦ λ ⤍ L_next, o ↦ ⟦ λ ⤍ L_give ⟧" <> more <> " ⟧, λ ⤍ L_hold ⟧.φ ⟧"
+        rules give steps left right =
+          T.unlines
+            ( [ "- λ: L_hold"
+              , "  morph:"
+              , "    𝑛1: $.b"
+              , "  evaluate:"
+              , "    𝑛3: 𝑛1"
+              , "  𝑛: ⟦ φ ↦ 𝑛1 ⟧"
+              , "- λ: L_give"
+              , "  𝑛: \"" <> give <> "\""
+              , "- λ: L_next"
+              , "  morph:"
+              , "    𝑛5: $.o"
+              ]
+                ++ steps
+                ++ ["  𝑛: Φ.pair( l ↦ " <> left <> ", r ↦ " <> right <> " )"]
+            )
+        shed = "⟦ cant ↦ ∅, i ↦ Φ, b ↦ ξ ⟧.b"
+        direct object = "⟦ cant ↦ ∅, i ↦ " <> object <> " ⟧.cant"
+        emptied cheat' recall give left right =
+          let steps = ["  evaluate:", "    𝑛2: 𝑛5"] ++ ["    𝑛4: 𝑛5" | recall]
+           in observed cheat' recall (program "") (rules give steps left right)
+        separate cheat' other =
+          let steps = ["    𝑛6: $.q", "  evaluate:", "    𝑛2: 𝑛6", "    𝑛4: 𝑛5"]
+              entries = rules shed steps "𝑛4.cant" "𝑛2.cant" <> "- λ: L_more\n  𝑛: \"" <> other <> "\"\n"
+           in observed cheat' False (program ", q ↦ ⟦ λ ⤍ L_more ⟧") entries
+        postponed cheat' attr =
+          let world = "⟦ done ↦ ⟦⟧, keep(v,w) ↦ ⟦ λ ⤍ L_keep ⟧, pick(p,q) ↦ ⟦ φ ↦ Φ.done, go ↦ Φ.keep( v ↦ ξ.p, w ↦ ξ.q ) ⟧, app ↦ ⟦ b ↦ ⟦ λ ⤍ L_first ⟧, λ ⤍ L_hold ⟧.φ ⟧"
+              argument key = "⟦ cant ↦ ∅, i ↦ ⟦ y ↦ ⟦ ρ ↦ ⟦⟧ ⟧ ⟧.y, " <> key <> " ↦ ξ.cant ⟧." <> key
+              entries =
+                T.unlines
+                  [ "- λ: L_hold"
+                  , "  morph:"
+                  , "    𝑛1: $.b"
+                  , "  evaluate:"
+                  , "    𝑛2: 𝑛1"
+                  , "    𝑛3: 𝑛2"
+                  , "  𝑛: ⟦ φ ↦ 𝑛1 ⟧"
+                  , "- λ: L_first"
+                  , "  𝑛: \"Φ.pick( p ↦ " <> argument "b" <> ", q ↦ " <> argument attr <> " ).go\""
+                  , "- λ: L_keep"
+                  , "  morph:"
+                  , "    𝑛1: $.v"
+                  , "    𝑛2: $.w"
+                  , "  𝑛: ⟦ φ ↦ 𝑛1 ⟧"
+                  ]
+           in observed cheat' False world entries
+        observed cheat' recall world entries expected = do
+          expr <- parseExpressionThrows' MONOFORM world
+          table <- withLambdasOf entries readLambdas
+          facts <- factual recall
+          memo <- memoized recall
+          events <- newIORef []
+          recalls <- newIORef []
+          base <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+          let record (EvEmptied _ name source) = modifyIORef' events ((name, source) :)
+              record (EvRecalled _ (ExFormation [BiLambda (Function "L_give")]) answer) = modifyIORef' recalls (answer :)
+              record _ = pure ()
+              ctx = base{_symbolic = table, _facts = Just facts, _acyclic = recall, _memo = memo, _saveEval = record, _engine = if cheat' then Engine.cheat base._engine else base._engine}
+          started expr ctx
+          _ <- morph expr emptyState ctx
+          found <- reverse <$> readIORef events
+          when recall ((length <$> readIORef recalls) `shouldReturn` 1)
+          length found `shouldBe` length expected
+          length (nub (map fst found)) `shouldBe` length expected
+          map (shedSource . snd) found `shouldBe` expected
+          forM_ found $ \(_, source) -> show source `shouldNotSatisfy` isInfixOf "n·∅"
+        shedSource (ExDispatch (ExFormation bds) (AtLabel "cant")) = Just (AtLabel "b") `elem` map attributeFromBinding bds
+        shedSource _ = False
+    forM_ [False, True] $ \cheat' -> do
+      let check title = it (title <> ", cheat=" <> show cheat')
+          both object = emptied cheat' False shed "𝑛2.cant" (direct object) [True, False]
+      check "names two voids with equal retained attributes" $ both "Φ"
+      check "names two voids with unequal retained attributes" $ both "Φ.done"
+      check "keeps the whole answer given first" $ separate cheat' "⟦ cant ↦ ∅, i ↦ Φ ⟧" [True, False]
+      check "keeps two different sources of equal answers" $ separate cheat' "⟦ cant ↦ ∅, i ↦ Φ, z ↦ ξ ⟧.z" [True, False]
+      check "forces equal arguments from distinct whole objects" $ postponed cheat' "z" [True, False]
+      check "forces two copies of one argument" $ postponed cheat' "b" [True]
+      check "reads the same source twice" $ emptied cheat' False shed "𝑛2.cant" "𝑛2.cant" [True]
+      check "keeps two whole objects independent" $ emptied cheat' False "⟦ cant ↦ ∅, i ↦ Φ ⟧" "𝑛2.cant" (direct "Φ.done") [False, False]
+      check "retains the source across binding orders" $ emptied cheat' False "⟦ b ↦ ξ, i ↦ Φ, cant ↦ ∅ ⟧.b" "𝑛2.cant" (direct "Φ") [True, False]
+      check "fills a retained void" $ emptied cheat' False "⟦ cant ↦ ∅, i ↦ ∅, b ↦ ξ ⟧.b" "𝑛2( i ↦ Φ ).cant" (direct "Φ") [True, False]
+      check "remembers the first of two lost attributes" $ emptied cheat' False "⟦ cant ↦ ∅, i ↦ Φ, b ↦ ξ, c ↦ ξ ⟧.b" "𝑛2.c.cant" (direct "Φ") [False, True]
+      check "recalls an acyclic answer" $ emptied cheat' True shed "𝑛4.cant" (direct "Φ") [True, False]
 
   describe "evaluate with the λ functions of '--symbolic'" $ do
     let resources = "test-resources/evaluate-packs"

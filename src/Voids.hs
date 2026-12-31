@@ -5,7 +5,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, Marks, version, faded, holders, imprinted, kept, legible, marked, marks, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, doored, remade, revealed, revived, blamed, bottomed, brands, shed, shedding, silent, surviving, swapped, unprinted, vacated, voids, witnessed) where
+module Voids (Voids, Marks, version, faded, holders, imprinted, kept, legible, marked, marks, origins, advanced, literal, originalName, delayed, delay, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, dubbedWith, doored, remade, revealed, revived, blamed, bottomed, brands, shed, shedding, silent, surviving, swapped, exchanges, unprinted, vacated, voids, witnessed) where
 
 import AST
 import Control.Monad (mfilter, unless, when)
@@ -25,7 +25,9 @@ import Replacer (replaceEverywhere)
 type Table = IntMap.IntMap [(Expression, Expression)]
 
 data Store = Store
-  { _versions :: !Table
+  { _origins :: !(IORef Marks)
+  , _delayed :: !Table
+  , _versions :: !Table
   , _count :: !Int
   , _sources :: !Table
   , _shed :: !Shapes
@@ -70,7 +72,37 @@ isMark :: Binding -> Bool
 isMark bd = attributeFromBinding bd == Just mark
 
 voids :: IO Voids
-voids = (`Voids` False) <$> newIORef (Store IntMap.empty 0 IntMap.empty Map.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
+voids = do
+  table <- newIORef marks
+  (`Voids` False) <$> newIORef (Store table IntMap.empty IntMap.empty 0 IntMap.empty Map.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
+
+origins :: Voids -> IO (IORef Marks)
+origins (Voids store _) = _origins <$> readIORef store
+
+delayed :: Voids -> Expression -> IO (Maybe Expression)
+delayed (Voids store _) name = seek name . _delayed <$> readIORef store
+
+delay :: Voids -> Expression -> Expression -> IO ()
+delay (Voids store _) name body = atomicModifyIORef' store (\known -> (known{_delayed = put name body known._delayed}, ()))
+
+literal :: Expression -> Expression
+literal = go Set.empty
+  where
+    go :: Set.Set Attribute -> Expression -> Expression
+    go filled term@(ExFormation bds) =
+      ExFormation ([BiTau mark original | not (empties term `Set.isSubsetOf` filled)] ++ map binding bds)
+    go _ (ExDispatch inner attr) = ExDispatch (literal inner) attr
+    go filled (ExApplication inner (ArTau attr body)) = ExApplication (go (Set.insert attr filled) inner) (ArTau attr (literal body))
+    go _ term = term
+    binding :: Binding -> Binding
+    binding (BiTau attr body) = BiTau attr (literal body)
+    binding bd = bd
+
+originalName :: T.Text
+originalName = "n·∅whole"
+
+original :: Expression
+original = ExMeta originalName
 
 witnessed :: Voids -> IO Bool
 witnessed (Voids store _) = (\known -> known._count > 0) <$> readIORef store
@@ -195,7 +227,11 @@ owned known table = fmap unmarked . go
   where
     go :: Expression -> Maybe Expression
     go (ExApplication inner arg) = (`ExApplication` arg) <$> go inner
-    go (ExDispatch target attr) = (`ExDispatch` attr) <$> mfilter (not . handed known._shed) (maybe (Just target) (widened table target) (markOf target))
+    go (ExDispatch target attr) =
+      (`ExDispatch` attr) <$> case markOf target of
+        Just name | name == original -> Just target
+        Just name -> widened table target name
+        Nothing -> mfilter (not . handed known._shed) (Just target)
     go term = Just term
 
 handed :: Shapes -> Expression -> Bool
@@ -217,20 +253,33 @@ markOf (ExFormation bds) = listToMaybe [name | BiTau attr name <- bds, attr == m
 markOf _ = Nothing
 
 widened :: Marks -> Expression -> Expression -> Maybe Expression
-widened (Marks table _ _) target name = seek name table >>= (`restored` target)
+widened (Marks table _ _) target name = case seek target table of
+  Just wide -> Just wide
+  Nothing -> seek name table >>= (\wide -> restored False wide target)
 
-restored :: Expression -> Expression -> Maybe Expression
-restored (ExFormation wide) (ExFormation bds)
-  | and [Map.lookup attr plains == Just (settled bd) | (attr, bd) <- Map.toList kept'] = Just (ExFormation [maybe bd (kept' Map.!) (mfilter (`Map.member` kept') (attributeFromBinding bd)) | bd <- wide])
+advanced :: Expression -> Marks -> Marks
+advanced term (Marks table count doors) = Marks (foldr keep table (brands [term])) count doors
+  where
+    keep :: Expression -> Table -> Table
+    keep part known = case markOf part >>= (`seek` table) >>= (\wide -> restored True wide part) of
+      Just whole -> put part whole known
+      Nothing -> known
+
+restored :: Bool -> Expression -> Expression -> Maybe Expression
+restored traced (ExFormation wide) (ExFormation bds)
+  | all supported (Map.toList kept') =
+      Just (ExFormation [fromMaybe bd (attributeFromBinding bd >>= (`Map.lookup` kept')) | bd <- wide])
   where
     kept' :: Map.Map Attribute Binding
     kept' = Map.fromList [(attr, bd) | bd <- bds, Just attr <- [attributeFromBinding bd], attr /= mark]
-    plains :: Map.Map Attribute Binding
-    plains = Map.fromList [(attr, settled bd) | bd <- wide, Just attr <- [attributeFromBinding bd]]
-    settled :: Binding -> Binding
-    settled (BiTau attr body) = BiTau attr (bottomed body)
-    settled bd = bd
-restored _ _ = Nothing
+    previous :: Map.Map Attribute Binding
+    previous = Map.fromList [(attr, bd) | bd <- wide, Just attr <- [attributeFromBinding bd]]
+    supported :: (Attribute, Binding) -> Bool
+    supported (attr, bd) = case (Map.lookup attr previous, bd) of
+      (Just (BiVoid _), BiTau _ _) -> traced
+      (Just (BiTau _ old), BiTau _ new) -> traced || bottomed old == bottomed new
+      (old, _) -> old == Just bd
+restored _ _ _ = Nothing
 
 marked :: (Expression -> Expression -> IO Expression) -> Expression -> (Expression, [(Expression, Expression)]) -> Marks -> IO (Expression, Marks)
 marked placing before (after, pairs) table = do
@@ -240,12 +289,12 @@ marked placing before (after, pairs) table = do
     step :: Marks -> (Expression, Expression) -> IO (Marks, Expression)
     step known (redex@(ExDispatch whole@(ExFormation bds) attr), object)
       | shedding redex
-      , isNothing (markOf whole)
+      , maybe True (== original) (markOf whole)
       , [body] <- [body | BiTau attr' body <- bds, attr' == attr] = do
           let rest = [bd | bd <- bds, attributeFromBinding bd /= Just attr]
               (name, known') = titled known (unmarked whole)
           plain <- placing body (ExFormation rest)
-          made <- placing body (ExFormation (BiTau mark name : rest))
+          made <- placing body (ExFormation (BiTau mark name : filter (not . isMark) rest))
           pure (known', replanted plain made object)
     step known (_, object) = pure (known, object)
     replanted :: Expression -> Expression -> Expression -> Expression
@@ -512,7 +561,10 @@ imprinted (Voids store _) whole = atomicModifyIORef' store $ \known ->
     binding bd = pure bd
 
 dubbed :: Expression -> Expression -> Expression -> Expression
-dubbed old new shadow = evalState (go old new shadow) IntMap.empty
+dubbed = dubbedWith []
+
+dubbedWith :: [(Expression, Expression)] -> Expression -> Expression -> Expression -> Expression
+dubbedWith names old new shadow = evalState (go old new shadow) IntMap.empty
   where
     go :: Expression -> Expression -> Expression -> State Overlay Expression
     go before after term
@@ -522,7 +574,7 @@ dubbed old new shadow = evalState (go old new shadow) IntMap.empty
             >>= maybe (nested before after term >>= \made -> made <$ modify' (IntMap.insertWith (++) (hashExpression term) [(([before, after], term), made)])) pure
     nested :: Expression -> Expression -> Expression -> State Overlay Expression
     nested before (ExMeta name) term
-      | isName name && bottomed term == before = pure (ExMeta name)
+      | isName name && bottomed term == before = pure (fromMaybe (ExMeta name) (lookup term names))
     nested (ExApplication inner (ArTau attr body)) (ExApplication inner' (ArTau attr' body')) (ExApplication inner'' (ArTau attr'' body''))
       | attr == attr' && attr == attr'' = ExApplication <$> go inner inner' inner'' <*> (ArTau attr <$> go body body' body'')
     nested (ExDispatch inner attr) (ExDispatch inner' attr') (ExDispatch inner'' attr'')
@@ -530,17 +582,20 @@ dubbed old new shadow = evalState (go old new shadow) IntMap.empty
     nested _ _ term = pure term
 
 swapped :: Expression -> Expression -> Expression -> [Expression]
-swapped old new shadow = snd (execState (go old new shadow) (IntMap.empty, []))
+swapped old new = map snd . exchanges old new
+
+exchanges :: Expression -> Expression -> Expression -> [(Expression, Expression)]
+exchanges old new shadow = snd (execState (go old new shadow) (IntMap.empty, []))
   where
-    go :: Expression -> Expression -> Expression -> State (Overlay, [Expression]) ()
+    go :: Expression -> Expression -> Expression -> State (Overlay, [(Expression, Expression)]) ()
     go before after term
       | before == after = pure ()
       | otherwise = do
           seen <- gets (isJust . lookup ([before, after], term) . IntMap.findWithDefault [] (hashExpression term) . fst)
           unless seen (modify' (first (IntMap.insertWith (++) (hashExpression term) [(([before, after], term), term)])) >> nested before after term)
-    nested :: Expression -> Expression -> Expression -> State (Overlay, [Expression]) ()
+    nested :: Expression -> Expression -> Expression -> State (Overlay, [(Expression, Expression)]) ()
     nested before (ExMeta name) term
-      | isName name && bottomed term == before = modify' (second (term :))
+      | isName name && bottomed term == before = modify' (second ((ExMeta name, term) :))
     nested (ExApplication inner (ArTau _ body)) (ExApplication inner' (ArTau _ body')) (ExApplication inner'' (ArTau _ body'')) = go inner inner' inner'' >> go body body' body''
     nested (ExDispatch inner _) (ExDispatch inner' _) (ExDispatch inner'' _) = go inner inner' inner''
     nested _ _ _ = pure ()
