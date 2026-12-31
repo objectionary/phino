@@ -8,7 +8,7 @@ module PrinterSpec where
 import AST
 import Bytes (numToBts)
 import Control.Exception (evaluate)
-import Control.Monad (forM_)
+import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Encoding (Encoding (..))
@@ -71,6 +71,20 @@ spec = do
       (ExFormation [BiTau (AtLabel "x") (ExFormation voids)])
       (SWEET, ASCII, SINGLELINE, defaultMargin)
       `shouldContain` "a50000"
+
+  describe "a nested formation of only voids" $ do
+    let expr = ExFormation [BiTau (AtLabel "outer") (ExFormation [BiTau (AtLabel "longLabel") (ExFormation [BiVoid (AtLabel "queen"), BiVoid (AtLabel "rook")])]), BiVoid (AtLabel "tail")]
+    forM_
+      [ ("wraps a salty body to the margin", (SALTY, UNICODE, MULTILINE, 20), "⟦\n  outer ↦ ⟦\n    longLabel ↦ ⟦\n      queen ↦ ∅,\n      rook ↦ ∅\n    ⟧\n  ⟧,\n  tail ↦ ∅\n⟧")
+      , ("fits a salty body on one line at a wider margin", (SALTY, UNICODE, MULTILINE, 76), "⟦ outer ↦ ⟦ longLabel ↦ ⟦ queen ↦ ∅, rook ↦ ∅ ⟧ ⟧, tail ↦ ∅ ⟧")
+      , ("keeps a salty body on one line in singleline output", (SALTY, UNICODE, SINGLELINE, 20), "⟦ outer ↦ ⟦ longLabel ↦ ⟦ queen ↦ ∅, rook ↦ ∅ ⟧ ⟧, tail ↦ ∅ ⟧")
+      , ("keeps the empty body tight in sweet output", (SWEET, UNICODE, SINGLELINE, 20), "⟦ outer ↦ ⟦ longLabel(queen, rook) ↦ ⟦⟧ ⟧, tail ↦ ∅ ⟧")
+      ]
+      ( \(description, config, expected) -> it description $ do
+          let actual = printExpression' expr config
+          unless (actual == expected) $
+            expectationFailure ("The formation did not render as " ++ show expected ++ ", got " ++ show actual)
+      )
 
   describe "printExpression spells a term as it is read" $ do
     let given :: Expression -> Expression -> Expression

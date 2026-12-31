@@ -429,7 +429,7 @@ instance ToCST Binding PAIR where
   toCST (BiAny _) _ = error "An anonymous meta binding cannot be converted to PAIR"
 
 instance ToCST Pair PAIR where
-  toCST (PaTau (ArTau attr exp@(ExFormation bds))) ctx =
+  toCST (PaTau (ArTau attr exp@(ExFormation bds))) ctx@(tabs, _) =
     let (run, after) = span positionless bds
         seen = scanl (\acc bd -> acc || named bd) False run
         left = drop 1 (scanr (\bd acc -> named bd || acc) False run)
@@ -445,8 +445,11 @@ instance ToCST Pair PAIR where
               attr'
               (map (`toCST` ctx) voids')
               ARROW
-              (toCST (ExFormation (others ++ rest)) ctx)
+              (body (others ++ rest))
     where
+      body :: [Binding] -> EXPRESSION
+      body [] = EX_FORMATION LSB NO_EOL NO_TAB (BI_EMPTY (TAB (tabs + 1))) NO_EOL NO_TAB RSB
+      body bindings = toCST (ExFormation bindings) ctx
       positionless :: Binding -> Bool
       positionless (BiVoid (AtLabel _)) = True
       positionless (BiVoid AtPhi) = True
