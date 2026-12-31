@@ -7,6 +7,7 @@ import Control.Applicative (Alternative (..))
 import Control.Monad (unless)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (StateT, execStateT, gets, modify')
+import Data.Foldable (asum)
 import Data.List (intercalate, sortOn)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -56,6 +57,11 @@ repeated suffix (Ebnf rhs) = Ebnf (wrap <$> rhs)
     wrap body = Sequence ("{ " ++ render body ++ " }" ++ suffix)
 
 instance Grammar Ebnf where
+  recursive name branches = self
+    where
+      self = rule name (asum (map alternative branches))
+      alternative (Base term) = term
+      alternative (Postfix production step) = production (flip ($) <$> self <*> step)
   rule name (Ebnf body) = Ebnf $ do
     known <- gets (Map.member name)
     unless known $ do

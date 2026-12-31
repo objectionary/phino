@@ -5182,13 +5182,13 @@ spec = do
   describe "ebnf" $ do
     it "prints plain Unicode productions by default" $ do
       (grammar, _) <- withStdout (runCLI ["ebnf"])
-      take 2 (lines grammar) `shouldBe` ["<Expression> := <Head> { <Dispatch> | <Application> }", "<Head> := <Formation> | <Locator> | \"⊥\""]
+      take 1 (lines grammar) `shouldBe` ["<Expression> := <Formation> | <Application> | <Dispatch> | <Locator> | \"⊥\""]
 
     it "defines the root and current object as locators" $
       testCLISucceeded ["ebnf"] ["<Locator> := \"Φ\" | \"ξ\"\n"]
 
     it "prints a complete LaTeX grammar without an input program" $
-      testCLISucceeded ["ebnf", "--output=latex"] ["\\begin{ebnf}", "<Head> := <Formation> | <Locator> | \"\\(\\bot\\)\"", "<Locator> := \"\\(\\Phi\\)\" | \"\\(\\xi\\)\"", "<Label> := /[a-z]", "<Byte> := /[0-9A-F]\\{2\\}/", "\\end{ebnf}\n"]
+      testCLISucceeded ["ebnf", "--output=latex"] ["\\begin{ebnf}", "<Expression> := <Formation> | <Application> | <Dispatch> | <Locator> | \"\\(\\bot\\)\"", "<Locator> := \"\\(\\Phi\\)\" | \"\\(\\xi\\)\"", "<Label> := /[a-z]", "<Byte> := /[0-9A-F]\\{2\\}/", "\\end{ebnf}\n"]
 
     forM_ ["text", "latex"] $ \format ->
       it ("writes the same " ++ format ++ " grammar to a file and to stdout") $
