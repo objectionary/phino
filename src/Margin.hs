@@ -5,7 +5,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Margin (defaultMargin, withMargin, withLines, WithMargin) where
+module Margin (defaultMargin, withMargin, withLines, withLinesFrom, WithMargin) where
 
 import CST
 import Lining (LineFormat (..), ToSingleLine, toSingleLine, withLineFormat)
@@ -18,8 +18,11 @@ withMargin :: (WithMargin a) => Int -> a -> a
 withMargin margin = withMargin' (0, margin)
 
 withLines :: (WithMargin a, ToSingleLine a) => LineFormat -> Int -> a -> a
-withLines MULTILINE margin = withMargin margin
-withLines line _ = withLineFormat line
+withLines = withLinesFrom 0
+
+withLinesFrom :: (WithMargin a, ToSingleLine a) => Int -> LineFormat -> Int -> a -> a
+withLinesFrom offset MULTILINE margin = withMargin' (offset, margin)
+withLinesFrom _ line _ = withLineFormat line
 
 class WithMargin a where
   withMargin' :: (Int, Int) -> a -> a

@@ -414,6 +414,24 @@ spec = do
           it desc (printSubsts' substs config `shouldBe` expected)
       )
 
+  describe "a substitution printed at the margin" $ do
+    let value = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") (ExFormation [BiTau (AtLabel "a") (ExDispatch ExRoot (AtLabel "alpha")), BiTau (AtLabel "b") (ExDispatch ExRoot (AtLabel "beta"))]))
+        substs = [Subst (Map.singleton (Named "境界表示幅確認") (MvExpression value))]
+        flat = "境界表示幅確認 >> Φ.f( x ↦ ⟦ a ↦ Φ.alpha, b ↦ Φ.beta ⟧ )"
+    forM_
+      [ ("counts the displayed prefix width on the first line only", MULTILINE, "境界表示幅確認 >> Φ.f(\n  x ↦ ⟦ a ↦ Φ.alpha, b ↦ Φ.beta ⟧\n)")
+      , ("keeps the value on one line in flat output", SINGLELINE, flat)
+      ]
+      ( \(description, lining, expected) -> it description $ do
+          let actual = printSubsts' substs (SWEET, UNICODE, lining, length flat)
+          unless (actual == expected) $
+            expectationFailure ("The substitution did not render as " ++ show expected ++ ", got " ++ show actual)
+      )
+    it "counts the prefix of a bindings value" $ do
+      let actual = printSubsts' [Subst (Map.singleton (Named "bnd") (MvBindings [BiTau (AtLabel "a") (ExDispatch ExRoot (AtLabel "b")), BiTau (AtLabel "c") (ExDispatch ExRoot (AtLabel "d"))]))] (SWEET, UNICODE, MULTILINE, 22)
+      unless (actual == "bnd >> ⟦\n  a ↦ Φ.b,\n  c ↦ Φ.d\n⟧") $
+        expectationFailure ("The bindings did not wrap after the prefix, got " ++ show actual)
+
   describe "printExpressionHidingRho strips rho at every nesting depth" $
     it "three nested formations, each with its own rho" $ do
       let deep =
