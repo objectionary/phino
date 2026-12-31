@@ -4,7 +4,7 @@
 module EbnfSpec where
 
 import Data.List (isInfixOf, nub, sort)
-import Ebnf (ebnf)
+import Ebnf (Format (Plain), ebnf, formatted)
 import Parser (expression)
 import Test.Hspec
 
@@ -17,6 +17,12 @@ spec = do
         rows = lines (ebnf expression)
     sort (concatMap (names . takeWhile (/= ' ')) rows) `shouldBe` sort (nub (concatMap names rows))
   it "only publishes one named argument per application" $
-    lines (ebnf expression) `shouldContain` ["<Application> := \"(\" <Argument> \")\" \\\\"]
+    lines (ebnf expression) `shouldContain` ["<Application> := \"(\" <TauPair> \")\" \\\\"]
+  it "lists the four kinds of pairs in a formation" $
+    lines (formatted Plain expression) `shouldContain` ["<Pair> := <VoidPair> | <TauPair> | <DeltaPair> | <LambdaPair>"]
+  it "defines the named pair shared by formations and applications" $
+    lines (formatted Plain expression) `shouldContain` ["<TauPair> := <Attribute> \"↦\" <Expression>"]
+  it "allows an empty binding or a comma-separated list of pairs" $
+    lines (formatted Plain expression) `shouldContain` ["<Binding> := [ <Pair> { \",\" <Pair> } ]"]
   it "omits aliases, sugar and pattern variables" $
     filter (`isInfixOf` ebnf expression) ["[[", "->", "D>", "L>", "\"Q\"", "\"$\"", "𝜏", "!e", "𝐵", "𝜎", "𝛿", "<Number>", "<String>", "\":\""] `shouldBe` []

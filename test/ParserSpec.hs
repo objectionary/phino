@@ -360,13 +360,17 @@ spec = do
       , ("zz-", Nothing)
       ]
 
+  it "uses the same τ-pair for a bound attribute and an application" $ do
+    let pair = ArTau (AtLabel "target") ExXi
+    parseExpression "⟦ target ↦ ξ ⟧(target ↦ ξ)" `shouldBe` Right (ExApplication (ExFormation [BiPair (PaTau pair)]) pair)
+
   describe "parse binding" $
     test
       parseBinding
       [ ("x -> $", Just (BiTau (AtLabel "x") ExXi))
       , ("y -> Q", Just (BiTau (AtLabel "y") ExRoot))
       , ("z -> ?", Just (BiVoid (AtLabel "z")))
-      , ("w -> ∅", Just (BiVoid (AtLabel "w")))
+      , ("w -> ∅", Just (BiPair (PaVoid (AtLabel "w"))))
       , ("^ -> T", Just (BiTau AtRho ExTermination))
       , ("@ -> $", Just (BiTau AtPhi ExXi))
       , ("ρ -> Q", Just (BiTau AtRho ExRoot))
@@ -378,11 +382,11 @@ spec = do
       , ("D> 01-02-03", Just (BiDelta (BtMany ["01", "02", "03"])))
       , ("D> !d1", Just (BiDelta (BtMeta "d1")))
       , ("Δ ⤍ FF-", Just (BiDelta (BtOne "FF")))
-      , ("Δ ⤍ --", Just (BiDelta BtEmpty))
+      , ("Δ ⤍ --", Just (BiPair (PaDelta BtEmpty)))
       , ("L> Func", Just (BiLambda (Function "Func")))
       , ("L> Function_name", Just (BiLambda (Function "Function_name")))
       , ("L> Aφ", Just (BiLambda (Function "Aφ")))
-      , ("λ ⤍ Test", Just (BiLambda (Function "Test")))
+      , ("λ ⤍ Test", Just (BiPair (PaLambda (Function "Test"))))
       , ("L> !F1", Just (BiLambda (FnMeta "F1")))
       , ("L> !F2", Just (BiLambda (FnMeta "F2")))
       , ("λ ⤍ 𝑓1", Just (BiLambda (FnMeta "F1")))

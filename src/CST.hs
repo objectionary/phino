@@ -337,7 +337,7 @@ instance ToCST Expression EXPRESSION where
       single [BiTau AtDelta _] = Nothing
       single [BiTau AtLambda _] = Nothing
       single [bd@(BiTau _ ExFormation{})] | inlined (toCST bd ctx) = Nothing
-      single [BiTau attr expr] = Just (PA_TAU (toCST attr ctx) ARROW (toCST expr ctx))
+      single [BiPair (PaTau arg)] = Just (toCST arg ctx)
       single [BiVoid AtRho] = Nothing
       single [bd@(BiVoid _)] = Just (toCST bd ctx)
       single [bd@(BiDelta _)] = Just (toCST bd ctx)
@@ -424,7 +424,12 @@ instance ToCST [Binding] BINDINGS where
   toCST (bd : bds) ctx@(tabs, eol) = BDS_PAIR eol (TAB tabs) (toCST bd ctx) (toCST bds ctx)
 
 instance ToCST Binding PAIR where
-  toCST (BiTau attr exp@(ExFormation bds)) ctx =
+  toCST (BiPair item) ctx = toCST item ctx
+  toCST (BiMeta mt) _ = error $ "BiMeta binding " ++ T.unpack mt ++ " cannot be converted to PAIR"
+  toCST (BiAny _) _ = error "An anonymous meta binding cannot be converted to PAIR"
+
+instance ToCST Pair PAIR where
+  toCST (PaTau (ArTau attr exp@(ExFormation bds))) ctx =
     let (run, after) = span positionless bds
         seen = scanl (\acc bd -> acc || named bd) False run
         left = drop 1 (scanr (\bd acc -> named bd || acc) False run)
@@ -456,16 +461,14 @@ instance ToCST Binding PAIR where
       isVoid :: Binding -> Bool
       isVoid BiVoid{} = True
       isVoid _ = False
-  toCST (BiTau attr exp) ctx = PA_TAU (toCST attr ctx) ARROW (toCST exp ctx)
-  toCST (BiVoid attr) ctx = PA_VOID (toCST attr ctx) ARROW EMPTY
-  toCST (BiDelta bts) ctx = PA_DELTA (toCST bts ctx)
-  toCST (BiLambda (Function name)) _ = PA_LAMBDA name
-  toCST (BiLambda (FnMeta mt)) _ = PA_META_LAMBDA (META NO_EXCL F (metaTail mt))
-  toCST (BiLambda (FnAny _)) _ = PA_META_LAMBDA (anyMeta F)
-  toCST (BiLambda (FnSymbol idx)) _ = PA_META_LAMBDA (META NO_EXCL S (T.pack (show idx)))
-  toCST (BiLambda (FnFresh _)) _ = PA_META_LAMBDA (anyMeta S)
-  toCST (BiMeta mt) _ = error $ "BiMeta binding " ++ T.unpack mt ++ " cannot be converted to PAIR"
-  toCST (BiAny _) _ = error "An anonymous meta binding cannot be converted to PAIR"
+  toCST (PaTau arg) ctx = toCST arg ctx
+  toCST (PaVoid attr) ctx = PA_VOID (toCST attr ctx) ARROW EMPTY
+  toCST (PaDelta bts) ctx = PA_DELTA (toCST bts ctx)
+  toCST (PaLambda (Function name)) _ = PA_LAMBDA name
+  toCST (PaLambda (FnMeta mt)) _ = PA_META_LAMBDA (META NO_EXCL F (metaTail mt))
+  toCST (PaLambda (FnAny _)) _ = PA_META_LAMBDA (anyMeta F)
+  toCST (PaLambda (FnSymbol idx)) _ = PA_META_LAMBDA (META NO_EXCL S (T.pack (show idx)))
+  toCST (PaLambda (FnFresh _)) _ = PA_META_LAMBDA (anyMeta S)
 
 instance ToCST Argument PAIR where
   toCST (ArTau attr exp) ctx = PA_TAU (toCST attr ctx) ARROW (toCST exp ctx)

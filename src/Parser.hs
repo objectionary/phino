@@ -25,7 +25,6 @@ where
 
 import AST
 import Bytes (nonFiniteBts, nonFiniteOf, numToBts, strToBts)
-import Control.Applicative ((<**>))
 import qualified Control.Applicative as A
 import Control.Exception (Exception)
 import Control.Monad (unless, when)
@@ -290,18 +289,20 @@ metaBinding :: Parser Binding
 metaBinding = either BiAny BiMeta <$> metaVar 'B' "𝐵"
 
 binding :: Grammar g => g Binding
-binding =
-  rule "Binding" $
-    expect "binding" $
-      choice
-        [ BiDelta <$ attempt delta <*> bytes
-        , exclude Meta (try metaBinding)
-        , BiLambda <$ attempt lambda <*> lambdaName
-        , attribute <**> value
-        ]
-  where
-    value = rule "Value" (BiVoid <$ attempt blank <|> flip BiTau <$> tauValue)
-    blank = arrow *> vacant <* action (notFollowedBy colon)
+binding = expect "binding" (exclude Meta (try metaBinding) <|> BiPair <$> pair)
+
+pair :: Grammar g => g Pair
+pair =
+  rule "Pair" $
+    choice
+      [ rule "VoidPair" (attempt (PaVoid <$> attribute <* arrow <* vacant <* action (notFollowedBy colon)))
+      , PaTau <$> tauPair
+      , rule "DeltaPair" (PaDelta <$ attempt delta <*> bytes)
+      , rule "LambdaPair" (PaLambda <$ attempt lambda <*> lambdaName)
+      ]
+
+tauPair :: Grammar g => g Argument
+tauPair = rule "TauPair" (ArTau <$> attribute <*> tauValue)
 
 void' :: Grammar g => g Attribute
 void' =
@@ -315,7 +316,7 @@ attribute :: Grammar g => g Attribute
 attribute = rule "Attribute" $ expect "attribute" (void' <|> exclude Meta (either AtAny AtMeta <$> metaVar 't' "𝜏"))
 
 argument :: Grammar g => g Argument
-argument = rule "Argument" (action named *> (ArTau <$> attribute <* arrow <*> expression))
+argument = action named *> tauPair
   where
     named :: Parser ()
     named = do
@@ -342,7 +343,7 @@ formationBindingsOffsets :: Grammar g => g [(Int, Binding)]
 formationBindingsOffsets =
   rule "Formation" $
     twofold (symbol "[[") (symbol "⟦")
-      *> option [] ((:) <$> item <*> A.many (symbol "," *> item))
+      *> rule "Binding" (option [] ((:) <$> item <*> A.many (symbol "," *> item)))
       <* twofold (symbol "]]") (symbol "⟧")
   where
     item = (,) <$> action getOffset <*> binding
