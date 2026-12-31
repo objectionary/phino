@@ -27,7 +27,7 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
-import Deps (Duration (..), Evaluation (EvDispatched, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvParented, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
+import Deps (Duration (..), Evaluation (EvDispatched, EvFed, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvParented, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
 import Engine (Engine (_cheats, _normal))
 import Engine qualified
 import Files (allPathsIn)
@@ -441,6 +441,30 @@ spec = do
         answer <- either (const (pure Raised)) (\found -> adopted ctx{_memo = memo} found (form 2)) kin
         evaluate (hashExpression (ended answer))
       renamed `shouldBe` Just (hashExpression (deep 2))
+
+  describe "defines fresh symbols when adopting an answer" $ do
+    let symbol idx = ExFormation [BiLambda (FnSymbol idx)]
+        form idx = ExFormation [BiLambda (Function "L_outer"), BiTau AtPhi (symbol idx)]
+        replay coin = do
+          memo <- memoized True
+          base <- defaultReduceContext ExRoot
+          spent <- newIORef 31
+          records <- newIORef []
+          let ctx = base{_memo = memo, _minted = spent, _saveEval = \record -> modifyIORef' records (record :)}
+              firing = Firing "L_outer" [Left 7] [] Nothing
+              answer = Joined (symbol 19)
+          struck memo [(19, coin)]
+          minting ctx firing answer
+          kindle ctx._sides memo Nothing (form 7) firing answer
+          Right kin <- kindred ctx (form 13)
+          _ <- adopted ctx kin (form 13)
+          readIORef records
+    it "renames the application that fed a symbol" $ do
+      records <- replay (Fed (ExApplication (symbol 7) (ArTau AtPhi (symbol 7))))
+      [(idx, term) | EvFed _ idx term <- records] `shouldBe` [(32, ExApplication (symbol 13) (ArTau AtPhi (symbol 13)))]
+    it "renames the origin, site and call of a loop" $ do
+      records <- replay (Cycle Dataization (form 7) (symbol 7) (ExDispatch (symbol 7) AtPhi))
+      [(judgment, origin, site, call) | EvLooped _ judgment origin site call <- records] `shouldBe` [(Dataization, form 13, symbol 13, Just (32, ExDispatch (symbol 13) AtPhi))]
 
   describe "adopts a branch using one field of a fork" $ do
     let replay :: Maybe Int -> Int -> [Int] -> IO ([T.Text], [Int], [Int])

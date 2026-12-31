@@ -333,6 +333,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       (stood, known, spent) <- awaited ctx . evaluate . (\made@(stood, known, _) -> built stood `seq` length known `seq` made) . symbolized ctx._symbolic declares term =<< readIORef ctx._minted
       writeIORef ctx._minted spent
       mapM_ (\(fresh, bytes) -> ctx._saveEval (EvSymbolized ctx._nesting fresh bytes)) known
+      struck ctx._memo [(fresh, Datum bytes) | (fresh, bytes) <- known]
       spell ctx._memo known
       stood <$ merging ctx [term] stood
     ruled :: ReduceContext -> [Y.Rule] -> State -> Expression -> IO (Expression, State)

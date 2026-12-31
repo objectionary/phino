@@ -1708,6 +1708,15 @@ spec = do
         protocol <- readProtocol path
         map (dropWhile (== ' ')) (lines protocol) `shouldContain` ["<joined symbol=\"𝜎7\" on=\"𝜎4\" left=\"𝜎8\" right=\"𝜎2\" terminator=\"𝜎8\"/>"]
 
+    it "defines the datum of a renamed symbol before the answer uses it" $
+      withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
+        hClose stream
+        withLambdasOf (T.pack "- λ: L_add\n  dataize:\n    𝛿1: $.x\n    𝛿2: $.y\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_h\n  morph:\n    𝑛1: $.c\n    𝑛2: ⟦ Δ ⤍ 05- ⟧\n  symbolize:\n    𝑛3: 𝑛2\n  𝑛: ⟦ got ↦ Φ.add( x ↦ 𝑛1, y ↦ 𝑛3 ), raw ↦ 𝑛3 ⟧\n- λ: L_hold\n  morph:\n    𝑛1: $.k1.got\n    𝑛2: $.k2.got\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛3, y ↦ 𝑛4 ⟧ ⟧\n") $ \file ->
+          withStdin "⟦ add(x, y) ↦ ⟦ λ ⤍ L_add ⟧, h(c) ↦ ⟦ λ ⤍ L_h ⟧, go ↦ ⟦ λ ⤍ L_hold, k1 ↦ Φ.h( c ↦ ⟦ λ ⤍ 𝜎1 ⟧ ), k2 ↦ Φ.h( c ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) ⟧, app ↦ Φ.go.out ⟧" $
+            testCLISucceeded ["morph", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--quiet", "--sweet", "--hide-rho", "--protocol=" ++ path] []
+        protocol <- readProtocol path
+        takeWhile (not . isPrefixOf "<renamed ") (map (dropWhile (== ' ')) (lines protocol)) `shouldContain` ["<symbolized symbol=\"𝜎4\">05-</symbolized>"]
+
     it "writes no minted record for a symbol a renamed answer holds in place of a datum it symbolized" $
       withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
         hClose stream
