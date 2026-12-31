@@ -665,7 +665,7 @@ Include the file in a LaTeX document as follows.
 
 ```latex
 \documentclass{article}
-\usepackage{naive-ebnf,amssymb,stmaryrd}
+\usepackage{naive-ebnf,amssymb,stmaryrd,upgreek}
 \begin{document}
 \input{grammar.tex}
 \end{document}
