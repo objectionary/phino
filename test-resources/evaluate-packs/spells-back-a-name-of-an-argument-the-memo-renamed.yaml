@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The memo renames the argument both sides of the first join share. The new
+# name is a name of an argument too, so the result spells it back (#2752).
+cheat: true
+acyclic: true
+symbolic: |
+  - λ: L_hold
+    morph:
+      𝑛1: $.a
+      𝑛2: $.b
+    𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      'on': 𝛿1
+      left: $.l
+      right: $.r
+location: Q.app
+input: |-
+  ⟦
+    last(p, q) ↦ ⟦ φ ↦ ξ.q ⟧,
+    wrap(v) ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎1 ⟧ ⟧,
+    top(z, s) ↦ ⟦ m ↦ Φ.last( p ↦ ⟦ Δ ⤍ 01- ⟧, q ↦ Φ.last( p ↦ ξ.z.n, q ↦ ξ.s ) ) ⟧,
+    fork(on, l, r) ↦ ⟦ λ ⤍ L_pick ⟧,
+    a ↦ Φ.fork( on ↦ ⟦ λ ⤍ 𝜎5 ⟧, l ↦ Φ.top( z ↦ ⟦ n ↦ ⟦ λ ⤍ 𝜎9 ⟧ ⟧, s ↦ ⟦ λ ⤍ 𝜎3 ⟧ ).m, r ↦ Φ.top( z ↦ ⟦ n ↦ ⟦ λ ⤍ 𝜎9 ⟧ ⟧, s ↦ ⟦ λ ⤍ 𝜎4 ⟧ ).m ),
+    b ↦ Φ.fork( on ↦ ⟦ λ ⤍ 𝜎6 ⟧, l ↦ Φ.top( z ↦ ⟦ n ↦ ⟦ λ ⤍ 𝜎8 ⟧ ⟧, s ↦ ⟦ λ ⤍ 𝜎3 ⟧ ).m, r ↦ Φ.top( z ↦ ⟦ n ↦ ⟦ λ ⤍ 𝜎8 ⟧ ⟧, s ↦ ⟦ λ ⤍ 𝜎4 ⟧ ).m ),
+    go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.a.q, b ↦ Φ.b.q ⟧,
+    app ↦ Φ.go.out
+  ⟧
+result: '⟦ x ↦ ⟦ φ ↦ q, p ↦ 𝜎9:λ, q ↦ 𝜎10:λ ⟧, y ↦ ⟦ φ ↦ q, p ↦ 𝜎8:λ, q ↦ 𝜎11:λ ⟧ ⟧'
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.go  # ⟦ λ ⤍ L_hold, a ↦ Φ.a.q, b ↦ Φ.b.q ⟧
+    𝔼(L_hold):
+      𝕄(ξ.a):
+        normalized 𝑛·1·1 ≔ Φ.fork( on ↦ 𝜎5:λ, l ↦ Φ.top( z ↦ 𝜎9:λ:n, s ↦ 𝜎3:λ ).m, r ↦ Φ.top( z ↦ 𝜎9:λ:n, s ↦ 𝜎4:λ ).m )  # Φ.a
+        remembered 𝑛·1·2 ≡ Φ.fork  # ⟦ on ↦ ∅, l ↦ ∅, r ↦ ∅, λ ⤍ L_pick ⟧
+        𝑛·1·3 ≔ Φ.fork( on ↦ 𝜎5:λ )
+        𝑛·1·4 ≔ ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎5:λ ⟧
+        remembered 𝑛·1·4 ≡ 𝑛·1·2( on ↦ 𝜎5:λ )
+        shared 𝑛·1 ≔ Φ.top( z ↦ 𝜎9:λ:n, s ↦ 𝜎3:λ ).m
+        𝑛·1·5 ≔ 𝑛·1·3( l ↦ 𝑛·1 )
+        𝑛·1·6 ≔ ⟦ r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎5:λ, l ↦ 𝑛·1 ⟧
+        remembered 𝑛·1·6 ≡ 𝑛·1·4( l ↦ 𝑛·1 )
+        shared 𝑛·2 ≔ Φ.top( z ↦ 𝜎9:λ:n, s ↦ 𝜎4:λ ).m
+        𝑛·1·7 ≔ 𝑛·1·6( r ↦ 𝑛·2 )
+        𝑛·1·8 ≔ ⟦ λ ⤍ L_pick, on ↦ 𝜎5:λ, l ↦ 𝑛·1, r ↦ 𝑛·2 ⟧
+        remembered 𝑛·1·8 ≡ 𝑛·1·7
+        𝔼(L_pick):
+          𝔻(ξ.on):
+            𝛿·2·1 ≔ 𝔻(𝜎5:λ)
+          𝛿1·2 ≔ 𝛿·2·1  # 𝔻(ξ.on)
+          𝕄(ξ.l):
+            normalized 𝑛·2·1 ≔ ⟦ z ↦ ∅, s ↦ ∅, m ↦ Φ.last( p ↦ 01-:Δ, q ↦ Φ.last( p ↦ z.n, q ↦ s ) ) ⟧  # Φ.top
+            𝑛·2·2 ≔ Φ.top( z ↦ 𝜎9:λ:n )
+            𝑛·2·3 ≔ ⟦ s ↦ ∅, m ↦ Φ.last( p ↦ 01-:Δ, q ↦ Φ.last( p ↦ z.n, q ↦ s ) ), z ↦ 𝜎9:λ:n ⟧
+            𝑛·2·4 ≔ 𝑛·2·2( s ↦ 𝜎3:λ )
+            𝑛·2·5 ≔ ⟦ m ↦ Φ.last( p ↦ 01-:Δ, q ↦ Φ.last( p ↦ z.n, q ↦ s ) ), z ↦ 𝜎9:λ:n, s ↦ 𝜎3:λ ⟧
+            shared 𝑛·3 ≔ ⟦ z ↦ 𝜎9:λ:n, s ↦ 𝜎3:λ ⟧.z.n
+            normalized 𝑛·2·6 ≔ Φ.last( p ↦ 01-:Δ, q ↦ Φ.last( p ↦ 𝑛·3, q ↦ 𝜎3:λ ) )  # 𝑛·2·5.m
+            remembered 𝑛·2·7 ≡ Φ.last  # ⟦ p ↦ ∅, q ↦ ∅, φ ↦ q ⟧
+            𝑛·2·8 ≔ Φ.last( p ↦ 01-:Δ )
+            𝑛·2·9 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 01-:Δ ⟧
+            remembered 𝑛·2·9 ≡ 𝑛·2·7( p ↦ 01-:Δ )
+            shared 𝑛·4 ≔ Φ.last( p ↦ 𝑛·3, q ↦ 𝜎3:λ )
+            𝑛·2·10 ≔ 𝑛·2·8( q ↦ 𝑛·4 )
+            𝑛·2·11 ≔ ⟦ φ ↦ q, p ↦ 01-:Δ, q ↦ 𝑛·4 ⟧
+            remembered 𝑛·2·11 ≡ 𝑛·2·9( q ↦ 𝑛·4 )
+            morphed 𝑛·2·12 ≔ 𝑛·2·11
+          𝕄(ξ.r):
+            𝑛·2·13 ≔ Φ.top( z ↦ 𝜎9:λ:n )
+            𝑛·2·14 ≔ ⟦ s ↦ ∅, m ↦ 𝑛·2·8( q ↦ Φ.last( p ↦ z.n, q ↦ s ) ), z ↦ 𝜎9:λ:n ⟧
+            𝑛·2·15 ≔ 𝑛·2·13( s ↦ 𝜎4:λ )
+            𝑛·2·16 ≔ ⟦ m ↦ 𝑛·2·8( q ↦ Φ.last( p ↦ z.n, q ↦ s ) ), z ↦ 𝜎9:λ:n, s ↦ 𝜎4:λ ⟧
+            shared 𝑛·5 ≔ ⟦ z ↦ 𝜎9:λ:n, s ↦ 𝜎4:λ ⟧.z.n
+            normalized 𝑛·2·17 ≔ 𝑛·2·8( q ↦ Φ.last( p ↦ 𝑛·5, q ↦ 𝜎4:λ ) )  # 𝑛·2·16.m
+            𝑛·2·18 ≔ Φ.last( p ↦ 01-:Δ )
+            𝑛·2·19 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 01-:Δ ⟧
+            shared 𝑛·6 ≔ Φ.last( p ↦ 𝑛·5, q ↦ 𝜎4:λ )
+            𝑛·2·20 ≔ 𝑛·2·18( q ↦ 𝑛·6 )
+            𝑛·2·21 ≔ ⟦ φ ↦ q, p ↦ 01-:Δ, q ↦ 𝑛·6 ⟧
+            remembered 𝑛·2·21 ≡ 𝑛·2·19( q ↦ 𝑛·6 )
+            morphed 𝑛·2·22 ≔ 𝑛·2·21
+          joined 𝜎10 ≔ 𝛿1·2 ? 𝜎3 : 𝜎4
+          𝑛·2·23 ≔ ⟦ φ ↦ q, p ↦ 01-:Δ, q ↦ Φ.last( p ↦ 𝑛·3, q ↦ 𝜎10:λ ) ⟧
+          remembered 𝑛·2·23 ≡ 𝑛·1·8
+          memoized 𝑛·1·8 ⇛ 𝑛·2·23
+          evaluated 𝑛·2·24 ≔ 𝑛·2·23  # 𝑛·1·8
+        normalized 𝑛·1·9 ≔ Φ.last( p ↦ 𝑛·3, q ↦ 𝜎10:λ )  # 𝑛·2·24.q
+        𝑛·1·10 ≔ Φ.last( p ↦ 𝑛·3 )
+        𝑛·1·11 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·3 ⟧
+        remembered 𝑛·1·11 ≡ 𝑛·2·7( p ↦ 𝑛·3 )
+        𝑛·1·12 ≔ 𝑛·1·11( q ↦ 𝜎10:λ )
+        𝑛·1·13 ≔ ⟦ φ ↦ q, p ↦ 𝑛·3, q ↦ 𝜎10:λ ⟧
+        remembered 𝑛·1·13 ≡ 𝑛·1·12
+        morphed 𝑛·1·14 ≔ 𝑛·1·13
+      𝑛1·1 ≔ 𝑛·1·14  # 𝕄(ξ.a)
+      𝕄(ξ.b):
+        normalized 𝑛·1·15 ≔ Φ.fork( on ↦ 𝜎6:λ, l ↦ Φ.top( z ↦ 𝜎8:λ:n, s ↦ 𝜎3:λ ).m, r ↦ Φ.top( z ↦ 𝜎8:λ:n, s ↦ 𝜎4:λ ).m )  # Φ.b
+        𝑛·1·16 ≔ Φ.fork( on ↦ 𝜎6:λ )
+        𝑛·1·17 ≔ ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎6:λ ⟧
+        remembered 𝑛·1·17 ≡ 𝑛·1·2( on ↦ 𝜎6:λ )
+        shared 𝑛·7 ≔ Φ.top( z ↦ 𝜎8:λ:n, s ↦ 𝜎3:λ ).m
+        𝑛·1·18 ≔ 𝑛·1·16( l ↦ 𝑛·7 )
+        𝑛·1·19 ≔ ⟦ r ↦ ∅, λ ⤍ L_pick, on ↦ 𝜎6:λ, l ↦ 𝑛·7 ⟧
+        remembered 𝑛·1·19 ≡ 𝑛·1·17( l ↦ 𝑛·7 )
+        shared 𝑛·8 ≔ Φ.top( z ↦ 𝜎8:λ:n, s ↦ 𝜎4:λ ).m
+        𝑛·1·20 ≔ 𝑛·1·19( r ↦ 𝑛·8 )
+        𝑛·1·21 ≔ ⟦ λ ⤍ L_pick, on ↦ 𝜎6:λ, l ↦ 𝑛·7, r ↦ 𝑛·8 ⟧
+        remembered 𝑛·1·21 ≡ 𝑛·1·20
+        𝔼(L_pick):
+          joined 𝜎11 ≔ 𝜎6 ? 𝜎3 : 𝜎4
+          shared 𝑛·9 ≔ 𝜎8:λ
+          renamed 𝑛·1·21 ⇛ ⟦ φ ↦ q, p ↦ 01-:Δ, q ↦ Φ.last( p ↦ 𝑛·9, q ↦ 𝜎11:λ ) ⟧  # from 𝑛·1·8, 𝜎5 as 𝜎6, 𝜎9 as 𝜎8, 𝜎10 as 𝜎11
+          𝑛·3·1 ≔ ⟦ φ ↦ q, p ↦ 01-:Δ, q ↦ Φ.last( p ↦ 𝑛·9, q ↦ 𝜎11:λ ) ⟧
+          remembered 𝑛·3·1 ≡ 𝑛·1·21
+          evaluated 𝑛·3·2 ≔ 𝑛·3·1  # 𝑛·1·21
+        normalized 𝑛·1·22 ≔ Φ.last( p ↦ 𝑛·9, q ↦ 𝜎11:λ )  # 𝑛·3·2.q
+        𝑛·1·23 ≔ Φ.last( p ↦ 𝑛·9 )
+        𝑛·1·24 ≔ ⟦ q ↦ ∅, φ ↦ q, p ↦ 𝑛·9 ⟧
+        remembered 𝑛·1·24 ≡ 𝑛·2·7( p ↦ 𝑛·9 )
+        𝑛·1·25 ≔ 𝑛·1·24( q ↦ 𝜎11:λ )
+        𝑛·1·26 ≔ ⟦ φ ↦ q, p ↦ 𝑛·9, q ↦ 𝜎11:λ ⟧
+        remembered 𝑛·1·26 ≡ 𝑛·1·25
+        morphed 𝑛·1·27 ≔ 𝑛·1·26
+      𝑛2·1 ≔ 𝑛·1·27  # 𝕄(ξ.b)
+      𝑛·1·28 ≔ ⟦ x ↦ 𝑛·1·14, y ↦ 𝑛·1·27 ⟧:out  # 𝑛 of L_hold
+      𝕄(𝑛·1·28):
+        morphed 𝑛·1·29 ≔ ⟦ x ↦ 𝑛·1·14, y ↦ 𝑛·1·27 ⟧:out
+      𝑛·1·30 ≔ 𝑛·1·29  # 𝕄(𝑛·1·28)
+      remembered 𝑛·1·30 ≡ 𝑛·0·1
+      memoized 𝑛·0·1 ⇛ 𝑛·1·30
+      evaluated 𝑛·1·31 ≔ 𝑛·1·30  # 𝑛·0·1
+    normalized 𝑛·0·2 ≔ ⟦ x ↦ 𝑛·1·14, y ↦ 𝑛·1·27 ⟧  # 𝑛·1·31.out
+    morphed 𝑛·0·3 ≔ 𝑛·0·2

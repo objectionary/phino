@@ -113,6 +113,5 @@ markup: |
       <remembered of="𝑛·1·9" as="𝑛·0·9"/>
       <evaluated meta="𝑛·1·10" of="𝑛·0·9">𝑛·1·9</evaluated>
     </evaluate>
-    <normalized meta="𝑛·0·10" of="𝑛·1·10.q">𝑒·1·9</normalized>
-    <morphed meta="𝑛·0·11">𝑛·0·10</morphed>
+    <morphed meta="𝑛·0·10">𝑒·1·9</morphed>
   </morph>

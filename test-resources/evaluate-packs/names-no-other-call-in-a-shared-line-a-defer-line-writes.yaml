@@ -1,0 +1,116 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The 'defer' line reduces the argument holding 'gate.go', whose call
+# 'Φ.back( x ↦ ξ.hard )' equals the earlier call in 'door' only because
+# both voids 'hard' and 'cant' raise '⊥' (#2730). The store takes the
+# name of the earlier call away with an 'EvHeld' record while the
+# 'defer' line reduces, so the 'shared' line it writes must name no
+# call: 'shared 𝑛·1 ≔ Φ.back( x ↦ ⊥ ).g', not '𝑛·1·5.g'.
+symbolic: |
+  - λ: L_two
+    morph:
+      𝑛1: $.v
+      𝑛2: $.w
+    defer:
+      𝑛3: 𝑛2
+    𝑛: ⟦ z ↦ Φ.pair( v ↦ 𝑛1, w ↦ 𝑛3 ) ⟧
+location: 'Q.app'
+input: >
+  ⟦ pair(v, w) ↦ ⟦ ⟧, box(a) ↦ ⟦ φ ↦ ξ.a ⟧, back(x) ↦ ⟦ g ↦ ⟦ ⟧ ⟧, two(v, w) ↦ ⟦ λ ⤍ L_two ⟧, door ↦ ⟦ cant ↦ ∅, go ↦ Φ.back( x ↦ ξ.cant ) ⟧, gate ↦ ⟦ hard ↦ ∅, go ↦ Φ.pair( v ↦ Φ.back( x ↦ ξ.hard ).g, w ↦ ⟦ ⟧ ).w ⟧, app ↦ Φ.two( v ↦ Φ.door.go, w ↦ Φ.box( a ↦ Φ.gate.go ) ).z ⟧
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.two  # ⟦ v ↦ ∅, w ↦ ∅, λ ⤍ L_two ⟧
+    𝑛·0·2 ≔ Φ.two( v ↦ Φ.door.go )
+    𝑛·0·3 ≔ ⟦ w ↦ ∅, λ ⤍ L_two, v ↦ Φ.door.go ⟧
+    remembered 𝑛·0·3 ≡ 𝑛·0·1( v ↦ Φ.door.go )
+    𝑛·0·4 ≔ 𝑛·0·2( w ↦ Φ.box( a ↦ Φ.gate.go ) )
+    𝑛·0·5 ≔ ⟦ λ ⤍ L_two, v ↦ Φ.door.go, w ↦ Φ.box( a ↦ Φ.gate.go ) ⟧
+    remembered 𝑛·0·5 ≡ 𝑛·0·3( w ↦ Φ.box( a ↦ Φ.gate.go ) )
+    𝔼(L_two):
+      𝕄(ξ.v):
+        normalized 𝑛·1·1 ≔ ⟦ cant ↦ ∅, go ↦ Φ.back( x ↦ cant ) ⟧  # Φ.door
+        emptied 𝑛·1·2 ≔ 𝑛·1·1.cant  # ⊥
+        normalized 𝑛·1·3 ≔ Φ.back( x ↦ 𝑛·1·2 )  # 𝑛·1·1.go
+        normalized 𝑛·1·4 ≔ ⟦ x ↦ ∅, g ↦ ⟦⟧ ⟧  # Φ.back
+        𝑛·1·5 ≔ Φ.back( x ↦ 𝑛·1·2 )
+        𝑛·1·6 ≔ ⟦ g ↦ ⟦⟧, x ↦ 𝑛·1·2 ⟧
+        morphed 𝑛·1·7 ≔ 𝑛·1·6
+      𝑛1·1 ≔ 𝑛·1·7  # 𝕄(ξ.v)
+      𝕄(ξ.w):
+        remembered 𝑛·1·8 ≡ Φ.box  # ⟦ a ↦ ∅, φ ↦ a ⟧
+        𝑛·1·9 ≔ Φ.box( a ↦ Φ.gate.go )
+        𝑛·1·10 ≔ ⟦ φ ↦ a, a ↦ Φ.gate.go ⟧
+        remembered 𝑛·1·10 ≡ 𝑛·1·8( a ↦ Φ.gate.go )
+        morphed 𝑛·1·11 ≔ 𝑛·1·10
+      𝑛2·1 ≔ 𝑛·1·11  # 𝕄(ξ.w)
+      shared 𝑛·1 ≔ Φ.back( x ↦ ⊥ ).g
+      𝑛·1·12 ≔ Φ.pair( v ↦ 𝑛·1·7, w ↦ 𝑛·1·11 ):z  # 𝑛 of L_two
+      𝕄(𝑛·1·12):
+        morphed 𝑛·1·13 ≔ Φ.pair( v ↦ 𝑛·1·7, w ↦ 𝑛·1·11 ):z
+      𝑛·1·14 ≔ 𝑛·1·13  # 𝕄(𝑛·1·12)
+      remembered 𝑛·1·14 ≡ 𝑛·0·5
+      evaluated 𝑛·1·15 ≔ 𝑛·1·14  # 𝑛·0·5
+    normalized 𝑛·0·6 ≔ Φ.pair( v ↦ 𝑛·1·7, w ↦ 𝑛·1·11 )  # 𝑛·1·15.z
+    normalized 𝑛·0·7 ≔ ⟦ v ↦ ∅, w ↦ ∅ ⟧  # Φ.pair
+    𝑛·0·8 ≔ Φ.pair( v ↦ 𝑛·1·7 )
+    𝑛·0·9 ≔ ⟦ w ↦ ∅, v ↦ 𝑛·1·7 ⟧
+    𝑛·0·10 ≔ 𝑛·0·8( w ↦ 𝑛·1·11 )
+    𝑛·0·11 ≔ ⟦ v ↦ 𝑛·1·7, w ↦ 𝑛·1·11 ⟧
+    morphed 𝑛·0·12 ≔ 𝑛·0·11
+markup: |
+  <?xml version="1.0" encoding="UTF-8"?>
+  <morph at="Φ.app">
+    <remembered meta="𝑛·0·1" as="Φ.two"/>
+    <applied meta="𝑛·0·2" by="morph" at="Φ.app" of="Φ.two"><ref attr="v">Φ.door.go</ref></applied>
+    <formed meta="𝑛·0·3" of="Φ.two"><ref attr="v">Φ.door.go</ref></formed>
+    <applied meta="𝑒·0·1" of="𝑛·0·1"><ref attr="v">Φ.door.go</ref></applied>
+    <remembered of="𝑛·0·3" as="𝑒·0·1"/>
+    <applied meta="𝑒·0·2" of="Φ.box"><ref attr="a">Φ.gate.go</ref></applied>
+    <applied meta="𝑛·0·4" by="morph" at="Φ.app" of="𝑛·0·2"><meta attr="w">𝑒·0·2</meta></applied>
+    <formed meta="𝑛·0·5" of="Φ.two"><ref attr="v">Φ.door.go</ref><meta attr="w">𝑒·0·2</meta></formed>
+    <applied meta="𝑒·0·3" of="𝑛·0·3"><meta attr="w">𝑒·0·2</meta></applied>
+    <remembered of="𝑛·0·5" as="𝑒·0·3"/>
+    <evaluate λ="L_two" by="morph" at="Φ.app">
+      <morph at="ξ.v">
+        <normalized meta="𝑛·1·1" of="Φ.door">Φ.door</normalized>
+        <emptied meta="𝑛·1·2" of="𝑛·1·1" attr="cant"/>
+        <applied meta="𝑒·1·1" of="Φ.back"><meta attr="x">𝑛·1·2</meta><ref attr="ρ">Φ.door</ref></applied>
+        <normalized meta="𝑛·1·3" of="𝑛·1·1.go">𝑒·1·1</normalized>
+        <normalized meta="𝑛·1·4" of="Φ.back">Φ.back</normalized>
+        <applied meta="𝑛·1·5" by="morph" at="ξ.v" of="Φ.back"><meta attr="x">𝑛·1·2</meta></applied>
+        <formed meta="𝑛·1·6" of="Φ.back"><meta attr="x">𝑛·1·2</meta></formed>
+        <morphed meta="𝑛·1·7">𝑛·1·6</morphed>
+      </morph>
+      <bound meta="𝑛1·1">𝑛·1·7</bound>
+      <morph at="ξ.w">
+        <remembered meta="𝑛·1·8" as="Φ.box"/>
+        <applied meta="𝑛·1·9" by="morph" at="ξ.w" of="Φ.box"><ref attr="a">Φ.gate.go</ref></applied>
+        <formed meta="𝑛·1·10" of="Φ.box"><ref attr="a">Φ.gate.go</ref></formed>
+        <applied meta="𝑒·1·2" of="𝑛·1·8"><ref attr="a">Φ.gate.go</ref></applied>
+        <remembered of="𝑛·1·10" as="𝑒·1·2"/>
+        <morphed meta="𝑛·1·11">𝑛·1·10</morphed>
+      </morph>
+      <bound meta="𝑛2·1">𝑛·1·11</bound>
+      <applied meta="𝑒·1·3" of="Φ.back"><bottom attr="x"/></applied>
+      <shared meta="𝑛·1">𝑒·1·3.g</shared>
+      <applied meta="𝑒·1·4" of="Φ.pair"><meta attr="v">𝑛·1·7</meta><meta attr="w">𝑛·1·11</meta></applied>
+      <formed meta="𝑒·1·5"><meta attr="z">𝑒·1·4</meta></formed>
+      <built meta="𝑛·1·12">𝑒·1·5</built>
+      <morph at="𝑛·1·12">
+        <morphed meta="𝑛·1·13">𝑒·1·5</morphed>
+      </morph>
+      <answered meta="𝑛·1·14">𝑛·1·13</answered>
+      <remembered of="𝑛·1·14" as="𝑛·0·5"/>
+      <evaluated meta="𝑛·1·15" of="𝑛·0·5">𝑛·1·14</evaluated>
+    </evaluate>
+    <applied meta="𝑒·0·4" of="𝑒·1·4"><meta attr="ρ">𝑛·1·15</meta></applied>
+    <normalized meta="𝑛·0·6" of="𝑛·1·15.z">𝑒·0·4</normalized>
+    <normalized meta="𝑛·0·7" of="Φ.pair">Φ.pair</normalized>
+    <applied meta="𝑛·0·8" by="morph" at="Φ.app" of="Φ.pair"><meta attr="v">𝑛·1·7</meta></applied>
+    <formed meta="𝑛·0·9" of="Φ.pair"><meta attr="v">𝑛·1·7</meta></formed>
+    <applied meta="𝑛·0·10" by="morph" at="Φ.app" of="𝑛·0·8"><meta attr="w">𝑛·1·11</meta></applied>
+    <formed meta="𝑛·0·11"><meta attr="v">𝑛·1·7</meta><meta attr="w">𝑛·1·11</meta></formed>
+    <morphed meta="𝑛·0·12">𝑛·0·11</morphed>
+  </morph>

@@ -9,7 +9,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Rewriter (Seen, cheating, direct, every, fast, interpreted, interpreted', rewrite, RewriteContext (..), Rewritten, Rewrittens, Rewrittens', seenInsert, seenMember, stepHeaders) where
+module Rewriter (Seen, cheated, cheating, direct, directed, every, fast, interpreted, interpreted', reduce, rewrite, RewriteContext (..), RewriteException, Rewritten, Rewrittens, Rewrittens', seenInsert, seenMember, stepHeaders) where
 
 import AST
 import Builder
@@ -24,11 +24,13 @@ import Deps
 import Locator (locatedExpression, withLocatedExpression)
 import Logger (logDebug)
 import Matcher (Order (..), Subst, sites, spot)
+import Metas (metas)
 import Must (Must (..), exceedsUpperBound, inRange)
 import Printer (printExpression)
 import Replacer (ReplaceExpressionFunc, replaceEverywhere, replaceExpression, replaceExpressionFast)
 import Rule (RuleContext (RuleContext), Step (..))
 import qualified Rule as R
+import Slots (slots)
 import Text.Printf (printf)
 import qualified Yaml as Y
 
@@ -147,12 +149,22 @@ fast :: Expression -> Expression -> Bool
 fast (ExFormation _pbds@(pbd : pbds)) (ExFormation _rbds@(rbd : rbds)) =
   startsAndEndsWithMeta _pbds
     && startsAndEndsWithMeta _rbds
-    && not (null (init pbds))
+    && not (null middle)
     && pbd == rbd
-    && last pbds == last rbds
-    && not (hasMetaBindings (init pbds))
+    && end == last rbds
+    && pbd /= end
+    && not (hasMetaBindings middle)
     && not (hasMetaBindings (init rbds))
+    && not (reused pbd || reused end)
   where
+    middle :: [Binding]
+    middle = init pbds
+    end :: Binding
+    end = last pbds
+    reused :: Binding -> Bool
+    reused (BiMeta name) = name `elem` metas middle
+    reused (BiAny slot) = slot `elem` slots middle
+    reused _ = False
     startsAndEndsWithMeta :: [Binding] -> Bool
     startsAndEndsWithMeta [] = False
     startsAndEndsWithMeta bds@(bd : _) =
@@ -190,24 +202,27 @@ interpreted' order rule = Step rule.name applied
     placed whole built = fromMaybe built (spot (R.redex rule) built whole)
 
 direct :: String -> Bool -> (Maybe Expression -> Expression -> [Expression]) -> Step
-direct name redex rewritten = Step name applied
+direct name redex rewritten = directed name redex (const rewritten)
+
+directed :: String -> Bool -> ((Expression -> Bool) -> Maybe Expression -> Expression -> [Expression]) -> Step
+directed name redex rewritten = Step name applied
   where
     applied :: RuleContext -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
-    applied (RuleContext _ universe _ cheat) expr = pure $ case [(site, cheated cheat made) | (site, made) <- sites redex (rewritten universe) expr] of
+    applied (RuleContext _ universe normal cheat) expr = pure $ case [(site, cheated cheat made) | (site, made) <- sites redex (rewritten normal universe) expr] of
       [] -> Nothing
       found -> Just (replaceEverywhere (expr, map fst found, map (const . snd) found), found)
 
 every :: [Step] -> Maybe Expression -> Expression -> Set Int
 every steps _ _ = Set.fromList (zipWith const [0 ..] steps)
 
-rewrite' :: RewriteState -> [(Int, Step)] -> Int -> RewriteContext -> IO RewriteState
+rewrite' :: RewriteState -> [(Int, Step)] -> Judgment -> RewriteContext -> IO RewriteState
 rewrite' state [] _ _ = pure state
-rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) iteration ctx@RewriteContext{..}
-  | Set.member idx matched || _breakpoint == Just (_name rule) =
+rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) judgment ctx@RewriteContext{..}
+  | judgment == Morphing || Set.member idx matched || _breakpoint == Just (_name rule) =
       _rewrite (rewrittens, located, unique, stop, Just matched) 1 >>= \case
         state'@(_, _, _, True, _) -> pure state'
-        state' -> rewrite' state' rest iteration ctx
-  | otherwise = rewrite' (rewrittens, located, unique, stop, Just matched) rest iteration ctx
+        state' -> rewrite' state' rest judgment ctx
+  | otherwise = rewrite' (rewrittens, located, unique, stop, Just matched) rest judgment ctx
   where
     matched :: Set Int
     matched = fromMaybe (_matching _universe located) found
@@ -261,7 +276,7 @@ rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) iterati
         leadsTo :: Expression -> NonEmpty Rewritten
         leadsTo next =
           let (head', _) :| rest = _rewrittens
-           in (next, Nothing) :| (head', Just (Normalization, _name rule)) : rest
+           in (next, Nothing) :| (head', Just (judgment, _name rule)) : rest
 
 applicable :: Expression -> [Step] -> RewriteContext -> IO Bool
 applicable _ [] _ = pure False
@@ -285,10 +300,13 @@ applicable expression (rule : rest) ctx@RewriteContext{..} = do
       | _depthSensitive = throwIO err
       | otherwise = do
           logDebug (printf "Rule '%s' raised and was treated as not applicable: %s" (_name rule) (displayException err))
-          applicable expression rest ctx
+          pure False
 
 rewrite :: Expression -> [Step] -> RewriteContext -> IO Rewrittens
-rewrite expr rules ctx@RewriteContext{..} = do
+rewrite = reduce []
+
+reduce :: [Step] -> Expression -> [Step] -> RewriteContext -> IO Rewrittens
+reduce morphs expr rules ctx@RewriteContext{..} = do
   located <- locatedExpression _locator expr
   (rewrittens, exceeded) <- _rewrite ((expr, Nothing) :| [], located, seenInsert (hashExpression located) located Map.empty, False, Nothing) 0
   pure (NE.reverse rewrittens, exceeded)
@@ -299,13 +317,13 @@ rewrite expr rules ctx@RewriteContext{..} = do
       | count == _maxCycles && not (inRange _must count) = throwIO (MustBeGoing _must count)
       | count == _maxCycles = do
           logDebug (printf "Max amount of rewriting cycles for all rules (%d) has been reached, rewriting is stopped" _maxCycles)
-          applies <- applicable expression rules ctx
+          applies <- applicable expression (rules ++ morphs) ctx
           if _depthSensitive && applies
             then throwIO (StoppedOnLimit "max-cycles" _maxCycles)
             else pure (rewrittens, applies)
       | otherwise = do
           logDebug (printf "Starting rewriting cycle for all rules: %d out of %d" count _maxCycles)
-          rewrite' state (zip [0 ..] rules) count ctx >>= \case
+          advance state >>= \case
             (_, _, _, True, _) -> pure ((expr, Nothing) :| [], False)
             state'@(rewrittens'@((current', _) :| _), _, _, False, _) ->
               if length rewrittens' == length rewrittens || current' == current
@@ -315,3 +333,7 @@ rewrite expr rules ctx@RewriteContext{..} = do
                     then throwIO (MustBeGoing _must count)
                     else pure (rewrittens', False)
                 else _rewrite state' (count + 1)
+    advance :: RewriteState -> IO RewriteState
+    advance state = do
+      morphed <- rewrite' state (zip [0 ..] morphs) Morphing ctx
+      rewrite' morphed (zip [0 ..] rules) Normalization ctx

@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# The mirror of #2779: the left side leaves 'n' void in the formation it binds
+# to 'p' and the right side binds it, so the firing writes 'unripe' naming
+# 'p.n' as void on the left, and gets stuck.
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      on: 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      on: 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.y'
+input: '⟦ pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎1 ⟧, left ↦ ⟦ p ↦ ⟦ n ↦ ∅ ⟧ ⟧, right ↦ ⟦ p ↦ ⟦ n ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧, w ↦ ⟦⟧ ⟧ ⟧ ⟧, y ↦ Φ.pick.p.n.φ ⟧'
+fails: "No entry of --symbolic answers the λ function 'L_pick'"
+protocol: |
+  𝕄(Φ.y):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ ⟦ p(n) ↦ ⟦⟧ ⟧, right ↦ ⟦ n ↦ 𝜎2:λ:φ, w ↦ ⟦⟧ ⟧:p ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        morphed 𝑛·1·1 ≔ ⟦ p(n) ↦ ⟦⟧ ⟧
+      𝕄(ξ.right):
+        morphed 𝑛·1·2 ≔ ⟦ n ↦ 𝜎2:λ:φ, w ↦ ⟦⟧ ⟧:p
+      unripe 𝑛·1·1 vs 𝑛·1·2  # p.n is void on the left and attached on the right

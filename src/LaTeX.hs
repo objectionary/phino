@@ -42,7 +42,7 @@ import Matcher
 import Metas (lonely)
 import Misc
 import Printer (printBytes, printExpression')
-import Render (Render (render))
+import Render (Render (render), pieces)
 import Replacer (replaceExpression)
 import Rewriter (Rewritten, Rewrittens', stepHeaders)
 import Sugar (SugarType (SWEET), ToSalty, withSugarType, withoutRho)
@@ -137,7 +137,7 @@ meetInExpressions exprs LatexContext{..} = go exprs 1
     popularity = toDouble _meetPopularity / 100.0
 
 renderToLatex :: (ToSalty a, ToASCII a, ToSingleLine a, ToLaTeX a, WithMargin a, Render a) => a -> LatexContext -> String
-renderToLatex renderable LatexContext{..} = T.unpack $ render (toLaTeX $ withLines _line _margin $ withEncoding ASCII $ withSugarType _sugar renderable)
+renderToLatex renderable LatexContext{..} = concatMap T.unpack $ pieces (toLaTeX $ withLines _line _margin $ withEncoding ASCII $ withSugarType _sugar renderable)
 
 phiquation :: LatexContext -> String
 phiquation LatexContext{_nonumber = True} = "phiquation*"
@@ -284,7 +284,12 @@ tersely shape ctx =
     operand term = printf "\\text{\\phiq{%s}}" (renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE})
 
 piped :: T.Text -> T.Text
-piped str = "|" <> toLaTeX str <> "|"
+piped str = "|" <> T.concatMap unicode str <> "|"
+  where
+    unicode :: Char -> T.Text
+    unicode ch
+      | ch `elem` ("φρξ" :: String) = T.pack (printf "[U+%04X]" (ord ch))
+      | otherwise = toLaTeX (T.singleton ch)
 
 class ToLaTeX a where
   toLaTeX :: a -> a
@@ -297,7 +302,7 @@ instance ToLaTeX EXPRESSION where
   toLaTeX EX_PHI_MEET{..} = EX_PHI_MEET prefix idx (toLaTeX expr)
   toLaTeX EX_PHI_AGAIN{..} = EX_PHI_AGAIN prefix idx (toLaTeX expr)
   toLaTeX EX_META{..} = EX_META (toLaTeX meta)
-  toLaTeX EX_XI{} = EX_XI XI'
+  toLaTeX (EX_XI _) = EX_XI XI'
   toLaTeX EX_NONFINITE{..} = EX_DISPATCH (EX_GLOBAL global) SPACE (toLaTeX (AT_LABEL (nonFiniteName nonfinite)))
   toLaTeX EX_BYTES{..} = EX_BYTES (toLaTeX bytes)
   toLaTeX EX_SINGLE{..} = EX_SINGLE (toLaTeX pair) SPACE (toLaTeX formation)

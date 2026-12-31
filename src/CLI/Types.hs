@@ -9,6 +9,7 @@ module CLI.Types where
 import AST
 import Control.Exception (Exception)
 import Deps (Duration)
+import qualified Ebnf
 import Lining (LineFormat)
 import Logger (LogLevel)
 import Must (Must)
@@ -71,6 +72,7 @@ data Command
   = CmdRewrite OptsRewrite
   | CmdDataize OptsDataize
   | CmdMorph OptsMorph
+  | CmdEbnf OptsEbnf
   | CmdExplain OptsExplain
   | CmdMerge OptsMerge
   | CmdMatch OptsMatch
@@ -196,6 +198,13 @@ data OptsMorph = OptsMorph
   , _abridgedData :: Bool
   , _symbolic :: Maybe FilePath
   , _inputFile :: Maybe FilePath
+  }
+
+data OptsEbnf = OptsEbnf
+  { _logLevel :: LogLevel
+  , _logLines :: Int
+  , _outputFormat :: Ebnf.Format
+  , _targetFile :: Maybe FilePath
   }
 
 data OptsExplain = OptsExplain

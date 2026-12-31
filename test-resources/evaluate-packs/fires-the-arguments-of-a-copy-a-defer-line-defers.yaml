@@ -56,9 +56,10 @@ protocol: |
           recalled 𝑛·2·4 ⇒ 𝑛·2·2( x ↦ Φ.items.tail )
           recalled 𝑛·2·2 ⇒ Φ.box
           𝕄(𝑛2.w):
-            normalized 𝑛·2·8 ≔ ⟦ x ↦ ∅, λ ⤍ L_inc ⟧  # Φ.inc
+            remembered 𝑛·2·8 ≡ Φ.inc  # ⟦ x ↦ ∅, λ ⤍ L_inc ⟧
             𝑛·2·9 ≔ Φ.inc( x ↦ 2A-:Δ )
             𝑛·2·10 ≔ ⟦ λ ⤍ L_inc, x ↦ 2A-:Δ ⟧
+            remembered 𝑛·2·10 ≡ 𝑛·2·8( x ↦ 2A-:Δ )
             morphed 𝑛·2·11 ≔ 𝑛·2·10
           𝔼(L_inc):  # 𝔼(𝑛2.w)
             𝔻(ξ.x):

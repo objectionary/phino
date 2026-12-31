@@ -4,7 +4,8 @@
 # yamllint disable rule:line-length
 # A whole side of the fork 'x' is the ⊥ of the empty void 'cant', and a whole
 # side of the fork 'y' is the ⊥ of the program. The two calls of 'pick' are
-# equal once 's' is known, and only the lines of 'x' name the void (#2719).
+# equal once 's' is known, and only the lines of 'x' name the void (#2719),
+# its 'guarded' line too (#2696).
 symbolic: |
   - λ: L_pick
     dataize:
@@ -60,7 +61,7 @@ protocol: |
           𝕄(ξ.r):
             morphed 𝑛·2·2 ≔ 01-:Δ:φ
           𝑛2·2 ≔ 𝑛·2·2  # 𝕄(ξ.r)
-          guarded 𝛿1·2 ? 𝑛1·2 : 𝑛2·2  # where 𝑛1·2 is ⊥
+          guarded 𝛿1·2 ? 𝑛1·2 : 𝑛2·2  # where 𝑛1·2 is ⊥ raised by 𝑛·0·2
           𝑛·2·3 ≔ 𝑛·2·2
           remembered 𝑛·2·3 ≡ 𝑛·1·5
           evaluated 𝑛·2·4 ≔ 𝑛·2·3  # 𝑛·1·5
@@ -136,7 +137,7 @@ markup: |
             <morphed meta="𝑛·2·2">Φ.pick.r</morphed>
           </morph>
           <bound meta="𝑛2·2">𝑛·2·2</bound>
-          <guarded on="𝛿1·2" left="𝑛1·2" right="𝑛2·2" terminator="left"/>
+          <guarded on="𝛿1·2" left="𝑛1·2" right="𝑛2·2" terminator="left" raised="𝑛·0·2"/>
           <answered meta="𝑛·2·3">𝑛·2·2</answered>
           <remembered of="𝑛·2·3" as="𝑛·1·5"/>
           <evaluated meta="𝑛·2·4" of="𝑛·1·5">𝑛·2·3</evaluated>

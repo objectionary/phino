@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+resolve: true
+input: |
+  ⟦ m ↦ ⟦ x ↦ ⟦ λ ⤍ Fn ⟧.k ⟧.x ⟧
+output: |-
+  Fn:λ.k( ρ ↦ Fn:λ.k:x ):m
