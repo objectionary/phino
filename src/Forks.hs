@@ -1,19 +1,21 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TupleSections #-}
 
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Forks (Fabric (..), Refusal (..), Side (..), bared, fabric, forked, joined, joined') where
+module Forks (Fabric (..), Refusal (..), Side (..), asked, bared, fabric, forked, joined, joined') where
 
-import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExMeta, ExPhiAgain, ExPhiMeet, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, mute, symbols)
+import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtPhi, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExMeta, ExPhiAgain, ExPhiMeet, ExRoot, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, mute, symbols)
 import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', state)
 import Data.Bifunctor (bimap, first, second)
+import Data.Bool (bool)
 import qualified Data.IntMap.Strict as IntMap
 import Data.List (nub)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe, maybeToList)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Data.Text as T
@@ -48,6 +50,7 @@ data Refusal
   | Unformed Side
   | Holding Side Attribute
   | Unripe Side [Attribute]
+  | Torn Side [Attribute]
   deriving (Eq, Show)
 
 joined :: Expression -> Expression -> Int -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
@@ -193,93 +196,109 @@ bared left right
 fabric :: Function -> Fabric
 fabric func = Fabric func (AtLabel "on🌵") (AtLabel "left🌵") (AtLabel "right🌵")
 
-forked :: (T.Text -> Maybe Expression) -> Fabric -> Maybe Binding -> Either Int Bytes -> (Expression, Expression) -> (Expression, Expression) -> Either Refusal Expression
-forked known (Fabric func onward lefty righty) site condition (leftName, left) (rightName, right) = do
-  one <- inlined <$> formed Lefthand left
-  two <- inlined <$> formed Righthand right
-  maybe (Right (fabricated one two)) Left (listToMaybe (unripe Lefthand one two ++ unripe Righthand two one ++ nested one two))
+asked :: [Binding] -> [Expression]
+asked bds = [ExDispatch (ExFormation (filter (not . isLambda) bds)) part | null [attr | BiTau attr _ <- bds, own attr], BiTau part path <- bds, not (own part), ExDispatch (ExDispatch (ExDispatch ExXi AtRho) part') _ <- [unwrapped path], part == part']
+  where
+    unwrapped :: Expression -> Expression
+    unwrapped (ExApplication term _) = unwrapped term
+    unwrapped term = term
+
+own :: Attribute -> Bool
+own (AtLabel label) = not ("🌵" `T.isSuffixOf` label)
+own attr = attr `notElem` [AtRho, AtLambda, AtDelta]
+
+isLambda :: Binding -> Bool
+isLambda (BiLambda _) = True
+isLambda _ = False
+
+forked :: forall monad. (Monad monad) => ((Expression -> Bool) -> Expression -> monad [Expression]) -> Fabric -> Maybe Binding -> Either Int Bytes -> (Expression, Expression) -> (Expression, Expression) -> monad (Either Refusal Expression)
+forked leading (Fabric func onward lefty righty) site condition (leftName, left) (rightName, right) = either (pure . Left) (uncurry weighed) ((,) <$> formed Lefthand left <*> formed Righthand right)
   where
     formed :: Side -> Expression -> Either Refusal [Binding]
-    formed side (ExFormation bds) = maybe (Right bds) (Left . Holding side) (listToMaybe [attr | Just attr <- map attributeFromBinding bds, attr == AtDelta || attr == AtLambda])
+    formed side (ExFormation bds) = maybe (Right (inlined bds)) (Left . Holding side) (listToMaybe [attr | Just attr <- map attributeFromBinding bds, attr == AtDelta || attr == AtLambda])
     formed side _ = Left (Unformed side)
-    fabricated :: [Binding] -> [Binding] -> Expression
-    fabricated one two = ExFormation (map BiVoid voids ++ [copy lefty leftName one, copy righty rightName two] ++ map branch (filter (`Set.notMember` vacated) (distinct (attributes one ++ attributes two))))
+    weighed :: [Binding] -> [Binding] -> monad (Either Refusal Expression)
+    weighed one two = disputed [] [left] [right] >>= maybe (goAttributes [] split) (pure . Left)
       where
         voids :: [Attribute]
         voids = distinct (vacant one ++ vacant two)
-        vacated :: Set Attribute
-        vacated = Set.fromList voids
-        heldOne :: Map Attribute [Attribute]
-        heldOne = held one
-        heldTwo :: Map Attribute [Attribute]
-        heldTwo = held two
-        branch :: Attribute -> Binding
-        branch attr = BiTau attr (ExFormation ([BiVoid AtRho, BiLambda func] ++ map BiVoid (inner attr) ++ [bd | siting `notElem` map Just (inner attr), bd <- maybeToList site] ++ [weighing, ask lefty leftward heldOne attr, ask righty rightward heldTwo attr]))
+        shared :: [Attribute]
+        shared = filter (`Set.notMember` Set.fromList voids) (distinct (attributes one ++ attributes two))
+        split :: [(Attribute, Maybe Expression, Maybe Expression)]
+        split = [(attr, Map.lookup attr (bodies one), Map.lookup attr (bodies two)) | attr <- shared]
+        goAttributes :: [Binding] -> [(Attribute, Maybe Expression, Maybe Expression)] -> monad (Either Refusal Expression)
+        goAttributes made [] = pure (Right (ExFormation (map BiVoid voids ++ [copy lefty leftName one, copy righty rightName two] ++ reverse made)))
+        goAttributes made ((attr, Just term, Just term') : rest)
+          | rooted term && term == term' = goAttributes (BiTau attr term : made) rest
+        goAttributes made ((attr, mine, theirs) : rest) = do
+          ones <- inside left one attr mine
+          twos <- inside right two attr theirs
+          disputed [attr] ones twos >>= maybe (goAttributes (branch attr ones twos : made) rest) (pure . Left)
+        branch :: Attribute -> [Expression] -> [Expression] -> Binding
+        branch attr ones twos = BiTau attr (ExFormation ([BiVoid AtRho, BiLambda func] ++ map BiVoid inner ++ [bd | siting `notElem` map Just inner, bd <- maybeToList site] ++ [weighing, ask lefty ones, ask righty twos]))
+          where
+            inner :: [Attribute]
+            inner = held (ones ++ twos)
+            ask :: Attribute -> [Expression] -> Binding
+            ask name forms = BiTau name (applied (ExDispatch (ExDispatch (ExDispatch ExXi AtRho) name) attr) (if null forms then inner else held forms))
         weighing :: Binding
         weighing = BiTau onward (ExFormation [either (BiLambda . FnSymbol) BiDelta condition])
-        leftward :: Expression
-        leftward = ExDispatch (ExDispatch ExXi AtRho) lefty
-        rightward :: Expression
-        rightward = ExDispatch (ExDispatch ExXi AtRho) righty
-        inner :: Attribute -> [Attribute]
-        inner attr = nub (concat (mapMaybe (Map.lookup attr) [heldOne, heldTwo]))
-        ask :: Attribute -> Expression -> Map Attribute [Attribute] -> Attribute -> Binding
-        ask name side holding attr = BiTau name (applied (ExDispatch side attr) (fromMaybe (inner attr) (Map.lookup attr holding)))
+    rooted :: Expression -> Bool
+    rooted (ExDispatch term _) = rooted term
+    rooted term = term == ExRoot
+    inside :: Expression -> [Binding] -> Attribute -> Maybe Expression -> monad [Expression]
+    inside whole _ _ (Just (ExFormation bds)) = pure [ExFormation (map (anchored whole) bds)]
+    inside whole bds attr body
+      | isJust body || Map.member AtPhi (bodies bds) = leading (const True) (ExDispatch whole attr)
+      | otherwise = pure []
+    anchored :: Expression -> Binding -> Binding
+    anchored whole (BiVoid AtRho) = BiTau AtRho whole
+    anchored _ bd = bd
+    disputed :: [Attribute] -> [Expression] -> [Expression] -> monad (Maybe Refusal)
+    disputed path ones twos = go ([(Unripe Lefthand, attr, twos) | attr <- empties ones] ++ [(Unripe Righthand, attr, ones) | attr <- empties twos] ++ [(Torn side, attr, forms) | (side, forms@(_ : _ : _)) <- [(Lefthand, ones), (Righthand, twos)], attr <- empties forms])
+      where
+        go :: [([Attribute] -> Refusal, Attribute, [Expression])] -> monad (Maybe Refusal)
+        go [] = pure Nothing
+        go ((refusal, attr, forms) : rest) = attached attr Set.empty forms >>= bool (go rest) (pure (Just (refusal (path ++ [attr]))))
+    empties :: [Expression] -> [Attribute]
+    empties forms = nub (concat [vacant bds | ExFormation bds <- forms])
+    attached :: Attribute -> Set Expression -> [Expression] -> monad Bool
+    attached attr seen (term@(ExFormation bds) : rest)
+      | term `Set.member` seen || attr `elem` vacant bds = attached attr seen rest
+      | attr `Map.member` bodies bds = pure True
+      | any isLambda bds = mapM (leading (const True)) (asked bds) >>= further . concat
+      | Map.member AtPhi (bodies bds) = leading telling (ExDispatch term AtPhi) >>= further
+      | otherwise = further []
+      where
+        further :: [Expression] -> monad Bool
+        further found = attached attr (Set.insert term seen) (found ++ rest)
+        telling :: Expression -> Bool
+        telling (ExFormation inner) = attr `elem` mapMaybe attributeFromBinding inner || any isLambda inner
+        telling _ = False
+    attached _ _ _ = pure False
+    bodies :: [Binding] -> Map Attribute Expression
+    bodies bds = firsts [(label, bound) | BiTau label bound <- bds]
     inlined :: [Binding] -> [Binding]
     inlined bds = map goBinding bds
       where
-        bodies :: Map Attribute Expression
-        bodies = firsts [(label, bound) | BiTau label bound <- bds]
         goBinding :: Binding -> Binding
         goBinding (BiTau attr term) = BiTau attr (fromMaybe term (goTerm [attr] term))
         goBinding bd = bd
         goTerm :: [Attribute] -> Expression -> Maybe Expression
         goTerm seen term@(ExDispatch ExXi name)
           | name `elem` seen = Nothing
-          | otherwise = maybe (Just term) (goTerm (name : seen)) (Map.lookup name bodies)
+          | otherwise = maybe (Just term) (goTerm (name : seen)) (Map.lookup name (bodies bds))
         goTerm _ term = Just term
-    nested :: [Binding] -> [Binding] -> [Refusal]
-    nested one two = [Unripe side (attr : path) | BiTau attr (ExFormation mine) <- one, own attr, Just theirs <- [Map.lookup attr formations], Unripe side path <- unripe Lefthand (mine `without` theirs) (reached attr two theirs) ++ unripe Righthand (theirs `without` mine) (reached attr one mine)]
-      where
-        formations :: Map Attribute [Binding]
-        formations = firsts [(label, inside) | BiTau label (ExFormation inside) <- two]
-        without :: [Binding] -> [Binding] -> [Binding]
-        without bds others = [bd | bd@(BiVoid _) <- bds, bd `notElem` others]
-    reached :: Attribute -> [Binding] -> [Binding] -> [Binding]
-    reached attr whole inside = inside ++ go Set.empty (asked whole inside)
-      where
-        go :: Set Expression -> [Expression] -> [Binding]
-        go _ [] = []
-        go seen (side : rest)
-          | side `Set.member` seen = go seen rest
-          | ExFormation bds <- unwrapped side
-          , (ExFormation inner : _) <- [unwrapped term | BiTau label term <- inlined bds, label == attr] =
-              inner ++ go (Set.insert side seen) (asked bds inner ++ rest)
-          | otherwise = go (Set.insert side seen) rest
-        asked :: [Binding] -> [Binding] -> [Expression]
-        asked bds branch = [term | BiLambda _ <- branch, BiTau part@(AtLabel _) path <- branch, not (own part), unwrapped path == ExDispatch (ExDispatch (ExDispatch ExXi AtRho) part) attr, BiTau label term <- bds, label == part]
-        unwrapped :: Expression -> Expression
-        unwrapped (ExApplication term _) = unwrapped term
-        unwrapped (ExMeta name) | Just term <- known name = unwrapped term
-        unwrapped term = term
-    unripe :: Side -> [Binding] -> [Binding] -> [Refusal]
-    unripe side bds others = [Unripe side [attr] | attr <- vacant bds, attr `Set.member` bound]
-      where
-        bound :: Set Attribute
-        bound = Set.fromList [label | BiTau label _ <- others]
     vacant :: [Binding] -> [Attribute]
     vacant bds = [attr | BiVoid attr <- bds, own attr]
     attributes :: [Binding] -> [Attribute]
     attributes bds = [attr | Just attr <- map attributeFromBinding bds, own attr]
-    own :: Attribute -> Bool
-    own (AtLabel label) = not ("🌵" `T.isSuffixOf` label)
-    own attr = attr `notElem` [AtRho, AtLambda, AtDelta]
     copy :: Attribute -> Expression -> [Binding] -> Binding
     copy name side bds = BiTau name (applied side (vacant bds))
     applied :: Expression -> [Attribute] -> Expression
     applied = foldl (\term attr -> ExApplication term (ArTau attr (ExDispatch ExXi attr)))
-    held :: [Binding] -> Map Attribute [Attribute]
-    held bds = firsts [(label, vacant inside ++ [name | Just name <- [siting], BiVoid name `elem` inside]) | BiTau label (ExFormation inside) <- bds]
+    held :: [Expression] -> [Attribute]
+    held forms = nub (concat [vacant bds ++ [name | Just name <- [siting], BiVoid name `elem` bds] | ExFormation bds <- forms])
     siting :: Maybe Attribute
     siting = site >>= attributeFromBinding
     firsts :: [(Attribute, value)] -> Map Attribute value

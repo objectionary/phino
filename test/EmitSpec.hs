@@ -23,7 +23,7 @@ spec = do
         `shouldSatisfy` ("module Compiled (compiled) where" `isInfixOf`)
     it "writes a function for every built-in rule of normalization" $
       fromRight "" (emitted Y.normalizationRules [] Y.contextualizationRules Y.morphingRules Y.dataizationRules current)
-        `shouldSatisfy` (\source -> all (\rule -> ("R.direct " ++ show rule.name) `isInfixOf` source) Y.normalizationRules)
+        `shouldSatisfy` (\source -> all (\rule -> ("R.directed " ++ show rule.name) `isInfixOf` source) Y.normalizationRules)
     it "asks a built-in rule of normalization in the one walk, told it is a redex" $
       fromRight "" (emitted [Y.Rule "kq" Nothing Nothing (ExDispatch ExTermination (AtLabel "wv")) ExTermination Nothing Nothing Nothing] [] [] [] [] [])
         `shouldSatisfy` ("(0, True, rewriteKq normal)" `isInfixOf`)
@@ -49,11 +49,11 @@ spec = do
       fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
         `shouldSatisfy` ("rewriteStay _ _ term =\n  [ B.validated (relocated x1 x5)\n" `isInfixOf`)
     it "keeps the facts of the formation dot names" $
-      fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
-        `shouldSatisfy` ("let e2 = B.nameIn universe (B.validated (relocated x1 x4))\n" `isInfixOf`)
+      fromRight "" (emitted [] [] [] Y.morphingRules [] [])
+        `shouldSatisfy` ("ArTau AtRho (B.validated (relocated x1 x4))" `isInfixOf`)
     it "rebuilds the shorter formation dot contextualizes in" $
-      fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
-        `shouldSatisfy` ("(contextualize x7 (B.formed x5))\n" `isInfixOf`)
+      fromRight "" (emitted [] [] [] Y.morphingRules [] [])
+        `shouldSatisfy` ("In.Contextualizes x7 (B.formed x5)" `isInfixOf`)
     it "rebuilds the formation copy fills a void of" $
       fromRight "" (emitted Y.normalizationRules [] [] [] [] [])
         `shouldSatisfy` ("rewriteCopy normal _ term =\n  [ B.formed (concat [x6, [BiTau x2 x3]])\n" `isInfixOf`)
@@ -69,7 +69,7 @@ spec = do
       )
     it "writes a rule of '--rule' beside the built-in ones" $
       fromRight "" (emitted [] [Y.Rule "kwpr" Nothing Nothing (ExDispatch ExXi (AtLabel "hq")) ExRoot Nothing Nothing Nothing] [] [] [] [])
-        `shouldSatisfy` ("R.direct \"kwpr\" False (rewriteKwpr nf)" `isInfixOf`)
+        `shouldSatisfy` ("R.directed \"kwpr\" False rewriteKwpr" `isInfixOf`)
     it "imports the texts a label of a rule is spelled with" $
       fromRight "" (emitted [] [Y.Rule "lb" Nothing Nothing (ExDispatch ExXi (AtLabel "hq")) ExRoot Nothing Nothing Nothing] [] [] [] [])
         `shouldSatisfy` ("import qualified Data.Text as T" `isInfixOf`)
@@ -91,6 +91,9 @@ spec = do
     it "keeps the comment of a rule named by a folded scalar on one line" $
       fromRight "" (emitted [] [Y.Rule "folded rule name\n" Nothing Nothing ExXi ExRoot Nothing Nothing Nothing] [] [] [] [])
         `shouldSatisfy` ("-- The rule 'folded rule name'.\n" `isInfixOf`)
+    it "tells two metas apart whose names differ by a hyphen and an underscore" $
+      fromRight "" (emitted [] [Y.Rule "mc" Nothing Nothing (ExMeta "e1") (ExFormation [BiTau (AtLabel "y") (ExMeta "e-left"), BiTau (AtLabel "z") (ExMeta "e_left")]) Nothing (Just [Y.Extra (Y.ArgExpression (ExMeta "e-left")) "contextualize" [Y.ArgExpression ExRoot, Y.ArgExpression (ExFormation [])], Y.Extra (Y.ArgExpression (ExMeta "e_left")) "contextualize" [Y.ArgExpression ExXi, Y.ArgExpression (ExFormation [])]]) Nothing] [] [] [] [])
+        `shouldSatisfy` (\source -> "let m_e_45_left =" `isInfixOf` source && "let m_e_95_left =" `isInfixOf` source)
     it "writes a function for every rule of morphing" $
       fromRight "" (emitted [] [] [] Y.morphingRules [] [])
         `shouldSatisfy` (\source -> all (\rule -> ("-- The morphing rule '" ++ rule.name ++ "'.") `isInfixOf` source) Y.morphingRules)
@@ -99,7 +102,7 @@ spec = do
         `shouldSatisfy` (\source -> all (\rule -> ("-- The dataization rule '" ++ rule.name ++ "'.") `isInfixOf` source) Y.dataizationRules)
     it "hands the engine every rule of morphing it compiled" $
       fromRight "" (emitted [] [] [] [Y.MorphRule "qp" Nothing ExXi (ExMeta "e1") ExTermination Nothing []] [] [])
-        `shouldSatisfy` ("morphings = [In.direct morphingQp]" `isInfixOf`)
+        `shouldSatisfy` ("morphings = [(\"qp\", In.direct morphingQp)]" `isInfixOf`)
     it "labels the step of a morphing rule with its judgment" $
       fromRight "" (emitted [] [] [] [Y.MorphRule "vb" Nothing ExXi (ExMeta "e1") (ExMeta "n7") Nothing [Y.Premise "n7" (Y.OpMorph ExTermination (ExMeta "e1"))]] [] [])
         `shouldSatisfy` ("In.Onward (In.Taken (D.Morphing, \"vb\")) ExTermination universe" `isInfixOf`)

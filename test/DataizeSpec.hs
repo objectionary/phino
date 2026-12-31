@@ -436,13 +436,13 @@ spec = do
       (_, chain, _) <- dataize expr emptyState . withLambdas known =<< defaultReduceContext ExRoot
       [judgment | (_, Just (judgment, _)) <- chain]
         `shouldBe` [ Dataization
-                   , Normalization
+                   , Morphing
                    , Morphing
                    , Normalization
                    , Morphing
                    , Evaluation
                    , Dataization
-                   , Normalization
+                   , Morphing
                    , Normalization
                    , Dataization
                    ]

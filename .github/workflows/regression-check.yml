@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - run: bash .github/scripts/bench-compare-test.sh
       - id: setup
         uses: ./.github/actions/ghc
         with:

@@ -6,7 +6,7 @@
 
 module YamlSpec where
 
-import AST (Attribute, Binding, Bytes, Expression (ExMeta, ExRoot))
+import AST (Attribute (AtLabel), Binding (BiMeta), Bytes, Expression (ExMeta, ExRoot))
 import Control.Exception (Exception (displayException), SomeException, bracket)
 import Control.Monad
 import Data.ByteString qualified as BS
@@ -51,6 +51,23 @@ quoted word = "'" ++ word ++ "'"
 
 spec :: Spec
 spec = do
+  describe "rejects unknown keys of inference rules" $ do
+    it "rejects a misspelled condition key in a morphing rule" $
+      failsWith
+        "Unknown key"
+        (decodeYaml' "name: ma\nmatch: 𝑛\nuniverse: 𝑈\nconclusion: 𝑛\nwhenn:\n  formation: 𝑛" :: Either Yaml.ParseException MorphRule)
+        `shouldBe` True
+    it "fails when a dataization rule carries an unexpected field" $
+      failsWith
+        "Unknown key"
+        (decodeYaml' "name: box\nmatch: 𝑛\nuniverse: 𝑈\nconclusion: 01-\nextra: true" :: Either Yaml.ParseException DataizeRule)
+        `shouldBe` True
+    it "rejects an unexpected key in a contextualization rule" $
+      failsWith
+        "Unknown key"
+        (decodeYaml' "name: ca\nmatch: 𝑛\nc-match: 𝑛\nc-result: 𝑛\nextra: true" :: Either Yaml.ParseException ContextualizeRule)
+        `shouldBe` True
+
   describe "validates rewriting rule keys" $ do
     it "accepts rule labels and descriptions" $
       (decodeYaml' "name: foo\nlabel: foo-label\ndescription: A rule\npattern: '⟦ 𝜏1 ↦ 𝑒1 ⟧'\nresult: '𝑒1'" :: Either Yaml.ParseException Rule)
@@ -298,6 +315,19 @@ spec = do
       case (decodeYaml' "formation: 'Q'" :: Either Yaml.ParseException Condition) of
         Right cond -> cond `shouldBe` IsFormation ExRoot
         Left err -> expectationFailure (Yaml.prettyPrintParseException err)
+
+  describe "disjoint in YAML" $
+    forM_
+      [ ("accepts a single binding", "disjoint: [[zzz], '!B1']")
+      , ("accepts a single attribute", "disjoint: [zzz, ['!B1']]")
+      , ("accepts both arguments as single items", "disjoint: [zzz, '!B1']")
+      , ("keeps both arguments as lists", "disjoint: [[zzz], ['!B1']]")
+      ]
+      ( \(description, source) -> it description $
+          case decodeYaml' source of
+            Right cond | cond == Disjoint [AtLabel (T.pack "zzz")] [BiMeta (T.pack "B1")] -> pure ()
+            actual -> expectationFailure ("The YAML did not decode to the expected disjoint condition, got " ++ show actual)
+      )
 
   describe "rejects a condition object naming no known key" $
     it "fails with 'Unknown condition type'" $

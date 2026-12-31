@@ -4,14 +4,14 @@
 ---
 expression: |
   ⟦
-    x ↦ Φ.x(a ↦ Φ.jeo.opcode.lconst_0(
+    x ↦ Φ.x(a ↦ Φ.jeo.opcode.lconst-0(
       v ↦ 9
     ),
     b ↦ Φ.jeo.opcode.lstore(
       v ↦ 55,
       w ↦ 1
     ),
-    c ↦ Φ.jeo.opcode.iconst_0(
+    c ↦ Φ.jeo.opcode.iconst-0(
       v ↦ 3
     ),
     d ↦ Φ.jeo.opcode.istore(
@@ -28,9 +28,9 @@ expression: |
   ⟧
 result: |-
   Φ.x(
-    a ↦ Φ.jeo.opcode.lconst_0( v ↦ 9.0 ),
+    a ↦ Φ.jeo.opcode.lconst-0( v ↦ 9.0 ),
     b ↦ Φ.jeo.opcode.lstore( v ↦ 55.0, w ↦ 1.0 ),
-    c ↦ Φ.jeo.opcode.iconst_0( v ↦ 3.0 ),
+    c ↦ Φ.jeo.opcode.iconst-0( v ↦ 3.0 ),
     d ↦ Φ.jeo.opcode.istore( v ↦ 54.0, w ↦ 3.0 ),
     e ↦ Φ.jeo.label( v ↦ Φ.bytes( φ ↦ 4C-31-32-38-34-34-34-35-32-36-37:Δ ) )
   ):x
