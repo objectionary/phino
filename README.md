@@ -654,7 +654,7 @@ the same rules as the parser and omit ASCII aliases, syntactic sugar,
 and rule-pattern variables. Slashes enclose the regular expressions for
 labels, function names, and bytes. A label starts with a lowercase ASCII letter.
 The remaining characters may be uppercase or lowercase ASCII letters, digits,
-hyphens, underscores, `$`, or `🌵`.
+hyphens, underscores, dollar signs, at signs, percent signs, or `🌵`.
 
 Use `--output=latex` to wrap the grammar in a LaTeX `ebnf` environment.
 

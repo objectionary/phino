@@ -327,6 +327,7 @@ spec = do
       , ("keeps a bare 'Q' bound to a named attribute", "[[ x -> Q ]]")
       , ("keeps a dollar sign inside a label", "[[ j$com -> Q ]]")
       , ("keeps uppercase letters and underscores inside a label", "[[ j$Native_debug -> Q ]]")
+      , ("keeps at signs and percent signs inside JEO labels", "[[ jm$object@init@ -> Q, annotation-0-Ljava%2Flang%2FDeprecated%3B -> Q ]]")
       , ("keeps a formation bound to φ", "[[ k -> [[ @ -> [[ L> S8 ]] ]] ]]")
       , ("keeps byte data and sibling bindings in an application argument", "[[ x -> Q.y(a -> [[ D> 01-02, b -> Q.z ]]) ]]")
       , ("keeps data after an application argument's sibling binding", "[[ top -> [[ @ -> ⊥(a -> [[ x -> [[]], D> 00-FF ]]) ]] ]]")

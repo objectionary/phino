@@ -426,6 +426,10 @@ spec = do
       , ("camelCase", Just (AtLabel "camelCase"))
       , ("with_underscore", Just (AtLabel "with_underscore"))
       , ("j$Native_debug", Just (AtLabel "j$Native_debug"))
+      , ("jm$object@init@", Just (AtLabel "jm$object@init@"))
+      , ("annotation-0-Ljava%2Flang%2FDeprecated%3B", Just (AtLabel "annotation-0-Ljava%2Flang%2FDeprecated%3B"))
+      , ("@init", Nothing)
+      , ("%2F", Nothing)
       , ("Native_debug", Nothing)
       , ("_debug", Nothing)
       , ("with-dash", Just (AtLabel "with-dash"))
@@ -597,6 +601,9 @@ spec = do
 
   it "reads a standalone dollar sign as ξ" $
     parseExpression "$" `shouldBe` Right ExXi
+
+  it "reads a standalone at sign as φ" $
+    parseExpression "@" `shouldBe` Right (ExDispatch ExXi AtPhi)
 
   describe "parse unicode syntax" $
     test
