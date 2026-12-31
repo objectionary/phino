@@ -288,7 +288,7 @@ applicable expression (rule : rest) ctx@RewriteContext{..} = do
       | _depthSensitive = throwIO err
       | otherwise = do
           logDebug (printf "Rule '%s' raised and was treated as not applicable: %s" (_name rule) (displayException err))
-          applicable expression rest ctx
+          pure False
 
 rewrite :: Expression -> [Step] -> RewriteContext -> IO Rewrittens
 rewrite = reduce []

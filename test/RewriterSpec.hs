@@ -158,13 +158,20 @@ spec = do
 
   describe "a rule that raises while applicable is probed at the boundary" $ do
     let steps = [Step "boom" (\_ _ -> throw (userError "boom"))]
-        context depthSensitive = RewriteContext ExRoot 5 0 depthSensitive Nothing (building linked) (_normal linked) (every steps) MtDisabled Nothing dontSaveStep dontSaveMade
+        context candidates depthSensitive = RewriteContext ExRoot 5 0 depthSensitive Nothing (building linked) (_normal linked) (every candidates) MtDisabled Nothing dontSaveStep dontSaveMade
     it "treats the raise as not applicable without --depth-sensitive" $ do
-      (_, exceeded) <- rewrite ExXi steps (context False)
+      (_, exceeded) <- rewrite ExXi steps (context steps False)
       exceeded `shouldBe` False
     it "propagates the raise with --depth-sensitive" $
-      rewrite ExXi steps (context True)
+      rewrite ExXi steps (context steps True)
         `shouldThrow` (\exc -> "boom" `isInfixOf` show (exc :: IOException))
+    it "probes the remaining rule once after a raise" $ do
+      calls <- newIORef (0 :: Int)
+      let candidates = steps ++ [Step "miss" (\_ _ -> modifyIORef' calls (+ 1) >> pure Nothing)]
+      _ <- rewrite ExXi candidates (context candidates False)
+      count <- readIORef calls
+      unless (count == 1) $
+        expectationFailure ("The remaining rule was not probed exactly once after a raise (count " ++ show count ++ ")")
 
   describe "--must once --max-cycles stops the run" $
     forM_
