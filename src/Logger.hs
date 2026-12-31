@@ -7,6 +7,7 @@ module Logger
   ( logDebug
   , logInfo
   , logError
+  , logErrorWith
   , logging
   , setLogConfig
   , LogLevel (DEBUG, INFO, ERROR, NONE)
@@ -38,7 +39,11 @@ logging lvl = do
 
 logMessage :: LogLevel -> String -> IO ()
 logMessage lvl message = do
-  Logger{..} <- readIORef logger
+  config <- readIORef logger
+  logMessageWith config lvl message
+
+logMessageWith :: Logger -> LogLevel -> String -> IO ()
+logMessageWith Logger{..} lvl message =
   when
     (lvl >= level && lns /= 0)
     ( let split = DL.lines message
@@ -54,3 +59,6 @@ logDebug, logInfo, logError :: String -> IO ()
 logDebug = logMessage DEBUG
 logInfo = logMessage INFO
 logError = logMessage ERROR
+
+logErrorWith :: LogLevel -> Int -> String -> IO ()
+logErrorWith lvl cnt = logMessageWith (Logger lvl cnt) ERROR
