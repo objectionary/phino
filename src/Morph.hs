@@ -347,7 +347,8 @@ suppliedBy :: ReduceContext -> Maybe Expression -> Answer -> IO ()
 suppliedBy ctx form answer@(Stored _ imports) = case ctx._memo of
   Just (Memo _ _ _ _ (Kin _ _ _ _ scopes@(_ : _))) -> do
     look <- resolver ctx._sides
-    imported scopes (supplied form (answered look answer) imports)
+    let origins = supplied form (answered look answer) imports
+    imported scopes origins origins
   _ -> pure ()
 
 supplied :: Maybe Expression -> [Int] -> Imports -> Imports
@@ -359,12 +360,16 @@ sourcing True ctx@ReduceContext{_memo = Just (Memo store ledger answers exhauste
   ctx{_memo = Just (Memo store ledger answers exhausted (Kin places likes minters coins [(scope, True) | (scope, _) <- scopes]))}
 sourcing _ ctx = ctx
 
-imported :: [(IORef Imports, Bool)] -> Imports -> IO ()
-imported scopes imports =
-  unless (Map.null imports) $ forM_ scopes $ \(scope, fixed) ->
-    modifyIORef' scope (Map.unionWith Set.union (if fixed then closed else imports))
+produced :: [(IORef Imports, Bool)] -> Maybe Expression -> [Int] -> Imports -> IO ()
+produced scopes form returned imports =
+  imported scopes (supplied form (filter (`Map.member` imports) returned) imports) (supplied form returned imports)
+
+imported :: [(IORef Imports, Bool)] -> Imports -> Imports -> IO ()
+imported scopes open fixed = forM_ scopes $ \(scope, independent) -> do
+  let imports = if independent then closed else open
+  unless (Map.null imports) (modifyIORef' scope (Map.unionWith Set.union imports))
   where
-    closed = Map.map (Set.map fixedSupply) imports
+    closed = Map.map (Set.map fixedSupply) fixed
     fixedSupply (From call) = Closed call
     fixedSupply origin = origin
 
@@ -600,7 +605,7 @@ withOrigins :: ReduceContext -> Expression -> Answer -> IO Answer
 withOrigins ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin _ _ _ _ ((scope, _) : outer)))} form answer@(Stored conclusion _) = do
   imports <- readIORef scope
   look <- resolver ctx._sides
-  imported outer (supplied (Just form) (filter (`Map.member` imports) (answered look answer)) imports)
+  produced outer (Just form) (answered look answer) imports
   pure (Stored conclusion imports)
 withOrigins _ _ answer = pure answer
 
@@ -853,7 +858,7 @@ adopt ctx renaming@(Renaming table visiting renamed _) firing inputs form answer
           answer' = Stored conclusion origins
       remember ctx._memo firing' target answer'
       case ctx._memo of
-        Just (Memo _ _ _ _ (Kin _ _ _ _ scopes)) -> imported scopes (supplied target (filter (`Map.member` origins) (answered look answer')) origins)
+        Just (Memo _ _ _ _ (Kin _ _ _ _ scopes)) -> produced scopes target (answered look answer') origins
         Nothing -> pure ()
       minted' ctx._memo firing' (map snd pairs)
       stamp <- counted ctx._memo

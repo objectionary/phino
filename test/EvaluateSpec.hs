@@ -435,6 +435,35 @@ spec = do
                , if dispatch then "  𝑛: ⟦ got ↦ 𝑛2 ⟧" else "  𝑛: 𝑛2"
                ]
 
+  describe "a producer first called inside a closed operand" $
+    forM_ [("keeps the symbol minted by a fresh replay", True, "𝜎4:λ"), ("keeps the symbol minted by a first evaluation", False, "𝜎3:λ")] $ \(description, replay, symbol) -> it description $ do
+      program <- parseExpressionThrows' MONOFORM "⟦ new(x) ↦ L_new:λ, p(i) ↦ L_p:λ, h(a) ↦ L_h:λ, hold(a, b) ↦ L_hold:λ, out(a) ↦ L_out:λ, app ↦ Φ.out( a ↦ Φ.hold( a ↦ Φ.new( x ↦ 11-:Δ ).got, b ↦ Φ.new( x ↦ 22-:Δ ).got ).out ).got ⟧"
+      preserved' ("⟦ x ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎2:λ ⟧ ⟧") program $
+        T.unlines $
+          [ "- λ: L_new"
+          , "  dataize: {𝛿1: $.x}"
+          , "  𝑛: ⟦ got ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
+          , "- λ: L_p"
+          , "  morph: {𝑛1: $.i}"
+          , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
+          , "- λ: L_hold"
+          , "  morph:"
+          , "    𝑛1: $.a"
+          , "    𝑛2: $.b"
+          ]
+            ++ (if replay then ["    𝑛3: Φ.p( i ↦ $.b )", "  evaluate: {𝑛4: 𝑛3}"] else [])
+            ++ [ "  𝑛: ⟦ out ↦ ⟦ x ↦ Φ.h( a ↦ 𝑛1 ).got, y ↦ Φ.h( a ↦ 𝑛2 ).got ⟧ ⟧"
+               , "- λ: L_h"
+               , "  morph:"
+               , "    𝑛1: Φ.p( i ↦ 𝜎1:λ )"
+               , "    𝑛2: $.a"
+               , "  evaluate: {𝑛3: 𝑛1}"
+               , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
+               , "- λ: L_out"
+               , "  morph: {𝑛1: $.a.x, 𝑛2: $.a.y}"
+               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+               ]
+
   describe "renaming a symbol that stands for a datum" $ do
     let program = "⟦ add(x) ↦ ⟦ λ ⤍ L_add ⟧, h(c) ↦ ⟦ λ ⤍ L_h ⟧, go ↦ ⟦ λ ⤍ L_hold, p ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ), k1 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ) ), k2 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 02- ⟧ ) ) ⟧, app ↦ Φ.go.out ⟧"
         rules = "- λ: L_add\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_h\n  morph:\n    𝑛1: $.c\n  symbolize:\n    𝑛2: 𝑛1\n  𝑛: ⟦ got ↦ Φ.add( x ↦ 𝑛2 ) ⟧\n- λ: L_hold\n  dataize:\n    𝛿1: $.p\n  morph:\n    𝑛1: $.k1.got\n    𝑛2: $.k2.got\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛3, y ↦ 𝑛4 ⟧ ⟧\n"
