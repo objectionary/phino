@@ -404,6 +404,16 @@ spec = do
     it "consumes an unchanged ordered match before its child and an equal sibling" $
       replaceExpression (pair site site, [site, ExRoot, site], [id, const ExXi, const ExTermination])
         `shouldBe` pair (wrap ExXi) ExTermination
+    let labeled name = BiTau (AtLabel name)
+        formation = ExFormation [labeled "a" ExRoot, labeled "b" ExXi]
+        reordered = ExFormation [labeled "b" ExXi, labeled "a" ExRoot]
+    forM_ [("ordered", replaceExpression), ("everywhere", replaceEverywhere)] $ \(mode, replace) ->
+      it ("keeps the result's binding order while visiting its children " ++ mode) $
+        show (replace (formation, [formation, ExRoot, ExXi], [const reordered, const ExTermination, const ExRoot]))
+          `shouldBe` show (ExFormation [labeled "b" ExRoot, labeled "a" ExTermination])
+    it "keeps a reordered child's bindings across an ordered identity match" $
+      show (replaceExpression (wrap formation, [wrap formation, formation, ExRoot], [const (wrap reordered), id, const ExTermination]))
+        `shouldBe` show (wrap (ExFormation [labeled "b" ExXi, labeled "a" ExTermination]))
     forM_ [("ordered", replaceExpression), ("everywhere", replaceEverywhere)] $ \(mode, replace) ->
       it ("defers a retained child of a changed match when replacing " ++ mode) $
         replace (site, [site, ExRoot], [const (wrap site), const ExXi])
