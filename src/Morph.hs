@@ -13,7 +13,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (Answer, Joined, Fabricated, Raised), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Store, Yield (..), Tally (..), admitting, argued, awaited, borrowed, borrowing, suppliedBy, withOrigins, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, resolving, resolvingWith, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, shedded, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (Answer, Joined, Fabricated, Raised), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Store, Yield (..), Tally (..), admitting, argued, awaited, borrowed, borrowing, closedSource, sourcing, suppliedBy, withOrigins, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, resolving, resolvingWith, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, shedded, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -77,7 +77,7 @@ data Memo = Memo (IORef (Store (Int, Kept))) (IORef Ledger) (IORef Int) (IORef I
 
 data Ledger = Ledger (Map.Map Firing [(Firing, (Maybe Expression, Answer))]) (Map.Map Int Bytes)
 
-data Kin = Kin (IORef Places) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin)) [IORef Imports]
+data Kin = Kin (IORef Places) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin)) [(IORef Imports, Bool)]
 
 data Coin
   = Stamped
@@ -338,7 +338,7 @@ borrowing :: Maybe Memo -> IO (Maybe Memo)
 borrowing Nothing = pure Nothing
 borrowing (Just (Memo store ledger answers exhausted (Kin places likes minters coins scopes))) = do
   scope <- newIORef Map.empty
-  pure (Just (Memo store ledger answers exhausted (Kin places likes minters coins (scope : scopes))))
+  pure (Just (Memo store ledger answers exhausted (Kin places likes minters coins ((scope, False) : scopes))))
 
 borrowed :: ReduceContext -> Answer -> IO ()
 borrowed ctx = suppliedBy ctx Nothing
@@ -354,9 +354,19 @@ supplied :: Maybe Expression -> [Int] -> Imports -> Imports
 supplied form returned imports =
   Map.unionWith Set.union imports (Map.fromList [(idx, Set.fromList (map From (maybeToList form))) | idx <- returned])
 
-imported :: [IORef Imports] -> Imports -> IO ()
+sourcing :: Bool -> ReduceContext -> ReduceContext
+sourcing True ctx@ReduceContext{_memo = Just (Memo store ledger answers exhausted (Kin places likes minters coins scopes))} =
+  ctx{_memo = Just (Memo store ledger answers exhausted (Kin places likes minters coins [(scope, True) | (scope, _) <- scopes]))}
+sourcing _ ctx = ctx
+
+imported :: [(IORef Imports, Bool)] -> Imports -> IO ()
 imported scopes imports =
-  unless (Map.null imports) (forM_ scopes (\scope -> modifyIORef' scope (Map.unionWith Set.union imports)))
+  unless (Map.null imports) $ forM_ scopes $ \(scope, fixed) ->
+    modifyIORef' scope (Map.unionWith Set.union (if fixed then closed else imports))
+  where
+    closed = Map.map (Set.map fixedSupply) imports
+    fixedSupply (From call) = Closed call
+    fixedSupply origin = origin
 
 recalled :: Maybe Memo -> Expression -> Int -> IO (Maybe Kept)
 recalled Nothing _ _ = pure Nothing
@@ -586,24 +596,18 @@ plainAttr (AtMeta _) = False
 plainAttr (AtAny _) = False
 plainAttr _ = True
 
-withOrigins :: ReduceContext -> Expression -> Firing -> Answer -> IO Answer
-withOrigins ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin _ _ _ _ (scope : outer)))} form firing answer@(Stored conclusion _) = do
-  current <- readIORef scope
+withOrigins :: ReduceContext -> Expression -> Answer -> IO Answer
+withOrigins ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin _ _ _ _ ((scope, _) : outer)))} form answer@(Stored conclusion _) = do
+  imports <- readIORef scope
   look <- resolver ctx._sides
-  let roots = independent ctx._symbolic firing
-      classify (From call) | held' (parts look) look roots call = Closed call
-      classify origin = origin
-      imports = Map.map (Set.map classify) current
-      returned = filter (`Map.member` imports) (answered look answer)
-  writeIORef scope imports
-  imported outer (supplied (Just form) returned imports)
+  imported outer (supplied (Just form) (filter (`Map.member` imports) (answered look answer)) imports)
   pure (Stored conclusion imports)
-withOrigins _ _ _ answer = pure answer
+withOrigins _ _ answer = pure answer
 
 kindle :: Sides -> Maybe Memo -> Maybe Expression -> Expression -> Firing -> Answer -> IO ()
 kindle store (Just (Memo _ _ _ _ (Kin places likes _ _ scopes))) early form firing (Stored conclusion origins) = do
   (spots, key, posed) <- abstracted store places form
-  imports <- maybe (pure origins) readIORef (listToMaybe scopes)
+  imports <- maybe (pure origins) (readIORef . fst) (listToMaybe scopes)
   unless (any (contested spots . snd) posed) (modifyIORef' likes (\known -> List.foldl' (\held key' -> Map.insertWith (++) (hashShape key') [Kindred key' form firing (Stored conclusion imports) spots] held) known (List.nub (key : maybeToList early))))
 kindle _ _ _ _ _ _ = pure ()
 
