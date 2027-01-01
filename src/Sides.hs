@@ -5,14 +5,14 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, opened, named, separate, postponed, redubbed, resolver, ripe, shelved, sides, spelled, spelledBy, told, veiled, worths) where
+module Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, opened, named, postponed, preview, redubbed, resolver, ripe, separate, shelved, sides, spelled, spelledBy, told, veiled, worths) where
 
 import AST
 import Control.Monad (forM_, unless, (>=>))
 import Control.Monad.Trans.State.Strict (State, execState, gets, modify')
 import Data.Bifunctor (first, second)
 import Data.Foldable (find)
-import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe)
@@ -41,6 +41,11 @@ newtype Sides = Sides (IORef Store)
 
 sides :: IO Sides
 sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty Set.empty Set.empty Set.empty)
+
+preview :: Sides -> IO (Sides, IO ())
+preview (Sides store) = do
+  trial <- newIORef =<< readIORef store
+  pure (Sides trial, readIORef trial >>= writeIORef store)
 
 named :: Sides -> Expression -> IO Expression
 named = given False

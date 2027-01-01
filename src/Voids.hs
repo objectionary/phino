@@ -5,13 +5,13 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, Marks, version, faded, holders, imprinted, kept, legible, marked, marks, origins, advanced, literal, originalName, delayed, delay, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, dubbedWith, doored, remade, revealed, revived, blamed, bottomed, brands, shed, shedding, silent, surviving, swapped, exchanges, unprinted, vacated, voids, witnessed) where
+module Voids (Voids, Marks, version, faded, holders, imprinted, kept, legible, marked, marks, origins, advanced, literal, originalName, delayed, delay, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, dubbedWith, doored, remade, revealed, revived, blamed, bottomed, brands, shed, shedding, silent, surviving, swapped, exchanges, unprinted, vacated, trialVoids, voids, witnessed) where
 
 import AST
 import Control.Monad (mfilter, unless, when)
 import Control.Monad.Trans.State.Strict (State, evalState, execState, gets, modify', runState)
 import Data.Bifunctor (first, second)
-import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
 import qualified Data.IntMap.Strict as IntMap
 import Data.List (find, mapAccumL, nub)
 import qualified Data.Map.Strict as Map
@@ -75,6 +75,17 @@ voids :: IO Voids
 voids = do
   table <- newIORef marks
   (`Voids` False) <$> newIORef (Store table IntMap.empty IntMap.empty 0 IntMap.empty Map.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
+
+trialVoids :: Voids -> IO (Voids, IO ())
+trialVoids (Voids store quiet) = do
+  before <- readIORef store
+  table <- newIORef =<< readIORef before._origins
+  trial <- newIORef before{_origins = table}
+  let publish = do
+        after <- readIORef trial
+        readIORef table >>= writeIORef before._origins
+        writeIORef store after{_origins = before._origins}
+  pure (Voids trial quiet, publish)
 
 origins :: Voids -> IO (IORef Marks)
 origins (Voids store _) = _origins <$> readIORef store

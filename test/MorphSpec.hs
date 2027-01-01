@@ -27,8 +27,8 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
-import Deps (Duration (..), Evaluation (EvDeferred, EvDispatched, EvFed, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvOpaqued, EvParented, EvRecalled, EvRenamed, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
-import Engine (Engine (_cheats, _normal))
+import Deps (Duration (..), Evaluation (EvDeferred, EvDispatched, EvEmptied, EvExceeded, EvFed, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvOpaqued, EvParented, EvRecalled, EvRenamed, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
+import Engine (Engine (_cheats, _matching, _normal, _normalization))
 import Engine qualified
 import Files (allPathsIn)
 import Fixtures (defaultReduceContext, documentContext, fixtureLambdas, frugal, linked, overdue, primitives, withLambdasOf, yielded)
@@ -39,10 +39,10 @@ import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Coin (..), Deadline (..), Firing (..), ReduceContext (..), Yield (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, salvaged, shared, spell, starting, struck, supervised, voided)
+import Morph (Answer (..), Budget (Cycles), Coin (..), Deadline (..), Firing (..), ReduceContext (..), ReduceException (OutOfSteps), Yield (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, salvaged, shared, spell, starting, struck, supervised, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
-import Rewriter (Rewritten)
-import Rule (RuleContext (RuleContext), matchFirst)
+import Rewriter (Rewritten, every)
+import Rule (RuleContext (RuleContext), Step (..), matchFirst)
 import Sides (named)
 import System.FilePath (makeRelative)
 import System.Mem (performMajorGC)
@@ -95,6 +95,79 @@ testMorph turn check known pth = do
 spec :: Spec
 spec = do
   known <- runIO fixtureLambdas
+
+  describe "normalization candidates" $ do
+    skipped <- runIO (parseExpressionThrows "⟦ x ↦ ∅ ⟧(ρ ↦ Φ).x")
+    exposed <- runIO (parseExpressionThrows "⟦ x ↦ ∅ ⟧.x")
+    unread <- runIO (parseExpressionThrows "⟦ x ↦ ∅, φ ↦ ⟦⟧ ⟧(ρ ↦ Φ)(x ↦ ⟦ a ↦ ∅ ⟧.a)")
+    let rules = [step | name <- ["null", "skip"], step <- linked._normalization, step._name == name]
+        using steps = linked{_normalization = steps, _matching = every steps}
+        cheating = Engine.cheat (using (filter ((== "skip") . (._name)) rules))
+        setup = do
+          ctx <- defaultReduceContext ExRoot
+          facts <- factual False
+          events <- newIORef []
+          steps <- newIORef []
+          map (._name) rules `shouldBe` ["null", "skip"]
+          pure (ctx{_engine = using rules, _facts = Just facts, _saveEval = \e -> modifyIORef' events (e :), _saveStep = \s -> modifyIORef' steps (s :)}, reverse <$> readIORef events, reverse <$> readIORef steps)
+        run ctx term = normalized term ((term, Nothing) :| []) ctx
+        exceeded (OutOfSteps (Cycles 1)) = True
+        exceeded _ = False
+        emptied events = [(name, source) | EvEmptied _ name source <- events]
+    before setup $ do
+      it "reports the cycle limit without emptying the void exposed by skip" $ \(ctx, events, steps) -> do
+        run ctx{_maxCycles = 1} skipped `shouldThrow` exceeded
+        steps `shouldReturn` [exposed]
+        records <- events
+        [limit | EvExceeded _ limit _ _ <- records] `shouldBe` [1]
+        emptied records `shouldBe` []
+      it "leaves the first void name for the next accepted step after a probe" $ \(ctx, events, _) -> do
+        other <- parseExpressionThrows "⟦ y ↦ ∅ ⟧.y"
+        run ctx{_maxCycles = 1} skipped `shouldThrow` exceeded
+        (answer, _, name) <- run ctx other
+        (answer, name) `shouldBe` (ExTermination, Just (ExMeta "n·⊥0"))
+        (emptied <$> events) `shouldReturn` [(ExMeta "n·⊥0", other)]
+      it "empties the exposed void once when the second cycle is allowed" $ \(ctx, events, steps) -> do
+        (answer, _, name) <- run ctx{_maxCycles = 2} skipped
+        (answer, name) `shouldBe` (ExTermination, Just (ExMeta "n·⊥0"))
+        steps `shouldReturn` [exposed, ExTermination]
+        records <- events
+        emptied records `shouldBe` [(ExMeta "n·⊥0", exposed)]
+        [limit | EvExceeded _ limit _ _ <- records] `shouldBe` []
+
+      it "does not commit a no-op or the probes that follow a failed rule" $ \(ctx, events, steps) -> do
+        let idle = Step "idle" (\_ expr -> pure (Just (expr, [(expr, ExTermination)])))
+            broken = Step "broken" (\_ _ -> ioError (userError "failed probe"))
+        (unchanged, _, name) <- run ctx{_engine = using [idle]} exposed
+        (unchanged, name) `shouldBe` (exposed, Nothing)
+        let probing = ctx{_engine = using (broken : rules)}
+        run probing{_maxCycles = 0} exposed `shouldThrow` (\err -> "--max-cycles=0" `isInfixOf` show (err :: SomeException))
+        run probing{_maxCycles = 0, _depthSensitive = True} exposed `shouldThrow` (\err -> "failed probe" `isInfixOf` show (err :: IOError))
+        steps `shouldReturn` []
+        (emptied <$> events) `shouldReturn` []
+      it "does not postpone an argument just to check a skip at the depth limit" $ \(ctx, events, steps) -> do
+        run ctx{_engine = cheating, _maxDepth = 0, _depthSensitive = True} unread `shouldThrow` (\err -> "--max-depth=0" `isInfixOf` show (err :: SomeException))
+        steps `shouldReturn` []
+        records <- events
+        [name | EvShared _ name _ <- records] `shouldBe` []
+        named ctx._sides ExRoot `shouldReturn` ExMeta "n·1"
+
+      it "publishes the first postponed name once when retrying a rejected skip" $ \(ctx, events, steps) -> do
+        callee <- parseExpressionThrows "⟦ x ↦ ∅, φ ↦ ⟦⟧ ⟧"
+        body <- parseExpressionThrows "⟦ a ↦ ∅ ⟧.a"
+        let trial = ctx{_engine = cheating}
+            first = ExMeta "n·1"
+            expected = ExApplication callee (ArTau (AtLabel "x") first)
+        run trial{_maxCycles = 0} unread `shouldThrow` (\err -> "--max-cycles=0" `isInfixOf` show (err :: SomeException))
+        beforeRetry <- events
+        [name | EvShared _ name _ <- beforeRetry] `shouldBe` []
+        steps `shouldReturn` []
+        (answer, _, _) <- run trial unread
+        answer `shouldBe` expected
+        steps `shouldReturn` [expected]
+        records <- events
+        [(name, source) | EvShared _ name source <- records] `shouldBe` [(first, body)]
+        named ctx._sides ExRoot `shouldReturn` ExMeta "n·2"
 
   describe "morph" $ do
     let resources = "test-resources/morph-packs"
