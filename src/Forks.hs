@@ -5,9 +5,9 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Forks (Fabric (..), Refusal (..), Side (..), asked, bared, fabric, forked, joined, joined') where
+module Forks (Fabric (..), Refusal (..), Side (..), asked, bared, fabric, forked, joined, joined', pending) where
 
-import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtPhi, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExMeta, ExPhiAgain, ExPhiMeet, ExRoot, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, mute, symbols)
+import AST (Argument (..), Attribute (AtDelta, AtLabel, AtLambda, AtPhi, AtRho), Binding (..), Bytes, Expression (ExApplication, ExDispatch, ExFormation, ExMeta, ExPhiAgain, ExPhiMeet, ExRoot, ExTermination, ExXi), Function (FnSymbol), aligned, attributeFromBinding, hashExpression, isName, mute, symbols)
 import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', state)
 import Data.Bifunctor (bimap, first, second)
 import Data.Bool (bool)
@@ -196,8 +196,41 @@ bared left right
 fabric :: Function -> Fabric
 fabric func = Fabric func (AtLabel "on🌵") (AtLabel "left🌵") (AtLabel "right🌵")
 
+pending :: [Binding] -> Bool
+pending bds =
+  any (/= AtRho) [attr | BiVoid attr <- bds]
+    && Just AtLambda `elem` map attributeFromBinding bds
+    && or [fabricated parent | BiTau AtRho (ExFormation parent) <- bds]
+  where
+    fabricated :: [Binding] -> Bool
+    fabricated parent =
+      or
+        [ matched attr == 2 && BiVoid AtRho `elem` branch && applied branch
+        | BiTau attr (ExFormation branch) <- parent
+        , own attr
+        ]
+      where
+        sides :: Set Attribute
+        sides = Set.fromList [part | BiTau part@(AtLabel _) side <- parent, shared side]
+        matched :: Attribute -> Int
+        matched attr = Set.size (Set.fromList [part | (part, target) <- paths, target == attr, part `Set.member` sides])
+    paths :: [(Attribute, Attribute)]
+    paths = forwarded bds
+    applied :: [Binding] -> Bool
+    applied branch = length branch == length bds && and (uncurry (zipWith preserved) (aligned branch bds))
+    preserved :: Binding -> Binding -> Bool
+    preserved (BiVoid attr) (BiTau label _) = attr == label
+    preserved before after = before == after
+    shared :: Expression -> Bool
+    shared (ExMeta name) = isName name
+    shared (ExApplication term _) = shared term
+    shared _ = False
+
 asked :: [Binding] -> [Expression]
-asked bds = [ExDispatch (ExFormation (filter (not . isLambda) bds)) part | null [attr | BiTau attr _ <- bds, own attr], BiTau part path <- bds, not (own part), ExDispatch (ExDispatch (ExDispatch ExXi AtRho) part') _ <- [unwrapped path], part == part']
+asked bds = [ExDispatch (ExFormation (filter (not . isLambda) bds)) part | null [attr | BiTau attr _ <- bds, own attr], (part, _) <- forwarded bds]
+
+forwarded :: [Binding] -> [(Attribute, Attribute)]
+forwarded bds = [(part, target) | BiTau part path <- bds, not (own part), ExDispatch (ExDispatch (ExDispatch ExXi AtRho) part') target <- [unwrapped path], part == part']
   where
     unwrapped :: Expression -> Expression
     unwrapped (ExApplication term _) = unwrapped term
@@ -215,6 +248,7 @@ forked :: forall monad. (Monad monad) => ((Expression -> Bool) -> Expression -> 
 forked leading (Fabric func onward lefty righty) site condition (leftName, left) (rightName, right) = either (pure . Left) (uncurry weighed) ((,) <$> formed Lefthand left <*> formed Righthand right)
   where
     formed :: Side -> Expression -> Either Refusal [Binding]
+    formed _ (ExFormation bds) | pending bds = Right (inlined bds)
     formed side (ExFormation bds) = maybe (Right (inlined bds)) (Left . Holding side) (listToMaybe [attr | Just attr <- map attributeFromBinding bds, attr == AtDelta || attr == AtLambda])
     formed side _ = Left (Unformed side)
     weighed :: [Binding] -> [Binding] -> monad (Either Refusal Expression)

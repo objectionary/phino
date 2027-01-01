@@ -28,7 +28,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
-import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), asked, bared, forked, joined')
+import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), asked, bared, forked, joined', pending)
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), SymbolId, cast, cursor, emptyLambdas, freshSlots, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, supply, symbolIndex, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
 import qualified Matcher
@@ -357,6 +357,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       hold meta answer (bound, state'')
     kindled :: ReduceContext -> Ending -> Expression -> State -> Expression -> IO (Expression, State)
     kindled _ _ _ state' term@(ExFormation [BiLambda (FnSymbol _)]) = pure (term, state')
+    kindled _ (Joining _ _ _ (Just _)) _ state' term@(ExFormation bds) | pending bds = pure (term, state')
     kindled ctx _ site state' term@(ExFormation bds) = do
       held <- owned ctx term bds
       if held then pure (term, state') else fire ctx site state' term
