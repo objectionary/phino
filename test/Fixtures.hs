@@ -4,7 +4,10 @@
 -- SPDX-License-Identifier: MIT
 
 module Fixtures
-  ( defaultReduceContext
+  ( buildTerm
+  , building
+  , defaultReduceContext
+  , documentContext
   , explainPack
   , fixtureLambdas
   , frugal
@@ -45,9 +48,10 @@ import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import Data.Yaml qualified as Yaml
 import Dataize (reduction)
-import Deps (Duration (..), Judgment (..), SaveEvalFunc, dontSaveEval, dontSaveStep)
-import Engine (Engine, building, yaml)
+import Deps (BuildTermFunc, Duration (..), Judgment (..), SaveEvalFunc, dontSaveEval, dontSaveStep)
+import Engine (Engine (_contextualize), builder, yaml)
 import Evaluate (evaluation)
+import Functions (basic, contextualizing)
 import GHC.Clock (getMonotonicTime)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Lining (LineFormat (MULTILINE))
@@ -62,12 +66,23 @@ import Watch (watch)
 import World (barren)
 import XMIR (defaultXmirContext)
 
+buildTerm :: BuildTermFunc
+buildTerm = basic
+
+building :: Engine -> BuildTermFunc
+building engine "contextualize" = contextualizing (_contextualize engine)
+building _ func = buildTerm func
+
 defaultReduceContext :: Expression -> IO ReduceContext
-defaultReduceContext loc = do
+defaultReduceContext = documentContext ExRoot
+
+documentContext :: Expression -> Expression -> IO ReduceContext
+documentContext expr loc = do
+  build <- builder linked expr
   minted <- newIORef 0
   named <- sides
   sentry <- watch
-  pure (ReduceContext loc loc Nothing barren 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Morphing [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+  pure (ReduceContext loc loc Nothing barren 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Morphing [] [] [] Nothing emptyLambdas [] False Nothing build reduction evaluation dontSaveStep dontSaveEval linked)
 
 linked :: Engine
 linked = fromMaybe yaml compiled

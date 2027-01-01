@@ -12,11 +12,12 @@ import Control.Monad (forM_)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Deps (Term (TeAttribute, TeBindings, TeBytes, TeExpression))
-import Functions (buildTerm)
+import Functions qualified
 import Logger (logDebug)
 import Matcher (Meta (Named), MetaValue (MvBindings), Subst (Subst), substEmpty)
 import Misc (uniqueBindings')
 import Printer (printExpression)
+import Tau (seedTaus)
 import Test.Hspec (Expectation, Spec, describe, it, shouldBe, shouldNotBe, shouldThrow)
 import Text.Printf (printf)
 import Yaml (ExtraArgument (ArgAttribute, ArgBinding, ArgBytes, ArgExpression))
@@ -127,6 +128,9 @@ spec = describe "Functions" $ do
       failureCases
       (\(desc, name, args, message) -> it desc (buildTerm name args substEmpty `throwsWith` message))
   where
+    buildTerm name args subst = do
+      fresh <- seedTaus ExRoot
+      Functions.buildTerm fresh name args subst
     successCases :: [(String, String, [ExtraArgument], Term -> Expectation)]
     successCases =
       [

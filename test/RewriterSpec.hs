@@ -20,10 +20,9 @@ import Data.List.NonEmpty qualified as NE
 import Data.Set qualified as Set
 import Data.Yaml qualified as Yaml
 import Deps (Judgment (..), dontSaveMade, dontSaveStep)
-import Engine (Engine (_matching, _normal), building, dispatch, stepOf)
+import Engine (Engine (_matching, _normal), builder, dispatch, stepOf)
 import Files (allPathsIn, ensuredFile)
-import Fixtures (linked)
-import Functions (buildTerm)
+import Fixtures (buildTerm, building, linked)
 import GHC.Generics
 import Matcher (Order (..))
 import Must (Must (..))
@@ -32,7 +31,6 @@ import Printer (printExpression)
 import Rewriter (RewriteContext (RewriteContext), cheating, direct, every, fast, interpreted', reduce, rewrite)
 import Rule (RuleContext (RuleContext), Step (Step, _applied))
 import System.FilePath (makeRelative, replaceExtension, (</>))
-import Tau (seedTaus)
 import Test.Hspec (Spec, describe, expectationFailure, it, pending, runIO, shouldBe, shouldReturn, shouldSatisfy, shouldThrow)
 import Yaml (normalizationRules)
 import Yaml qualified as Y
@@ -282,7 +280,7 @@ spec = do
             Just True -> pending
             _ -> do
               expr <- parseExpressionThrows' MONOFORM (input pack)
-              seedTaus expr
+              build <- builder linked expr
               steps <- case rules pack of
                 Just (Rules _ (Just custom')) -> pure (map step custom')
                 Just (Rules (Just names) _) -> mapM basicStep names
@@ -298,7 +296,7 @@ spec = do
                       repeat'
                       False
                       Nothing
-                      (building linked)
+                      build
                       (_normal linked)
                       (every steps)
                       must'
