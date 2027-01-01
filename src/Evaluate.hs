@@ -11,15 +11,16 @@
 module Evaluate (evaluation) where
 
 import AST
-import Builder (buildExpressionThrows)
+import Builder (buildExpression, buildExpressionThrows)
 import Chains (follow, unfired)
 import Control.Exception (Exception, Handler (..), catch, catches, evaluate, throwIO, try)
 import Control.Monad (foldM, forM_, unless, void, when, (>=>))
 import Data.Bool (bool)
 import Data.Either (fromRight)
-import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (nub, partition)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Set (Set)
@@ -28,14 +29,16 @@ import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), asked, bared, forked, joined', pending)
-import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
+import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), SymbolId, cast, cursor, emptyLambdas, freshSlots, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, supply, symbolIndex, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), Store, adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolving, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import qualified Matcher
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolvingWith, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rewriter (RewriteException)
 import Rule (RuleContext (RuleContext))
 import qualified Sides
 import Text.Printf (printf)
+import Voids (bottomed, literal, originalName)
 import qualified Yaml as Y
 
 evaluation :: ReduceContext -> State -> Expression -> Expression -> IO (Expression, State)
@@ -45,7 +48,7 @@ evaluation asked state form univ = case form of
     | otherwise -> case lambda bds of
         Just (func, args) -> do
           (raw, state') <- symbol func form worked args univ state ctx
-          (normal, _, raiser) <- resolving raw ((univ, Nothing) :| []) ctx
+          (normal, _, raiser) <- resolvingWith state'._raiser raw ((univ, Nothing) :| []) ctx
           pure (normal, state'{_raiser = raiser})
         Nothing -> case unknown bds of
           Just idx -> opaque idx
@@ -84,16 +87,21 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     known <- recalled caller._memo form caller._steps._spent
     maybe (kindred caller form >>= either (made entry) adopting) told known
   where
-    adopting :: (Kindred, Map.Map Int Int, Map.Map Int [(Expression, Expression)]) -> IO (Expression, State)
+    carrying :: Answer -> State -> State
+    carrying (Answer _ _ shade) current = current{_raiser = shade}
+    carrying _ current = current{_raiser = Nothing}
+    adopting :: (Kindred, Map Int Int, Map Int [(Expression, Expression)]) -> IO (Expression, State)
     adopting kin = do
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       answer <- adopted caller kin form
       let (first', _, _) = kin
       followed caller form first' (ended answer)
       planting caller (case answer of Fabricated _ -> "*" <> func; _ -> func) form (ended answer) (ended answer)
-      shown (caller._nesting + 1) answer
+      let ctx = caller{_nesting = caller._nesting + 1}
+      shown ctx._nesting answer
+      attributed ctx answer
       closed answer
-      pure (ended answer, state)
+      pure (ended answer, carrying answer state)
     made :: Lambda -> Maybe Expression -> IO (Expression, State)
     made entry early = do
       stamp <- counted caller._memo
@@ -115,7 +123,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           planting caller (case answer of Fabricated _ -> "*" <> func; _ -> func) form (ended answer) (ended answer)
           when (isJust caller._memo) (caller._saveEval (EvMemoized (caller._nesting + 1) form (ended answer)))
           closed answer
-          pure (ended answer, state'{_raisers = state._raisers})
+          pure (ended answer, carrying answer state'{_raisers = state._raisers})
         Left failure -> do
           exhausted' <- starved caller._memo
           mapM_ (retained caller._memo form stamp) (kept (exhausted' /= exhausted) (escaped failure))
@@ -127,9 +135,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       (answer, state''') <- concluded ctx entry operands lined state''
       remember caller._memo firing (Just form) answer
       minting caller firing answer
-      known <- remembering caller._facts form
-      when (known && spoken (ended answer)) (noted ctx (ended answer) form)
+      attributed ctx answer
       pure (answer, state''')
+    attributed :: ReduceContext -> Answer -> IO ()
+    attributed ctx answer = do
+      known <- remembering ctx._facts form
+      when (known && spoken (ended answer)) (noted ctx (ended answer) form)
     spoken :: Expression -> Bool
     spoken (ExFormation [BiLambda _]) = False
     spoken (ExFormation _) = True
@@ -138,7 +149,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     unread entry
       | Just _ <- caller._memo
       , Answering template <- entry._ending
-      , not (null (fst (minted template 0)))
+      , not (null (freshSlots template))
       , ExFormation bds <- self
       , all ((/= ExXi) . snd) (entry._dataized ++ entry._morphed ++ entry._undressed)
       , bindings@(_ : _) <- ignored entry bds =
@@ -183,7 +194,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     line ctx ending held (Undressed meta source) = reshaped ctx (joining ending) "undress" (peeled ctx) meta source held
     line ctx _ held (Cast one first two second) = casting ctx held (one, first) (two, second)
     shown :: Int -> Answer -> IO ()
-    shown depth (Answer built normal) = do
+    shown depth (Answer built normal _) = do
       caller._saveEval (EvBuilt depth built)
       caller._saveEval (EvAnswer depth normal)
     shown depth (Joined normal) = caller._saveEval (EvTaken depth normal)
@@ -215,7 +226,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       recited (caller._nesting + 1) form answer
       closed answer
-      pure (ended answer, state)
+      pure (ended answer, carrying answer state)
     told (Looped term) = do
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
       caller._saveEval (EvLooped (caller._nesting + 1) caller._judgment term caller._site Nothing)
@@ -323,6 +334,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       (stood, known, spent) <- awaited ctx . evaluate . (\made@(stood, known, _) -> built stood `seq` length known `seq` made) . symbolized ctx._symbolic declares term =<< readIORef ctx._minted
       writeIORef ctx._minted spent
       mapM_ (\(fresh, bytes) -> ctx._saveEval (EvSymbolized ctx._nesting fresh bytes)) known
+      struck ctx._memo [(fresh, Datum bytes) | (fresh, bytes) <- known]
       spell ctx._memo known
       stood <$ merging ctx [term] stood
     ruled :: ReduceContext -> [Y.Rule] -> State -> Expression -> IO (Expression, State)
@@ -366,11 +378,9 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     deferred :: ReduceContext -> Bool -> (Subst, State) -> Meta -> Meta -> IO (Subst, State)
     deferred ctx side (bound, state') meta source = do
       term <- buildExpressionThrows (ExMeta source._name) bound
-      answer <- blanked side ExTermination (postponing ctx state' (ExMeta source._name) term >>= maybe (kept term) pure)
+      answer <- blanked side ExTermination (fromMaybe term <$> postponing ctx state' (ExMeta source._name) term)
+      ctx._saveEval (EvBound ctx._nesting (ExMeta meta._name) answer)
       hold meta answer (bound, blaming source state')
-      where
-        kept :: Expression -> IO Expression
-        kept term = term <$ ctx._saveEval (EvBound ctx._nesting (ExMeta meta._name) term)
     postponing :: ReduceContext -> State -> Expression -> Expression -> IO (Maybe Expression)
     postponing ctx state' site (ExFormation bds)
       | copied bds = do
@@ -441,18 +451,28 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       Joining on left right fallback -> merged ctx bound (zip (map (_name . fst) entry._dataized) operands) on left right fallback state'
     answered :: ReduceContext -> Expression -> [Either Int Bytes] -> Subst -> State -> IO (Answer, State)
     answered ctx template operands bound state' = do
-      (fresh, spent) <- minted template <$> readIORef ctx._minted
-      writeIORef ctx._minted spent
-      mapM_ (\idx -> ctx._saveEval (EvMinted ctx._nesting idx operands)) [idx | (_, FnSymbol idx) <- fresh]
-      struck ctx._memo [(idx, Stamped) | (_, FnSymbol idx) <- fresh]
+      spent <- readIORef ctx._minted
+      (fresh, next) <- either throwIO pure (supply spent >>= minted template)
       symbolic <- foldM mint bound fresh
       built <- buildExpressionThrows template symbolic
+      let indices = map (symbolIndex . snd) fresh
+      writeIORef ctx._minted $! cursor next
+      mapM_ (\idx -> ctx._saveEval (EvMinted ctx._nesting idx operands)) indices
+      struck ctx._memo [(idx, Stamped) | idx <- indices]
       answering ctx [term | let { Subst known = symbolic }, MvExpression term <- Map.elems known] built
       planting caller func form built built
       ctx._saveEval (EvBuilt ctx._nesting built)
-      (normal, state'') <- settled built univ state' =<< opening Morphing ctx{_saveEval = ctx._saveEval . resited ctx._site built}
+      let Subst bindings = symbolic
+          shadow (Matcher.Named name) (MvExpression term) = MvExpression (Map.findWithDefault term name state'._raisers)
+          shadow _ value = value
+          marked = literal template
+          shadows = Map.insert (Matcher.Named originalName) (MvExpression (ExMeta originalName)) (Map.mapWithKey shadow bindings)
+          source
+            | marked == template && Map.null state'._raisers = Nothing
+            | otherwise = either (const Nothing) Just (buildExpression marked (Subst shadows))
+      (normal, state'') <- settled built univ state'{_raiser = source} =<< opening Morphing ctx{_saveEval = ctx._saveEval . resited ctx._site built}
       ctx._saveEval (EvAnswer ctx._nesting normal)
-      pure (Answer built normal, state'')
+      pure (Answer built normal state''._raiser, state'')
     merged :: ReduceContext -> Subst -> [(T.Text, Either Int Bytes)] -> Either Meta Expression -> Expression -> Expression -> Maybe Fabric -> State -> IO (Answer, State)
     merged ctx bound operands on left right fallback state' = do
       condition <- weighed operands on
@@ -525,54 +545,84 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             given record@EvOversized{} = resited ctx._site (ExMeta name) record
             given record = record
     leading :: ReduceContext -> IO ((Expression -> Bool) -> Expression -> IO [Expression])
-    leading ctx = sought <$> newIORef Map.empty <*> newIORef 0 <*> newIORef Set.empty
+    leading ctx = sought <$> newIORef Map.empty
       where
-        sought :: IORef (Store ([Expression], Set Expression)) -> IORef Int -> IORef (Set Expression) -> (Expression -> Bool) -> Expression -> IO [Expression]
-        sought known rest rings wanted start = do
-          writeIORef rest ctx._steps._limit
-          goTerm Set.empty start >>= goChain Set.empty
+        sought :: IORef (Map Expression [Expression]) -> (Expression -> Bool) -> Expression -> IO [Expression]
+        sought known wanted start = do
+          rest <- newIORef ctx._steps._limit
+          kept <- newIORef =<< readIORef known
+          round rest kept Map.empty
           where
-            goChain :: Set Expression -> [Expression] -> IO [Expression]
-            goChain _ [] = pure []
-            goChain seen (form : forms)
-              | form `Set.member` seen = goChain seen forms
-              | wanted form = (form :) <$> goChain (Set.insert form seen) forms
-              | otherwise = goTerm seen (ExDispatch form AtPhi) >>= \found -> goChain (Set.insert form seen) (found ++ forms)
-            goTerm :: Set Expression -> Expression -> IO [Expression]
-            goTerm _ form@(ExFormation _) = pure [form]
-            goTerm seen term
-              | term `Set.member` seen = [] <$ modifyIORef' rings (Set.insert term)
-              | otherwise = do
-                  kept <- Map.findWithDefault [] (hashExpression term) <$> readIORef known
-                  case [(found, heads) | (term', (found, heads)) <- kept, term' == term, heads `Set.isSubsetOf` seen] of
-                    ((found, heads) : _) -> found <$ modifyIORef' rings (Set.union heads)
-                    [] -> do
-                      outer <- atomicModifyIORef' rings (Set.empty,)
-                      found <- goParts (Set.insert term seen) term
-                      inner <- Set.delete term <$> readIORef rings
-                      left <- readIORef rest
-                      when (left >= 0) (modifyIORef' known (Map.insertWith (\fresh -> take 16 . (fresh ++)) (hashExpression term) [(term, (found, inner))]))
-                      found <$ writeIORef rings (Set.union outer inner)
-            goParts :: Set Expression -> Expression -> IO [Expression]
-            goParts _ ExRoot = pure [fromMaybe univ ctx._universe]
-            goParts seen name@(ExMeta _) = Sides.opened ctx._sides name >>= goTerm seen
-            goParts seen (ExDispatch (ExFormation bds) attr) = affordable seen >>= bool (pure []) (goAttribute seen attr bds)
-            goParts seen (ExDispatch base attr) = goTerm seen base >>= every (goTerm seen . (`ExDispatch` attr))
-            goParts seen (ExApplication base (ArTau attr body)) = concatMap (filled attr body) <$> goTerm seen base
-            goParts _ _ = pure []
-            goAttribute :: Set Expression -> Attribute -> [Binding] -> IO [Expression]
-            goAttribute seen attr bds
-              | (body : _) <- [body | BiTau label body <- bds, label == attr] = (if xiFree body then pure body else ctx._engine._contextualize body (ExFormation (filter (not . named attr) bds))) >>= goTerm seen >>= every (pure . filled AtRho (ExFormation bds))
-              | any isLambda bds = every (goTerm seen) (asked bds) >>= every (goTerm seen . (`ExDispatch` attr))
-              | attr /= AtPhi && BiVoid attr `notElem` bds && any (named AtPhi) bds = goTerm seen (ExDispatch (ExFormation bds) AtPhi) >>= every (goTerm seen . (`ExDispatch` attr))
-              | otherwise = pure []
-            affordable :: Set Expression -> IO Bool
-            affordable seen = do
+            round :: IORef Int -> IORef (Map Expression [Expression]) -> Map Expression [Expression] -> IO [Expression]
+            round rest kept before = do
+              current <- newIORef Map.empty
+              rings <- newIORef Set.empty
+              guesses <- newIORef 0
+              found <- walk current rings guesses
               left <- readIORef rest
-              writeIORef rest (left - 1)
-              bearable <- if left > 0 then pure True else or <$> mapM (Sides.hopeless ctx._sides) (Set.toList seen)
-              unless bearable (void (deeper ctx{_site = start, _steps = Steps ctx._steps._limit ctx._steps._limit}))
-              pure (left > 0)
+              if left < 0
+                then pure found
+                else do
+                  after <- readIORef current
+                  heads <- readIORef rings
+                  if all (unchanged after) heads
+                    then found <$ (writeIORef known . Map.union after =<< readIORef kept)
+                    else awaited ctx (round rest kept after)
+              where
+                unchanged :: Map Expression [Expression] -> Expression -> Bool
+                unchanged after term = Set.fromList (previous term) == Set.fromList (Map.findWithDefault [] term after)
+                previous :: Expression -> [Expression]
+                previous term = Map.findWithDefault [] term before
+                walk :: IORef (Map Expression [Expression]) -> IORef (Set Expression) -> IORef Int -> IO [Expression]
+                walk current rings guesses = goTerm Set.empty start >>= goChain Set.empty
+                  where
+                    goChain :: Set Expression -> [Expression] -> IO [Expression]
+                    goChain _ [] = pure []
+                    goChain seen (form : forms)
+                      | form `Set.member` seen = goChain seen forms
+                      | wanted form = (form :) <$> goChain (Set.insert form seen) forms
+                      | otherwise = goTerm seen (ExDispatch form AtPhi) >>= \found -> goChain (Set.insert form seen) (found ++ forms)
+                    goTerm :: Set Expression -> Expression -> IO [Expression]
+                    goTerm _ form@(ExFormation _) = pure [form]
+                    goTerm seen term
+                      | term `Set.member` seen = previous term <$ modifyIORef' rings (Set.insert term) <* modifyIORef' guesses succ
+                      | otherwise = do
+                          stable <- Map.lookup term <$> readIORef kept
+                          case stable of
+                            Just found -> pure found
+                            Nothing -> do
+                              answer <- Map.lookup term <$> readIORef current
+                              maybe (goFresh seen term) (\found -> found <$ modifyIORef' guesses succ) answer
+                    goFresh :: Set Expression -> Expression -> IO [Expression]
+                    goFresh seen term = do
+                      stamp <- readIORef guesses
+                      forms <- goParts (Set.insert term seen) term
+                      left <- readIORef rest
+                      changed <- (/= stamp) <$> readIORef guesses
+                      let found = case previous term of
+                            [] -> forms
+                            prior -> nub (forms ++ prior)
+                      found <$ when (left >= 0) (modifyIORef' (if changed then current else kept) (Map.insert term found))
+                    goParts :: Set Expression -> Expression -> IO [Expression]
+                    goParts _ ExRoot = pure [fromMaybe univ ctx._universe]
+                    goParts seen name@(ExMeta _) = Sides.opened ctx._sides name >>= goTerm seen
+                    goParts seen (ExDispatch (ExFormation bds) attr) = affordable seen >>= bool (pure []) (goAttribute seen attr bds)
+                    goParts seen (ExDispatch base attr) = goTerm seen base >>= every (goTerm seen . (`ExDispatch` attr))
+                    goParts seen (ExApplication base (ArTau attr body)) = concatMap (filled attr body) <$> goTerm seen base
+                    goParts _ _ = pure []
+                    goAttribute :: Set Expression -> Attribute -> [Binding] -> IO [Expression]
+                    goAttribute seen attr bds
+                      | (body : _) <- [body | BiTau label body <- bds, label == attr] = (if xiFree body then pure body else ctx._engine._contextualize body (ExFormation (filter (not . named attr) bds))) >>= goTerm seen >>= every (pure . filled AtRho (ExFormation bds))
+                      | any isLambda bds = every (goTerm seen) (asked bds) >>= every (goTerm seen . (`ExDispatch` attr))
+                      | attr /= AtPhi && BiVoid attr `notElem` bds && any (named AtPhi) bds = goTerm seen (ExDispatch (ExFormation bds) AtPhi) >>= every (goTerm seen . (`ExDispatch` attr))
+                      | otherwise = pure []
+                    affordable :: Set Expression -> IO Bool
+                    affordable seen = do
+                      left <- readIORef rest
+                      writeIORef rest (left - 1)
+                      bearable <- if left > 0 then pure True else or <$> mapM (Sides.hopeless ctx._sides) (Set.toList seen)
+                      unless bearable (void (deeper ctx{_site = start, _steps = Steps ctx._steps._limit ctx._steps._limit}))
+                      pure (left > 0)
         filled :: Attribute -> Expression -> Expression -> [Expression]
         filled attr body form@(ExFormation bds)
           | BiVoid attr `elem` bds = [ExFormation (map (\bd -> if bd == BiVoid attr then BiTau attr body else bd) bds)]
@@ -622,8 +672,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     opaqued (Stuck name) = "𝜎" `T.isPrefixOf` name
     opaqued (StuckAt name _ _) = "𝜎" `T.isPrefixOf` name
     opaqued _ = False
-    mint :: Subst -> (Slot, Function) -> IO Subst
-    mint bound (slot, fresh) = case combine (substSlot slot (MvFunction fresh)) bound of
+    mint :: Subst -> (Slot, SymbolId) -> IO Subst
+    mint bound (slot, fresh) = case combine (substSlot slot (MvFunction (FnSymbol (symbolIndex fresh)))) bound of
       Just bound' -> pure bound'
       Nothing -> throwIO (userError (printf "A fresh symbol of λ function '%s' clashes with an existing binding" (T.unpack func)))
     operand :: Expression -> IO Expression
@@ -635,7 +685,9 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     hold meta term (bound, state') = (,state'{_raisers = Map.alter (const raiser) meta._name state'._raisers}) <$> bind meta (MvExpression term) bound
       where
         raiser :: Maybe Expression
-        raiser = if term == ExTermination then state'._raiser else Nothing
+        raiser = case state'._raiser of
+          Just source | bottomed source == term -> Just source
+          _ -> Nothing
     blaming :: Meta -> State -> State
     blaming source state' = state'{_raiser = Map.lookup source._name state'._raisers}
     unblamed :: State -> State

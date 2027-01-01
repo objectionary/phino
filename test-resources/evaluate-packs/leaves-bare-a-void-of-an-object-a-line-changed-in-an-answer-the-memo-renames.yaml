@@ -139,6 +139,7 @@ protocol: |
         renamed 𝑛·6·6 ⇛ ⟦ cant ↦ ∅, w ↦ 𝑛·3·1, i ↦ 02-:Δ ⟧  # from 𝑛·1·5, 𝜎3 as 𝜎4, 𝜎1 as 𝜎2
         𝑛·7·1 ≔ ⟦ cant ↦ ∅, w ↦ 𝑛·3·1, i ↦ 02-:Δ ⟧  # 𝑛 of L_wrap
         𝑛·7·2 ≔ ⟦ cant ↦ ∅, w ↦ 𝑛·3·1, i ↦ 02-:Δ ⟧  # 𝕄(𝑛·7·1)
+        remembered 𝑛·7·2 ≡ 𝑛·6·6
         evaluated 𝑛·7·3 ≔ 𝑛·7·2  # 𝑛·6·6
       𝑛5·1 ≔ 𝑛·7·3  # 𝔼(𝑛4 of L_duo)
       𝑛·1·9 ≔ Φ.trio( l ↦ 𝑛·4·5.cant, m ↦ 𝑛·7·3.cant, r ↦ ⟦ cant ↦ ∅, i ↦ 02-:Δ, w ↦ 𝑛·3·1, b ↦ ξ ⟧.b.cant )  # 𝑛 of L_duo
@@ -287,6 +288,7 @@ markup: |
         <renamed of="𝑛·6·6" as="𝑒·7·1" from="𝑛·1·5"><as symbol="𝜎3" by="𝜎4"/><as symbol="𝜎1" by="𝜎2"/></renamed>
         <built meta="𝑛·7·1">𝑒·7·1</built>
         <answered meta="𝑛·7·2">𝑒·7·1</answered>
+        <remembered of="𝑛·7·2" as="𝑛·6·6"/>
         <evaluated meta="𝑛·7·3" of="𝑛·6·6">𝑛·7·2</evaluated>
       </evaluate>
       <bound meta="𝑛5·1">𝑛·7·3</bound>
