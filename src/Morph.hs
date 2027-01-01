@@ -81,9 +81,18 @@ data Kin = Kin (IORef Places) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map In
 data Coin
   = Stamped
   | Datum Bytes
+  | Opaqued Expression
+  | Postponed Judgment Expression (Maybe Expression) Expression
   | Fed Expression
   | Cycle Judgment Expression Expression Expression
   | Joint Expression (Either Int Bytes) (Int, Int) (Maybe Int) (Maybe Expression)
+
+definition :: Coin -> [Expression]
+definition (Opaqued term) = [term]
+definition (Postponed _ copy call site) = copy : site : maybeToList call
+definition (Fed term) = [term]
+definition (Cycle _ origin site call) = [origin, site, call]
+definition _ = []
 
 data Places = Places !Spots !(Store Abstraction) !(IntMap.IntMap IntSet.IntSet)
 
@@ -610,11 +619,8 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
     sources look minters (Ledger answers spelt) coins idx = foldMap joint (Map.lookup idx coins) ++ foldMap inner (Map.lookup idx minters)
       where
         joint :: Coin -> [Int]
-        joint Stamped = []
-        joint (Datum _) = []
-        joint (Fed term) = symbols' look term
-        joint (Cycle _ origin site call) = concatMap (symbols' look) [origin, site, call]
         joint (Joint condition weight (left, right) bottom raised) = left : right : maybeToList bottom ++ lefts [weight] ++ concatMap (symbols' look) (condition : maybeToList raised)
+        joint coin = concatMap (symbols' look) (definition coin)
         inner :: Firing -> [Int]
         inner firing = touched look firing (snd <$> lookup firing (Map.findWithDefault [] (plain spelt firing) answers))
     touched :: (T.Text -> Maybe Expression) -> Firing -> Maybe Answer -> [Int]
@@ -697,6 +703,8 @@ unchanged ctx (Memo _ ledger _ _ (Kin _ _ producers coins _)) table swaps = do
   stamps <- readIORef coins
   checked <- newIORef IntSet.empty
   terms <- newIORef Map.empty
+  checkedTerms <- newIORef Map.empty
+  look <- resolver ctx._sides
   let go :: Int -> IO Bool
       go idx = do
         known <- readIORef table
@@ -708,7 +716,7 @@ unchanged ctx (Memo _ ledger _ _ (Kin _ _ producers coins _)) table swaps = do
             clocked ctx
             modifyIORef' checked (IntSet.insert idx)
             same <- case (Map.lookup idx minters, Map.lookup idx stamps) of
-              (Nothing, _) -> pure True
+              (Nothing, stamp) -> every (once checkedTerms fixed) (foldMap definition stamp)
               (Just (Firing _ operands [] bindings), Just Stamped) -> do
                 fixed <- maybe (pure True) (once terms static) bindings
                 if fixed then every datum (lefts operands) else pure False
@@ -716,6 +724,14 @@ unchanged ctx (Memo _ ledger _ _ (Kin _ _ producers coins _)) table swaps = do
               _ -> pure False
             when same (modifyIORef' table (Map.insert idx idx))
             pure same
+      fixed :: Expression -> IO Bool
+      fixed term
+        | Just other <- lookup term (Map.findWithDefault [] (hashExpression term) swaps) = pure (term == other)
+        | ExMeta name <- term, Just body <- look name = once checkedTerms fixed body
+        | otherwise = do
+            clocked ctx
+            same <- every go [idx | ExFormation bds <- [term], BiLambda (FnSymbol idx) <- bds]
+            if same then every (once checkedTerms fixed) (subterms term) else pure False
       datum :: Int -> IO Bool
       datum idx = do
         known <- readIORef table
@@ -765,7 +781,7 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
         fresh <- coined ctx
         modifyIORef' table (Map.insert idx fresh)
         respell ctx._memo idx fresh
-        forM_ (Map.lookup idx stamps) (recoined operands fresh)
+        forM_ (Map.lookup idx stamps) (recoined ctx renaming operands fresh)
       answer' <- reanswered answer
       remember ctx._memo firing' target answer'
       table' <- readIORef table
@@ -792,29 +808,49 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
     held :: Maybe Memo -> IO (Map.Map Int Firing)
     held (Just (Memo _ _ _ _ (Kin _ _ minters _ _))) = readIORef minters
     held Nothing = pure Map.empty
-    coins :: Maybe Memo -> IO (Map.Map Int Coin)
-    coins (Just (Memo _ _ _ _ (Kin _ _ _ stamps _))) = readIORef stamps
-    coins Nothing = pure Map.empty
-    recoined :: [Either Int Bytes] -> Int -> Coin -> IO ()
-    recoined operands fresh Stamped = do
+    minted' :: Maybe Memo -> Firing -> [Int] -> IO ()
+    minted' (Just (Memo _ _ _ _ (Kin _ _ minters _ _))) firing' fresh = modifyIORef' minters (\known -> List.foldl' (\kept idx -> Map.insert idx firing' kept) known fresh)
+    minted' Nothing _ _ = pure ()
+
+coins :: Maybe Memo -> IO (Map.Map Int Coin)
+coins (Just (Memo _ _ _ _ (Kin _ _ _ stamps _))) = readIORef stamps
+coins Nothing = pure Map.empty
+
+recoined :: ReduceContext -> Renaming -> [Either Int Bytes] -> Int -> Coin -> IO ()
+recoined ctx renaming@(Renaming table _ _ _) operands fresh = replay
+  where
+    replay :: Coin -> IO ()
+    replay Stamped = do
       ctx._saveEval (EvMinted (ctx._nesting + 1) fresh operands)
       struck ctx._memo [(fresh, Stamped)]
-    recoined _ fresh coin@(Datum bytes) = do
+    replay coin@(Datum bytes) = do
       ctx._saveEval (EvSymbolized (ctx._nesting + 1) fresh bytes)
       struck ctx._memo [(fresh, coin)]
-    recoined _ fresh (Fed term) = do
+    replay (Opaqued term) = do
+      term' <- renamedTerm ctx renaming term
+      announcing ctx{_nesting = ctx._nesting + 1} [term']
+      ctx._saveEval (EvOpaqued (ctx._nesting + 1) fresh term')
+      struck ctx._memo [(fresh, Opaqued term')]
+    replay (Postponed judgment copy call site) = do
+      copy' <- renamedTerm ctx renaming copy
+      call' <- traverse (renamedTerm ctx renaming) call
+      site' <- renamedTerm ctx renaming site
+      announcing ctx{_nesting = ctx._nesting + 1} (copy' : site' : maybeToList call')
+      ctx._saveEval (EvDeferred (ctx._nesting + 1) fresh judgment copy' call' site')
+      struck ctx._memo [(fresh, Postponed judgment copy' call' site')]
+    replay (Fed term) = do
       term' <- renamedTerm ctx renaming term
       announcing ctx{_nesting = ctx._nesting + 1} [term']
       ctx._saveEval (EvFed (ctx._nesting + 1) fresh term')
       struck ctx._memo [(fresh, Fed term')]
-    recoined _ fresh (Cycle judgment origin site call) = do
+    replay (Cycle judgment origin site call) = do
       origin' <- renamedTerm ctx renaming origin
       site' <- renamedTerm ctx renaming site
       call' <- renamedTerm ctx renaming call
       announcing ctx{_nesting = ctx._nesting + 1} [origin', site', call']
       ctx._saveEval (EvLooped (ctx._nesting + 1) judgment origin' site' (Just (fresh, call')))
       struck ctx._memo [(fresh, Cycle judgment origin' site' call')]
-    recoined _ fresh (Joint condition weight (left, right) bottom raised) = do
+    replay (Joint condition weight (left, right) bottom raised) = do
       forM_ bottom $ \idx -> do
         known <- readIORef table
         when (Map.notMember idx known) (coined ctx >>= modifyIORef' table . Map.insert idx)
@@ -829,9 +865,6 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
     reconditioned :: Expression -> IO Expression
     reconditioned (ExFormation [BiLambda (FnSymbol idx)]) = (\idx' -> ExFormation [BiLambda (FnSymbol idx')]) <$> renamedSymbol ctx renaming idx
     reconditioned term = pure term
-    minted' :: Maybe Memo -> Firing -> [Int] -> IO ()
-    minted' (Just (Memo _ _ _ _ (Kin _ _ minters _ _))) firing' fresh = modifyIORef' minters (\known -> List.foldl' (\kept idx -> Map.insert idx firing' kept) known fresh)
-    minted' Nothing _ _ = pure ()
 
 refired :: ReduceContext -> Renaming -> Firing -> IO Firing
 refired ctx renaming (Firing func operands normals bindings) =
@@ -902,7 +935,13 @@ renamedSymbol ctx renaming@(Renaming table visiting _ stable) idx = do
           forM_ kept (inner firing)
           maybe fresh pure . Map.lookup idx =<< readIORef table
         Just _ -> fresh
-        Nothing -> idx <$ modifyIORef' table (Map.insert idx idx)
+        Nothing -> do
+          stamp <- Map.lookup idx <$> coins ctx._memo
+          case stamp of
+            Just coin -> do
+              made <- fresh
+              made <$ recoined ctx renaming [] made coin
+            Nothing -> idx <$ modifyIORef' table (Map.insert idx idx)
     inner :: Firing -> (Maybe Expression, Answer) -> IO Answer
     inner firing@(Firing func operands normals bindings) (form, answer) = do
       shut <- newIORef True
@@ -1419,6 +1458,7 @@ morph'' owner start univ state entry = go start univ state entry
         unknown :: ReduceContext -> Expression -> IO (Maybe (In.Conclusion Expression, State))
         unknown ctx term = do
           fresh <- coined ctx
+          struck ctx._memo [(fresh, Opaqued term)]
           ctx._saveEval (EvOpaqued ctx._nesting fresh term)
           pure (Just (In.Answered (Morphing, "opaque") (ExFormation [BiLambda (FnSymbol fresh)]), state))
 

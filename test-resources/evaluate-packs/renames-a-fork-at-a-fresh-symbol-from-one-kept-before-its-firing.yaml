@@ -7,7 +7,7 @@
 # because its unread argument is part of the firing key (#2619). The third
 # position evaluates a fork again and cuts two more loops when reuse would
 # rename a symbol recalled from an earlier firing (#2797). The fourth
-# position still reuses a saved answer.
+# position reuses the saved answer with loop symbols for its own position (#2782).
 symbolic: |
   - λ: L_top
     dataize:
@@ -47,7 +47,7 @@ input: >
     skip(i) ↦ ⟦ φ ↦ Φ.if( on🌵 ↦ Φ.at( i ↦ i ), left🌵 ↦ Φ.skip( i ↦ i.plus( x ↦ i ) ), right🌵 ↦ i, site🌵 ↦ 01-:Δ ) ⟧,
     e ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎1:λ ) ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎2:λ ) ) ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎3:λ ) ) ).plus( x ↦ Φ.skip( i ↦ Φ.num( φ ↦ 𝜎4:λ ) ) ),
     app ↦ Φ.top( v ↦ Φ.e ).φ ⟧
-result: '𝜎38:λ'
+result: '𝜎42:λ'
 protocol: |
   𝕄(Φ.app):
     remembered 𝑛·0·1 ≡ Φ.top  # ⟦ λ ⤍ L_top, v ↦ ∅ ⟧
@@ -968,23 +968,38 @@ protocol: |
               renamed 𝜎34:λ  # 𝜎3 as 𝜎4, 𝜎27 as 𝜎34
             𝔼(L_plus):  # 𝔻(ξ.v)
               renamed ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎35:λ ⟧  # from 𝑛·44·9, 𝜎3 as 𝜎4, 𝜎26 as 𝜎35
-            joined 𝜎36 ≔ 𝜎34 ? 𝜎31 : 𝜎35
+            𝔼(L_at):  # 𝔻(ξ.v)
+              renamed 𝜎38:λ  # from 𝑛·41·14, 𝜎3 as 𝜎4, 𝜎28 as 𝜎38
+            shared 𝑛·66 ≔ Φ.num( φ ↦ 𝜎4:λ ).plus( x ↦ Φ.num( φ ↦ 𝜎4:λ ) )
+            shared 𝑛·71 ≔ Φ.skip( i ↦ 𝑛·66 )
+            shared 𝑛·67 ≔ 𝑛·66.plus( x ↦ 𝑛·66 )
+            shared 𝑛·68 ≔ Φ.at( i ↦ 𝑛·67 )
+            shared 𝑛·69 ≔ 𝑛·67.plus( x ↦ 𝑛·67 )
+            shared 𝑛·70 ≔ Φ.skip( i ↦ 𝑛·69 )
+            shared 𝑛·72 ≔ Φ.at( i ↦ 𝑛·69 )
+            shared 𝑛·73 ≔ 𝑛·69.plus( x ↦ 𝑛·69 )
+            shared 𝑛·74 ≔ Φ.skip( i ↦ 𝑛·73 )
+            looped 𝜎39 ≔ Φ.if( on🌵 ↦ 𝑛·72, left🌵 ↦ 𝑛·74, right🌵 ↦ 𝑛·69, site🌵 ↦ 01-:Δ )  # 𝔼(⟦ λ ⤍ L_fork, on🌵 ↦ 𝑛·68, left🌵 ↦ 𝑛·70, right🌵 ↦ 𝑛·67, site🌵 ↦ ⟦ Δ ⤍ 01- ⟧ ⟧.left🌵.φ), repeats ⟦ λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎4:λ ) ), left🌵 ↦ 𝑛·71, right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 01-:Δ ⟧
+            𝔼(L_plus):  # 𝔻(ξ.v)
+              renamed ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎40:λ ⟧  # from 𝑛·41·35, 𝜎26 as 𝜎35, 𝜎3 as 𝜎4, 𝜎30 as 𝜎40
+            looped 𝜎37 ≔ Φ.if( on🌵 ↦ 𝜎38:λ, left🌵 ↦ 𝜎39:λ, right🌵 ↦ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎40:λ ⟧, site🌵 ↦ 01-:Δ )  # 𝔼(𝑛1 of L_fork), repeats ⟦ λ ⤍ L_fork, on🌵 ↦ Φ.at( i ↦ Φ.num( φ ↦ 𝜎4:λ ) ), left🌵 ↦ 𝑛·71, right🌵 ↦ Φ.num( φ ↦ 𝜎4:λ ), site🌵 ↦ 01-:Δ ⟧
+            joined 𝜎36 ≔ 𝜎34 ? 𝜎37 : 𝜎35
             renamed 𝜎36:λ  # from 𝑛·35·23, 𝜎27 as 𝜎34, 𝜎3 as 𝜎4, 𝜎26 as 𝜎35, 𝜎32 as 𝜎36
-          renamed 𝑛·1·23 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎37:λ ⟧  # from 𝑛·1·20, 𝜎24 as 𝜎33, 𝜎3 as 𝜎4, 𝜎33 as 𝜎37
-          𝑛·46·1 ≔ Φ.num( φ ↦ 𝜎37:λ )  # 𝑛 of L_plus
-          𝑛·46·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎37:λ ⟧  # 𝕄(𝑛·46·1)
+          renamed 𝑛·1·23 ⇛ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎41:λ ⟧  # from 𝑛·1·20, 𝜎24 as 𝜎33, 𝜎3 as 𝜎4, 𝜎33 as 𝜎41
+          𝑛·46·1 ≔ Φ.num( φ ↦ 𝜎41:λ )  # 𝑛 of L_plus
+          𝑛·46·2 ≔ ⟦ plus(x) ↦ L_plus:λ, φ ↦ 𝜎41:λ ⟧  # 𝕄(𝑛·46·1)
           remembered 𝑛·46·2 ≡ 𝑛·1·23
           evaluated 𝑛·46·3 ≔ 𝑛·46·2  # 𝑛·1·23
         boxed 𝑛·1·25 ≔ 𝑛·46·3.φ
-        normalized 𝑛·1·26 ≔ 𝜎37:λ  # 𝑛·1·25
-        𝛿·1·1 ≔ 𝔻(𝜎37:λ)
+        normalized 𝑛·1·26 ≔ 𝜎41:λ  # 𝑛·1·25
+        𝛿·1·1 ≔ 𝔻(𝜎41:λ)
       𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.v)
-      𝑛·1·27 ≔ 𝜎38:λ:φ  # 𝑛 of L_top
+      𝑛·1·27 ≔ 𝜎42:λ:φ  # 𝑛 of L_top
       𝕄(𝑛·1·27):
-        morphed 𝑛·1·28 ≔ 𝜎38:λ:φ
+        morphed 𝑛·1·28 ≔ 𝜎42:λ:φ
       𝑛·1·29 ≔ 𝑛·1·28  # 𝕄(𝑛·1·27)
       remembered 𝑛·1·29 ≡ 𝑛·0·3
       memoized 𝑛·0·3 ⇛ 𝑛·1·29
       evaluated 𝑛·1·30 ≔ 𝑛·1·29  # 𝑛·0·3
-    normalized 𝑛·0·4 ≔ 𝜎38:λ  # 𝑛·1·30.φ
+    normalized 𝑛·0·4 ≔ 𝜎42:λ  # 𝑛·1·30.φ
     morphed 𝑛·0·5 ≔ 𝑛·0·4
