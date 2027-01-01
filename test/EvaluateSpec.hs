@@ -851,10 +851,9 @@ spec = do
       table <- withLambdasOf rules readLambdas
       cells <- memoized True
       facts <- factual True
-      base <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+      base <- documentContext program (ExDispatch ExRoot (AtLabel "app"))
       let ctx = base{_symbolic = table, _acyclic = True, _memo = cells, _facts = Just facts}
           printed term = printExpressionHidingRho' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
-      seedTaus program
       started program ctx
       (yielded -> answer, _, _) <- morph program emptyState ctx
       expected <- parseExpressionThrows' MONOFORM wanted

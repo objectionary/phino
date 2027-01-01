@@ -14,6 +14,7 @@ import Deps (Term (TeAttribute, TeBindings))
 import Engine (builder)
 import Fixtures (linked)
 import Matcher (substEmpty)
+import System.Timeout (timeout)
 import Tau (advance, seedTaus, supply)
 import Test.Hspec (Spec, describe, it, shouldBe)
 import Yaml (ExtraArgument (ArgBinding))
@@ -51,9 +52,10 @@ spec = describe "Tau" $ do
           _ <- forkFinally (replicateM 3 action) (putMVar result)
           pure (takeMVar result >>= either throwIO pure)
     workers <- mapM start [left, right, left]
-    [one, other, two] <- sequence workers
-    sort (one ++ two) `shouldBe` ["a🌵1", "a🌵2", "a🌵3", "a🌵4", "a🌵5", "a🌵6"]
-    other `shouldBe` ["a🌵0", "a🌵1", "a🌵2"]
+    names <- timeout 10000000 $ do
+      [one, other, two] <- sequence workers
+      pure (sort (one ++ two), other)
+    names `shouldBe` Just (["a🌵1", "a🌵2", "a🌵3", "a🌵4", "a🌵5", "a🌵6"], ["a🌵0", "a🌵1", "a🌵2"])
   it "skips names already taken in the document" $ do
     freshTau <-
       seedTaus
