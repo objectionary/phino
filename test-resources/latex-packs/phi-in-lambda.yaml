@@ -3,8 +3,8 @@
 # yamllint disable rule:line-length
 ---
 expression: |
-  [[ nameφ -> Q ]]
+  [[ x9 -> [[ L> Fφ ]] ]]
 result: |-
   \begin{phiquation}
-  Q : |name\phiTerminal{\varphi}|{.}
+  |F[U+03C6]| : L : |x9|{.}
   \end{phiquation}

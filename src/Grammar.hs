@@ -10,6 +10,7 @@ import Control.Monad (void, when)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, put)
 import Data.Char (isSpace)
+import qualified Data.List as List
 import qualified Data.Set as Set
 import qualified Data.Text as T
 import Data.Void (Void)
@@ -27,7 +28,10 @@ type Parser = StateT Style (Parsec Void T.Text)
 
 data Extension = Sugar | Meta
 
+data Branch g a = Base (g a) | Postfix (g a -> g a) (g (a -> a))
+
 class Alternative g => Grammar g where
+  recursive :: String -> [Branch g a] -> g a
   rule :: String -> g a -> g a
   terminal :: String -> g String
   symbol :: String -> g String
@@ -47,7 +51,11 @@ free parser = evalStateT parser Free
 whiteSpace :: Parser ()
 whiteSpace = void (takeWhileP Nothing isSpace)
 
+continued :: Parser a -> [Branch Parser a] -> Parser a
+continued start branches = List.foldl' (flip ($)) <$> start <*> many (choice [step | Postfix _ step <- branches])
+
 instance Grammar Parser where
+  recursive _ branches = continued (choice [term | Base term <- branches]) branches
   rule _ = id
   terminal = fmap T.unpack . chunk . T.pack
   symbol = fmap T.unpack . L.symbol whiteSpace . T.pack

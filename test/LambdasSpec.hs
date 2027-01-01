@@ -132,6 +132,11 @@ spec = do
       known <- lambdasOf (entry "L_box_[0-9]+_number")
       answering known "L_box_42_number" `shouldBe` Just "L_box_[0-9]+_number"
 
+    it "does not match symbolic aliases as λ names" $ do
+      known <- lambdasOf (entry "L_number_(plus|times)" <> "  alias: L_op\n")
+      answering known "L_number_plus" `shouldBe` Just "L_number_(plus|times)"
+      answering known "L_op" `shouldBe` Nothing
+
     it "reads two keys whose families share no λ name" $ do
       known <- lambdasOf (entry "L_[a-z]+_plus" <> entry "L_number_[0-9]+")
       answering known "L_number_42" `shouldBe` Just "L_number_[0-9]+"
@@ -544,6 +549,7 @@ spec = do
       , ("a 'site' naming a meta", "- λ: L_fork\n  site: 𝑛1\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The 'site' of λ function 'L_fork' is '𝑛1', while it must be a path of one attribute from '$'")
       , ("a 'site' reading the ρ", "- λ: L_fork\n  site: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The 'site' of λ function 'L_fork' is '$.ρ', while it must be a path of one attribute from '$'")
       , ("a 'lenient' key, which is gone", "- λ: L_fork\n  morph:\n    𝑛1: $.a\n  lenient: []\n  𝑛: 𝑛1\n", "The key 'lenient' of λ function 'L_fork' is none of the keys an entry reads")
+      , ("a list of symbolic aliases instead of one name", "- λ: L_one\n  alias: [EQ]\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "alias: parsing")
       , ("a misspelled 'dataize' block", "- λ: L_pair\n  datize:\n    𝛿1: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The key 'datize' of λ function 'L_pair' is none of the keys an entry reads")
       , ("a 'defer' key saying a flag instead of holding lines", "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  defer: true\n  𝑛: 𝑛1\n", "defer: parsing")
       ]

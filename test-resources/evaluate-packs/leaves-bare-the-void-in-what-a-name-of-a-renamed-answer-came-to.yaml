@@ -98,6 +98,7 @@ protocol: |
           renamed 𝑛·1·18 ⇛ 𝑛·2·9  # from ⟦ λ ⤍ L_pick, f ↦ 𝑛·1·14, s ↦ 𝜎1:λ ⟧, 𝜎1 as 𝜎2
           𝑛·3·1 ≔ Φ.store( g ↦ ⟦ x ↦ 𝑛·1·14, q ↦ Φ.held( h ↦ x.v ), get ↦ q ⟧.get )  # 𝑛 of L_pick
           𝑛·3·2 ≔ 𝑛·2·9  # 𝕄(𝑛·3·1)
+          remembered 𝑛·3·2 ≡ 𝑛·1·18
           evaluated 𝑛·3·3 ≔ 𝑛·3·2  # 𝑛·1·18
         normalized 𝑛·1·19 ≔ Φ.held( h ↦ ⊥ )  # 𝑛·3·3.g
         𝑛·1·20 ≔ Φ.held( h ↦ ⊥ )
@@ -200,6 +201,7 @@ markup: |
           <applied meta="𝑒·3·4" of="Φ.store"><ref attr="g">𝑒·3·3.get</ref></applied>
           <built meta="𝑛·3·1">𝑒·3·4</built>
           <answered meta="𝑛·3·2">𝑛·2·9</answered>
+          <remembered of="𝑛·3·2" as="𝑛·1·18"/>
           <evaluated meta="𝑛·3·3" of="𝑛·1·18">𝑛·3·2</evaluated>
         </evaluate>
         <applied meta="𝑒·1·7" of="Φ.held"><bottom attr="h"/><meta attr="ρ">𝑛·3·3</meta></applied>

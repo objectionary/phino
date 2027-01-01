@@ -137,6 +137,10 @@ file:
 
 * `λ` is a regular expression that matches the whole λ name.
   No two entries may match the same name.
+* An optional `alias` names the function in `--minutes`, including `--terse`
+  and its LaTeX output. For example, `alias: EQ` prints `𝔼(EQ):` for a firing
+  of `L_number_eq`. All names matched by one entry share its alias.
+  Matching, memoization, `--protocol` and the result keep the original names.
 * `dataize` binds a bytes meta to the data a term comes down to through
   dataization, 𝔻.
   The term is a path from `$`, as in `𝛿1: $.ρ`, or a meta another line binds,
@@ -644,21 +648,25 @@ To test the whole suite against the compiled rules, run `make compiled`.
 
 ## EBNF
 
-`phino ebnf` prints the canonical Unicode (SALTY) grammar as a LaTeX
-`ebnf` environment. It reads no input program. The productions come from
+`phino ebnf` prints the canonical Unicode (SALTY) grammar as plain text by
+default (`--output=text`). It reads no input program. The productions come from
 the same rules as the parser and omit ASCII aliases, syntactic sugar,
 and rule-pattern variables. Slashes enclose the regular expressions for
-labels, function names, and bytes.
+labels, function names, and bytes. A label starts with a lowercase ASCII letter.
+The remaining characters may be uppercase or lowercase ASCII letters, digits,
+hyphens, underscores, dollar signs, at signs, percent signs, or `🌵`.
+
+Use `--output=latex` to wrap the grammar in a LaTeX `ebnf` environment.
 
 ```bash
-phino ebnf --target grammar.tex
+phino ebnf --output=latex --target grammar.tex
 ```
 
 Include the file in a LaTeX document as follows.
 
 ```latex
 \documentclass{article}
-\usepackage{naive-ebnf,amssymb,stmaryrd}
+\usepackage{naive-ebnf,amssymb,stmaryrd,upgreek}
 \begin{document}
 \input{grammar.tex}
 \end{document}
@@ -856,119 +864,223 @@ entries of `benchmark/demo.phi` symbolically, one case per entry.
 === parse/phi ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      1817079.413 μs
-  avg:        181707.941 μs
-  min:        164807.231 μs
-  max:        205518.423 μs
-  std dev:    17870.767 μs
+  total:      1749991.480 μs
+  avg:        174999.148 μs
+  min:        161784.472 μs
+  max:        194920.418 μs
+  std dev:    13353.891 μs
 === parse/xmir ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      7860141.670 μs
-  avg:        786014.167 μs
-  min:        739622.130 μs
-  max:        892586.550 μs
-  std dev:    51459.020 μs
+  total:      7183937.201 μs
+  avg:        718393.720 μs
+  min:        668040.637 μs
+  max:        766807.162 μs
+  std dev:    36788.753 μs
 === rewrite/normalize ===
   warmup:     3 iterations
-  batches:    10 x 1
-  total:      11.371 μs
-  avg:        1.137 μs
-  min:        1.053 μs
-  max:        1.537 μs
-  std dev:    0.136 μs
+  batches:    10 x 15
+  total:      30707.552 μs
+  avg:        204.717 μs
+  min:        199.935 μs
+  max:        211.312 μs
+  std dev:    3.867 μs
+=== rewrite/compiled/normalize ===
+  warmup:     3 iterations
+  batches:    10 x 438
+  total:      141809.245 μs
+  avg:        32.377 μs
+  min:        32.061 μs
+  max:        32.772 μs
+  std dev:    0.232 μs
 === print/sweet/multiline ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      1476341.035 μs
-  avg:        147634.104 μs
-  min:        143163.468 μs
-  max:        159257.458 μs
-  std dev:    4796.363 μs
+  total:      1240984.747 μs
+  avg:        124098.475 μs
+  min:        118120.740 μs
+  max:        129398.049 μs
+  std dev:    3881.349 μs
 === print/sweet/flat ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      780800.712 μs
-  avg:        78080.071 μs
-  min:        65787.616 μs
-  max:        96222.881 μs
-  std dev:    9333.636 μs
+  total:      600214.580 μs
+  avg:        60021.458 μs
+  min:        57374.628 μs
+  max:        71124.789 μs
+  std dev:    4225.304 μs
 === print/salty/multiline ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      5808590.269 μs
-  avg:        580859.027 μs
-  min:        546062.759 μs
-  max:        625821.280 μs
-  std dev:    24899.656 μs
+  total:      4634174.743 μs
+  avg:        463417.474 μs
+  min:        453818.464 μs
+  max:        476348.529 μs
+  std dev:    7135.527 μs
 === morph/symbolic/demo/e1 ===
   warmup:     3 iterations
-  batches:    10 x 13
-  total:      15407.077 μs
-  avg:        118.516 μs
-  min:        110.364 μs
-  max:        124.315 μs
-  std dev:    4.525 μs
+  batches:    10 x 10
+  total:      17340.232 μs
+  avg:        173.402 μs
+  min:        167.233 μs
+  max:        183.072 μs
+  std dev:    3.918 μs
 === morph/symbolic/demo/e2 ===
   warmup:     3 iterations
-  batches:    10 x 148
-  total:      196118.294 μs
-  avg:        132.512 μs
-  min:        110.295 μs
-  max:        187.052 μs
-  std dev:    21.211 μs
+  batches:    10 x 97
+  total:      167409.076 μs
+  avg:        172.587 μs
+  min:        171.702 μs
+  max:        174.014 μs
+  std dev:    0.750 μs
 === morph/symbolic/demo/e3 ===
   warmup:     3 iterations
-  batches:    10 x 148
-  total:      171831.495 μs
-  avg:        116.102 μs
-  min:        111.857 μs
-  max:        122.684 μs
-  std dev:    3.360 μs
+  batches:    10 x 93
+  total:      163243.910 μs
+  avg:        175.531 μs
+  min:        174.011 μs
+  max:        180.234 μs
+  std dev:    1.835 μs
 === morph/symbolic/demo/e4 ===
   warmup:     3 iterations
-  batches:    10 x 151
-  total:      176286.007 μs
-  avg:        116.746 μs
-  min:        110.924 μs
-  max:        121.950 μs
-  std dev:    3.950 μs
+  batches:    10 x 101
+  total:      171316.806 μs
+  avg:        169.621 μs
+  min:        168.002 μs
+  max:        171.522 μs
+  std dev:    1.098 μs
 === morph/symbolic/demo/e5 ===
   warmup:     3 iterations
-  batches:    10 x 116
-  total:      166326.077 μs
-  avg:        143.385 μs
-  min:        124.257 μs
-  max:        170.471 μs
-  std dev:    14.090 μs
+  batches:    10 x 88
+  total:      173867.324 μs
+  avg:        197.577 μs
+  min:        196.183 μs
+  max:        200.072 μs
+  std dev:    1.260 μs
 === morph/symbolic/native/e5 ===
   warmup:     3 iterations
   batches:    10 x 1
-  total:      126809.762 μs
-  avg:        12680.976 μs
-  min:        12033.615 μs
-  max:        13380.528 μs
-  std dev:    385.658 μs
+  total:      2162.840 μs
+  avg:        216.284 μs
+  min:        185.079 μs
+  max:        340.959 μs
+  std dev:    45.907 μs
 === morph/symbolic/accum/0 ===
   warmup:     3 iterations
-  batches:    10 x 78
-  total:      75701.566 μs
-  avg:        97.053 μs
-  min:        93.905 μs
-  max:        106.537 μs
-  std dev:    3.774 μs
+  batches:    10 x 77
+  total:      115478.013 μs
+  avg:        149.971 μs
+  min:        148.525 μs
+  max:        151.810 μs
+  std dev:    0.951 μs
 === morph/symbolic/accum/400 ===
   warmup:     3 iterations
+  batches:    10 x 49
+  total:      76560.753 μs
+  avg:        156.246 μs
+  min:        155.234 μs
+  max:        158.075 μs
+  std dev:    0.737 μs
+=== dataize/symbolic/fork/0 ===
+  warmup:     3 iterations
+  batches:    10 x 13
+  total:      109973.541 μs
+  avg:        845.950 μs
+  min:        778.481 μs
+  max:        1316.431 μs
+  std dev:    157.011 μs
+=== dataize/symbolic/fork/12 ===
+  warmup:     3 iterations
+  batches:    10 x 4
+  total:      203450.234 μs
+  avg:        5086.256 μs
+  min:        5018.453 μs
+  max:        5182.100 μs
+  std dev:    43.778 μs
+=== morph/compiled/demo/e1 ===
+  warmup:     3 iterations
+  batches:    10 x 106
+  total:      114726.372 μs
+  avg:        108.232 μs
+  min:        107.692 μs
+  max:        110.361 μs
+  std dev:    0.769 μs
+=== morph/compiled/demo/e2 ===
+  warmup:     3 iterations
+  batches:    10 x 154
+  total:      169584.018 μs
+  avg:        110.119 μs
+  min:        109.516 μs
+  max:        110.698 μs
+  std dev:    0.304 μs
+=== morph/compiled/demo/e3 ===
+  warmup:     3 iterations
+  batches:    10 x 149
+  total:      168763.632 μs
+  avg:        113.264 μs
+  min:        112.895 μs
+  max:        113.795 μs
+  std dev:    0.299 μs
+=== morph/compiled/demo/e4 ===
+  warmup:     3 iterations
+  batches:    10 x 139
+  total:      151402.329 μs
+  avg:        108.923 μs
+  min:        107.128 μs
+  max:        115.741 μs
+  std dev:    2.367 μs
+=== morph/compiled/demo/e5 ===
+  warmup:     3 iterations
+  batches:    10 x 106
+  total:      133411.644 μs
+  avg:        125.860 μs
+  min:        125.350 μs
+  max:        126.626 μs
+  std dev:    0.357 μs
+=== morph/compiled/native/e5 ===
+  warmup:     3 iterations
+  batches:    10 x 117
+  total:      148078.054 μs
+  avg:        126.562 μs
+  min:        125.769 μs
+  max:        127.747 μs
+  std dev:    0.582 μs
+=== morph/compiled/accum/0 ===
+  warmup:     3 iterations
+  batches:    10 x 147
+  total:      139553.045 μs
+  avg:        94.934 μs
+  min:        94.228 μs
+  max:        97.651 μs
+  std dev:    0.942 μs
+=== morph/compiled/accum/400 ===
+  warmup:     3 iterations
   batches:    10 x 63
-  total:      68593.670 μs
-  avg:        108.879 μs
-  min:        106.440 μs
-  max:        115.421 μs
-  std dev:    2.429 μs
+  total:      63406.299 μs
+  avg:        100.645 μs
+  min:        99.588 μs
+  max:        102.380 μs
+  std dev:    0.762 μs
+=== dataize/compiled/fork/0 ===
+  warmup:     3 iterations
+  batches:    10 x 35
+  total:      161984.507 μs
+  avg:        462.813 μs
+  min:        459.081 μs
+  max:        467.784 μs
+  std dev:    3.101 μs
+=== dataize/compiled/fork/12 ===
+  warmup:     3 iterations
+  batches:    10 x 7
+  total:      185014.178 μs
+  avg:        2643.060 μs
+  min:        2558.332 μs
+  max:        2729.306 μs
+  std dev:    53.064 μs
 ```
 
 The results were calculated in [this GHA job][benchmark-gha]
-on 2026-11-25 at 12:54,
+on 2026-12-30 at 21:16,
 on Linux with 4 CPUs.
 
 <!-- benchmark_end -->
@@ -1011,4 +1123,4 @@ or [Stack ≥ 3.0][stack] installed.
 [jna]: https://github.com/java-native-access/jna
 [jna-native]: https://github.com/java-native-access/jna/blob/master/src/com/sun/jna/Native.java
 [jeo]: https://github.com/objectionary/jeo-maven-plugin
-[benchmark-gha]: https://github.com/objectionary/phino/actions/runs/45615140704
+[benchmark-gha]: https://github.com/objectionary/phino/actions/runs/52839693020

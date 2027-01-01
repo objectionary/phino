@@ -20,7 +20,7 @@ import Builder
   )
 import Bytes (btsToUnescapedStr)
 import Control.Concurrent (myThreadId, throwTo)
-import Control.Exception (Exception (displayException), SomeAsyncException (..), SomeException, fromException, throwIO, try)
+import Control.Exception (Exception (displayException), SomeAsyncException (..), SomeException, evaluate, fromException, throwIO, try)
 import Control.Monad (when)
 import Data.Foldable (foldlM)
 import Data.List (intersect, nub)
@@ -113,12 +113,18 @@ _or conds subst ctx = loop Nothing conds
           loop (Just err) rest
 
 _and :: [Y.Condition] -> Subst -> RuleContext -> IO [Subst]
-_and [] subst _ = pure [subst]
-_and (cond : rest) subst ctx = do
-  met <- meetCondition' cond subst ctx
-  if null met
-    then pure []
-    else _and rest subst ctx
+_and conds subst ctx = loop Nothing conds
+  where
+    loop :: Maybe SomeException -> [Y.Condition] -> IO [Subst]
+    loop raised [] = maybe (pure [subst]) throwIO raised
+    loop raised (cond : rest) = do
+      met <- attempted (meetCondition' cond subst ctx >>= evaluate)
+      case met of
+        Right [] -> pure []
+        Right _ -> loop raised rest
+        Left err -> do
+          logDebug (printf "Condition %s raised and was treated as not met: %s" (show cond) (displayException err))
+          loop (Just err) rest
 
 _not :: Y.Condition -> Subst -> RuleContext -> IO [Subst]
 _not cond subst ctx = do

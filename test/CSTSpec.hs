@@ -41,7 +41,8 @@ spec :: Spec
 spec = do
   describe "builds valid CST" $
     forM_
-      [ ("Q", EX_GLOBAL Φ)
+      [ ("Q", EX_LOCATOR (LO_GLOBAL Φ))
+      , ("$", EX_LOCATOR (LO_XI XI))
       ,
         ( "[[ x -> Q.y ]]"
         , EX_SINGLE
@@ -608,8 +609,8 @@ spec = do
           bindingEmpty = BI_EMPTY{tab = TAB 1}
           metaVal = META EXCL TAU "x"
           argumentVal = AA_TAUS (BI_PAIR (PA_TAU (AT_LABEL "k") ARROW (EX_GLOBAL Φ)) (BDS_EMPTY (TAB 0)) (TAB 0))
-          exGlobal = EX_GLOBAL{global = Φ}
-          exXi = EX_XI{xi = XI}
+          exGlobal = EX_LOCATOR (LO_GLOBAL Φ)
+          exXi = EX_LOCATOR (LO_XI XI)
           exAttr = EX_ATTR{attr = attrLabel}
           exTermination = EX_TERMINATION{termination = DEAD}
           exFormation =
@@ -641,13 +642,13 @@ spec = do
           exPhiMeet = EX_PHI_MEET{prefix = Just "p", idx = 1, expr = exGlobal}
           exBytes = EX_BYTES{bytes = BT_ONE "40"}
       case exGlobal of
-        actual@EX_GLOBAL{} ->
-          actual.global `shouldBe` Φ
-        _ -> expectationFailure "Expected EX_GLOBAL"
+        actual@EX_LOCATOR{} ->
+          actual.locator `shouldBe` LO_GLOBAL Φ
+        _ -> expectationFailure "Expected a global locator"
       case exXi of
-        actual@EX_XI{} ->
-          actual.xi `shouldBe` XI
-        _ -> expectationFailure "Expected EX_XI"
+        actual@EX_LOCATOR{} ->
+          actual.locator `shouldBe` LO_XI XI
+        _ -> expectationFailure "Expected a current object locator"
       case exAttr of
         actual@EX_ATTR{} ->
           actual.attr `shouldBe` attrLabel
@@ -716,8 +717,8 @@ spec = do
         actual@EX_BYTES{} ->
           actual.bytes `shouldBe` BT_ONE "40"
         _ -> expectationFailure "Expected EX_BYTES"
-      shouldShowAndEqSelf "EX_GLOBAL" exGlobal
-      shouldShowAndEqSelf "EX_XI" exXi
+      shouldShowAndEqSelf "EX_LOCATOR" exGlobal
+      shouldShowAndEqSelf "EX_LOCATOR" exXi
       shouldShowAndEqSelf "EX_ATTR" exAttr
       shouldShowAndEqSelf "EX_TERMINATION" exTermination
       shouldShowAndEqSelf "EX_FORMATION" exFormation
