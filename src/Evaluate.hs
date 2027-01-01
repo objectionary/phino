@@ -22,7 +22,7 @@ import Data.List (nub, partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Data.Text as T
@@ -32,7 +32,7 @@ import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), ask
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), SymbolId, cast, cursor, emptyLambdas, freshSlots, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, supply, symbolIndex, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
 import qualified Matcher
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, borrowed, borrowing, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolvingWith, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, borrowing, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolvingWith, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, suppliedBy, tracking, unparked, unstated, unveiled, voided, withOrigins)
 import Printer (printExpression, printFunction)
 import Rewriter (RewriteException)
 import Rule (RuleContext (RuleContext))
@@ -120,10 +120,12 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
           Nothing -> worked ctx entry firing bound'' undressed
           Just (first, answer) -> do
             doubting ctx (form : normals') answer
-            borrowed ctx answer
+            suppliedBy ctx (Just form) answer
             maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first
             pure (answer, undressed)
-        (answer, state') <$ kindle caller._sides memo early form firing answer
+        cached <- withOrigins ctx form firing answer
+        when (isNothing known) (remember memo firing (Just form) cached)
+        (cached, state') <$ kindle caller._sides memo early form firing cached
       case outcome of
         Right (answer, state') -> do
           retained caller._memo form stamp (Answered answer)
@@ -140,7 +142,6 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     worked ctx entry firing@(Firing _ operands _ _) bound state' = do
       (lined, state'') <- foldM (passing ctx entry) (bound, state') entry._lines
       (answer, state''') <- concluded ctx entry operands lined state''
-      remember caller._memo firing (Just form) answer
       minting caller firing answer
       attributed ctx answer
       pure (answer, state''')
@@ -231,7 +232,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     told (Answered answer) = do
       doubting caller [form] answer
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
-      borrowed caller answer
+      suppliedBy caller (Just form) answer
       recited (caller._nesting + 1) form answer
       closed answer
       pure (ended answer, carrying answer state)

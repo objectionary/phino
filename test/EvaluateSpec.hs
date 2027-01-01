@@ -352,10 +352,23 @@ spec = do
           ]
 
   describe "renaming arguments while evaluating a closed call" $ do
-    let cases = [("keeps a symbol recalled inside a fresh call", False), ("keeps a symbol recalled from a prewarmed call", True)]
-    forM_ cases $ \(description, warm) -> it description $ do
-      program <- parseExpressionThrows' MONOFORM "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, p(i) ↦ ⟦ λ ⤍ L_p ⟧, fetch ↦ ⟦ λ ⤍ L_fetch ⟧, h(b, a) ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ).got, q ↦ Φ.new( x ↦ 22-:Δ ).got ) ⟧, out(a) ↦ ⟦ λ ⤍ L_out ⟧, app ↦ Φ.out( a ↦ Φ.go.out ).got ⟧"
-      preserved' "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎3:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎4:λ ⟧ ⟧" program $
+    let cases =
+          [ ("keeps a symbol recalled inside a fresh call", False, True, Nothing)
+          , ("keeps a symbol recalled from a prewarmed call", True, True, Nothing)
+          , ("keeps a recalled symbol when renaming an argument to its producer", True, False, Nothing)
+          , ("keeps a symbol an exact cache hit supplied inside a wrapper", True, False, Just "𝑛3")
+          , ("keeps a symbol a replayed call supplied inside a wrapper", True, False, Just "𝑛4")
+          ]
+    forM_ cases $ \(description, warm, direct, wrapped) -> it description $ do
+      let call = maybe "Φ.h" (const "Φ.wrap") wrapped
+          prelude = maybe "" (\arg -> "w ↦ Φ.h( a ↦ " <> arg <> " ).got, ") wrapped
+          bindings = if direct then "b, a" else "a"
+          first = if direct then "b ↦ 𝑛5, " else ""
+          second = if direct then "b ↦ 𝑛6, " else ""
+          field = if direct then "$.b" else "$.a"
+          wanted = if direct then "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎3:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎4:λ ⟧ ⟧" else "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎2:λ ⟧ ⟧"
+      program <- parseExpressionThrows' MONOFORM ("⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, p(i) ↦ ⟦ λ ⤍ L_p ⟧, fetch ↦ ⟦ λ ⤍ L_fetch ⟧, wrap(a) ↦ ⟦ λ ⤍ L_wrap ⟧, h(" <> bindings <> ") ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ).got, q ↦ Φ.new( x ↦ 22-:Δ ).got ) ⟧, out(a) ↦ ⟦ λ ⤍ L_out ⟧, app ↦ Φ.out( a ↦ Φ.go.out ).got ⟧")
+      preserved' wanted program $
         T.unlines $
           [ "- λ: L_new"
           , "  dataize:"
@@ -383,20 +396,27 @@ spec = do
                , "    𝑛6: 𝑛2"
                ]
             ++ ["    𝑛8: 𝑛7" | warm]
-            ++ [ "  𝑛: ⟦ out ↦ ⟦ x ↦ Φ.h( b ↦ 𝑛5, a ↦ 𝑛3 ).got, y ↦ Φ.h( b ↦ 𝑛6, a ↦ 𝑛4 ).got ⟧ ⟧"
+            ++ [ "  𝑛: ⟦ out ↦ ⟦ " <> prelude <> "x ↦ " <> call <> "( " <> first <> "a ↦ 𝑛3 ).got, y ↦ " <> call <> "( " <> second <> "a ↦ 𝑛4 ).got ⟧ ⟧"
+               , "- λ: L_wrap"
+               , "  morph:"
+               , "    𝑛1: Φ.h( a ↦ $.a ).got"
+               , "  𝑛: ⟦ got ↦ 𝑛1 ⟧"
                , "- λ: L_h"
                , "  morph:"
                , "    𝑛1: Φ.fetch"
-               , "    𝑛2: $.b"
-               , "    𝑛3: $.a"
-               , "  evaluate:"
+               , "    𝑛2: " <> field
+               ]
+            ++ ["    𝑛3: $.a" | direct]
+            ++ [ "  evaluate:"
                , "    𝑛4: 𝑛1"
                , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛4, two ↦ 𝑛2 ⟧ ⟧"
                , "- λ: L_out"
                , "  morph:"
-               , "    𝑛1: $.a.x"
-               , "    𝑛2: $.a.y"
-               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+               ]
+            ++ ["    𝑛1: $.a.w" | isJust wrapped]
+            ++ [ "    𝑛2: $.a.x"
+               , "    𝑛3: $.a.y"
+               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛2, y ↦ 𝑛3 ⟧ ⟧"
                , "- λ: L_fetch"
                , "  morph:"
                , "    𝑛1: Φ.p( i ↦ " <> (if warm then "Φ.new( x ↦ 11-:Δ ).got" else "𝜎1:λ") <> " )"
