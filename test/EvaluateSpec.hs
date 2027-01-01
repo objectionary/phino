@@ -50,6 +50,9 @@ import Tau (seedTaus)
 import Test.Hspec
 import Yaml (ExtraArgument (..))
 
+data Fetch = Fresh | Prewarmed | Dispatched
+  deriving (Eq)
+
 data SymbolPack = SymbolPack
   { symbolic :: String
   , location :: Maybe String
@@ -352,10 +355,30 @@ spec = do
           ]
 
   describe "renaming arguments while evaluating a closed call" $ do
-    let cases = [("keeps a symbol recalled inside a fresh call", False), ("keeps a symbol recalled from a prewarmed call", True)]
-    forM_ cases $ \(description, warm) -> it description $ do
-      program <- parseExpressionThrows' MONOFORM "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, p(i) ↦ ⟦ λ ⤍ L_p ⟧, fetch ↦ ⟦ λ ⤍ L_fetch ⟧, h(b, a) ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ).got, q ↦ Φ.new( x ↦ 22-:Δ ).got ) ⟧, out(a) ↦ ⟦ λ ⤍ L_out ⟧, app ↦ Φ.out( a ↦ Φ.go.out ).got ⟧"
-      preserved' "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎3:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎4:λ ⟧ ⟧" program $
+    let cases =
+          [ ("keeps a symbol recalled inside a fresh call", Fresh, True, Nothing)
+          , ("keeps a symbol recalled from a prewarmed call", Prewarmed, True, Nothing)
+          , ("keeps a recalled symbol when renaming an argument to its producer", Prewarmed, False, Nothing)
+          , ("keeps a symbol an exact cache hit supplied inside a wrapper", Prewarmed, False, Just "𝑛3")
+          , ("keeps a symbol a replayed call supplied inside a wrapper", Prewarmed, False, Just "𝑛4")
+          , ("keeps the symbol supplied while morphing a closed dispatch", Dispatched, False, Nothing)
+          ]
+    forM_ cases $ \(description, fetching, direct, wrapped) -> it description $ do
+      let call = maybe "Φ.h" (const "Φ.wrap") wrapped
+          prelude = maybe "" (\arg -> "w ↦ Φ.h( a ↦ " <> arg <> " ).got, ") wrapped
+          dispatch = fetching == Dispatched
+          argument = case fetching of
+            Fresh -> "𝜎1:λ"
+            Prewarmed -> "Φ.new( x ↦ 11-:Δ ).got"
+            Dispatched -> "$.i"
+          fetch = if dispatch then "Φ.fetch( i ↦ 𝜎1:λ ).got" else "Φ.fetch"
+          bindings = if direct then "b, a" else "a"
+          first = if direct then "b ↦ 𝑛5, " else ""
+          second = if direct then "b ↦ 𝑛6, " else ""
+          field = if direct then "$.b" else "$.a"
+          wanted = if direct then "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎3:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎4:λ ⟧ ⟧" else "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎2:λ ⟧ ⟧"
+      program <- parseExpressionThrows' MONOFORM ("⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, p(i) ↦ ⟦ λ ⤍ L_p ⟧, fetch" <> (if dispatch then "(i)" else "") <> " ↦ ⟦ λ ⤍ L_fetch ⟧, wrap(a) ↦ ⟦ λ ⤍ L_wrap ⟧, h(" <> bindings <> ") ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ).got, q ↦ Φ.new( x ↦ 22-:Δ ).got ) ⟧, out(a) ↦ ⟦ λ ⤍ L_out ⟧, app ↦ Φ.out( a ↦ Φ.go.out ).got ⟧")
+      preserved' wanted program $
         T.unlines $
           [ "- λ: L_new"
           , "  dataize:"
@@ -377,32 +400,68 @@ spec = do
           , "    𝑛3: $.a.a1"
           , "    𝑛4: $.a.a2"
           ]
-            ++ ["    𝑛7: Φ.fetch" | warm]
+            ++ ["    𝑛7: " <> fetch | fetching /= Fresh]
             ++ [ "  evaluate:"
                , "    𝑛5: 𝑛1"
                , "    𝑛6: 𝑛2"
                ]
-            ++ ["    𝑛8: 𝑛7" | warm]
-            ++ [ "  𝑛: ⟦ out ↦ ⟦ x ↦ Φ.h( b ↦ 𝑛5, a ↦ 𝑛3 ).got, y ↦ Φ.h( b ↦ 𝑛6, a ↦ 𝑛4 ).got ⟧ ⟧"
+            ++ ["    𝑛8: 𝑛7" | fetching /= Fresh]
+            ++ [ "  𝑛: ⟦ out ↦ ⟦ " <> prelude <> "x ↦ " <> call <> "( " <> first <> "a ↦ 𝑛3 ).got, y ↦ " <> call <> "( " <> second <> "a ↦ 𝑛4 ).got ⟧ ⟧"
+               , "- λ: L_wrap"
+               , "  morph:"
+               , "    𝑛1: Φ.h( a ↦ $.a ).got"
+               , "  𝑛: ⟦ got ↦ 𝑛1 ⟧"
                , "- λ: L_h"
                , "  morph:"
-               , "    𝑛1: Φ.fetch"
-               , "    𝑛2: $.b"
-               , "    𝑛3: $.a"
-               , "  evaluate:"
+               , "    𝑛1: " <> fetch
+               , "    𝑛2: " <> field
+               ]
+            ++ ["    𝑛3: $.a" | direct]
+            ++ [ "  evaluate:"
                , "    𝑛4: 𝑛1"
                , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛4, two ↦ 𝑛2 ⟧ ⟧"
                , "- λ: L_out"
                , "  morph:"
-               , "    𝑛1: $.a.x"
-               , "    𝑛2: $.a.y"
-               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+               ]
+            ++ ["    𝑛1: $.a.w" | isJust wrapped]
+            ++ [ "    𝑛2: $.a.x"
+               , "    𝑛3: $.a.y"
+               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛2, y ↦ 𝑛3 ⟧ ⟧"
                , "- λ: L_fetch"
                , "  morph:"
-               , "    𝑛1: Φ.p( i ↦ " <> (if warm then "Φ.new( x ↦ 11-:Δ ).got" else "𝜎1:λ") <> " )"
+               , "    𝑛1: Φ.p( i ↦ " <> argument <> " )"
                , "  evaluate:"
                , "    𝑛2: 𝑛1"
-               , "  𝑛: 𝑛2"
+               , if dispatch then "  𝑛: ⟦ got ↦ 𝑛2 ⟧" else "  𝑛: 𝑛2"
+               ]
+
+  describe "a producer first called inside a closed operand" $
+    forM_ [("keeps the symbol minted by a fresh replay", True, "𝜎4:λ"), ("keeps the symbol minted by a first evaluation", False, "𝜎3:λ")] $ \(description, replay, symbol) -> it description $ do
+      program <- parseExpressionThrows' MONOFORM "⟦ new(x) ↦ L_new:λ, p(i) ↦ L_p:λ, h(a) ↦ L_h:λ, hold(a, b) ↦ L_hold:λ, out(a) ↦ L_out:λ, app ↦ Φ.out( a ↦ Φ.hold( a ↦ Φ.new( x ↦ 11-:Δ ).got, b ↦ Φ.new( x ↦ 22-:Δ ).got ).out ).got ⟧"
+      preserved' ("⟦ x ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎2:λ ⟧ ⟧") program $
+        T.unlines $
+          [ "- λ: L_new"
+          , "  dataize: {𝛿1: $.x}"
+          , "  𝑛: ⟦ got ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
+          , "- λ: L_p"
+          , "  morph: {𝑛1: $.i}"
+          , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
+          , "- λ: L_hold"
+          , "  morph:"
+          , "    𝑛1: $.a"
+          , "    𝑛2: $.b"
+          ]
+            ++ (if replay then ["    𝑛3: Φ.p( i ↦ $.b )", "  evaluate: {𝑛4: 𝑛3}"] else [])
+            ++ [ "  𝑛: ⟦ out ↦ ⟦ x ↦ Φ.h( a ↦ 𝑛1 ).got, y ↦ Φ.h( a ↦ 𝑛2 ).got ⟧ ⟧"
+               , "- λ: L_h"
+               , "  morph:"
+               , "    𝑛1: Φ.p( i ↦ 𝜎1:λ )"
+               , "    𝑛2: $.a"
+               , "  evaluate: {𝑛3: 𝑛1}"
+               , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
+               , "- λ: L_out"
+               , "  morph: {𝑛1: $.a.x, 𝑛2: $.a.y}"
+               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
                ]
 
   describe "renaming a symbol that stands for a datum" $ do

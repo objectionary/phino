@@ -4,6 +4,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE PatternSynonyms #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE TupleSections #-}
 {-# OPTIONS_GHC -Wno-name-shadowing #-}
@@ -12,7 +13,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Morph (Answer (..), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Store, Yield (..), Tally (..), admitting, argued, awaited, borrowed, borrowing, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, resolving, resolvingWith, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, shedded, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
+module Morph (Answer (Answer, Joined, Fabricated, Raised), Budget (..), Deadline (..), Firing (..), Facts, Kept (..), ReduceContext (..), ReduceException (..), EvaluationFunc, Memo (..), Coin (..), Kindred, ReductionFunc, adopted, announced, kindle, kindred, minting, placed, struck, Morphed, Steps (..), Store, Yield (..), Tally (..), admitting, argued, awaited, borrowed, borrowing, closedSource, sourcing, suppliedBy, withOrigins, called, carried, charged, claim, coined, counted, culprit, declared, declaring, deeper, effacing, emptyState, ended, enter, execBuildTerm, fired, forced, halted, inferred, insideUniverse, isLambda, lambda, leadsTo, lending, lodging, factual, memoized, merging, answering, doubting, morph, noted, followed, overseen, starting, supervised, tracking, planting, remembering, morph', morphing, normalized, resolving, resolvingWith, onward, opening, parked, parking, primed, recalled, refused, remember, remembered, echoed, retained, retracing, rewriting, salvaged, settled, severing, shared, shedded, silenced, spell, starved, tallied, timed, unstated, universed, unparked, unveiled, vetted, voided) where
 
 import AST
 import Builder (buildExpressionThrows, nameIn)
@@ -76,7 +77,7 @@ data Memo = Memo (IORef (Store (Int, Kept))) (IORef Ledger) (IORef Int) (IORef I
 
 data Ledger = Ledger (Map.Map Firing [(Firing, (Maybe Expression, Answer))]) (Map.Map Int Bytes)
 
-data Kin = Kin (IORef Places) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin)) [IORef (Set.Set Int)]
+data Kin = Kin (IORef Places) (IORef (Map.Map Int [Kindred])) (IORef (Map.Map Int Firing)) (IORef (Map.Map Int Coin)) [(IORef Imports, Bool)]
 
 data Coin
   = Stamped
@@ -98,15 +99,44 @@ data Places = Places !Spots !(Store Abstraction) !(IntMap.IntMap IntSet.IntSet)
 
 data Spots = Spots (Store Int) (Store ())
 
-data Kindred = Kindred Expression Expression Firing Answer Spots (Set.Set Int)
+data Supply = From Expression | Closed Expression
+  deriving stock (Eq, Ord)
+
+type Imports = Map.Map Int (Set.Set Supply)
+
+data Kindred = Kindred Expression Expression Firing Answer Spots
 
 data Renaming = Renaming (IORef (Map.Map Int Int)) (IORef (Set.Set Firing)) (IORef (Store Expression)) (Int -> IO Bool)
 
-data Answer
-  = Answer Expression Expression (Maybe Expression)
-  | Joined Expression
-  | Fabricated Expression
-  | Raised
+data Answer = Stored Conclusion Imports
+
+data Conclusion
+  = Normal Expression Expression (Maybe Expression)
+  | Taken Expression
+  | Made Expression
+  | Raise
+
+pattern Answer :: Expression -> Expression -> Maybe Expression -> Answer
+pattern Answer built normal shade <- Stored (Normal built normal shade) _
+  where
+    Answer built normal shade = Stored (Normal built normal shade) Map.empty
+
+pattern Joined :: Expression -> Answer
+pattern Joined normal <- Stored (Taken normal) _
+  where
+    Joined normal = Stored (Taken normal) Map.empty
+
+pattern Fabricated :: Expression -> Answer
+pattern Fabricated normal <- Stored (Made normal) _
+  where
+    Fabricated normal = Stored (Made normal) Map.empty
+
+pattern Raised :: Answer
+pattern Raised <- Stored Raise _
+  where
+    Raised = Stored Raise Map.empty
+
+{-# COMPLETE Answer, Joined, Fabricated, Raised #-}
 
 ended :: Answer -> Expression
 ended (Answer _ normal _) = normal
@@ -307,20 +337,41 @@ memoized False = pure Nothing
 borrowing :: Maybe Memo -> IO (Maybe Memo)
 borrowing Nothing = pure Nothing
 borrowing (Just (Memo store ledger answers exhausted (Kin places likes minters coins scopes))) = do
-  scope <- newIORef Set.empty
-  pure (Just (Memo store ledger answers exhausted (Kin places likes minters coins (scope : scopes))))
+  scope <- newIORef Map.empty
+  pure (Just (Memo store ledger answers exhausted (Kin places likes minters coins ((scope, False) : scopes))))
 
 borrowed :: ReduceContext -> Answer -> IO ()
-borrowed ctx answer = case ctx._memo of
-  Just (Memo _ _ _ _ (Kin _ _ _ _ (_ : _))) -> do
+borrowed ctx = suppliedBy ctx Nothing
+
+suppliedBy :: ReduceContext -> Maybe Expression -> Answer -> IO ()
+suppliedBy ctx form answer@(Stored _ imports) = case ctx._memo of
+  Just (Memo _ _ _ _ (Kin _ _ _ _ scopes@(_ : _))) -> do
     look <- resolver ctx._sides
-    imported ctx._memo (Set.fromList (concatMap (symbols' look) (phrased answer)))
+    let origins = supplied form (answered look answer) imports
+    imported scopes origins origins
   _ -> pure ()
 
-imported :: Maybe Memo -> Set.Set Int -> IO ()
-imported (Just (Memo _ _ _ _ (Kin _ _ _ _ scopes))) imports =
-  unless (Set.null imports) (forM_ scopes (\scope -> modifyIORef' scope (Set.union imports)))
-imported Nothing _ = pure ()
+supplied :: Maybe Expression -> [Int] -> Imports -> Imports
+supplied form returned imports =
+  Map.unionWith Set.union imports (Map.fromList [(idx, Set.fromList (map From (maybeToList form))) | idx <- returned])
+
+sourcing :: Bool -> ReduceContext -> ReduceContext
+sourcing True ctx@ReduceContext{_memo = Just (Memo store ledger answers exhausted (Kin places likes minters coins scopes))} =
+  ctx{_memo = Just (Memo store ledger answers exhausted (Kin places likes minters coins [(scope, True) | (scope, _) <- scopes]))}
+sourcing _ ctx = ctx
+
+produced :: [(IORef Imports, Bool)] -> Maybe Expression -> [Int] -> Imports -> IO ()
+produced scopes form returned imports =
+  imported scopes (supplied form (filter (`Map.member` imports) returned) imports) (supplied form returned imports)
+
+imported :: [(IORef Imports, Bool)] -> Imports -> Imports -> IO ()
+imported scopes open fixed = forM_ scopes $ \(scope, independent) -> do
+  let imports = if independent then closed else open
+  unless (Map.null imports) (modifyIORef' scope (Map.unionWith Set.union imports))
+  where
+    closed = Map.map (Set.map fixedSupply) fixed
+    fixedSupply (From call) = Closed call
+    fixedSupply origin = origin
 
 recalled :: Maybe Memo -> Expression -> Int -> IO (Maybe Kept)
 recalled Nothing _ _ = pure Nothing
@@ -519,11 +570,50 @@ abstracted store places form = do
     goArgument :: Argument -> IO (Argument, Map.Map Int Expression)
     goArgument arg@(ArTau attr expr) = first (intact expr arg (ArTau attr)) <$> goExpr expr
 
+independent :: Lambdas -> Firing -> [Expression]
+independent table (Firing func _ normals _) = [normal | entry <- maybeToList (matched table func), (source, normal) <- zip (map snd (entry._morphed ++ entry._undressed)) normals, closedSource False source]
+
+closedSource :: Bool -> Expression -> Bool
+closedSource scope ExXi = scope
+closedSource _ ExRoot = True
+closedSource _ ExTermination = True
+closedSource _ (ExBytes bytes) = literal bytes
+closedSource _ (ExFormation bds) = all closedBinding bds
+closedSource scope (ExApplication expr (ArTau attr arg)) = plainAttr attr && closedSource scope expr && closedSource scope arg
+closedSource scope (ExDispatch expr attr) = plainAttr attr && closedSource scope expr
+closedSource _ _ = False
+
+closedBinding :: Binding -> Bool
+closedBinding (BiDelta bytes) = literal bytes
+closedBinding (BiLambda (Function _)) = True
+closedBinding (BiLambda (FnSymbol _)) = True
+closedBinding (BiTau attr term) = plainAttr attr && closedSource True term
+closedBinding (BiVoid attr) = plainAttr attr
+closedBinding _ = False
+
+literal :: Bytes -> Bool
+literal (BtMeta _) = False
+literal (BtAny _) = False
+literal _ = True
+
+plainAttr :: Attribute -> Bool
+plainAttr (AtMeta _) = False
+plainAttr (AtAny _) = False
+plainAttr _ = True
+
+withOrigins :: ReduceContext -> Expression -> Answer -> IO Answer
+withOrigins ctx@ReduceContext{_memo = Just (Memo _ _ _ _ (Kin _ _ _ _ ((scope, _) : outer)))} form answer@(Stored conclusion _) = do
+  imports <- readIORef scope
+  look <- resolver ctx._sides
+  produced outer (Just form) (answered look answer) imports
+  pure (Stored conclusion imports)
+withOrigins _ _ answer = pure answer
+
 kindle :: Sides -> Maybe Memo -> Maybe Expression -> Expression -> Firing -> Answer -> IO ()
-kindle store (Just (Memo _ _ _ _ (Kin places likes _ _ scopes))) early form firing answer = do
+kindle store (Just (Memo _ _ _ _ (Kin places likes _ _ scopes))) early form firing (Stored conclusion origins) = do
   (spots, key, posed) <- abstracted store places form
-  imports <- maybe (pure Set.empty) readIORef (listToMaybe scopes)
-  unless (any (contested spots . snd) posed) (modifyIORef' likes (\known -> List.foldl' (\held key' -> Map.insertWith (++) (hashShape key') [Kindred key' form firing answer spots imports] held) known (List.nub (key : maybeToList early))))
+  imports <- maybe (pure origins) (readIORef . fst) (listToMaybe scopes)
+  unless (any (contested spots . snd) posed) (modifyIORef' likes (\known -> List.foldl' (\held key' -> Map.insertWith (++) (hashShape key') [Kindred key' form firing (Stored conclusion imports) spots] held) known (List.nub (key : maybeToList early))))
 kindle _ _ _ _ _ _ = pure ()
 
 minting :: ReduceContext -> Firing -> Answer -> IO ()
@@ -555,7 +645,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
         listToMaybe
           [ (kin, pairing, swaps)
           | clean
-          , kin@(Kindred before first firing answer kept imports) <- Map.findWithDefault [] (hashShape key) known
+          , kin@(Kindred before first firing answer@(Stored _ imports) kept) <- Map.findWithDefault [] (hashShape key) known
           , Just abstract <- [bijection' look before key]
           , Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]
           , not (staticCollision look firing swaps)
@@ -565,52 +655,29 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           , let added = Map.filterWithKey (\idx other -> not (holds ctx._world idx) && not (same spelt idx other)) (Map.difference pairing abstract)
           , let used = reached source pairing (touched look firing (Just answer))
           , Map.null (Map.restrictKeys added used)
-          , let protected = Set.intersection imports (Set.fromList (symbols' look first))
+          , let protected = Set.intersection (Map.keysSet imports) (Set.fromList (symbols' look first))
           , all (\(idx, _) -> Set.notMember idx protected || Set.notMember idx used) changed
+          , let closed = [idx | (idx, calls) <- Map.toList (Map.restrictKeys imports used), any closedSupply calls]
+          , let fixed = reached source pairing closed
+          , all (\(idx, _) -> Set.notMember idx fixed) changed
           , let literal = Set.fromList (concatMap dataOperands (firing : Map.elems (Map.restrictKeys minters (Set.difference used (Map.keysSet pairing)))))
           , Set.null (Set.intersection literal (Set.fromList [bytes | (idx, other) <- Map.toList pairing, Just bytes <- [Map.lookup idx spelt], Map.lookup other spelt /= Just bytes]))
           ]
   awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
   where
+    closedSupply :: Supply -> Bool
+    closedSupply (Closed _) = True
+    closedSupply _ = False
     staticCollision :: (T.Text -> Maybe Expression) -> Firing -> Store Expression -> Bool
-    staticCollision look (Firing func _ normals _) swaps =
-      maybe False collision (matched ctx._symbolic func)
+    staticCollision look firing swaps =
+      any (held' (children look) look (independent ctx._symbolic firing)) [left | (left, right) <- concat (Map.elems swaps), left /= right, not (bare left)]
       where
-        collision :: Lambda -> Bool
-        collision entry =
-          any (held' (children look) look independent) [left | (left, right) <- concat (Map.elems swaps), left /= right, not (bare left)]
-          where
-            independent = [normal | (source, normal) <- zip (map snd (entry._morphed ++ entry._undressed)) normals, closedSource False source]
         bare :: Expression -> Bool
         bare (ExMeta name) = maybe False bareSymbol (look name)
         bare term = bareSymbol term
         bareSymbol :: Expression -> Bool
         bareSymbol (ExFormation [BiLambda (FnSymbol _)]) = True
         bareSymbol _ = False
-        closedSource :: Bool -> Expression -> Bool
-        closedSource scope ExXi = scope
-        closedSource _ ExRoot = True
-        closedSource _ ExTermination = True
-        closedSource _ (ExBytes bytes) = literal bytes
-        closedSource _ (ExFormation bds) = all closedBinding bds
-        closedSource scope (ExApplication expr (ArTau attr arg)) = plainAttr attr && closedSource scope expr && closedSource scope arg
-        closedSource scope (ExDispatch expr attr) = plainAttr attr && closedSource scope expr
-        closedSource _ _ = False
-        closedBinding :: Binding -> Bool
-        closedBinding (BiDelta bytes) = literal bytes
-        closedBinding (BiLambda (Function _)) = True
-        closedBinding (BiLambda (FnSymbol _)) = True
-        closedBinding (BiTau attr term) = plainAttr attr && closedSource True term
-        closedBinding (BiVoid attr) = plainAttr attr
-        closedBinding _ = False
-        literal :: Bytes -> Bool
-        literal (BtMeta _) = False
-        literal (BtAny _) = False
-        literal _ = True
-        plainAttr :: Attribute -> Bool
-        plainAttr (AtMeta _) = False
-        plainAttr (AtAny _) = False
-        plainAttr _ = True
     dataOperands :: Firing -> [Bytes]
     dataOperands (Firing _ operands _ _) = rights operands
     same :: Map.Map Int Bytes -> Int -> Int -> Bool
@@ -650,7 +717,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
         whole :: Map.Map Int Int
         whole = Map.union one two
     learned :: (T.Text -> Maybe Expression) -> Kindred -> [Expression]
-    learned look (Kindred before first (Firing func operands _ _) _ _ _) = maybe [first] (concatMap known . readings operands) (matched ctx._symbolic func)
+    learned look (Kindred before first (Firing func operands _ _) _ _) = maybe [first] (concatMap known . readings operands) (matched ctx._symbolic func)
       where
         known :: (Expression, Maybe Int) -> [Expression]
         known (ExDispatch ExXi attr, Just idx) | Just body <- bound attr before, symbolic body == Just idx, Just _ <- closed attr = []
@@ -679,21 +746,18 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
 kindred _ _ = pure (Left Nothing)
 
 followed :: ReduceContext -> Expression -> Kindred -> Expression -> IO ()
-followed ctx form (Kindred _ _ _ answer _ _) after = do
+followed ctx form (Kindred _ _ _ answer _) after = do
   look <- resolver ctx._sides
   tracking ctx (\chains -> renamed look chains form (ended answer) after)
 
 adopted :: ReduceContext -> (Kindred, Map.Map Int Int, Store Expression) -> Expression -> IO Answer
-adopted ctx@ReduceContext{_memo = Just memo} (Kindred key form firing answer _ imports, pairing, swaps) target = do
+adopted ctx@ReduceContext{_memo = Just memo} (Kindred key form firing answer _, pairing, swaps) target = do
   table <- newIORef pairing
   visiting <- newIORef Set.empty
   renamed <- newIORef swaps
   stable <- unchanged ctx memo table swaps
   look <- resolver ctx._sides
-  result <- adopt ctx (Renaming table visiting renamed stable) firing (symbols' look key) (Just form) answer (Just target)
-  mapped <- readIORef table
-  imported ctx._memo (Set.map (\idx -> Map.findWithDefault idx idx mapped) imports)
-  pure result
+  adopt ctx (Renaming table visiting renamed stable) firing (symbols' look key) (Just form) answer (Just target)
 adopted _ _ _ = throwIO (userError "A renamed answer needs the memo of --acyclic")
 
 unchanged :: ReduceContext -> Memo -> IORef (Map.Map Int Int) -> Store Expression -> IO (Int -> IO Bool)
@@ -754,7 +818,7 @@ unchanged ctx (Memo _ ledger _ _ (Kin _ _ producers coins _)) table swaps = do
     symbolic _ = False
 
 adopt :: ReduceContext -> Renaming -> Firing -> [Int] -> Maybe Expression -> Answer -> Maybe Expression -> IO Answer
-adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer target = do
+adopt ctx renaming@(Renaming table visiting renamed _) firing inputs form answer@(Stored _ imports) target = do
   clocked ctx
   modifyIORef' visiting (Set.insert firing)
   firing'@(Firing _ operands _ _) <- refired ctx renaming firing
@@ -769,7 +833,7 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
         stamp <- counted ctx._memo
         retained ctx._memo form' stamp (Answered answer')
         ctx._saveEval (EvMemoized (ctx._nesting + 1) form' (ended answer'))
-      borrowed ctx answer'
+      suppliedBy ctx (target <|> first') answer'
       pure answer'
     Nothing -> do
       minters <- held ctx._memo
@@ -784,9 +848,18 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
         pure (idx, fresh)
       forM_ pairs $ \(idx, fresh) ->
         forM_ (Map.lookup idx stamps) (recoined ctx renaming operands fresh)
-      answer' <- reanswered answer
-      remember ctx._memo firing' target answer'
+      Stored conclusion _ <- reanswered answer
       table' <- readIORef table
+      terms <- readIORef renamed
+      let after call = fromMaybe call (lookup call (Map.findWithDefault [] (hashExpression call) terms))
+          translated (From call) = From (after call)
+          translated (Closed call) = Closed (after call)
+          origins = Map.mapKeysWith Set.union (\idx -> Map.findWithDefault idx idx table') (Map.map (Set.map translated) imports)
+          answer' = Stored conclusion origins
+      remember ctx._memo firing' target answer'
+      case ctx._memo of
+        Just (Memo _ _ _ _ (Kin _ _ _ _ scopes)) -> produced scopes target (answered look answer') origins
+        Nothing -> pure ()
       minted' ctx._memo firing' (map snd pairs)
       stamp <- counted ctx._memo
       forM_ target (\call -> retained ctx._memo call stamp (Answered answer'))
