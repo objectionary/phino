@@ -95,6 +95,28 @@ spec = do
       apart "⊥" "⟦ x ↦ ∅, φ ↦ ξ.x.yu ⟧" >>= (`shouldBe` Right (expected, [], Nothing, 41))
     it "tells the attribute of a formation binding ⊥ where the other one binds no symbol" $
       apart "⟦ φ ↦ ⊥ ⟧" "⟦ φ ↦ Φ.ix ⟧" >>= (`shouldBe` Left [AtPhi])
+    let shadow :: Int -> Expression
+        shadow idx = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau AtRho (ExFormation [BiLambda (FnSymbol idx)]))
+        boxedSide :: Expression -> Expression
+        boxedSide inner = ExFormation [BiTau (AtLabel "v") inner]
+    it "refuses a nested side whose only symbol is in the ρ of a dispatch" $
+      joined (boxedSide (shadow 3)) (boxedSide ExTermination) 41 `shouldBe` Left [AtLabel "v"]
+    it "refuses a nested side with a hidden symbol when ⊥ is on the left" $
+      joined (boxedSide ExTermination) (boxedSide (shadow 3)) 41 `shouldBe` Left [AtLabel "v"]
+    it "keeps an outermost side with only a hidden symbol and mints nothing" $
+      joined (shadow 3) ExTermination 41 `shouldBe` Right (shadow 3, [], Nothing, 41)
+    it "keeps an outermost side with only a hidden symbol when ⊥ is on the left" $
+      joined ExTermination (shadow 3) 41 `shouldBe` Right (shadow 3, [], Nothing, 41)
+    it "joins a symbol in the ρ of a formation rather than a dispatch" $ do
+      let applied :: Int -> Expression
+          applied idx = ExApplication (ExFormation [BiVoid AtRho]) (ArTau AtRho (ExFormation [BiLambda (FnSymbol idx)]))
+      joined (boxedSide (applied 3)) (boxedSide ExTermination) 41 `shouldBe` Right (boxedSide (applied 43), [(43, (3, 42))], Just 42, 43)
+      joined (boxedSide ExTermination) (boxedSide (applied 3)) 41 `shouldBe` Right (boxedSide (applied 43), [(43, (42, 3))], Just 42, 43)
+    it "joins a visible symbol in an ordinary argument of a dispatch in either order" $ do
+      let applied :: Int -> Expression
+          applied idx = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") (ExFormation [BiLambda (FnSymbol idx)]))
+      joined (boxedSide (applied 3)) (boxedSide ExTermination) 41 `shouldBe` Right (boxedSide (applied 43), [(43, (3, 42))], Just 42, 43)
+      joined (boxedSide ExTermination) (boxedSide (applied 3)) 41 `shouldBe` Right (boxedSide (applied 43), [(43, (42, 3))], Just 42, 43)
     it "passes over two equal sides holding a part twice at once" $ do
       let doubled :: Expression -> Expression
           doubled inner = ExFormation [BiTau (AtLabel "zo") inner, BiTau (AtLabel "ep") inner]
@@ -122,11 +144,20 @@ spec = do
         symbol idx = ExFormation [BiLambda (FnSymbol idx)]
         holding :: Expression -> Expression
         holding inner = ExFormation [BiTau (AtLabel "uñ") inner]
+        shadow :: Int -> Expression
+        shadow idx = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau AtRho (symbol idx))
+        rhoName :: Text -> Expression
+        rhoName name = ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau AtRho (ExMeta name))
         worth :: Text -> Maybe Worth
         worth "qa" = Just (Known (symbol 3))
         worth "zb" = Just (Known (symbol 8))
         worth "vw" = Just (Known (ExDispatch (symbol 3) (AtLabel "ю")))
+        worth "hr" = Just (Known (shadow 3))
+        worth "hw" = Just (Known (rhoName "n·7"))
+        worth "fr" = Just (Known (ExApplication (ExFormation [BiVoid AtRho]) (ArTau AtRho (symbol 3))))
         worth "wa" = Just Waiting
+        worth "n·7" = Just Waiting
+        worth "n·8" = Just (Known (symbol 3))
         worth _ = Nothing
         answer :: Expression -> Expression -> Either [Attribute] (Expression, [(Int, (Int, Int))], Maybe Int, Int)
         answer left right = (\(result, _, _) -> result) <$> joined' worth left right 11
@@ -140,6 +171,32 @@ spec = do
       answer (holding (ExMeta "qa")) (holding (symbol 3)) `shouldBe` Right (holding (ExMeta "qa"), [], Nothing, 11)
     it "opens a name that faces ⊥ where no symbol is seen beside it" $
       answer (holding ExTermination) (holding (ExMeta "vw")) `shouldBe` Right (holding (ExDispatch (symbol 13) (AtLabel "ю")), [(13, (12, 3))], Just 12, 13)
+    it "refuses a name whose term holds a symbol only in the ρ of a dispatch" $ do
+      answer (holding (ExMeta "hr")) (holding ExTermination) `shouldBe` Left [AtLabel "uñ"]
+      answer (holding ExTermination) (holding (ExMeta "hr")) `shouldBe` Left [AtLabel "uñ"]
+    it "waits for a late name beside a symbol hidden in the ρ of a dispatch" $ do
+      let side = holding (ExFormation [BiTau (AtLabel "pa") (shadow 3), BiTau (AtLabel "qu") (ExMeta "n·7")])
+      waiting side (holding ExTermination) `shouldBe` Right ["n·7"]
+      waiting (holding ExTermination) side `shouldBe` Right ["n·7"]
+    it "opens a known name beside a symbol hidden in the ρ of a dispatch" $ do
+      let side = holding (ExFormation [BiTau (AtLabel "pa") (shadow 3), BiTau (AtLabel "qu") (ExMeta "n·8")])
+          made = holding (ExFormation [BiTau (AtLabel "pa") (shadow 13), BiTau (AtLabel "qu") (symbol 13)])
+      answer side (holding ExTermination) `shouldBe` Right (made, [(13, (3, 12))], Just 12, 13)
+    it "waits for no late name hidden in the ρ of a dispatch" $ do
+      waiting (holding (rhoName "n·7")) (holding ExTermination) `shouldBe` Left [AtLabel "uñ"]
+      waiting (holding ExTermination) (holding (rhoName "n·7")) `shouldBe` Left [AtLabel "uñ"]
+    it "refuses a known name hidden in the ρ of a dispatch" $
+      answer (holding (rhoName "n·8")) (holding ExTermination) `shouldBe` Left [AtLabel "uñ"]
+    it "waits for no late name a known term hides in the ρ of a dispatch" $
+      waiting (holding (ExMeta "hw")) (holding ExTermination) `shouldBe` Left [AtLabel "uñ"]
+    it "joins a symbol a name holds in the ρ of a formation" $ do
+      let applied = ExApplication (ExFormation [BiVoid AtRho]) (ArTau AtRho (symbol 13))
+      answer (holding ExTermination) (holding (ExMeta "fr")) `shouldBe` Right (holding applied, [(13, (12, 3))], Just 12, 13)
+    it "keeps a late name closed beside a visible symbol facing ⊥" $ do
+      let side = holding (ExFormation [BiTau (AtLabel "pa") (symbol 3), BiTau (AtLabel "qu") (ExMeta "wa")])
+          made = holding (ExFormation [BiTau (AtLabel "pa") (symbol 13), BiTau (AtLabel "qu") (ExMeta "wa")])
+      answer side (holding ExTermination) `shouldBe` Right (made, [(13, (3, 12))], Just 12, 13)
+      waiting side (holding ExTermination) `shouldBe` Right []
     it "tells the names it waits for" $
       waiting (holding (ExMeta "wa")) (holding (ExMeta "zb")) `shouldBe` Right ["wa"]
     it "waits for no name where the sides differ elsewhere" $

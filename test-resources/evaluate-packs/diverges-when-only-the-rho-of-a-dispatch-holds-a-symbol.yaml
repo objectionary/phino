@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+# Taking k leaves the symbol of j only in the ρ applied to Φ.f.
+# It cannot face the other side's ⊥ at .v (#2765).
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      'on': 𝛿1
+      left: $.l
+      right: $.r
+location: Q.app
+input: |-
+  ⟦
+    f(x) ↦ ⟦⟧,
+    box(v) ↦ ⟦ φ ↦ ξ.v ⟧,
+    pick ↦ ⟦
+      λ ⤍ L_pick,
+      on ↦ ⟦ λ ⤍ 𝜎2 ⟧,
+      l ↦ Φ.box( v ↦ ⟦ j ↦ ⟦ λ ⤍ 𝜎3 ⟧, k ↦ Φ.f( x ↦ Φ.f ) ⟧.k ),
+      r ↦ Φ.box( v ↦ ⊥ )
+    ⟧,
+    app ↦ Φ.pick.v
+  ⟧
+fails: "No entry of --symbolic answers the λ function 'L_pick'"
+protocol: |
+  𝕄(Φ.app):
+    normalized 𝑛·0·1 ≔ ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, l ↦ Φ.box( v ↦ Φ.f( x ↦ Φ.f ) ), r ↦ Φ.box( v ↦ ⊥ ) ⟧  # Φ.pick
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.l):
+        remembered 𝑛·1·1 ≡ Φ.box  # ⟦ v ↦ ∅, φ ↦ v ⟧
+        𝑛·1·2 ≔ Φ.box( v ↦ Φ.f( x ↦ Φ.f ) )
+        𝑛·1·3 ≔ ⟦ φ ↦ v, v ↦ Φ.f( x ↦ Φ.f ) ⟧
+        remembered 𝑛·1·3 ≡ 𝑛·1·1( v ↦ Φ.f( x ↦ Φ.f ) )
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      𝕄(ξ.r):
+        𝑛·1·5 ≔ Φ.box( v ↦ ⊥ )
+        𝑛·1·6 ≔ ⟦ φ ↦ v, v ↦ ⊥ ⟧
+        remembered 𝑛·1·6 ≡ 𝑛·1·1( v ↦ ⊥ )
+        morphed 𝑛·1·7 ≔ 𝑛·1·6
+      diverged 𝑛·1·4 vs 𝑛·1·7  # cannot join: at .v the left side has v ↦ Φ.f( x ↦ Φ.f ) and the right side has v ↦ ⊥; cannot fabricate: the join names no otherwise
