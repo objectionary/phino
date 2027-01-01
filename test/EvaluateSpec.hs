@@ -275,6 +275,82 @@ spec :: Spec
 spec = do
   known <- runIO fixtureLambdas
 
+  it "keeps an independently recalled symbol when renaming an argument" $ do
+    program <- parseExpressionThrows' MONOFORM "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, h(b) ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ ⟦ Δ ⤍ 01- ⟧ ), q ↦ Φ.new( x ↦ ⟦ Δ ⤍ 02- ⟧ ) ) ⟧, app ↦ Φ.go.out ⟧"
+    let rules =
+          T.unlines
+            [ "- λ: L_new"
+            , "  dataize:"
+            , "    𝛿1: $.x"
+            , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
+            , "- λ: L_top"
+            , "  morph:"
+            , "    𝑛1: $.p"
+            , "    𝑛2: $.q"
+            , "  evaluate:"
+            , "    𝑛3: 𝑛1"
+            , "    𝑛4: 𝑛2"
+            , "  𝑛: ⟦ x ↦ Φ.h( b ↦ 𝑛3 ), y ↦ Φ.h( b ↦ 𝑛4 ) ⟧"
+            , "- λ: L_hold"
+            , "  morph:"
+            , "    𝑛1: $.a.x.got"
+            , "    𝑛2: $.a.y.got"
+            , "  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+            , "- λ: L_h"
+            , "  morph:"
+            , "    𝑛1: Φ.new( x ↦ ⟦ Δ ⤍ 01- ⟧ )"
+            , "    𝑛2: $.b"
+            , "  evaluate:"
+            , "    𝑛3: 𝑛1"
+            , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
+            ]
+    preserved program rules
+
+  describe "an independently recalled symbol when renaming multiple arguments" $ do
+    let cases =
+          [ ("keeps the result of a call that ignores a renamed argument", "𝑛5", "𝑛6")
+          , ("keeps the result of a recalled renamed answer", "𝑛6", "𝑛4")
+          ]
+    forM_ cases $ \(description, early, later) -> it description $ do
+      program <- parseExpressionThrows' MONOFORM "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, fixed(i) ↦ ⟦ λ ⤍ L_fixed ⟧, h(b,d) ↦ ⟦ λ ⤍ L_h ⟧, top(p,q,r) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ), q ↦ Φ.new( x ↦ 22-:Δ ), r ↦ Φ.new( x ↦ 33-:Δ ) ) ⟧, app ↦ Φ.go.out ⟧"
+      preserved program $
+        T.unlines
+          [ "- λ: L_new"
+          , "  dataize:"
+          , "    𝛿1: $.x"
+          , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
+          , "- λ: L_fixed"
+          , "  morph:"
+          , "    𝑛1: Φ.new( x ↦ 11-:Δ )"
+          , "  evaluate:"
+          , "    𝑛2: 𝑛1"
+          , "  𝑛: 𝑛2"
+          , "- λ: L_top"
+          , "  morph:"
+          , "    𝑛1: $.p"
+          , "    𝑛2: $.q"
+          , "    𝑛3: $.r"
+          , "  evaluate:"
+          , "    𝑛4: 𝑛1"
+          , "    𝑛5: 𝑛2"
+          , "    𝑛6: 𝑛3"
+          , "  𝑛: ⟦ warm ↦ Φ.fixed( i ↦ 𝑛5 ), x ↦ Φ.h( b ↦ 𝑛4, d ↦ " <> early <> " ), y ↦ Φ.h( b ↦ 𝑛5, d ↦ " <> later <> " ) ⟧"
+          , "- λ: L_hold"
+          , "  dataize:"
+          , "    𝛿1: $.a.warm"
+          , "  morph:"
+          , "    𝑛1: $.a.x.got"
+          , "    𝑛2: $.a.y.got"
+          , "  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+          , "- λ: L_h"
+          , "  morph:"
+          , "    𝑛1: Φ.fixed( i ↦ $.d )"
+          , "    𝑛2: $.b"
+          , "  evaluate:"
+          , "    𝑛3: 𝑛1"
+          , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
+          ]
+
   describe "renaming a symbol that stands for a datum" $ do
     let program = "⟦ add(x) ↦ ⟦ λ ⤍ L_add ⟧, h(c) ↦ ⟦ λ ⤍ L_h ⟧, go ↦ ⟦ λ ⤍ L_hold, p ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ), k1 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ) ), k2 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 02- ⟧ ) ) ⟧, app ↦ Φ.go.out ⟧"
         rules = "- λ: L_add\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_h\n  morph:\n    𝑛1: $.c\n  symbolize:\n    𝑛2: 𝑛1\n  𝑛: ⟦ got ↦ Φ.add( x ↦ 𝑛2 ) ⟧\n- λ: L_hold\n  dataize:\n    𝛿1: $.p\n  morph:\n    𝑛1: $.k1.got\n    𝑛2: $.k2.got\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛3, y ↦ 𝑛4 ⟧ ⟧\n"
@@ -659,6 +735,19 @@ spec = do
     morph program emptyState (withLambdas table ctx{_steps = Steps 7 0})
       `shouldThrow` (\e -> "--max-steps=7" `isInfixOf` show (e :: SomeException))
   where
+    preserved :: Expression -> T.Text -> Expectation
+    preserved program rules = do
+      table <- withLambdasOf rules readLambdas
+      cells <- memoized True
+      facts <- factual True
+      base <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+      let ctx = base{_symbolic = table, _acyclic = True, _memo = cells, _facts = Just facts}
+          printed term = printExpressionHidingRho' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
+      seedTaus program
+      started program ctx
+      (yielded -> answer, _, _) <- morph program emptyState ctx
+      expected <- parseExpressionThrows' MONOFORM "⟦ x ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎2:λ ⟧ ⟧"
+      unless (printed answer == printed expected) (expectationFailure ("An independently recalled symbol was changed: " <> printed answer))
     sides :: Expression -> [Expression]
     sides (ExFormation bds) = [side | BiTau AtRho (ExFormation fabricated) <- bds, BiTau (AtLabel label) side <- fabricated, label `elem` ["left🌵", "right🌵"]]
     sides _ = []
