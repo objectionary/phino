@@ -547,7 +547,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
       where
         collision :: Lambda -> Bool
         collision entry =
-          any (held look independent) [left | (left, right) <- concat (Map.elems swaps), left /= right, not (bare left)]
+          any (held' (children look) look independent) [left | (left, right) <- concat (Map.elems swaps), left /= right, not (bare left)]
           where
             independent = [normal | (source, normal) <- zip (map snd (entry._morphed ++ entry._undressed)) normals, closedSource False source]
         bare :: Expression -> Bool
@@ -568,6 +568,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
         closedBinding :: Binding -> Bool
         closedBinding (BiDelta bytes) = literal bytes
         closedBinding (BiLambda (Function _)) = True
+        closedBinding (BiLambda (FnSymbol _)) = True
         closedBinding (BiTau attr term) = plainAttr attr && closedSource True term
         closedBinding (BiVoid attr) = plainAttr attr
         closedBinding _ = False
@@ -608,13 +609,13 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
     place _ (ExFormation [BiLambda (FnSymbol _)]) = True
     place spots term = isJust (spotted spots term)
     widened :: (T.Text -> Maybe Expression) -> Kindred -> Store Expression -> Map.Map Int Int -> Maybe (Map.Map Int Int)
-    widened look kin swaps pairing = List.foldl' joined (Just pairing) [pair | pair@(left, _) <- concat (Map.elems swaps), held' inner look (learned look kin) left]
+    widened look kin swaps pairing = List.foldl' joined (Just pairing) [pair | pair@(left, _) <- concat (Map.elems swaps), held' (children look) look (learned look kin) left]
       where
-        inner :: Expression -> [Expression]
-        inner (ExMeta name) = maybeToList (look name)
-        inner term = subterms term
         joined :: Maybe (Map.Map Int Int) -> (Expression, Expression) -> Maybe (Map.Map Int Int)
         joined known (left, right) = known >>= \sofar -> united sofar =<< bijection' look left right
+    children :: (T.Text -> Maybe Expression) -> Expression -> [Expression]
+    children look (ExMeta name) = maybeToList (look name)
+    children _ term = subterms term
     united :: Map.Map Int Int -> Map.Map Int Int -> Maybe (Map.Map Int Int)
     united one two = whole <$ guard (and (Map.elems (Map.intersectionWith (==) one two)) && Set.size (Set.fromList (Map.elems whole)) == Map.size whole)
       where
