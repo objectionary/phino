@@ -26,33 +26,33 @@ symbolic: |
     dataize:
       𝛿1: $.b
     morph:
-      𝑛1: ⟦ λ ⤍ L_mul, x ↦ 01-:Δ ⟧
+      𝑛1: ⟦ λ ⤍ L_mul, x ↦ 01-:Δ, z ↦ ∅, w ↦ ξ.x ⟧
     𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛1 ⟧ ⟧
 location: Q.app
 input: |
   ⟦
-    mul(x) ↦ ⟦ λ ⤍ L_mul ⟧,
+    mul(x, z) ↦ ⟦ λ ⤍ L_mul, w ↦ ξ.x ⟧,
     h(b, c) ↦ ⟦ λ ⤍ L_h ⟧,
     body(p, q) ↦ ⟦ λ ⤍ L_hold ⟧,
     go ↦ ⟦ λ ⤍ L_top, p ↦ Φ.mul( x ↦ 01-:Δ ), q ↦ Φ.mul( x ↦ 02-:Δ ) ⟧,
     app ↦ Φ.go.out
   ⟧
 result: |
-  ⟦ x ↦ ⟦ λ ⤍ L_mul, x ↦ 01-:Δ ⟧:one, y ↦ ⟦ λ ⤍ L_mul, x ↦ 01-:Δ ⟧:one ⟧
+  ⟦ x ↦ ⟦ λ ⤍ L_mul, x ↦ 01-:Δ, z ↦ ∅, w ↦ ξ.x ⟧:one, y ↦ ⟦ λ ⤍ L_mul, x ↦ 01-:Δ, z ↦ ∅, w ↦ ξ.x ⟧:one ⟧
 protocol: |
   𝕄(Φ.app):
     remembered 𝑛·0·1 ≡ Φ.go  # ⟦ λ ⤍ L_top, p ↦ Φ.mul( x ↦ 01-:Δ ), q ↦ Φ.mul( x ↦ 02-:Δ ) ⟧
     𝔼(L_top):
       𝕄(ξ.p):
-        remembered 𝑛·1·1 ≡ Φ.mul  # ⟦ x ↦ ∅, λ ⤍ L_mul ⟧
+        remembered 𝑛·1·1 ≡ Φ.mul  # ⟦ x ↦ ∅, z ↦ ∅, λ ⤍ L_mul, w ↦ x ⟧
         𝑛·1·2 ≔ Φ.mul( x ↦ 01-:Δ )
-        𝑛·1·3 ≔ ⟦ λ ⤍ L_mul, x ↦ 01-:Δ ⟧
+        𝑛·1·3 ≔ ⟦ z ↦ ∅, λ ⤍ L_mul, w ↦ x, x ↦ 01-:Δ ⟧
         remembered 𝑛·1·3 ≡ 𝑛·1·1( x ↦ 01-:Δ )
         morphed 𝑛·1·4 ≔ 𝑛·1·3
       𝑛1·1 ≔ 𝑛·1·3  # 𝕄(ξ.p)
       𝕄(ξ.q):
         𝑛·1·5 ≔ Φ.mul( x ↦ 02-:Δ )
-        𝑛·1·6 ≔ ⟦ λ ⤍ L_mul, x ↦ 02-:Δ ⟧
+        𝑛·1·6 ≔ ⟦ z ↦ ∅, λ ⤍ L_mul, w ↦ x, x ↦ 02-:Δ ⟧
         remembered 𝑛·1·6 ≡ 𝑛·1·1( x ↦ 02-:Δ )
         morphed 𝑛·1·7 ≔ 𝑛·1·6
       𝑛2·1 ≔ 𝑛·1·6  # 𝕄(ξ.q)

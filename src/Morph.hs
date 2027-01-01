@@ -549,25 +549,27 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
         collision entry =
           any (held look independent) [left | (left, right) <- concat (Map.elems swaps), left /= right, not (bare left)]
           where
-            independent = [normal | (source, normal) <- zip (map snd (entry._morphed ++ entry._undressed)) normals, closedSource source]
+            independent = [normal | (source, normal) <- zip (map snd (entry._morphed ++ entry._undressed)) normals, closedSource False source]
         bare :: Expression -> Bool
         bare (ExMeta name) = maybe False bareSymbol (look name)
         bare term = bareSymbol term
         bareSymbol :: Expression -> Bool
         bareSymbol (ExFormation [BiLambda (FnSymbol _)]) = True
         bareSymbol _ = False
-        closedSource :: Expression -> Bool
-        closedSource ExRoot = True
-        closedSource ExTermination = True
-        closedSource (ExBytes bytes) = literal bytes
-        closedSource (ExFormation bds) = all closedBinding bds
-        closedSource (ExApplication expr (ArTau attr arg)) = plainAttr attr && closedSource expr && closedSource arg
-        closedSource (ExDispatch expr attr) = plainAttr attr && closedSource expr
-        closedSource _ = False
+        closedSource :: Bool -> Expression -> Bool
+        closedSource scope ExXi = scope
+        closedSource _ ExRoot = True
+        closedSource _ ExTermination = True
+        closedSource _ (ExBytes bytes) = literal bytes
+        closedSource _ (ExFormation bds) = all closedBinding bds
+        closedSource scope (ExApplication expr (ArTau attr arg)) = plainAttr attr && closedSource scope expr && closedSource scope arg
+        closedSource scope (ExDispatch expr attr) = plainAttr attr && closedSource scope expr
+        closedSource _ _ = False
         closedBinding :: Binding -> Bool
         closedBinding (BiDelta bytes) = literal bytes
         closedBinding (BiLambda (Function _)) = True
-        closedBinding (BiTau attr term) = plainAttr attr && closedSource term
+        closedBinding (BiTau attr term) = plainAttr attr && closedSource True term
+        closedBinding (BiVoid attr) = plainAttr attr
         closedBinding _ = False
         literal :: Bytes -> Bool
         literal (BtMeta _) = False
