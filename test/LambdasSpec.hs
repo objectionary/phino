@@ -15,7 +15,7 @@ import Data.Text qualified as T
 import Fixtures (withLambdasOf)
 import Forks (Fabric (..), fabric)
 import Functions (buildTerm)
-import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, readings, rebuilt, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
+import Lambdas (Ending (..), Exhausted (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, cursor, emptyLambdas, matched, minted, readLambdas, readings, rebuilt, retraced, rewritten, stayed, supply, symbolIndex, symbolized, taken, terminators, thrown)
 import Parser (parseExpressionThrows)
 import Rule (RuleContext (..), normal)
 import System.Mem.StableName (makeStableName)
@@ -949,21 +949,36 @@ spec = do
       answering emptyLambdas "L_number_plus" `shouldBe` Nothing
 
   describe "minted" $ do
+    let reserve answer start = do
+          (bindings, next) <- supply start >>= minted answer
+          pure (map (symbolIndex . snd) bindings, cursor next)
     it "mints one fresh symbol per bare 𝜎 the answer carries" $ do
       answer <- parseExpressionThrows "⟦ a ↦ ⟦ λ ⤍ 𝜎 ⟧, b ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
-      map snd (fst (minted answer 4)) `shouldBe` [FnSymbol 5, FnSymbol 6]
+      reserve answer 4 `shouldBe` Right ([5, 6], 6)
 
     it "counts every symbol it minted into the state" $ do
       answer <- parseExpressionThrows "⟦ a ↦ ⟦ λ ⤍ 𝜎 ⟧, b ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
-      snd (minted answer 4) `shouldBe` 6
+      reserve answer 0 `shouldBe` Right ([1, 2], 2)
 
     it "mints nothing for a symbol the answer already numbers" $ do
       answer <- parseExpressionThrows "⟦ λ ⤍ 𝜎1 ⟧"
-      fst (minted answer 4) `shouldBe` []
+      reserve answer 4 `shouldBe` Right ([], 4)
 
     it "mints nothing for an answer carrying no symbol at all" $ do
       answer <- parseExpressionThrows "⟦ Δ ⤍ 00- ⟧"
-      snd (minted answer 4) `shouldBe` 4
+      reserve answer 4 `shouldBe` Right ([], 4)
+      reserve answer maxBound `shouldBe` Right ([], maxBound)
+
+    it "accepts exactly the remaining supply and refuses the whole batch otherwise" $ do
+      answer <- parseExpressionThrows "⟦ a ↦ ⟦ λ ⤍ 𝜎 ⟧, b ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
+      reserve answer (maxBound - 2) `shouldBe` Right ([maxBound - 1, maxBound], maxBound)
+      reserve answer (maxBound - 1) `shouldBe` Left Exhausted
+
+    it "never hands out zero or wraps past the last symbol" $ do
+      answer <- parseExpressionThrows "⟦ λ ⤍ 𝜎 ⟧"
+      reserve answer (-1) `shouldBe` Left Exhausted
+      reserve answer (maxBound - 1) `shouldBe` Right ([maxBound], maxBound)
+      reserve answer maxBound `shouldBe` Left Exhausted
 
   describe "taken" $ do
     it "takes the last symbol the program already carries" $ do

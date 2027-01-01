@@ -29,7 +29,7 @@ import qualified Data.Text as T
 import Deps (Evaluation (..), Judgment (Evaluation, Morphing), State (..), dontSaveEval, dontSaveStep, resited)
 import Engine (Engine (..))
 import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), asked, bared, forked, joined')
-import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), cast, emptyLambdas, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, symbolized, terminators, thrown)
+import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), SymbolId, cast, cursor, emptyLambdas, freshSlots, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, supply, symbolIndex, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
 import qualified Matcher
 import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolvingWith, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
@@ -149,7 +149,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     unread entry
       | Just _ <- caller._memo
       , Answering template <- entry._ending
-      , not (null (fst (minted template 0)))
+      , not (null (freshSlots template))
       , ExFormation bds <- self
       , all ((/= ExXi) . snd) (entry._dataized ++ entry._morphed ++ entry._undressed)
       , bindings@(_ : _) <- ignored entry bds =
@@ -450,12 +450,14 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       Joining on left right fallback -> merged ctx bound (zip (map (_name . fst) entry._dataized) operands) on left right fallback state'
     answered :: ReduceContext -> Expression -> [Either Int Bytes] -> Subst -> State -> IO (Answer, State)
     answered ctx template operands bound state' = do
-      (fresh, spent) <- minted template <$> readIORef ctx._minted
-      writeIORef ctx._minted spent
-      mapM_ (\idx -> ctx._saveEval (EvMinted ctx._nesting idx operands)) [idx | (_, FnSymbol idx) <- fresh]
-      struck ctx._memo [(idx, Stamped) | (_, FnSymbol idx) <- fresh]
+      spent <- readIORef ctx._minted
+      (fresh, next) <- either throwIO pure (supply spent >>= minted template)
       symbolic <- foldM mint bound fresh
       built <- buildExpressionThrows template symbolic
+      let indices = map (symbolIndex . snd) fresh
+      writeIORef ctx._minted $! cursor next
+      mapM_ (\idx -> ctx._saveEval (EvMinted ctx._nesting idx operands)) indices
+      struck ctx._memo [(idx, Stamped) | idx <- indices]
       answering ctx [term | let { Subst known = symbolic }, MvExpression term <- Map.elems known] built
       planting caller func form built built
       ctx._saveEval (EvBuilt ctx._nesting built)
@@ -669,8 +671,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     opaqued (Stuck name) = "𝜎" `T.isPrefixOf` name
     opaqued (StuckAt name _ _) = "𝜎" `T.isPrefixOf` name
     opaqued _ = False
-    mint :: Subst -> (Slot, Function) -> IO Subst
-    mint bound (slot, fresh) = case combine (substSlot slot (MvFunction fresh)) bound of
+    mint :: Subst -> (Slot, SymbolId) -> IO Subst
+    mint bound (slot, fresh) = case combine (substSlot slot (MvFunction (FnSymbol (symbolIndex fresh)))) bound of
       Just bound' -> pure bound'
       Nothing -> throwIO (userError (printf "A fresh symbol of λ function '%s' clashes with an existing binding" (T.unpack func)))
     operand :: Expression -> IO Expression
