@@ -224,6 +224,35 @@ instance FromJSON Extra where
             <*> o .:? "args" .!= []
       )
 
+buildSignatures :: [(String, (String, [ExtraArgument] -> Bool))]
+buildSignatures =
+  [ ("contextualize", ("2 expressions", accepts (== 2) isExpression))
+  , ("random-tau", ("no arguments", null))
+  , ("dataize", ("1 expression or bytes", accepts (== 1) isDatum))
+  , ("concat", ("expressions or bytes", all isDatum))
+  , ("sed", ("at least 2 expressions or bytes", accepts (>= 2) isDatum))
+  , ("random-string", ("1 expression or bytes", accepts (== 1) isDatum))
+  , ("size", ("1 binding meta", accepts (== 1) isBindingMeta))
+  , ("tau", ("1 expression", accepts (== 1) isExpression))
+  , ("string", ("1 expression or attribute", accepts (== 1) isTextual))
+  , ("number", ("1 expression", accepts (== 1) isExpression))
+  , ("sum", ("at least 1 expression or bytes", accepts (>= 1) isDatum))
+  , ("join", ("bindings", all isBinding))
+  , ("named", ("1 expression", accepts (== 1) isExpression))
+  ]
+  where
+    accepts count fits arguments = count (length arguments) && all fits arguments
+    isExpression (ArgExpression _) = True
+    isExpression _ = False
+    isDatum (ArgBytes _) = True
+    isDatum arg = isExpression arg
+    isTextual (ArgAttribute _) = True
+    isTextual arg = isExpression arg
+    isBindingMeta (ArgBinding (BiMeta _)) = True
+    isBindingMeta _ = False
+    isBinding (ArgBinding _) = True
+    isBinding _ = False
+
 instance FromJSON Rule where
   parseJSON value@(Object fields) = do
     validateKnownYamlKeys fields ["name", "label", "description", "pattern", "result", "e-match", "when", "having", "where"]
@@ -265,7 +294,11 @@ instance FromJSON Rule where
         unread rule known "having" (metas rule.having)
       steps rule known (extra : rest) = do
         unread rule known "where" (metas extra.args)
-        steps rule (known ++ named (metas extra.meta)) rest
+        case lookup extra.function buildSignatures of
+          Just (expected, accepts)
+            | not (accepts extra.args) ->
+                fail (printf "Function '%s' in rule '%s' takes %s" extra.function rule.name expected)
+          _ -> steps rule (known ++ named (metas extra.meta)) rest
       unread :: Rule -> [Text] -> String -> [Text] -> Parser ()
       unread rule known field used = case filter (`notElem` known) (named used) of
         [] -> pure ()

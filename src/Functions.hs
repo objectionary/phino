@@ -33,7 +33,7 @@ execFunctions :: [String]
 execFunctions = ["evaluate", "morph"]
 
 buildFunctions :: [String]
-buildFunctions = ["contextualize", "random-tau", "dataize", "concat", "sed", "random-string", "size", "tau", "string", "number", "sum", "join", "named"]
+buildFunctions = map fst Y.buildSignatures
 
 buildTerm :: IO T.Text -> BuildTermFunc
 buildTerm fresh func args subst = do
