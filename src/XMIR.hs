@@ -33,7 +33,7 @@ import Control.Monad (unless, when)
 import Data.Bifunctor (bimap)
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Foldable (foldlM)
-import Data.List (find, groupBy, intercalate, nub)
+import Data.List (find, groupBy, intercalate)
 import qualified Data.Map as M
 import Data.Maybe (catMaybes, fromMaybe)
 import qualified Data.Text as T
@@ -515,7 +515,10 @@ xmirToFormationBinding derived cur fqn
           expr <- xmirToExpression derived cur fqn
           pure (BiTau attr expr)
 
-type Derived = M.Map [String] T.Text
+type Derived = M.Map [Int] T.Text
+
+position :: C.Cursor -> [Int]
+position cur = map (length . C.precedingSibling) (cur : C.ancestor cur)
 
 lambdaName :: Derived -> C.Cursor -> [String] -> IO Function
 lambdaName derived cur fqn
@@ -525,7 +528,7 @@ lambdaName derived cur fqn
         ('𝜎' : digits@(first : _)) | all isDigit digits && first /= '0' && (read digits :: Integer) <= toInteger (maxBound :: Int) -> pure (FnSymbol (read digits))
         text | grammatical text -> pure (Function name)
         _ -> throwIO (InvalidXMIRFormat (printf "The λ name '%s' is neither a function name nor a symbol the phi grammar reads" (T.unpack name)) cur)
-  | otherwise = pure (Function (M.findWithDefault (spelled fqn) fqn derived))
+  | otherwise = pure (Function (M.findWithDefault (spelled fqn) (position cur) derived))
   where
     grammatical :: String -> Bool
     grammatical (first : rest) = isAsciiUpper first && all (\ch -> isDigit ch || isAsciiLower ch || ch == '_' || ch == 'φ') rest
@@ -538,22 +541,21 @@ spelled fqn = T.pack (intercalate "_" ("L" : map (map spell) (reverse fqn)))
     spell ch = if isDigit ch || isAsciiLower ch || ch == '_' || ch == 'φ' then ch else '_'
 
 derivedNames :: Document -> Derived
-derivedNames xmir = snd (foldl assign ([], M.empty) paths)
+derivedNames xmir = snd (foldl assign ([], M.empty) markers)
   where
-    paths :: [[String]]
-    paths =
-      nub
-        [ lambdaPath cur
-        | cur <- C.fromDocument xmir C.$// C.element (toName "o") C.>=> C.attributeIs (toName "name") "λ"
-        , not (hasText cur)
-        ]
+    markers :: [C.Cursor]
+    markers =
+      [ cur
+      | cur <- C.fromDocument xmir C.$// C.element (toName "o") C.>=> C.attributeIs (toName "name") "λ"
+      , not (hasText cur)
+      ]
     bases :: [T.Text]
-    bases = map spelled paths
-    assign :: ([T.Text], Derived) -> [String] -> ([T.Text], Derived)
-    assign (used, names) path =
-      let base = spelled path
+    bases = map (spelled . lambdaPath) markers
+    assign :: ([T.Text], Derived) -> C.Cursor -> ([T.Text], Derived)
+    assign (used, names) cur =
+      let base = spelled (lambdaPath cur)
           name = fromMaybe base (find (\candidate -> candidate `notElem` used && (candidate == base || candidate `notElem` bases)) (base : [base <> T.pack ('_' : show n) | n <- [2 :: Int ..]]))
-       in (name : used, M.insert path name names)
+       in (name : used, M.insert (position cur) name names)
 
 lambdaPath :: C.Cursor -> [String]
 lambdaPath cur =

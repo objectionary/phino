@@ -226,6 +226,22 @@ spec = do
       doc <- parseXMIRThrows "<object><o name=\"top\"><o name=\"as-int\"><o atom=\"Φ.number\" name=\"λ\"/></o><o name=\"as_int\"><o atom=\"Φ.string\" name=\"λ\"/></o></o></object>"
       xmirAtoms doc `shouldReturn` M.fromList [("L_top_as_int", "Φ.number"), ("L_top_as_int_2", "Φ.string")]
 
+    let marker label atom = "<o name='" ++ label ++ "'><o name='λ' atom='" ++ atom ++ "'/></o>"
+        argument label atom = "<o name='" ++ label ++ "' base='Φ.f'><o as='x'>" ++ marker "y" atom ++ "</o></o>"
+    forM_
+      [ ("two application bindings", argument "n" "Φ.b")
+      , ("an application and a formation", marker "y" "Φ.b")
+      ]
+      ( \(scenario, sibling) -> it ("preserves each atom and its derived name across " ++ scenario) $ do
+          doc <- parseXMIRThrows ("<object><o name='app'>" ++ argument "m" "Φ.a" ++ sibling ++ marker "z" "Φ.c" ++ "</o></object>")
+          expr <- xmirToPhi doc
+          atoms <- xmirAtoms doc
+          result <- expressionToXMIR expr (XmirContext True True False (const "") atoms)
+          let markers = C.fromDocument result C.$// C.element (toName "o") C.>=> C.attributeIs (toName "name") "λ"
+          [(cur C.$/ C.content, C.attribute (toName "atom") cur) | cur <- markers]
+            `shouldBe` [(["L_app_y"], ["Φ.a"]), (["L_app_y_2"], ["Φ.b"]), (["L_app_z"], ["Φ.c"])]
+      )
+
   describe "types of the voids of an atom in XMIR" $ do
     let alloc :: String
         alloc = "<object><o name=\"alloc\"><o base=\"∅\" name=\"size\" type=\"Φ.number\"/><o args=\"Φ.chunk\" base=\"∅\" name=\"scope\"/><o base=\"∅\" name=\"free\"/><o atom=\"Φ.bytes\" name=\"λ\"/></o></object>"
