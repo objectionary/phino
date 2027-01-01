@@ -1,18 +1,22 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Ebnf (ebnf, Ebnf) where
+module Ebnf (ebnf, formatted, Format (..), Ebnf) where
 
 import Control.Applicative (Alternative (..))
 import Control.Monad (unless)
-import Control.Monad.Trans.State.Strict (State, execState, gets, modify')
+import Control.Monad.Trans.Class (lift)
+import Control.Monad.Trans.State.Strict (StateT, execStateT, gets, modify')
+import Data.Foldable (asum)
 import Data.List (intercalate, sortOn)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Grammar
 import Lexical (Token (..))
 
-newtype Ebnf a = Ebnf (State (Map String (Int, String)) Rhs)
+data Format = Plain | Latex
+
+newtype Ebnf a = Ebnf (StateT (Map String (Int, String)) ((->) Format) Rhs)
 
 data Rhs = Absent | Epsilon | Choice String | Sequence String
 
@@ -53,6 +57,11 @@ repeated suffix (Ebnf rhs) = Ebnf (wrap <$> rhs)
     wrap body = Sequence ("{ " ++ render body ++ " }" ++ suffix)
 
 instance Grammar Ebnf where
+  recursive name branches = self
+    where
+      self = rule name (asum (map alternative branches))
+      alternative (Base term) = term
+      alternative (Postfix production step) = production (flip ($) <$> self <*> step)
   rule name (Ebnf body) = Ebnf $ do
     known <- gets (Map.member name)
     unless known $ do
@@ -61,8 +70,8 @@ instance Grammar Ebnf where
       rhs <- body
       modify' (Map.insert name (index, render rhs))
     pure (Sequence ("<" ++ name ++ ">"))
-  terminal word = Ebnf (pure (Sequence ("\"" ++ concatMap latex word ++ "\"")))
-  lexical (Token name regex _) = rule name (Ebnf (pure (Sequence ("/" ++ concatMap latex regex ++ "/"))))
+  terminal = literal '"'
+  lexical (Token name regex _) = rule name (literal '/' regex)
   lexeme = id
   twofold _ = id
   exclude _ _ = empty
@@ -71,6 +80,13 @@ instance Grammar Ebnf where
   action _ = Ebnf (pure Epsilon)
   check (Ebnf rhs) _ = Ebnf rhs
 
+literal :: Char -> String -> Ebnf a
+literal delimiter word = Ebnf $ lift $ \format ->
+  Sequence (delimiter : escaped format ++ [delimiter])
+  where
+    escaped Plain = word
+    escaped Latex = concatMap latex word
+
 render :: Rhs -> String
 render (Choice text) = text
 render (Sequence text) = text
@@ -78,25 +94,30 @@ render Epsilon = ""
 render Absent = ""
 
 ebnf :: Ebnf a -> String
-ebnf (Ebnf grammar) =
-  intercalate "\n" (["\\begin{ebnf}"] ++ map production ordered ++ ["\\end{ebnf}"])
+ebnf = formatted Latex
+
+formatted :: Format -> Ebnf a -> String
+formatted format (Ebnf grammar) = intercalate "\n" $ case format of
+  Plain -> rows
+  Latex -> ["\\begin{ebnf}"] ++ map (++ " \\\\") rows ++ ["\\end{ebnf}"]
   where
-    ordered = sortOn (fst . snd) (Map.toList (execState grammar Map.empty))
-    production (name, (_, rhs)) = "<" ++ name ++ "> := " ++ rhs ++ " \\\\"
+    rows = ["<" ++ name ++ "> := " ++ rhs | (name, (_, rhs)) <- ordered]
+    ordered = sortOn (fst . snd) (Map.toList (execStateT grammar Map.empty format))
 
 latex :: Char -> String
 latex ch = case ch of
+  '🌵' -> concatMap latex "\\x{1F335}"
   '⟦' -> math "llbracket"
   '⟧' -> math "rrbracket"
   '↦' -> math "mapsto"
   '⤍' -> math "dashrightarrow"
   'Φ' -> math "Phi"
-  'ξ' -> math "xi"
-  'ρ' -> math "rho"
-  'φ' -> math "phi"
+  'ξ' -> math "upxi"
+  'ρ' -> math "uprho"
+  'φ' -> math "upvarphi"
   '⊥' -> math "bot"
   'Δ' -> math "Delta"
-  'λ' -> math "lambda"
+  'λ' -> math "uplambda"
   '∅' -> math "varnothing"
   '\\' -> "\\textbackslash{}"
   '^' -> "\\textasciicircum{}"
@@ -105,7 +126,7 @@ latex ch = case ch of
   '\'' -> "\\textquotesingle{}"
   '"' -> "\\char34{}"
   _
-    | ch `elem` "_{}" -> ['\\', ch]
+    | ch `elem` "_{}$%" -> ['\\', ch]
     | otherwise -> [ch]
   where
     math name = "\\(\\" ++ name ++ "\\)"

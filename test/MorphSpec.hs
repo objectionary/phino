@@ -27,7 +27,7 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
-import Deps (Duration (..), Evaluation (EvDispatched, EvEmptied, EvExceeded, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvParented, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
+import Deps (Duration (..), Evaluation (EvDeferred, EvDispatched, EvEmptied, EvExceeded, EvFed, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvOpaqued, EvParented, EvRecalled, EvRenamed, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
 import Engine (Engine (_cheats, _matching, _normal, _normalization))
 import Engine qualified
 import Files (allPathsIn)
@@ -99,70 +99,77 @@ spec = do
   known <- runIO fixtureLambdas
 
   describe "normalization candidates" $ do
-    let setup = do
+    skipped <- runIO (parseExpressionThrows "⟦ x ↦ ∅ ⟧(ρ ↦ Φ).x")
+    exposed <- runIO (parseExpressionThrows "⟦ x ↦ ∅ ⟧.x")
+    unread <- runIO (parseExpressionThrows "⟦ x ↦ ∅, φ ↦ ⟦⟧ ⟧(ρ ↦ Φ)(x ↦ ⟦ a ↦ ∅ ⟧.a)")
+    let rules = [step | name <- ["null", "skip"], step <- linked._normalization, step._name == name]
+        using steps = linked{_normalization = steps, _matching = every steps}
+        cheating = Engine.cheat (using (filter ((== "skip") . (._name)) rules))
+        setup = do
           ctx <- defaultReduceContext ExRoot
           facts <- factual False
           events <- newIORef []
           steps <- newIORef []
-          let rules = [step | name <- ["null", "skip"], step <- linked._normalization, step._name == name]
-              engine = linked{_normalization = rules, _matching = every rules}
           map (._name) rules `shouldBe` ["null", "skip"]
-          pure (ctx{_engine = engine, _facts = Just facts, _saveEval = \e -> modifyIORef' events (e :), _saveStep = \s -> modifyIORef' steps (s :)}, reverse <$> readIORef events, reverse <$> readIORef steps)
+          pure (ctx{_engine = using rules, _facts = Just facts, _saveEval = \e -> modifyIORef' events (e :), _saveStep = \s -> modifyIORef' steps (s :)}, reverse <$> readIORef events, reverse <$> readIORef steps)
         run ctx term = normalized term ((term, Nothing) :| []) ctx
         exceeded (OutOfSteps (Cycles 1)) = True
         exceeded _ = False
         emptied events = [(name, source) | EvEmptied _ name source <- events]
-    it "reports the cycle limit without emptying the void exposed by skip" $ do
-      (ctx, events, steps) <- setup
-      term <- parseExpressionThrows "⟦ x ↦ ∅ ⟧(ρ ↦ Φ).x"
-      exposed <- parseExpressionThrows "⟦ x ↦ ∅ ⟧.x"
-      run ctx{_maxCycles = 1} term `shouldThrow` exceeded
-      steps `shouldReturn` [exposed]
-      records <- events
-      [limit | EvExceeded _ limit _ _ <- records] `shouldBe` [1]
-      emptied records `shouldBe` []
-    it "leaves the first void name for the next accepted step after a probe" $ do
-      (ctx, events, _) <- setup
-      term <- parseExpressionThrows "⟦ x ↦ ∅ ⟧(ρ ↦ Φ).x"
-      other <- parseExpressionThrows "⟦ y ↦ ∅ ⟧.y"
-      run ctx{_maxCycles = 1} term `shouldThrow` exceeded
-      (answer, _, name) <- run ctx other
-      (answer, name) `shouldBe` (ExTermination, Just (ExMeta "n·⊥0"))
-      (emptied <$> events) `shouldReturn` [(ExMeta "n·⊥0", other)]
-    it "empties the exposed void once when the second cycle is allowed" $ do
-      (ctx, events, steps) <- setup
-      term <- parseExpressionThrows "⟦ x ↦ ∅ ⟧(ρ ↦ Φ).x"
-      exposed <- parseExpressionThrows "⟦ x ↦ ∅ ⟧.x"
-      (answer, _, name) <- run ctx{_maxCycles = 2} term
-      (answer, name) `shouldBe` (ExTermination, Just (ExMeta "n·⊥0"))
-      steps `shouldReturn` [exposed, ExTermination]
-      records <- events
-      emptied records `shouldBe` [(ExMeta "n·⊥0", exposed)]
-      [limit | EvExceeded _ limit _ _ <- records] `shouldBe` []
+    before setup $ do
+      it "reports the cycle limit without emptying the void exposed by skip" $ \(ctx, events, steps) -> do
+        run ctx{_maxCycles = 1} skipped `shouldThrow` exceeded
+        steps `shouldReturn` [exposed]
+        records <- events
+        [limit | EvExceeded _ limit _ _ <- records] `shouldBe` [1]
+        emptied records `shouldBe` []
+      it "leaves the first void name for the next accepted step after a probe" $ \(ctx, events, _) -> do
+        other <- parseExpressionThrows "⟦ y ↦ ∅ ⟧.y"
+        run ctx{_maxCycles = 1} skipped `shouldThrow` exceeded
+        (answer, _, name) <- run ctx other
+        (answer, name) `shouldBe` (ExTermination, Just (ExMeta "n·⊥0"))
+        (emptied <$> events) `shouldReturn` [(ExMeta "n·⊥0", other)]
+      it "empties the exposed void once when the second cycle is allowed" $ \(ctx, events, steps) -> do
+        (answer, _, name) <- run ctx{_maxCycles = 2} skipped
+        (answer, name) `shouldBe` (ExTermination, Just (ExMeta "n·⊥0"))
+        steps `shouldReturn` [exposed, ExTermination]
+        records <- events
+        emptied records `shouldBe` [(ExMeta "n·⊥0", exposed)]
+        [limit | EvExceeded _ limit _ _ <- records] `shouldBe` []
 
-    it "does not commit a no-op or the probes that follow a failed rule" $ do
-      (ctx, events, steps) <- setup
-      term <- parseExpressionThrows "⟦ x ↦ ∅ ⟧.x"
-      let idle = Step "idle" (\_ expr -> pure (Just (expr, [(expr, ExTermination)])))
-          broken = Step "broken" (\_ _ -> ioError (userError "failed probe"))
-          using rules = ctx{_engine = linked{_normalization = rules, _matching = every rules}}
-      (unchanged, _, name) <- run (using [idle]) term
-      (unchanged, name) `shouldBe` (term, Nothing)
-      let probing = using (broken : ctx._engine._normalization)
-      run probing{_maxCycles = 0} term `shouldThrow` (\err -> "--max-cycles=0" `isInfixOf` show (err :: SomeException))
-      run probing{_maxCycles = 0, _depthSensitive = True} term `shouldThrow` (\err -> "failed probe" `isInfixOf` show (err :: IOError))
-      steps `shouldReturn` []
-      (emptied <$> events) `shouldReturn` []
-    it "does not postpone an argument just to check a skip at the depth limit" $ do
-      (ctx, events, steps) <- setup
-      term <- parseExpressionThrows "⟦ x ↦ ∅, φ ↦ ⟦⟧ ⟧(ρ ↦ Φ)(x ↦ ⟦ a ↦ ∅ ⟧.a)"
-      let rules = filter ((== "skip") . (._name)) ctx._engine._normalization
-          engine = Engine.cheat linked{_normalization = rules, _matching = every rules}
-      run ctx{_engine = engine, _maxDepth = 0, _depthSensitive = True} term `shouldThrow` (\err -> "--max-depth=0" `isInfixOf` show (err :: SomeException))
-      steps `shouldReturn` []
-      records <- events
-      [name | EvShared _ name _ <- records] `shouldBe` []
-      named ctx._sides ExRoot `shouldReturn` ExMeta "n·1"
+      it "does not commit a no-op or the probes that follow a failed rule" $ \(ctx, events, steps) -> do
+        let idle = Step "idle" (\_ expr -> pure (Just (expr, [(expr, ExTermination)])))
+            broken = Step "broken" (\_ _ -> ioError (userError "failed probe"))
+        (unchanged, _, name) <- run ctx{_engine = using [idle]} exposed
+        (unchanged, name) `shouldBe` (exposed, Nothing)
+        let probing = ctx{_engine = using (broken : rules)}
+        run probing{_maxCycles = 0} exposed `shouldThrow` (\err -> "--max-cycles=0" `isInfixOf` show (err :: SomeException))
+        run probing{_maxCycles = 0, _depthSensitive = True} exposed `shouldThrow` (\err -> "failed probe" `isInfixOf` show (err :: IOError))
+        steps `shouldReturn` []
+        (emptied <$> events) `shouldReturn` []
+      it "does not postpone an argument just to check a skip at the depth limit" $ \(ctx, events, steps) -> do
+        run ctx{_engine = cheating, _maxDepth = 0, _depthSensitive = True} unread `shouldThrow` (\err -> "--max-depth=0" `isInfixOf` show (err :: SomeException))
+        steps `shouldReturn` []
+        records <- events
+        [name | EvShared _ name _ <- records] `shouldBe` []
+        named ctx._sides ExRoot `shouldReturn` ExMeta "n·1"
+
+      it "publishes the first postponed name once when retrying a rejected skip" $ \(ctx, events, steps) -> do
+        callee <- parseExpressionThrows "⟦ x ↦ ∅, φ ↦ ⟦⟧ ⟧"
+        body <- parseExpressionThrows "⟦ a ↦ ∅ ⟧.a"
+        let trial = ctx{_engine = cheating}
+            first = ExMeta "n·1"
+            expected = ExApplication callee (ArTau (AtLabel "x") first)
+        run trial{_maxCycles = 0} unread `shouldThrow` (\err -> "--max-cycles=0" `isInfixOf` show (err :: SomeException))
+        beforeRetry <- events
+        [name | EvShared _ name _ <- beforeRetry] `shouldBe` []
+        steps `shouldReturn` []
+        (answer, _, _) <- run trial unread
+        answer `shouldBe` expected
+        steps `shouldReturn` [expected]
+        records <- events
+        [(name, source) | EvShared _ name source <- records] `shouldBe` [(first, body)]
+        named ctx._sides ExRoot `shouldReturn` ExMeta "n·2"
 
   describe "morph" $ do
     let resources = "test-resources/morph-packs"
@@ -508,6 +515,49 @@ spec = do
         evaluate (hashExpression (ended answer))
       renamed `shouldBe` Just (hashExpression (deep 2))
 
+  describe "defines fresh symbols when adopting an answer" $ do
+    let symbol idx = ExFormation [BiLambda (FnSymbol idx)]
+        form idx = ExFormation [BiLambda (Function "L_outer"), BiTau AtPhi (symbol idx)]
+        owned coin = replay (Firing "L_outer" [Left 7] [] Nothing) (Joined (symbol 19)) [(19, coin)]
+        side coin = replay (Firing "L_outer" [] [symbol 19] Nothing) (Joined (symbol 20)) [(19, coin), (20, Joint (symbol 7) (Left 7) (19, 3) Nothing Nothing)]
+        replay firing answer coins = do
+          memo <- memoized True
+          base <- defaultReduceContext ExRoot
+          spent <- newIORef 31
+          records <- newIORef []
+          let ctx = base{_memo = memo, _minted = spent, _saveEval = \record -> modifyIORef' records (record :)}
+          struck memo coins
+          minting ctx firing answer
+          kindle ctx._sides memo Nothing (form 7) firing answer
+          Right kin <- kindred ctx (form 13)
+          _ <- adopted ctx kin (form 13)
+          readIORef records
+        together first second = replay (Firing "L_outer" [Left 7] [] Nothing) (Answer (symbol 20) (symbol 19) Nothing) [(20, first), (19, second)]
+        dispatch idx = ExDispatch (symbol idx) AtPhi
+    it "defines the owned symbol referenced by an earlier opaque result" $ do
+      events <- together (Opaqued (dispatch 19)) (Opaqued (dispatch 7))
+      let definitions = [(idx, term) | EvOpaqued _ idx term <- reverse events]
+      [(normal, definitions) | EvRenamed _ _ normal _ _ <- events] `shouldBe` [(symbol 33, [(32, dispatch 33), (33, dispatch 13)])]
+    it "keeps both sides of a joint definition tied to the returned symbols" $ do
+      events <- together (Joint (symbol 7) (Left 7) (20, 19) Nothing Nothing) (Opaqued (dispatch 7))
+      [(joined, left, right, idx) | EvJoined _ _ _ joined (left, right) _ _ <- events, EvOpaqued _ idx _ <- events] `shouldBe` [(32, 32, 33, 33)]
+    it "keeps a cycle tied to the opaque symbol that refers back to it" $ do
+      events <- together (Cycle Dataization (symbol 7) (symbol 20) (dispatch 19)) (Opaqued (dispatch 20))
+      [(idx, call, other, term) | EvLooped _ _ _ _ (Just (idx, call)) <- events, EvOpaqued _ other term <- events] `shouldBe` [(32, dispatch 33, 33, dispatch 32)]
+    it "renames the application that fed a symbol" $ do
+      records <- owned (Fed (ExApplication (symbol 7) (ArTau AtPhi (symbol 7))))
+      [(idx, term) | EvFed _ idx term <- records] `shouldBe` [(32, ExApplication (symbol 13) (ArTau AtPhi (symbol 13)))]
+    it "renames the origin, site and call of a loop" $ do
+      records <- owned (Cycle Dataization (form 7) (symbol 7) (ExDispatch (symbol 7) AtPhi))
+      [(judgment, origin, site, call) | EvLooped _ judgment origin site call <- records] `shouldBe` [(Dataization, form 13, symbol 13, Just (32, ExDispatch (symbol 13) AtPhi))]
+
+    it "renames a fed symbol used only as a side of a join" $ do
+      events <- side (Fed (form 7))
+      [term | EvJoined _ _ _ _ (left, _) _ _ <- events, EvFed _ idx term <- events, idx == left] `shouldBe` [form 13]
+    it "renames a deferred copy used only as a side of a join" $ do
+      events <- side (Postponed Morphing (form 7) (Just (symbol 7)) (ExDispatch (symbol 7) AtPhi))
+      [(copy, call, site) | EvJoined _ _ _ _ (left, _) _ _ <- events, EvDeferred _ idx Morphing copy call site <- events, idx == left] `shouldBe` [(form 13, Just (symbol 13), ExDispatch (symbol 13) AtPhi)]
+
   describe "adopts a branch using one field of a fork" $ do
     let replay :: Maybe Int -> Int -> [Int] -> IO ([T.Text], [Int], [Int])
         replay argument source sites = do
@@ -519,7 +569,7 @@ spec = do
               side idx = ExFormation [BiTau AtPhi (symbol idx), BiTau (AtLabel "other") (symbol 4)]
               fork = Firing "L_fork" [Left 1] [side 6, side 3] Nothing
               literal = BtOne "1B"
-              result = Answer (symbol 6) (ExFormation [BiTau AtPhi (symbol 6), BiTau (AtLabel "unused") (ExFormation [BiDelta literal])])
+              result = Answer (symbol 6) (ExFormation [BiTau AtPhi (symbol 6), BiTau (AtLabel "unused") (ExFormation [BiDelta literal])]) Nothing
           memo <- memoized True
           base <- defaultReduceContext ExRoot
           spent <- newIORef 100

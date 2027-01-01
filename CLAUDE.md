@@ -310,7 +310,13 @@ attribute other than ρ, a name ending with 🌵 or a void of the first object
 the facts lead it back to (`voided` of `Morph.hs`), such as the `tag` of a
 copy of `box(v) ↦ ⟦ tag ↦ ξ.v, λ ⤍ L_box ⟧`, since its λ stands for its φ
 alone and a later dispatch on `tag` must find it (`owned` of
-`Evaluate.hs`, #2265). A formation no fact holds, such as one written in place
+`Evaluate.hs`, #2265). When the facts know a call, `attributed` records its
+answer against that call in both `worked` and `adopting`, provided the
+answer is a formation other than a bare λ. This lets `owned` trace an atom
+inside a renamed answer through the new call, so an `evaluate` line
+leaves it alone when it owns an attribute (#2792).
+
+A formation no fact holds, such as one written in place
 as `⟦ v ↦ ∅, λ ⤍ L_box ⟧( v ↦ 𝜎2 )`, holds no attribute of its own, so the line
 fires it (#2267). One formation may hold several facts, so `voided` reads them
 all: one saying it is an application comes first, since it leads to the object
@@ -601,16 +607,17 @@ A side may not hold the formation in place, so `forked` asks `leading` of
 does, through paths of the normalized world, calls, `ξ`, ρ, names and φ, but
 fires nothing, normalizes nothing, mints nothing and writes no record but the
 `starved` one below, so it costs no firing and shifts no name. An argument
-nobody reads is never looked at. A term met again on its own way ends the
-walk, so a circle of paths ends after one lap. What a term inside a circle came
-to is kept together with the terms its circles close at, and is used again only
-while all of these are still on the way, since another search may start inside
-the circle. A term keeps its 16 newest answers, and one dropped is only walked
-again. Where the circles close at other terms on every way, no answer fits and
-the search still grows as 2^n, up to `--max-steps` (#2811).
+nobody reads is never looked at. A term met again on its own path uses the
+formations found for that term in the previous round, starting with none.
+Each round walks a term at most once and keeps newly found formations.
+Terms whose results did not depend on a cycle are reused in later rounds.
+The search converges when the terms that closed a cycle stop gaining
+formations. A join can therefore see a bound attribute reached on a later
+pass around a cycle (#2811).
 Every search may take as many steps as `--max-steps` allows, however many the
-frames above have spent, and counts every dispatch, while 𝕄 counts only its
-depth. Where they run out, nobody knows whether `n` is void, and a branch made
+frames above have spent, and counts dispatches across all its rounds. The
+step limit in 𝕄 counts depth. Where the search runs out of steps, nobody
+knows whether `n` is void, and a branch made
 without knowing it may answer ⊥, so the run writes `starved` and stops, as
 `deeper` does, even if nobody reads `p`. The record names the term the search
 started from, as `starved 17  # 𝕄(𝑛·1·1.p)`. So an object with an endless φ
@@ -682,9 +689,14 @@ of `ReduceContext`. The count is an `IORef`, as the tally of `--max-firings`
 is, since a parked frame hands back the state it started from, and a count kept
 there would hand out again the symbols its protocol records already spell
 (#1738). `started` of `CLI/Helpers.hs` sets it past the symbols the program
-carries. Dataizing a symbol answers a fixed 42, so a `𝛿` always
-holds data. A λ name no entry answers gets stuck, and so does a λ naming a
-symbol, since nothing answers that either; that is what `--partial`
+carries. For an answer template, `minted` of `Lambdas.hs` checks the entire
+batch against the remaining `Supply` before adding any offsets. Only the
+initial supply stands for zero. Each `SymbolId` is positive. If even one slot
+would exceed the largest `Int`, the firing reports `Exhausted`. The counter,
+protocol and memo receive the new symbols only after all slots are bound
+and the answer is built (#2774). Dataizing a symbol answers a fixed 42, so a
+`𝛿` always holds data. A λ name no entry answers gets stuck, and so does a λ naming
+a symbol, since nothing answers that either; that is what `--partial`
 parks on. A dispatch off a formation whose λ is a symbol, such as
 `⟦ λ ⤍ 𝜎1 ⟧.foo`, fires nothing: an attribute of an object nobody knows is
 another object nobody knows, so `morph''` of `Morph.hs` answers it with a
@@ -823,13 +835,6 @@ writes the `𝑒` name or the path, as before. But `echoed` takes every term kep
 there for an old one and writes no `<normalized>` for it, as the text writes no
 line, or the numbers of the two would part (#2748). An `EvHeld` record drops
 such a name together with those of `_objects`.
-
-A check at the cycle or depth limit may find a redex that never gets
-rewritten. Each candidate leaves its shadow update in `pending` for
-`_saveStep` to run before `_saveMade` sees the redexes. A probe, a no-op
-or a rejected loop never reaches that callback, so none can spend a void
-name or write an `emptied` line. Under `--cheat`, `preview` gives the
-candidate a private copy of the argument names for the same reason (#2770).
 
 A ⊥ a void came to is named too (#2686). Where `null` fires, `shading` of
 `normalized` writes `emptied 𝑛·0·4 ≔ 𝑛·0·2.cant( x ↦ 0D-:Δ )  # ⊥`
@@ -980,7 +985,7 @@ since what it keeps depends on the term alone.
 Under `--cheat` the shadow has to follow the term where `postponing` gives an
 argument a name, or the two become different terms and the store learns nothing
 of the ⊥ beside that argument. So `shading` first runs a step over the shadow,
-which files every ⊥ held inside the argument, and only then `postponing` names the
+which files every ⊥ held inside the argument, and only then `lazily` names the
 argument, and `dubbed` of `Voids.hs` puts the name into the shadow, only where
 the argument there is the very term that got the name. Where a name is opened,
 in place of the head of a call or a dispatch or by `spelledBy` in `finished`,
@@ -1589,7 +1594,12 @@ An operand the answer drops counts too: the protocol writes the ones of
 `dataize`, and the memo finds a later call by all of them. So a call whose entry
 morphs an argument holding such a symbol always fires anew. Two symbols that
 `symbolize` lines minted for the same bytes stand for one value, so such a
-renaming harms nothing (`same`). A symbol the keys pair themselves isnt checked
+renaming harms nothing (`same`). A changed pair of data symbols can leave a
+recalled firing that read the old bytes directly, without naming the symbol
+that spelled them. If a reachable firing, before a paired symbol stops the
+walk, read those old bytes as a literal data operand, `kindred` takes no kin
+and the call fires anew (#2803).
+A symbol the keys pair themselves isnt checked
 (#2797), and neither is a whole argument the kept answer holds for a reason of
 its own (#2810).
 The price is that a recursion whose rounds spell one argument in different ways

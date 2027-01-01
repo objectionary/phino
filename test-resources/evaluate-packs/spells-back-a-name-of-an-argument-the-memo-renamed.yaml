@@ -117,6 +117,7 @@ protocol: |
           shared 𝑛·9 ≔ 𝜎8:λ
           renamed 𝑛·1·21 ⇛ ⟦ φ ↦ q, p ↦ 01-:Δ, q ↦ Φ.last( p ↦ 𝑛·9, q ↦ 𝜎11:λ ) ⟧  # from 𝑛·1·8, 𝜎5 as 𝜎6, 𝜎9 as 𝜎8, 𝜎10 as 𝜎11
           𝑛·3·1 ≔ ⟦ φ ↦ q, p ↦ 01-:Δ, q ↦ Φ.last( p ↦ 𝑛·9, q ↦ 𝜎11:λ ) ⟧
+          remembered 𝑛·3·1 ≡ 𝑛·1·21
           evaluated 𝑛·3·2 ≔ 𝑛·3·1  # 𝑛·1·21
         normalized 𝑛·1·22 ≔ Φ.last( p ↦ 𝑛·9, q ↦ 𝜎11:λ )  # 𝑛·3·2.q
         𝑛·1·23 ≔ Φ.last( p ↦ 𝑛·9 )

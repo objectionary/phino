@@ -101,6 +101,7 @@ protocol: |
           renamed 𝑛·1·14 ⇛ ⟦ k ↦ Φ.step( f ↦ f ), f ↦ 𝑛·2 ⟧  # from 𝑛·1·5, 𝜎1 as 𝜎2
           𝑛·3·1 ≔ Φ.make( f ↦ 𝑛·2·4.x, s ↦ 𝜎2:λ ).k  # 𝑛 of L_pick
           𝑛·3·2 ≔ ⟦ k ↦ Φ.step( f ↦ f ), f ↦ 𝑛·2 ⟧  # 𝕄(𝑛·3·1)
+          remembered 𝑛·3·2 ≡ 𝑛·1·14
           evaluated 𝑛·3·3 ≔ 𝑛·3·2  # 𝑛·1·14
         normalized 𝑛·1·15 ≔ Φ.step( f ↦ 𝑛·2 )  # 𝑛·3·3.k
         𝑛·1·16 ≔ Φ.step( f ↦ 𝑛·2 )
@@ -206,6 +207,7 @@ markup: |
           <applied meta="𝑒·3·3" of="Φ.make"><ref attr="f">𝑛·2·4.x</ref><symbol attr="s">𝜎2</symbol></applied>
           <built meta="𝑛·3·1">𝑒·3·3.k</built>
           <answered meta="𝑛·3·2">𝑒·3·2</answered>
+          <remembered of="𝑛·3·2" as="𝑛·1·14"/>
           <evaluated meta="𝑛·3·3" of="𝑛·1·14">𝑛·3·2</evaluated>
         </evaluate>
         <formed meta="𝑒·1·9"><meta attr="f">𝑛·2</meta></formed>

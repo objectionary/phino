@@ -54,9 +54,9 @@ protocol: |
         𝑛·3·1 ≔ Φ.wrap( w ↦ ⟦ cant ↦ ∅, i ↦ ⟦⟧:y.y, c ↦ cant, b ↦ ξ ⟧.b.c )  # 𝑛 of L_next
         𝕄(𝑛·3·1):
           remembered 𝑛·3·2 ≡ Φ.wrap  # ⟦ w ↦ ∅, λ ⤍ L_wrap ⟧
-          𝑛·3·3 ≔ Φ.wrap( w ↦ ⊥ )
-          𝑛·3·4 ≔ ⟦ λ ⤍ L_wrap, w ↦ ⊥ ⟧
-          remembered 𝑛·3·4 ≡ 𝑛·3·2( w ↦ ⊥ )
+          𝑛·3·3 ≔ Φ.wrap( w ↦ 𝑛·2·2 )
+          𝑛·3·4 ≔ ⟦ λ ⤍ L_wrap, w ↦ 𝑛·2·2 ⟧
+          remembered 𝑛·3·4 ≡ 𝑛·3·2( w ↦ 𝑛·2·2 )
           morphed 𝑛·3·5 ≔ 𝑛·3·4
         𝑛·3·6 ≔ 𝑛·3·4  # 𝕄(𝑛·3·1)
         evaluated 𝑛·3·7 ≔ 𝑛·3·4  # L_next:λ
@@ -108,9 +108,9 @@ markup: |
         <built meta="𝑛·3·1">𝑒·3·3</built>
         <morph at="𝑛·3·1">
           <remembered meta="𝑛·3·2" as="Φ.wrap"/>
-          <applied meta="𝑛·3·3" by="morph" at="𝑛·3·1" of="Φ.wrap"><bottom attr="w"/></applied>
-          <formed meta="𝑛·3·4" of="Φ.wrap"><bottom attr="w"/></formed>
-          <applied meta="𝑒·3·4" of="𝑛·3·2"><bottom attr="w"/></applied>
+          <applied meta="𝑛·3·3" by="morph" at="𝑛·3·1" of="Φ.wrap"><meta attr="w">𝑛·2·2</meta></applied>
+          <formed meta="𝑛·3·4" of="Φ.wrap"><meta attr="w">𝑛·2·2</meta></formed>
+          <applied meta="𝑒·3·4" of="𝑛·3·2"><meta attr="w">𝑛·2·2</meta></applied>
           <remembered of="𝑛·3·4" as="𝑒·3·4"/>
           <morphed meta="𝑛·3·5">𝑛·3·4</morphed>
         </morph>

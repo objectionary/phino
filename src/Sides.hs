@@ -5,14 +5,14 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, opened, named, postponed, preview, redubbed, resolver, ripe, shelved, sides, spelled, spelledBy, told, veiled, worths) where
+module Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, opened, named, postponed, preview, redubbed, resolver, ripe, separate, shelved, sides, spelled, spelledBy, told, veiled, worths) where
 
 import AST
 import Control.Monad (forM_, unless, (>=>))
 import Control.Monad.Trans.State.Strict (State, execState, gets, modify')
 import Data.Bifunctor (first, second)
 import Data.Foldable (find)
-import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe)
@@ -42,8 +42,10 @@ newtype Sides = Sides (IORef Store)
 sides :: IO Sides
 sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty Set.empty Set.empty Set.empty)
 
-preview :: Sides -> IO Sides
-preview (Sides store) = Sides <$> (newIORef =<< readIORef store)
+preview :: Sides -> IO (Sides, IO ())
+preview (Sides store) = do
+  trial <- newIORef =<< readIORef store
+  pure (Sides trial, readIORef trial >>= writeIORef store)
 
 named :: Sides -> Expression -> IO Expression
 named = given False
@@ -69,6 +71,12 @@ postponed (Sides store) term = do
   before <- _count <$> readIORef store
   name <- minted (Sides store) term
   name <$ modifyIORef' store (\known -> if known._count == before then known else known{_late = Set.union (Set.fromList [meta | ExMeta meta <- [name]]) known._late})
+
+separate :: Sides -> Expression -> IO Expression
+separate (Sides store) term = atomicModifyIORef' store $ \known ->
+  let next = succ known._count
+      name = T.pack ("n·" ++ show next)
+   in (known{_count = next, _terms = Map.insert name term known._terms, _spelt = Set.insert name known._spelt, _late = Set.insert name known._late}, ExMeta name)
 
 redubbed :: Sides -> Expression -> Expression -> IO Expression
 redubbed (Sides store) (ExMeta name) term = do

@@ -6,15 +6,15 @@
       t ↦ φ
     ⟧,
     k ↦ ⟦
-      x ↦ ξ.t (z ↦ ξ.f) . the-атрибут (p ↦ ξ.ρ.ρ.ρ.f, t ↦ ξ.ρ),
+      x ↦ ξ.t (z ↦ ξ.f) . the-attribute (p ↦ ξ.ρ.ρ.ρ.f, t ↦ ξ.ρ),
       t ↦ ∅,
       Δ ⤍ 42-41-40
     ⟧.thank.you (z ↦ ξ.f) . very (z ↦ ξ.f) . much (z ↦ ξ.f),
     self ↦ ξ,
     φ ↦ ξ.φ,
     error-on-purpose ↦ ⊥,
-    the-атрибут ↦ Φ.ρ,
-    hi-大家 ↦ ⟦ ⟧,
+    the-attribute ↦ Φ.ρ,
+    hi-🌵 ↦ ⟦ ⟧,
     sss ↦ Φ.r,
     alpha-dispatch ↦ ξ.x.y,
     k1 ↦ ⟦ λ ⤍ Function_name_i64, first ↦ ⟦ λ ⤍ Function_name, Δ ⤍ 42- ⟧ ⟧,
