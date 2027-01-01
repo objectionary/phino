@@ -50,7 +50,7 @@ import Rewriter (RewriteContext (RewriteContext), Rewritten, reduce)
 import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, behind, late, minted, opened, postponed, preview, redubbed, resolver, ripe, separate, spelled, spelledBy, told)
 import Text.Printf (printf)
-import Voids (Marks, Voids, advanced, blamed, bottomed, brands, delay, delayed, doored, doubtful, dubbedWith, exchanges, faceless, faded, holders, imprinted, kept, legible, marked, marks, namedBottom, novel, origins, overlaid, revealed, revived, seeded, shed, shedding, silent, surviving, swapped, trialVoids, unprinted, vacated, version, voids, witnessed)
+import Voids (Marks, Voids, advanced, blamed, bottomed, brands, concealed, delay, delayed, disclosed, doored, doubtful, dubbedWith, exchanges, faceless, faded, holders, imprinted, kept, legible, marked, marks, namedBottom, novel, origins, overlaid, revealed, revived, seeded, shed, shedding, silent, surviving, swapped, trialVoids, unprinted, vacated, version, voids, witnessed)
 import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
@@ -1946,7 +1946,19 @@ normalized :: Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expressio
 normalized = reducing Nothing []
 
 reducing :: Maybe Expression -> [Step] -> Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
-reducing seed morphs expr seq ctx@ReduceContext{..} = do
+reducing seed morphs expr seq ctx = do
+  (normal, chain, shadow) <- shadowedReduction seed morphs expr seq ctx
+  pure (normal, chain, raiserOf normal shadow)
+
+raiserOf :: Expression -> Maybe Expression -> Maybe Expression
+raiserOf term = mfilter fits
+  where
+    fits side
+      | term == ExTermination = unfilled side
+      | otherwise = not (null (brands [side])) && bottomed side == term
+
+shadowedReduction :: Maybe Expression -> [Step] -> Expression -> NonEmpty Rewritten -> ReduceContext -> IO (Expression, NonEmpty Rewritten, Maybe Expression)
+shadowedReduction seed morphs expr seq ctx@ReduceContext{..} = do
   measured ctx expr
   taken <- newIORef Map.empty
   peeled <- newIORef Map.empty
@@ -2110,10 +2122,7 @@ continuing ctx@ReduceContext{..} morphs = go
         then do
           discarded shadow doors term' pure
           result <- traverse shaded =<< readIORef shadow
-          let fits side
-                | term' == ExTermination = unfilled side
-                | otherwise = not (null (brands [side])) && bottomed side == term'
-          pure (term', chain', mfilter fits result)
+          pure (term', chain', result)
         else do
           forM_ ((,) <$> side <*> _facts) $ \(opened', Facts _ _ _ _ _ empties) -> do
             saved <- maybe (pure Nothing) (delayed empties) (hidden False term')
@@ -2277,14 +2286,23 @@ postponing ctx whole = newIORef Map.empty >>= \walked -> go walked whole
 forced :: ReduceContext -> Expression -> IO Expression
 forced ctx name =
   late ctx._sides name >>= \case
-    Nothing -> opened ctx._sides name
+    Nothing -> do
+      forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+        saved <- disclosed empties name
+        forM_ saved $ \(shadow, found) -> do
+          forM_ found $ \(void, origin) -> do
+            mapM_ (uncurry (holding ctx empties)) (holders origin)
+            ctx._saveEval (EvEmptied ctx._nesting void (bottomed origin))
+          mapM_ (uncurry (holding ctx empties)) (holders shadow)
+      opened ctx._sides name
     Just term -> do
       source <- case ctx._facts of
         Just (Facts _ _ _ _ _ empties) -> delayed empties name
         Nothing -> pure Nothing
-      (normal, _, result) <- resolvingWith source term ((term, Nothing) :| []) ctx{_locator = ExRoot, _saveStep = dontSaveStep}
-      forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> mapM_ (delay empties name) result
+      (normal, _, shadow) <- shadowedReduction source [dispatch ctx._engine] term ((term, Nothing) :| []) ctx{_locator = ExRoot, _saveStep = dontSaveStep}
+      forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> mapM_ (delay empties name) (raiserOf normal shadow)
       side <- if isMeta normal then forced ctx normal else pure normal
+      forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> concealed empties name normal shadow
       ripe ctx._sides name side
       look <- resolver ctx._sides
       tracking ctx (\chains -> follow look chains term side >> follow look chains name side)

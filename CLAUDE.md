@@ -982,9 +982,12 @@ work drops its records and still uses the store: the reduction a `defer` line
 makes and `salvaged`. Such work gets its context from `silenced` of `Morph.hs`,
 the one way to drop records during a run, which hands it the store as `silent`.
 Once `kept` learned anything there, `_stale` tells the next `unprinted` that is
-not silent to forget `_filed`. A name first read in silence stays in `_veiled`,
-since the writers have no `emptied` for it and ignore any call holding it, and
-`_filed` is forgotten again once the run reads that void itself. Restoring
+not silent to forget `_filed`. A name first read in silence stays in `_veiled`
+until the run reads the void directly or opens a cached argument that carries
+its ⊥. A silent force keeps the shadow of its result under the argument's name.
+At the first visible use, `forced` writes the surviving voids in their original
+order before the result refers to them, and `_filed` is forgotten again.
+A discarded read or an unused argument contributes no record. Restoring
 `_filed` after the silent work is not enough, since that work may also take a
 name away from a term told of before. The table `_settled` needs none of this,
 since what it keeps depends on the term alone.

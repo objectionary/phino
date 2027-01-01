@@ -5,10 +5,10 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, Marks, version, faded, holders, imprinted, kept, legible, marked, marks, origins, advanced, literal, originalName, delayed, delay, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, dubbedWith, doored, remade, revealed, revived, blamed, bottomed, brands, shed, shedding, silent, surviving, swapped, exchanges, unprinted, vacated, trialVoids, voids, witnessed) where
+module Voids (Voids, Marks, version, faded, holders, imprinted, kept, legible, marked, marks, origins, advanced, literal, originalName, delayed, delay, namedBottom, novel, overlaid, seeded, faceless, doubtful, dubbed, dubbedWith, doored, remade, revealed, revived, blamed, bottomed, brands, shed, shedding, silent, concealed, disclosed, surviving, swapped, exchanges, unprinted, vacated, trialVoids, voids, witnessed) where
 
 import AST
-import Control.Monad (mfilter, unless, when)
+import Control.Monad (forM_, mfilter, unless, when)
 import Control.Monad.Trans.State.Strict (State, evalState, execState, gets, modify', runState)
 import Data.Bifunctor (first, second)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
@@ -22,21 +22,26 @@ import Data.Traversable (mapAccumM)
 import Deps (substituted, substitutedAll)
 import Replacer (replaceEverywhere)
 
-type Table = IntMap.IntMap [(Expression, Expression)]
+type Index value = IntMap.IntMap [(Expression, value)]
+
+type Table = Index Expression
+
+type Veil = Map.Map Expression (Int, Expression)
 
 data Store = Store
   { _origins :: !(IORef Marks)
   , _delayed :: !Table
   , _versions :: !Table
   , _count :: !Int
-  , _sources :: !Table
+  , _sources :: !(Index Int)
   , _shed :: !Shapes
   , _literals :: !Table
   , _prints :: !Table
   , _filed :: !Table
   , _settled :: !Table
   , _stale :: !Bool
-  , _veiled :: !(Set.Set Expression)
+  , _veiled :: !Veil
+  , _concealed :: !(Map.Map Expression Expression)
   }
 
 type Shapes = Map.Map (Set.Set Attribute) (Set.Set Attribute)
@@ -46,7 +51,7 @@ data Voids = Voids (IORef Store) Bool
 data Vacating = Vacating
   { _done :: !Table
   , _next :: !Int
-  , _reads :: ![(Expression, Expression)]
+  , _reads :: ![(Int, Expression)]
   , _steady :: ![Expression]
   }
 
@@ -74,7 +79,7 @@ isMark bd = attributeFromBinding bd == Just mark
 voids :: IO Voids
 voids = do
   table <- newIORef marks
-  (`Voids` False) <$> newIORef (Store table IntMap.empty IntMap.empty 0 IntMap.empty Map.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
+  (`Voids` False) <$> newIORef (Store table IntMap.empty IntMap.empty 0 IntMap.empty Map.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Map.empty Map.empty)
 
 trialVoids :: Voids -> IO (Voids, IO ())
 trialVoids (Voids store quiet) = do
@@ -121,10 +126,40 @@ witnessed (Voids store _) = (\known -> known._count > 0) <$> readIORef store
 silent :: Voids -> Voids
 silent (Voids store _) = Voids store True
 
-seek :: Expression -> Table -> Maybe Expression
+concealed :: Voids -> Expression -> Expression -> Maybe Expression -> IO ()
+concealed (Voids _ False) _ _ _ = pure ()
+concealed (Voids store True) name term shadow = atomicModifyIORef' store keep
+  where
+    keep known
+      | not (Map.null known._veiled)
+      , Just result <- case term of
+          ExMeta _ -> Map.lookup term known._concealed
+          _ -> mfilter ((== term) . bottomed) shadow
+      , any (`Map.member` known._veiled) (gathered mute [result]) =
+          (known{_concealed = Map.insert name result known._concealed}, ())
+      | otherwise = (known, ())
+
+disclosed :: Voids -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
+disclosed (Voids _ True) _ = pure Nothing
+disclosed (Voids store False) name = atomicModifyIORef' store $ \known ->
+  case Map.updateLookupWithKey (\_ _ -> Nothing) name known._concealed of
+    (Nothing, _) -> (known, Nothing)
+    (Just shadow, rest) ->
+      let (remaining, found) = execState (unless (Map.null known._veiled) (mapM_ disclose (gathered mute [shadow]))) (known._veiled, IntMap.empty)
+       in (known{_concealed = rest, _veiled = remaining, _stale = known._stale || not (IntMap.null found)}, if IntMap.null found then Nothing else Just (shadow, IntMap.elems found))
+  where
+    disclose :: Expression -> State (Veil, IntMap.IntMap (Expression, Expression)) ()
+    disclose term = do
+      source <- gets (Map.lookup term . fst)
+      forM_ source $ \(index, origin) -> do
+        modify' (first (Map.delete term))
+        mapM_ disclose (gathered mute [origin])
+        modify' (second (IntMap.insert index (term, origin)))
+
+seek :: Expression -> Index value -> Maybe value
 seek term = lookup term . IntMap.findWithDefault [] (hashExpression term)
 
-put :: Expression -> Expression -> Table -> Table
+put :: Expression -> value -> Index value -> Index value
 put term made = IntMap.alter (Just . ((term, made) :) . filter ((/= term) . fst) . fromMaybe []) (hashExpression term)
 
 emptying :: Expression -> Bool
@@ -173,15 +208,17 @@ vacated :: Voids -> Marks -> [Expression] -> Expression -> IO (Expression, [(Exp
 vacated (Voids store quiet) table redexes whole = atomicModifyIORef' store $ \known ->
   let (made, Vacating _ next found steady) = runState (go known whole) (Vacating (if null redexes then known._settled else known._prints) known._count [] [])
       veiled = foldr (hidden known) known._veiled found
-   in (known{_count = next, _veiled = veiled, _stale = known._stale || not (known._veiled `Set.isSubsetOf` veiled), _sources = foldr filed known._sources found, _settled = foldr (\term -> put term term) known._settled steady}, (made, reverse found))
+   in (known{_count = next, _veiled = veiled, _stale = known._stale || not (known._veiled `Map.isSubmapOf` veiled), _sources = foldr filed known._sources found, _settled = foldr (\term -> put term term) known._settled steady}, (made, map (first title) (reverse found)))
   where
-    hidden :: Store -> (Expression, Expression) -> Set.Set Expression -> Set.Set Expression
-    hidden known (name, source) names
-      | headed source `Set.member` names || (quiet && isNothing (seek source known._sources)) = Set.insert name names
+    title :: Int -> Expression
+    title = ExMeta . T.pack . ("n·⊥" ++) . show
+    hidden :: Store -> (Int, Expression) -> Veil -> Veil
+    hidden known pair@(index, source) names
+      | headed source `Map.member` names || (quiet && isNothing (seek source known._sources)) = Map.insert (title index) pair names
       | quiet = names
-      | otherwise = Set.delete name names
-    filed :: (Expression, Expression) -> Table -> Table
-    filed (name, source) sources = maybe (put source name sources) (const sources) (seek source sources)
+      | otherwise = Map.delete (title index) names
+    filed :: (Int, Expression) -> Index Int -> Index Int
+    filed (index, source) sources = maybe (put source index sources) (const sources) (seek source sources)
     headed :: Expression -> Expression
     headed (ExApplication inner _) = headed inner
     headed term = term
@@ -201,14 +238,14 @@ vacated (Voids store quiet) table redexes whole = atomicModifyIORef' store $ \kn
         then maybe (pure anonymous) (titled known) (owned known table spelled)
         else pure (if unfilled redex then redex else anonymous)
     titled :: Store -> Expression -> State Vacating Expression
-    titled known source = gets (find ((== source) . snd) . _reads) >>= maybe (maybe fresh reused (seek source known._sources)) (pure . fst)
+    titled known source = fmap title $ gets (find ((== source) . snd) . _reads) >>= maybe (maybe fresh reused (seek source known._sources)) (pure . fst)
       where
-        reused :: Expression -> State Vacating Expression
-        reused name = name <$ modify' (\state -> state{_reads = (name, source) : state._reads})
-        fresh :: State Vacating Expression
+        reused :: Int -> State Vacating Int
+        reused index = index <$ modify' (\state -> state{_reads = (index, source) : state._reads})
+        fresh :: State Vacating Int
         fresh = do
-          name <- gets (ExMeta . T.pack . ("n·⊥" ++) . show . _next)
-          name <$ modify' (\state -> state{_next = state._next + 1, _reads = (name, source) : state._reads})
+          index <- gets _next
+          index <$ modify' (\state -> state{_next = state._next + 1, _reads = (index, source) : state._reads})
     chain :: Expression -> Maybe Chain
     chain term
       | unfilled term = Just (Chain term [] [] True)
@@ -522,12 +559,12 @@ blamed left right = case nub (evalState (go left right) IntMap.empty) of
     keyed one two = hashExpression one * 1099511628211 + hashExpression two
 
 legible :: Voids -> Expression -> IO Expression
-legible (Voids store _) shadow = (\known -> if Set.null known._veiled then shadow else substituted (bared known._veiled) shadow) <$> readIORef store
+legible (Voids store _) shadow = (\known -> if Map.null known._veiled then shadow else substituted (bared known._veiled) shadow) <$> readIORef store
   where
-    bared :: Set.Set Expression -> Expression -> Maybe Expression
+    bared :: Veil -> Expression -> Maybe Expression
     bared names term
       | mute term = Just term
-      | term `Set.member` names = Just anonymous
+      | term `Map.member` names = Just anonymous
       | otherwise = Nothing
 
 faded :: Expression -> Expression -> Bool

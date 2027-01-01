@@ -39,11 +39,11 @@ import Grown (reversed)
 import Inference (Conclusion (Answered), Premises (Concludes, Morphs), direct)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Matcher (substEmpty)
-import Morph (Answer (..), Budget (Cycles), Coin (..), Deadline (..), Firing (..), ReduceContext (..), ReduceException (OutOfSteps), Yield (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, salvaged, shared, spell, starting, struck, supervised, voided)
+import Morph (Answer (..), Budget (Cycles), Coin (..), Deadline (..), Firing (..), ReduceContext (..), ReduceException (OutOfSteps), Yield (..), adopted, awaited, declared, emptyState, ended, enter, execBuildTerm, factual, fired, forced, inferred, insideUniverse, kindle, kindred, memoized, minting, morph, morph', normalized, noted, placed, remember, salvaged, shared, silenced, spell, starting, struck, supervised, voided)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Rewriter (Rewritten, every)
 import Rule (RuleContext (RuleContext), Step (..), matchFirst)
-import Sides (named)
+import Sides (named, separate)
 import System.FilePath (makeRelative)
 import System.Mem (performMajorGC)
 import System.Timeout (timeout)
@@ -168,6 +168,59 @@ spec = do
         records <- events
         [(name, source) | EvShared _ name source <- records] `shouldBe` [(first, body)]
         named ctx._sides ExRoot `shouldReturn` ExMeta "n·2"
+
+  describe "cached voids" $ do
+    let observe action = do
+          ctx <- defaultReduceContext ExRoot
+          facts <- factual False
+          events <- newIORef []
+          let record (EvEmptied _ _ origin) = modifyIORef' events (origin :)
+              record _ = pure ()
+              loud = ctx{_engine = Engine.cheat linked, _facts = Just facts, _saveEval = record}
+          _ <- action loud (silenced (const (pure ())) loud)
+          reverse <$> readIORef events
+    it "names an origin once when the outer alias is opened before the inner one" $ do
+      origin <- parseExpressionThrows "⟦ missing ↦ ∅ ⟧.missing"
+      events <- observe $ \loud quiet -> do
+        inner <- separate loud._sides origin
+        outer <- separate loud._sides inner
+        mapM_ (forced quiet) [inner, outer]
+        mapM_ (forced loud) [outer, outer]
+      events `shouldBe` [origin]
+    it "keeps the original void when a second cached argument applies it" $ do
+      origin <- parseExpressionThrows "⟦ missing ↦ ∅ ⟧.missing"
+      let argument = ArTau (AtLabel "held") ExRoot
+      events <- observe $ \loud quiet -> do
+        inner <- separate loud._sides origin
+        outer <- separate loud._sides (ExApplication inner argument)
+        mapM_ (forced quiet) [inner, outer]
+        void (forced loud outer)
+      events `shouldBe` [origin, ExApplication (ExMeta "n·⊥0") argument]
+    it "keeps a void in an unused cached argument separate from a literal bottom" $ do
+      origin <- parseExpressionThrows "⟦ missing ↦ ∅ ⟧.missing"
+      events <- observe $ \loud quiet -> do
+        unused <- separate loud._sides origin
+        literal <- separate loud._sides ExTermination
+        mapM_ (forced quiet) [unused, literal]
+        void (forced loud literal)
+      events `shouldBe` []
+
+    it "keeps a discarded read silent when the cached answer is a literal bottom" $ do
+      origin <- parseExpressionThrows "⟦ missing ↦ ∅ ⟧.missing"
+      hidden <- newIORef []
+      events <- observe $ \loud _ -> do
+        let discard = Step "discard" $ \_ expr -> pure $ case expr of
+              ExApplication ExRoot (ArTau _ body) | body == ExTermination || unfilled body -> Just (ExTermination, [(expr, ExTermination)])
+              _ -> Nothing
+            rules = filter ((== "null") . (._name)) linked._normalization ++ [discard]
+            engine = linked{_normalization = rules, _matching = every rules}
+            record (EvEmptied _ _ source) = modifyIORef' hidden (source :)
+            record _ = pure ()
+        side <- separate loud._sides (ExApplication ExRoot (ArTau (AtLabel "held") origin))
+        void (forced (silenced record loud{_engine = engine}) side)
+        void (forced loud side)
+      quiet <- readIORef hidden
+      (quiet, events) `shouldBe` ([origin], [])
 
   describe "morph" $ do
     let resources = "test-resources/morph-packs"
