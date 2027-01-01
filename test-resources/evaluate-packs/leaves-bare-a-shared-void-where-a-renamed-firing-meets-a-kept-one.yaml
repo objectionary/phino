@@ -130,6 +130,7 @@ protocol: |
           memoized 𝑛·1·24 ⇛ 𝑛·3·10
           𝑛·4·1 ≔ Φ.box( f ↦ Φ.keep( x ↦ ⟦ λ ⤍ L_keep, x ↦ ⊥ ⟧.q ).q )  # 𝑛 of L_pick
           𝑛·4·2 ≔ 𝑛·3·10  # 𝕄(𝑛·4·1)
+          remembered 𝑛·4·2 ≡ 𝑛·1·24
           evaluated 𝑛·4·3 ≔ 𝑛·4·2  # 𝑛·1·24
         normalized 𝑛·1·25 ≔ Φ.step( f ↦ 𝑛·2 )  # 𝑛·4·3.k
         𝑛·1·26 ≔ Φ.step( f ↦ 𝑛·2 )
@@ -276,6 +277,7 @@ markup: |
           <applied meta="𝑒·4·3" of="Φ.box"><ref attr="f">𝑒·4·2.q</ref></applied>
           <built meta="𝑛·4·1">𝑒·4·3</built>
           <answered meta="𝑛·4·2">𝑛·3·10</answered>
+          <remembered of="𝑛·4·2" as="𝑛·1·24"/>
           <evaluated meta="𝑛·4·3" of="𝑛·1·24">𝑛·4·2</evaluated>
         </evaluate>
         <normalized meta="𝑛·1·25" of="𝑛·4·3.k">𝑒·1·6</normalized>

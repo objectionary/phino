@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+preserve-order: true
+input: '⟦ a ↦ ⟦⟧, x ↦ ⟦⟧, k ↦ ⟦ x ↦ ⟦⟧ ⟧ ⟧'
+output: '⟦ a ↦ ⟦⟧, x ↦ ⟦⟧, k ↦ ⟦ y ↦ ⟦⟧ ⟧ ⟧'
+rules:
+  custom:
+    - name: rename-x-between-equal-bindings
+      pattern: '⟦ 𝐵1, x ↦ 𝑒1, 𝐵1 ⟧'
+      result: '⟦ 𝐵1, y ↦ 𝑒1, 𝐵1 ⟧'

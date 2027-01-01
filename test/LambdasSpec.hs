@@ -14,7 +14,7 @@ import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as T
 import Fixtures (buildTerm, withLambdasOf)
 import Forks (Fabric (..), fabric)
-import Lambdas (Ending (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, emptyLambdas, matched, minted, readLambdas, readings, rebuilt, retraced, rewritten, stayed, symbolized, taken, terminators, thrown)
+import Lambdas (Ending (..), Exhausted (..), Lambda (..), Lambdas, Line (..), Meta (..), cast, cursor, emptyLambdas, matched, minted, readLambdas, readings, rebuilt, retraced, rewritten, stayed, supply, symbolIndex, symbolized, taken, terminators, thrown)
 import Parser (parseExpressionThrows)
 import Rule (RuleContext (..), normal)
 import System.Mem.StableName (makeStableName)
@@ -130,6 +130,11 @@ spec = do
     it "reads one λ function for the whole family its key spells" $ do
       known <- lambdasOf (entry "L_box_[0-9]+_number")
       answering known "L_box_42_number" `shouldBe` Just "L_box_[0-9]+_number"
+
+    it "does not match symbolic aliases as λ names" $ do
+      known <- lambdasOf (entry "L_number_(plus|times)" <> "  alias: L_op\n")
+      answering known "L_number_plus" `shouldBe` Just "L_number_(plus|times)"
+      answering known "L_op" `shouldBe` Nothing
 
     it "reads two keys whose families share no λ name" $ do
       known <- lambdasOf (entry "L_[a-z]+_plus" <> entry "L_number_[0-9]+")
@@ -543,6 +548,7 @@ spec = do
       , ("a 'site' naming a meta", "- λ: L_fork\n  site: 𝑛1\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The 'site' of λ function 'L_fork' is '𝑛1', while it must be a path of one attribute from '$'")
       , ("a 'site' reading the ρ", "- λ: L_fork\n  site: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The 'site' of λ function 'L_fork' is '$.ρ', while it must be a path of one attribute from '$'")
       , ("a 'lenient' key, which is gone", "- λ: L_fork\n  morph:\n    𝑛1: $.a\n  lenient: []\n  𝑛: 𝑛1\n", "The key 'lenient' of λ function 'L_fork' is none of the keys an entry reads")
+      , ("a list of symbolic aliases instead of one name", "- λ: L_one\n  alias: [EQ]\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "alias: parsing")
       , ("a misspelled 'dataize' block", "- λ: L_pair\n  datize:\n    𝛿1: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n", "The key 'datize' of λ function 'L_pair' is none of the keys an entry reads")
       , ("a 'defer' key saying a flag instead of holding lines", "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  defer: true\n  𝑛: 𝑛1\n", "defer: parsing")
       ]
@@ -942,21 +948,36 @@ spec = do
       answering emptyLambdas "L_number_plus" `shouldBe` Nothing
 
   describe "minted" $ do
+    let reserve answer start = do
+          (bindings, next) <- supply start >>= minted answer
+          pure (map (symbolIndex . snd) bindings, cursor next)
     it "mints one fresh symbol per bare 𝜎 the answer carries" $ do
       answer <- parseExpressionThrows "⟦ a ↦ ⟦ λ ⤍ 𝜎 ⟧, b ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
-      map snd (fst (minted answer 4)) `shouldBe` [FnSymbol 5, FnSymbol 6]
+      reserve answer 4 `shouldBe` Right ([5, 6], 6)
 
     it "counts every symbol it minted into the state" $ do
       answer <- parseExpressionThrows "⟦ a ↦ ⟦ λ ⤍ 𝜎 ⟧, b ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
-      snd (minted answer 4) `shouldBe` 6
+      reserve answer 0 `shouldBe` Right ([1, 2], 2)
 
     it "mints nothing for a symbol the answer already numbers" $ do
       answer <- parseExpressionThrows "⟦ λ ⤍ 𝜎1 ⟧"
-      fst (minted answer 4) `shouldBe` []
+      reserve answer 4 `shouldBe` Right ([], 4)
 
     it "mints nothing for an answer carrying no symbol at all" $ do
       answer <- parseExpressionThrows "⟦ Δ ⤍ 00- ⟧"
-      snd (minted answer 4) `shouldBe` 4
+      reserve answer 4 `shouldBe` Right ([], 4)
+      reserve answer maxBound `shouldBe` Right ([], maxBound)
+
+    it "accepts exactly the remaining supply and refuses the whole batch otherwise" $ do
+      answer <- parseExpressionThrows "⟦ a ↦ ⟦ λ ⤍ 𝜎 ⟧, b ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
+      reserve answer (maxBound - 2) `shouldBe` Right ([maxBound - 1, maxBound], maxBound)
+      reserve answer (maxBound - 1) `shouldBe` Left Exhausted
+
+    it "never hands out zero or wraps past the last symbol" $ do
+      answer <- parseExpressionThrows "⟦ λ ⤍ 𝜎 ⟧"
+      reserve answer (-1) `shouldBe` Left Exhausted
+      reserve answer (maxBound - 1) `shouldBe` Right ([maxBound], maxBound)
+      reserve answer maxBound `shouldBe` Left Exhausted
 
   describe "taken" $ do
     it "takes the last symbol the program already carries" $ do

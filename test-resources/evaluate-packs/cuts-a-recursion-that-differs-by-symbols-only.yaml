@@ -44,6 +44,11 @@ protocol: |
       renamed 𝑛·1·3 ⇛ ⟦ λ ⤍ L_down, x ↦ 𝜎3:λ ⟧  # from 𝑛·0·3, 𝜎1 as 𝜎2, 𝜎2 as 𝜎3
       𝑛·2·1 ≔ Φ.down( x ↦ 𝜎3:λ )  # 𝑛 of L_down
       𝑛·2·2 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎3:λ ⟧  # 𝕄(𝑛·2·1)
-      evaluated 𝑛·2·3 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎3:λ ⟧  # 𝑛·1·3
-    looped 𝜎4 ≔ ⟦ λ ⤍ L_down, x ↦ 𝜎3:λ ⟧.φ  # repeats 𝑛·1·3
+      remembered 𝑛·2·3 ≡ 𝑛·1·3  # ⟦ λ ⤍ L_down, x ↦ 𝜎3:λ ⟧
+      evaluated 𝑛·2·4 ≔ 𝑛·2·3  # 𝑛·1·3
+    recalled 𝑛·2·3 ⇒ 𝑛·1·3
+    recalled 𝑛·1·3 ⇒ 𝑛·0·3
+    recalled 𝑛·0·3 ⇒ 𝑛·0·1( x ↦ 𝜎1:λ )
+    recalled 𝑛·0·1 ⇒ Φ.down
+    looped 𝜎4 ≔ 𝑛·0·2.φ  # repeats 𝑛·1·3
     morphed 𝑛·0·4 ≔ 𝜎4:λ

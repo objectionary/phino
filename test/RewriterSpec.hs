@@ -9,7 +9,7 @@
 
 module RewriterSpec where
 
-import AST (Argument (ArTau), Attribute (AtLabel, AtRho), Binding (BiMeta, BiTau, BiVoid), Expression (ExApplication, ExDispatch, ExFormation, ExRoot, ExTermination, ExXi), attributeFromBinding)
+import AST (Argument (ArTau), Attribute (AtLabel, AtRho), Binding (BiAny, BiMeta, BiTau, BiVoid), Expression (ExApplication, ExDispatch, ExFormation, ExRoot, ExTermination, ExXi), Slot (Slot), attributeFromBinding)
 import Control.Exception (IOException, SomeException, throw)
 import Control.Monad (forM_, unless)
 import Data.Aeson
@@ -156,13 +156,20 @@ spec = do
 
   describe "a rule that raises while applicable is probed at the boundary" $ do
     let steps = [Step "boom" (\_ _ -> throw (userError "boom"))]
-        context depthSensitive = RewriteContext ExRoot 5 0 depthSensitive Nothing (building linked) (_normal linked) (every steps) MtDisabled Nothing dontSaveStep dontSaveMade
+        context candidates depthSensitive = RewriteContext ExRoot 5 0 depthSensitive Nothing (building linked) (_normal linked) (every candidates) MtDisabled Nothing dontSaveStep dontSaveMade
     it "treats the raise as not applicable without --depth-sensitive" $ do
-      (_, exceeded) <- rewrite ExXi steps (context False)
+      (_, exceeded) <- rewrite ExXi steps (context steps False)
       exceeded `shouldBe` False
     it "propagates the raise with --depth-sensitive" $
-      rewrite ExXi steps (context True)
+      rewrite ExXi steps (context steps True)
         `shouldThrow` (\exc -> "boom" `isInfixOf` show (exc :: IOException))
+    it "probes the remaining rule once after a raise" $ do
+      calls <- newIORef (0 :: Int)
+      let candidates = steps ++ [Step "miss" (\_ _ -> modifyIORef' calls (+ 1) >> pure Nothing)]
+      _ <- rewrite ExXi candidates (context candidates False)
+      count <- readIORef calls
+      unless (count == 1) $
+        expectationFailure ("The remaining rule was not probed exactly once after a raise (count " ++ show count ++ ")")
 
   describe "--must once --max-cycles stops the run" $
     forM_
@@ -357,6 +364,18 @@ spec = do
     it "holds for a formation rewritten between the same two meta bindings" $
       fast (ExFormation [BiMeta "B1", BiVoid (AtLabel "j"), BiMeta "B2"]) (ExFormation [BiMeta "B1", BiVoid (AtLabel "k"), BiMeta "B2"])
         `shouldBe` True
+    describe "anonymous binding slots on the fast path" $
+      forM_
+        [ ("keeps independent slots of the same kind", Slot "B" 8, Slot "B" 9, True)
+        , ("excludes the first slot when reused inside the pattern", Slot "B" 7, Slot "B" 9, False)
+        , ("excludes the last slot when reused inside the pattern", Slot "B" 9, Slot "B" 9, False)
+        , ("excludes the same slot used at both boundaries", Slot "B" 8, Slot "B" 7, False)
+        ]
+        ( \(description, inside, ending, expected) -> it description $ do
+            let formation label = ExFormation [BiAny (Slot "B" 7), BiTau (AtLabel label) (ExFormation [BiAny inside]), BiAny ending]
+            unless (fast (formation "x") (formation "y") == expected) $
+              expectationFailure "Fast-path eligibility did not match the anonymous slot identities"
+        )
     it "fails for a formation rewritten into a dispatch" $
       fast (ExFormation [BiMeta "B1", BiVoid (AtLabel "j"), BiMeta "B2"]) (ExDispatch ExXi (AtLabel "k"))
         `shouldBe` False

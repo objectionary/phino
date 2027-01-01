@@ -183,14 +183,15 @@ protocol: |
       𝔼(L_fork):  # 𝔼(𝑛2 of L_hold)
         renamed 𝑛·1·25 ⇛ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧  # from 𝑛·1·16, 𝜎5 as 𝜎6, 𝜎9 as 𝜎10
         𝑛·7·1 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧
-        evaluated 𝑛·7·2 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧  # 𝑛·1·25
-      𝑛4·1 ≔ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧  # 𝔼(𝑛2 of L_hold)
-      𝑛·1·27 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧ ⟧:out  # 𝑛 of L_hold
+        remembered 𝑛·7·2 ≡ 𝑛·1·25  # ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧
+        evaluated 𝑛·7·3 ≔ 𝑛·7·2  # 𝑛·1·25
+      𝑛4·1 ≔ 𝑛·7·2  # 𝔼(𝑛2 of L_hold)
+      𝑛·1·27 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ 𝑛·7·2 ⟧:out  # 𝑛 of L_hold
       𝕄(𝑛·1·27):
-        morphed 𝑛·1·28 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧ ⟧:out
+        morphed 𝑛·1·28 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ 𝑛·7·2 ⟧:out
       𝑛·1·29 ≔ 𝑛·1·28  # 𝕄(𝑛·1·27)
       remembered 𝑛·1·29 ≡ 𝑛·0·1
       memoized 𝑛·0·1 ⇛ 𝑛·1·29
       evaluated 𝑛·1·30 ≔ 𝑛·1·29  # 𝑛·0·1
-    normalized 𝑛·0·2 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ ⟦ λ ⤍ L_add, x ↦ 𝜎10:λ ⟧ ⟧  # 𝑛·1·30.out
+    normalized 𝑛·0·2 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ 𝑛·7·2 ⟧  # 𝑛·1·30.out
     morphed 𝑛·0·3 ≔ 𝑛·0·2

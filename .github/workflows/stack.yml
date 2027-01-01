@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   stack:
+    timeout-minutes: 60
     strategy:
       matrix:
         os: [macos-15, ubuntu-24.04, windows-2022]
@@ -32,17 +33,15 @@ jobs:
         with:
           ghc-version: ${{ matrix.ghc }}
           enable-stack: true
-          stack-no-global: true
+          cabal-update: false
           stack-version: '3.11.1'
       - uses: actions/cache@v6
         with:
           path: |
             ${{ env.STACK_ROOT }}
             .stack-work
-            ~/AppData/Local/Programs/stack
           key: ${{ runner.os }}-ghc${{ matrix.ghc }}-stack-${{ hashFiles('**/stack.yaml.lock') }}
           restore-keys: |
             ${{ runner.os }}-ghc${{ matrix.ghc }}-stack-
-      - run: stack setup
-      - run: stack build --fast
-      - run: stack test
+      - run: stack --system-ghc --no-install-ghc --skip-msys build --fast
+      - run: stack --system-ghc --no-install-ghc --skip-msys test

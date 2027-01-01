@@ -5,7 +5,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, opened, named, postponed, redubbed, resolver, ripe, shelved, sides, spelled, spelledBy, told, veiled, worths) where
+module Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, opened, named, separate, postponed, redubbed, resolver, ripe, shelved, sides, spelled, spelledBy, told, veiled, worths) where
 
 import AST
 import Control.Monad (forM_, unless, (>=>))
@@ -66,6 +66,12 @@ postponed (Sides store) term = do
   before <- _count <$> readIORef store
   name <- minted (Sides store) term
   name <$ modifyIORef' store (\known -> if known._count == before then known else known{_late = Set.union (Set.fromList [meta | ExMeta meta <- [name]]) known._late})
+
+separate :: Sides -> Expression -> IO Expression
+separate (Sides store) term = atomicModifyIORef' store $ \known ->
+  let next = succ known._count
+      name = T.pack ("n·" ++ show next)
+   in (known{_count = next, _terms = Map.insert name term known._terms, _spelt = Set.insert name known._spelt, _late = Set.insert name known._late}, ExMeta name)
 
 redubbed :: Sides -> Expression -> Expression -> IO Expression
 redubbed (Sides store) (ExMeta name) term = do

@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+steps: 100
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      'on': 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      'on': 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.app'
+input: |
+  ⟦
+    x ↦ ⟦ left🌵 ↦ ⟦ p ↦ Φ.x.atom.f ⟧, right🌵 ↦ ⟦ p ↦ Φ.seed ⟧, atom ↦ ⟦ ρ ↦ ∅, λ ⤍ L_fork, on🌵 ↦ ⟦ λ ⤍ 𝜎3 ⟧, left🌵 ↦ ξ.ρ.left🌵.p, right🌵 ↦ ξ.ρ.right🌵.p ⟧ ⟧,
+    seed ↦ Φ.link( acc ↦ ⟦⟧ ), link(acc) ↦ ⟦ f ↦ Φ.link( acc ↦ Φ.pair( l ↦ ξ.acc, r ↦ ξ.acc ) ) ⟧, pair(l, r) ↦ ⟦⟧,
+    pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, left ↦ ⟦ a ↦ Φ.x.atom.f, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎4 ⟧ ⟧ ⟧, right ↦ ⟦ a ↦ ⟦⟧, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧ ⟧ ⟧,
+    app ↦ Φ.pick.z.φ
+  ⟧
+fails: "--max-steps=100"
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎2:λ, left ↦ ⟦ a ↦ Φ.x.atom.f, z ↦ 𝜎4:λ:φ ⟧, right ↦ ⟦ a ↦ ⟦⟧, z ↦ 𝜎6:λ:φ ⟧ ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎2:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        morphed 𝑛·1·1 ≔ ⟦ a ↦ Φ.x.atom.f, z ↦ 𝜎4:λ:φ ⟧
+      𝕄(ξ.right):
+        morphed 𝑛·1·2 ≔ ⟦ a ↦ ⟦⟧, z ↦ 𝜎6:λ:φ ⟧
+      starved 100  # 𝕄(𝑛·1·1.a)

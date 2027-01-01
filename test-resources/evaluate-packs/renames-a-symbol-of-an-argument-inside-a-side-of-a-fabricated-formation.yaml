@@ -137,10 +137,11 @@ protocol: |
           shared 𝑛·3 ≔ ⟦ φ ↦ 𝑛·1·5, v ↦ ⟦⟧ ⟧
           renamed 𝑛·1·24 ⇛ ⟦ left🌵 ↦ 𝑛·3, right🌵 ↦ 𝑛·2, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, v ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.v, right🌵 ↦ ρ.right🌵.v ⟧, w ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧ ⟧  # from 𝑛·1·15, 𝜎5 as 𝜎6, 𝜎9 as 𝜎10, 𝜎7 as 𝜎8
           𝑛·5·1 ≔ ⟦ left🌵 ↦ 𝑛·3, right🌵 ↦ 𝑛·2, φ ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, v ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.v, right🌵 ↦ ρ.right🌵.v ⟧, w ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.w, right🌵 ↦ ρ.right🌵.w ⟧ ⟧
+          remembered 𝑛·5·1 ≡ 𝑛·1·24
           evaluated 𝑛·5·2 ≔ 𝑛·5·1  # 𝑛·1·24
-        normalized 𝑛·1·25 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧  # 𝑛·5·2.φ
-        morphed 𝑛·1·26 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
-      𝑛2·1 ≔ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧  # 𝕄(ξ.b)
+        remembered 𝑛·1·25 ≡ 𝑛·5·2.φ  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧
+        morphed 𝑛·1·26 ≔ 𝑛·1·25
+      𝑛2·1 ≔ 𝑛·1·25  # 𝕄(ξ.b)
       recalled 𝑛·1·16 ⇒ 𝑛·4·4.φ
       𝔼(L_fork):  # 𝔼(𝑛1 of L_hold)
         𝔻(ξ.on🌵):
@@ -160,10 +161,12 @@ protocol: |
         memoized 𝑛·1·16 ⇛ 𝑛·6·2
         evaluated 𝑛·6·6 ≔ 𝑛·6·2  # 𝑛·1·16
       𝑛3·1 ≔ 𝑛·6·2  # 𝔼(𝑛1 of L_hold)
+      recalled 𝑛·1·25 ⇒ 𝑛·5·2.φ
       𝔼(L_fork):  # 𝔼(𝑛2 of L_hold)
-        renamed 𝑛·7·1 ⇛ 𝑛·1·6  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎6:λ, left🌵 ↦ ρ.left🌵.φ, right🌵 ↦ ρ.right🌵.φ ⟧, from 𝑛·1·16, 𝜎5 as 𝜎6, 𝜎9 as 𝜎10, 𝜎7 as 𝜎8
-        𝑛·7·2 ≔ 𝑛·1·6
-        evaluated 𝑛·7·3 ≔ 𝑛·1·6  # 𝑛·7·1
+        renamed 𝑛·1·25 ⇛ 𝑛·1·6  # from 𝑛·1·16, 𝜎5 as 𝜎6, 𝜎9 as 𝜎10, 𝜎7 as 𝜎8
+        𝑛·7·1 ≔ 𝑛·1·6
+        remembered 𝑛·1·6 ≡ 𝑛·1·25
+        evaluated 𝑛·7·2 ≔ 𝑛·1·6  # 𝑛·1·25
       𝑛4·1 ≔ 𝑛·1·6  # 𝔼(𝑛2 of L_hold)
       𝑛·1·27 ≔ ⟦ x ↦ 𝑛·6·2, y ↦ 𝑛·1·6 ⟧:out  # 𝑛 of L_hold
       𝕄(𝑛·1·27):

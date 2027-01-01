@@ -111,6 +111,7 @@ protocol: |
           renamed 𝑛·1·25 ⇛ 𝑛·2·16  # from 𝑛·1·11, 𝜎1 as 𝜎2
           𝑛·3·1 ≔ Φ.box( f ↦ Φ.keep( x ↦ 𝑛·2·7.q ).q )  # 𝑛 of L_pick
           𝑛·3·2 ≔ 𝑛·2·16  # 𝕄(𝑛·3·1)
+          remembered 𝑛·3·2 ≡ 𝑛·1·25
           evaluated 𝑛·3·3 ≔ 𝑛·3·2  # 𝑛·1·25
         normalized 𝑛·1·26 ≔ Φ.step( f ↦ 𝑛·3 )  # 𝑛·3·3.k
         𝑛·1·27 ≔ Φ.step( f ↦ 𝑛·3 )
@@ -234,6 +235,7 @@ markup: |
           <renamed of="𝑛·1·25" as="𝑛·2·16" from="𝑛·1·11"><as symbol="𝜎1" by="𝜎2"/></renamed>
           <built meta="𝑛·3·1">𝑒·2·5</built>
           <answered meta="𝑛·3·2">𝑛·2·16</answered>
+          <remembered of="𝑛·3·2" as="𝑛·1·25"/>
           <evaluated meta="𝑛·3·3" of="𝑛·1·25">𝑛·3·2</evaluated>
         </evaluate>
         <normalized meta="𝑛·1·26" of="𝑛·3·3.k">𝑒·1·10</normalized>

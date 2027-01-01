@@ -26,7 +26,7 @@ import qualified Data.Text.Lazy as L
 import qualified Data.Text.Lazy.IO as L
 import Dataize
 import Deps (Judgment (..), dontSaveMade)
-import Ebnf (ebnf)
+import qualified Ebnf
 import Emit (emitted)
 import Encoding
 import Engine (Engine (..), builder, cheat, current, stepOf)
@@ -210,7 +210,8 @@ runDataize args OptsDataize{..} = do
   build <- builder linked expr
   header <- headerOf args _inputFile input expr _symbolic lambdas
   ((outcome, chain, _), universe, aim) <-
-    withEvalFunc
+    withSymbolicEval
+      lambdas
       _protocol
       _minutes
       _profile
@@ -304,7 +305,8 @@ runMorph args OptsMorph{..} = do
   build <- builder linked expr
   header <- headerOf args _inputFile input expr _symbolic lambdas
   ((yielded, chain, _), universe, aim) <-
-    withEvalFunc
+    withSymbolicEval
+      lambdas
       _protocol
       _minutes
       _profile
@@ -369,7 +371,7 @@ runMorph args OptsMorph{..} = do
     listing e = escapeXMLText (P.printExpression' e (_sugarType, UNICODE, _flat, _margin))
 
 runEbnf :: OptsEbnf -> IO ()
-runEbnf OptsEbnf{..} = printOut _targetFile (ebnf expression)
+runEbnf OptsEbnf{..} = printOut _targetFile (Ebnf.formatted _outputFormat expression)
 
 runExplain :: OptsExplain -> IO ()
 runExplain OptsExplain{..} = do
