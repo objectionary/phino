@@ -557,7 +557,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           , let used = reached source pairing (touched look firing (Just answer))
           , Map.null (Map.restrictKeys added used)
           , let protected = Set.intersection imports (Set.fromList (symbols' look first))
-          , all (\(idx, other) -> Set.notMember idx protected || Set.notMember idx used || dependent look minters book pairing idx other) changed
+          , all (\(idx, _) -> Set.notMember idx protected || Set.notMember idx used) changed
           , let literal = Set.fromList (concatMap dataOperands (firing : Map.elems (Map.restrictKeys minters (Set.difference used (Map.keysSet pairing)))))
           , Set.null (Set.intersection literal (Set.fromList [bytes | (idx, other) <- Map.toList pairing, Just bytes <- [Map.lookup idx spelt], Map.lookup other spelt /= Just bytes]))
           ]
@@ -602,23 +602,6 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
         plainAttr (AtMeta _) = False
         plainAttr (AtAny _) = False
         plainAttr _ = True
-    dependent :: (T.Text -> Maybe Expression) -> Map.Map Int Firing -> Ledger -> Map.Map Int Int -> Int -> Int -> Bool
-    dependent look minters (Ledger entries spelt) pairing idx other = fromMaybe False $ do
-      earlier@(Firing func operands normals bindings) <- Map.lookup idx minters
-      second@(Firing name arguments terms held) <- Map.lookup other minters
-      guard (func == name && map (first renamed) operands == arguments)
-      guard (length normals == length terms && and (zipWith aligned normals terms))
-      guard (case (bindings, held) of (Just left, Just right) -> aligned left right; _ -> bindings == held)
-      left <- output earlier
-      right <- output second
-      pure ((Map.lookup idx =<< bijection' look left right) == Just other)
-      where
-        renamed :: Int -> Int
-        renamed symbol = Map.findWithDefault symbol symbol pairing
-        aligned :: Expression -> Expression -> Bool
-        aligned left right = maybe False (all (\(source, target) -> renamed source == target) . Map.toList) (bijection' look left right)
-        output :: Firing -> Maybe Expression
-        output firing = ended . snd <$> lookup firing (Map.findWithDefault [] (plain spelt firing) entries)
     dataOperands :: Firing -> [Bytes]
     dataOperands (Firing _ operands _ _) = rights operands
     same :: Map.Map Int Bytes -> Int -> Int -> Bool

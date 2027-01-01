@@ -351,6 +351,60 @@ spec = do
           , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
           ]
 
+  describe "renaming arguments while evaluating a closed call" $ do
+    let cases = [("keeps a symbol recalled inside a fresh call", False), ("keeps a symbol recalled from a prewarmed call", True)]
+    forM_ cases $ \(description, warm) -> it description $ do
+      program <- parseExpressionThrows' MONOFORM "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, p(i) ↦ ⟦ λ ⤍ L_p ⟧, fetch ↦ ⟦ λ ⤍ L_fetch ⟧, h(b, a) ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ).got, q ↦ Φ.new( x ↦ 22-:Δ ).got ) ⟧, out(a) ↦ ⟦ λ ⤍ L_out ⟧, app ↦ Φ.out( a ↦ Φ.go.out ).got ⟧"
+      preserved' "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎3:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎4:λ ⟧ ⟧" program $
+        T.unlines $
+          [ "- λ: L_new"
+          , "  dataize:"
+          , "    𝛿1: $.x"
+          , "  𝑛: ⟦ got ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
+          , "- λ: L_p"
+          , "  morph:"
+          , "    𝑛1: $.i"
+          , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
+          , "- λ: L_top"
+          , "  morph:"
+          , "    𝑛1: $.p"
+          , "    𝑛2: $.q"
+          , "  𝑛: ⟦ p1 ↦ Φ.p( i ↦ 𝑛1 ), p2 ↦ Φ.p( i ↦ 𝑛2 ), a1 ↦ 𝑛1, a2 ↦ 𝑛2 ⟧"
+          , "- λ: L_hold"
+          , "  morph:"
+          , "    𝑛1: $.a.p1"
+          , "    𝑛2: $.a.p2"
+          , "    𝑛3: $.a.a1"
+          , "    𝑛4: $.a.a2"
+          ]
+            ++ ["    𝑛7: Φ.fetch" | warm]
+            ++ [ "  evaluate:"
+               , "    𝑛5: 𝑛1"
+               , "    𝑛6: 𝑛2"
+               ]
+            ++ ["    𝑛8: 𝑛7" | warm]
+            ++ [ "  𝑛: ⟦ out ↦ ⟦ x ↦ Φ.h( b ↦ 𝑛5, a ↦ 𝑛3 ).got, y ↦ Φ.h( b ↦ 𝑛6, a ↦ 𝑛4 ).got ⟧ ⟧"
+               , "- λ: L_h"
+               , "  morph:"
+               , "    𝑛1: Φ.fetch"
+               , "    𝑛2: $.b"
+               , "    𝑛3: $.a"
+               , "  evaluate:"
+               , "    𝑛4: 𝑛1"
+               , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛4, two ↦ 𝑛2 ⟧ ⟧"
+               , "- λ: L_out"
+               , "  morph:"
+               , "    𝑛1: $.a.x"
+               , "    𝑛2: $.a.y"
+               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+               , "- λ: L_fetch"
+               , "  morph:"
+               , "    𝑛1: Φ.p( i ↦ " <> (if warm then "Φ.new( x ↦ 11-:Δ ).got" else "𝜎1:λ") <> " )"
+               , "  evaluate:"
+               , "    𝑛2: 𝑛1"
+               , "  𝑛: 𝑛2"
+               ]
+
   describe "renaming a symbol that stands for a datum" $ do
     let program = "⟦ add(x) ↦ ⟦ λ ⤍ L_add ⟧, h(c) ↦ ⟦ λ ⤍ L_h ⟧, go ↦ ⟦ λ ⤍ L_hold, p ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ), k1 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ) ), k2 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 02- ⟧ ) ) ⟧, app ↦ Φ.go.out ⟧"
         rules = "- λ: L_add\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_h\n  morph:\n    𝑛1: $.c\n  symbolize:\n    𝑛2: 𝑛1\n  𝑛: ⟦ got ↦ Φ.add( x ↦ 𝑛2 ) ⟧\n- λ: L_hold\n  dataize:\n    𝛿1: $.p\n  morph:\n    𝑛1: $.k1.got\n    𝑛2: $.k2.got\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛3, y ↦ 𝑛4 ⟧ ⟧\n"
@@ -736,7 +790,9 @@ spec = do
       `shouldThrow` (\e -> "--max-steps=7" `isInfixOf` show (e :: SomeException))
   where
     preserved :: Expression -> T.Text -> Expectation
-    preserved program rules = do
+    preserved = preserved' "⟦ x ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎2:λ ⟧ ⟧"
+    preserved' :: String -> Expression -> T.Text -> Expectation
+    preserved' wanted program rules = do
       table <- withLambdasOf rules readLambdas
       cells <- memoized True
       facts <- factual True
@@ -746,7 +802,7 @@ spec = do
       seedTaus program
       started program ctx
       (yielded -> answer, _, _) <- morph program emptyState ctx
-      expected <- parseExpressionThrows' MONOFORM "⟦ x ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎2:λ ⟧ ⟧"
+      expected <- parseExpressionThrows' MONOFORM wanted
       unless (printed answer == printed expected) (expectationFailure ("An independently recalled symbol was changed: " <> printed answer))
     sides :: Expression -> [Expression]
     sides (ExFormation bds) = [side | BiTau AtRho (ExFormation fabricated) <- bds, BiTau (AtLabel label) side <- fabricated, label `elem` ["left🌵", "right🌵"]]
