@@ -204,17 +204,33 @@ pending bds =
   where
     fabricated :: [Binding] -> Bool
     fabricated parent =
-      length [label | BiTau (AtLabel label) side <- parent, "🌵" `T.isSuffixOf` label, shared side] == 2
-        && or [branch == template | BiTau _ (ExFormation branch) <- parent]
-    template :: [Binding]
-    template = BiVoid AtRho : [bd | bd <- bds, attributeFromBinding bd /= Just AtRho]
+      or
+        [ matched attr == 2 && BiVoid AtRho `elem` branch && applied branch
+        | BiTau attr (ExFormation branch) <- parent
+        , own attr
+        ]
+      where
+        sides :: Set Attribute
+        sides = Set.fromList [part | BiTau part@(AtLabel _) side <- parent, shared side]
+        matched :: Attribute -> Int
+        matched attr = Set.size (Set.fromList [part | (part, target) <- paths, target == attr, part `Set.member` sides])
+    paths :: [(Attribute, Attribute)]
+    paths = forwarded bds
+    applied :: [Binding] -> Bool
+    applied branch = length branch == length bds && and (uncurry (zipWith preserved) (aligned branch bds))
+    preserved :: Binding -> Binding -> Bool
+    preserved (BiVoid attr) (BiTau label _) = attr == label
+    preserved before after = before == after
     shared :: Expression -> Bool
     shared (ExMeta name) = isName name
     shared (ExApplication term _) = shared term
     shared _ = False
 
 asked :: [Binding] -> [Expression]
-asked bds = [ExDispatch (ExFormation (filter (not . isLambda) bds)) part | null [attr | BiTau attr _ <- bds, own attr], BiTau part path <- bds, not (own part), ExDispatch (ExDispatch (ExDispatch ExXi AtRho) part') _ <- [unwrapped path], part == part']
+asked bds = [ExDispatch (ExFormation (filter (not . isLambda) bds)) part | null [attr | BiTau attr _ <- bds, own attr], (part, _) <- forwarded bds]
+
+forwarded :: [Binding] -> [(Attribute, Attribute)]
+forwarded bds = [(part, target) | BiTau part path <- bds, not (own part), ExDispatch (ExDispatch (ExDispatch ExXi AtRho) part') target <- [unwrapped path], part == part']
   where
     unwrapped :: Expression -> Expression
     unwrapped (ExApplication term _) = unwrapped term

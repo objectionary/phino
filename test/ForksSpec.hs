@@ -275,6 +275,11 @@ spec = do
       fork "L_hi" (Left 35) "⟦ left🌵 ↦ ⟦ do ↦ ⟦ ke ↦ Φ.su ⟧ ⟧, do ↦ ⟦ λ ⤍ L_plus, ag ↦ Φ.mi ⟧ ⟧" "⟦ do ↦ ⟦ ke ↦ ∅ ⟧ ⟧" >>= (`shouldSatisfy` isRight)
     it "takes no atom reading a neighbour by the name of its own attribute for a fork" $
       fork "L_pu" (Left 58) "⟦ ag ↦ ⟦ do ↦ ⟦ ke ↦ Φ.su ⟧ ⟧, do ↦ ⟦ λ ⤍ L_plus, ag ↦ ξ.ρ.ag.do ⟧ ⟧" "⟦ do ↦ ⟦ ke ↦ ∅ ⟧ ⟧" >>= (`shouldSatisfy` isRight)
+    it "refuses an atom with no forwarding paths to its parent's shared sides" $ do
+      let void = BiVoid (AtLabel "n")
+          atom = [BiLambda (Function "L_plain"), void]
+          parent = ExFormation [BiTau (AtLabel "p") (ExFormation (BiVoid AtRho : atom)), BiTau (AtLabel "unrelated🌵") (ExMeta "n·1"), BiTau (AtLabel "also-unrelated🌵") (ExMeta "n·2")]
+      forked (leading (const Nothing) []) (fabric (Function "L_outer")) Nothing (Left 41) (ExMeta "n·3", ExFormation (BiTau AtRho parent : atom)) (ExMeta "n·4", ExFormation [void]) >>= (`shouldBe` Left (Holding Lefthand AtLambda))
     it "tells about a void behind an alias of an attribute the other side binds in full" $
       fork "L_ok" (Left 41) "⟦ fe ↦ ξ.ha, ha ↦ ⟦ iq ↦ ∅ ⟧ ⟧" "⟦ fe ↦ ⟦ iq ↦ Φ.vu ⟧ ⟧" >>= (`shouldBe` Left (Unripe Lefthand [AtLabel "fe", AtLabel "iq"]))
     it "keeps a path both sides bind an attribute to" $ do
