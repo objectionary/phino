@@ -32,7 +32,7 @@ import Forks (Fabric, Refusal (Unnamed, Unripe), Side (Lefthand, Righthand), ask
 import Lambdas (Ending (..), Lambda (..), Line (..), Meta (..), SymbolId, cast, cursor, emptyLambdas, freshSlots, ignored, matched, minted, rebuilt, retraced, rewritten, sited, stayed, supply, symbolIndex, symbolized, terminators, thrown)
 import Matcher (MetaValue (..), Subst (..), combine, substEmpty, substSingle, substSlot)
 import qualified Matcher
-import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolvingWith, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
+import Morph (Answer (..), Budget (..), Coin (..), Firing (..), Kept (..), Kindred, ReduceContext (..), ReduceException (..), Steps (..), adopted, announced, answering, argued, awaited, borrowed, borrowing, called, charged, claim, coined, counted, culprit, declaring, deeper, doubting, echoed, effacing, ended, fired, followed, forced, halted, isLambda, kindle, kindred, lambda, merging, minting, morphing, noted, opening, overseen, placed, planting, recalled, remember, remembered, remembering, resolvingWith, retained, retracing, rewriting, settled, shedded, silenced, spell, starved, struck, tracking, unparked, unstated, unveiled, voided)
 import Printer (printExpression, printFunction)
 import Rewriter (RewriteException)
 import Rule (RuleContext (RuleContext))
@@ -107,7 +107,8 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
       stamp <- counted caller._memo
       exhausted <- starved caller._memo
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
-      let ctx = caller{_nesting = caller._nesting + 1, _raising = terminators caller._symbolic}
+      memo <- borrowing caller._memo
+      let ctx = caller{_nesting = caller._nesting + 1, _raising = terminators caller._symbolic, _memo = memo}
       outcome <- try $ overseen ctx $ raised ctx $ do
         (bound, dataized, conditions) <- foldM (down ctx) (substEmpty, state{_raisers = Map.empty}, []) entry._dataized
         (bound', morphed, normals) <- foldM (through ctx (joining entry._ending) "morph" (still pure)) (bound, dataized, []) entry._morphed
@@ -115,8 +116,14 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         branches <- sides entry._ending
         let firing = Firing func (reverse conditions) (reverse normals' ++ branches) (unread entry)
         known <- remembered caller firing
-        (answer, state') <- maybe (worked ctx entry firing bound'' undressed) (\(first, answer) -> (answer, undressed) <$ doubting ctx (form : normals') answer <* maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first) known
-        (answer, state') <$ kindle caller._sides caller._memo early form firing answer
+        (answer, state') <- case known of
+          Nothing -> worked ctx entry firing bound'' undressed
+          Just (first, answer) -> do
+            doubting ctx (form : normals') answer
+            borrowed ctx answer
+            maybe (claim caller._memo firing (Just form) answer >> shown ctx._nesting answer) (\call -> recited ctx._nesting call answer) first
+            pure (answer, undressed)
+        (answer, state') <$ kindle caller._sides memo early form firing answer
       case outcome of
         Right (answer, state') -> do
           retained caller._memo form stamp (Answered answer)
@@ -224,6 +231,7 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
     told (Answered answer) = do
       doubting caller [form] answer
       caller._saveEval (EvFiring caller._nesting func caller._judgment caller._site)
+      borrowed caller answer
       recited (caller._nesting + 1) form answer
       closed answer
       pure (ended answer, carrying answer state)
