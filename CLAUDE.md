@@ -1589,7 +1589,12 @@ An operand the answer drops counts too: the protocol writes the ones of
 `dataize`, and the memo finds a later call by all of them. So a call whose entry
 morphs an argument holding such a symbol always fires anew. Two symbols that
 `symbolize` lines minted for the same bytes stand for one value, so such a
-renaming harms nothing (`same`). A symbol the keys pair themselves isnt checked
+renaming harms nothing (`same`). A changed pair of data symbols can leave a
+recalled firing that read the old bytes directly, without naming the symbol
+that spelled them. If a reachable firing, before a paired symbol stops the
+walk, read those old bytes as a literal data operand, `kindred` takes no kin
+and the call fires anew (#2803).
+A symbol the keys pair themselves isnt checked
 (#2797), and neither is a whole argument the kept answer holds for a reason of
 its own (#2810).
 The price is that a recursion whose rounds spell one argument in different ways

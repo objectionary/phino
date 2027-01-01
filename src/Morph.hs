@@ -22,7 +22,7 @@ import Control.Exception (Exception, catch, evaluate, handle, throwIO, try)
 import Control.Monad (foldM, forM_, guard, join, mfilter, unless, when, (>=>))
 import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (first, second)
-import Data.Either (lefts)
+import Data.Either (lefts, rights)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
@@ -533,10 +533,15 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           , Just pairing <- [widened look kin swaps abstract]
           , not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other])
           , let added = Map.filterWithKey (\idx other -> not (holds ctx._world idx) && not (same spelt idx other)) (Map.difference pairing abstract)
-          , Map.null (Map.restrictKeys added (reached source pairing (touched look firing (Just answer))))
+          , let used = reached source pairing (touched look firing (Just answer))
+          , Map.null (Map.restrictKeys added used)
+          , let literal = Set.fromList (concatMap dataOperands (firing : Map.elems (Map.restrictKeys minters (Set.difference used (Map.keysSet pairing)))))
+          , Set.null (Set.intersection literal (Set.fromList [bytes | (idx, other) <- Map.toList pairing, Just bytes <- [Map.lookup idx spelt], Map.lookup other spelt /= Just bytes]))
           ]
   awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
   where
+    dataOperands :: Firing -> [Bytes]
+    dataOperands (Firing _ operands _ _) = rights operands
     same :: Map.Map Int Bytes -> Int -> Int -> Bool
     same spelt idx other = idx == other || any (`elem` Map.lookup other spelt) (Map.lookup idx spelt)
     sources :: (T.Text -> Maybe Expression) -> Map.Map Int Firing -> Ledger -> Map.Map Int Coin -> Int -> [Int]

@@ -275,6 +275,30 @@ spec :: Spec
 spec = do
   known <- runIO fixtureLambdas
 
+  describe "renaming a symbol that stands for a datum" $ do
+    let program = "⟦ add(x) ↦ ⟦ λ ⤍ L_add ⟧, h(c) ↦ ⟦ λ ⤍ L_h ⟧, go ↦ ⟦ λ ⤍ L_hold, p ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ), k1 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ) ), k2 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 02- ⟧ ) ) ⟧, app ↦ Φ.go.out ⟧"
+        rules = "- λ: L_add\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_h\n  morph:\n    𝑛1: $.c\n  symbolize:\n    𝑛2: 𝑛1\n  𝑛: ⟦ got ↦ Φ.add( x ↦ 𝑛2 ) ⟧\n- λ: L_hold\n  dataize:\n    𝛿1: $.p\n  morph:\n    𝑛1: $.k1.got\n    𝑛2: $.k2.got\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛3, y ↦ 𝑛4 ⟧ ⟧\n"
+        check acyclic' source = do
+          expr <- parseExpressionThrows' MONOFORM source
+          table <- withLambdasOf rules readLambdas
+          cells <- memoized acyclic'
+          facts <- factual acyclic'
+          ctx <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+          let actual = ctx{_symbolic = table, _acyclic = acyclic', _memo = cells, _facts = Just facts}
+          started expr actual
+          (yielded -> morphed, _, _) <- morph expr emptyState actual
+          case morphed of
+            ExFormation bds -> case [idx | BiTau attr value <- bds, attr `elem` [AtLabel "x", AtLabel "y"], Just idx <- [denoted value]] of
+              [left, right] -> pure (left == right)
+              _ -> expectationFailure ("Expected two symbols: " <> printExpression morphed) >> pure False
+            _ -> expectationFailure ("Expected a formation: " <> printExpression morphed) >> pure False
+    it "keeps answers on different data distinct without renaming" $
+      check False program `shouldReturn` False
+    it "keeps answers on different data distinct with renaming" $
+      check True program `shouldReturn` False
+    it "still shares an answer when both data are equal" $
+      check True (T.unpack (T.replace "02-" "01-" (T.pack program))) `shouldReturn` True
+
   describe "names a void in an object handed over after losing an attribute" $ do
     let program more = "⟦ done ↦ ⟦⟧, pair(l,r) ↦ ⟦ λ ⤍ L_pair ⟧, app ↦ ⟦ b ↦ ⟦ λ ⤍ L_next, o ↦ ⟦ λ ⤍ L_give ⟧" <> more <> " ⟧, λ ⤍ L_hold ⟧.φ ⟧"
         rules give steps left right =
