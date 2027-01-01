@@ -450,7 +450,10 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
         postponed known = do
           call <- called univ ctx (ExFormation bds) known >>= traverse (argued univ ctx state' site (ExFormation bds) known)
           fresh <- coined caller
-          ctx._saveEval (EvDeferred ctx._nesting fresh Morphing (ExFormation known) call (ExDispatch site AtPhi))
+          let copy = ExFormation known
+              origin = ExDispatch site AtPhi
+          struck ctx._memo [(fresh, Postponed Morphing copy call origin)]
+          ctx._saveEval (EvDeferred ctx._nesting fresh Morphing copy call origin)
           pure (ExFormation [BiLambda (FnSymbol fresh)])
     postponing _ _ _ _ = pure Nothing
     concluded :: ReduceContext -> Lambda -> [Either Int Bytes] -> Subst -> State -> IO (Answer, State)
