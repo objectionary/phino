@@ -3,7 +3,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Functions (buildTerm, buildFunctions, contextualizing, execFunctions, nameOf) where
+module Functions (basic, buildTerm, buildFunctions, contextualizing, execFunctions, nameOf) where
 
 import AST
 import Builder
@@ -26,7 +26,6 @@ import Parser (ParserException (CouldNotParseAttribute), parseAttributeThrows, p
 import Printer (printAttribute, printExpression, printExtraArg)
 import Random (randomString)
 import Regexp
-import Tau (freshTau)
 import Text.Printf (printf)
 import qualified Yaml as Y
 
@@ -36,25 +35,26 @@ execFunctions = ["evaluate", "morph"]
 buildFunctions :: [String]
 buildFunctions = ["contextualize", "random-tau", "dataize", "concat", "sed", "random-string", "size", "tau", "string", "number", "sum", "join", "named"]
 
-buildTerm :: BuildTermFunc
-buildTerm func args subst = do
+buildTerm :: IO T.Text -> BuildTermFunc
+buildTerm fresh func args subst = do
   logDebug (printf "Building new term using '%s' function..." func)
-  buildTerm' func args subst
+  case func of
+    "random-tau" -> _randomTau fresh args subst
+    "join" -> _join fresh args subst
+    _ -> basic func args subst
 
-buildTerm' :: BuildTermFunc
-buildTerm' "contextualize" = _contextualize
-buildTerm' "random-tau" = _randomTau
-buildTerm' "dataize" = _dataize
-buildTerm' "concat" = _concat
-buildTerm' "sed" = _sed
-buildTerm' "random-string" = _randomString
-buildTerm' "size" = _size
-buildTerm' "tau" = _tau
-buildTerm' "string" = _string
-buildTerm' "number" = _number
-buildTerm' "sum" = _sum
-buildTerm' "join" = _join
-buildTerm' func = _unsupported func
+basic :: BuildTermFunc
+basic "contextualize" = _contextualize
+basic "dataize" = _dataize
+basic "concat" = _concat
+basic "sed" = _sed
+basic "random-string" = _randomString
+basic "size" = _size
+basic "tau" = _tau
+basic "string" = _string
+basic "number" = _number
+basic "sum" = _sum
+basic func = _unsupported func
 
 argToBytes :: Y.ExtraArgument -> Subst -> IO Bytes
 argToBytes (Y.ArgBytes bytes) subst = buildBytesThrows bytes subst
@@ -101,9 +101,9 @@ nameOf universe [Y.ArgExpression expr] subst = do
   pure (TeExpression (nameIn universe form))
 nameOf _ _ _ = throwIO (userError "Function named() requires exactly 1 argument as expression")
 
-_randomTau :: BuildTermMethod
-_randomTau [] _ = TeAttribute . AtLabel <$> freshTau
-_randomTau _ _ = throwIO (userError "Function random-tau() requires exactly 0 arguments")
+_randomTau :: IO T.Text -> BuildTermMethod
+_randomTau fresh [] _ = TeAttribute . AtLabel <$> fresh
+_randomTau _ _ _ = throwIO (userError "Function random-tau() requires exactly 0 arguments")
 
 _dataize :: BuildTermMethod
 _dataize [Y.ArgBytes bytes] subst = do
@@ -247,9 +247,9 @@ _sum args subst = do
   nums <- traverse (`argToNumber` subst) args
   pure (TeExpression (DataNumber (numToBts (sum nums))))
 
-_join :: BuildTermMethod
-_join [] _ = pure (TeBindings [])
-_join args subst = do
+_join :: IO T.Text -> BuildTermMethod
+_join _ [] _ = pure (TeBindings [])
+_join fresh args subst = do
   bds <- buildBindingGroups args
   TeBindings <$> go bds Set.empty
   where
@@ -330,12 +330,8 @@ _join args subst = do
     renameArgument changes depth (ArTau attr expr) = ArTau attr (renameExpression changes depth expr)
     freshAttr :: Set.Set Attribute -> IO Attribute
     freshAttr unavailable = do
-      term <- _randomTau [] subst
-      case term of
-        TeAttribute attr'
-          | Set.member attr' unavailable -> freshAttr unavailable
-          | otherwise -> pure attr'
-        _ -> throwIO (userError "random-tau() did not return an attribute, internal invariant violated")
+      attr <- AtLabel <$> fresh
+      if Set.member attr unavailable then freshAttr unavailable else pure attr
 
 _unsupported :: BuildTermFunc
 _unsupported func _ _ = throwIO (userError (printf "Function %s() is not supported or does not exist" func))

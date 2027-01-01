@@ -30,7 +30,7 @@ import Deps (Duration (..), Evaluation (EvEmptied, EvHeader, EvJoined, EvMinted,
 import Encoding (Encoding (UNICODE))
 import Engine qualified
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, frugal, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf, yielded)
+import Fixtures (defaultReduceContext, documentContext, fixtureLambdas, frugal, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf, yielded)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
@@ -46,7 +46,6 @@ import Sides qualified
 import Sugar (SugarType (SWEET))
 import System.FilePath (makeRelative, takeFileName)
 import System.Timeout (timeout)
-import Tau (seedTaus)
 import Test.Hspec
 import Yaml (ExtraArgument (..))
 
@@ -82,13 +81,12 @@ testSymbols :: FilePath -> Expectation
 testSymbols pth = do
   pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
-  seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   let hidden = hideRho /= Just False
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     (_, written) <- recorded' hidden $ \record -> do
-      ctx <- contextOf pack loc known record
+      ctx <- contextOf pack expr loc known record
       record (EvRun Morphing (T.pack (printExpression loc)))
       started expr ctx
       case fails of
@@ -109,12 +107,11 @@ testMarkup :: FilePath -> Expectation
 testMarkup pth = do
   pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
-  seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     (_, written) <- recordedXml $ \record -> do
-      ctx <- contextOf pack loc known record
+      ctx <- contextOf pack expr loc known record
       record (EvRun Morphing (T.pack (printExpression loc)))
       started expr ctx
       morph expr emptyState ctx
@@ -124,13 +121,12 @@ tersely :: FilePath -> IO (SymbolPack, Expression, String)
 tersely pth = do
   pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
-  seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     now <- getZonedTime
     (_, written) <- recordedTerse $ \record -> do
-      ctx <- contextOf pack loc known record
+      ctx <- contextOf pack expr loc known record
       record . EvHeader (Header "0.0.183" Nothing now ["morph"] (World Nothing 1 1 1 1) Nothing) loc =<< locatedExpression loc expr
       started expr ctx
       try (void (morph expr emptyState ctx)) :: IO (Either SomeException ())
@@ -166,7 +162,7 @@ testReversed pth = do
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     let reduced :: Expression -> IO Expression
-        reduced term = seedTaus term >> fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> yielded morphed) <$> morph term emptyState ctx))
+        reduced term = fst <$> recorded' True (contextOf pack term loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> yielded morphed) <$> morph term emptyState ctx))
     case fails of
       Just message -> reduced (reversed expr) `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
       Nothing -> do
@@ -176,12 +172,12 @@ testReversed pth = do
     shouldReturnAlike :: IO Expression -> Expression -> Expectation
     shouldReturnAlike action expected = action >>= (`shouldSatisfy` alike expected)
 
-contextOf :: SymbolPack -> Expression -> Lambdas -> SaveEvalFunc -> IO ReduceContext
-contextOf SymbolPack{..} loc known record = do
+contextOf :: SymbolPack -> Expression -> Expression -> Lambdas -> SaveEvalFunc -> IO ReduceContext
+contextOf SymbolPack{..} expr loc known record = do
   cells <- memoized (acyclic == Just True)
   facts <- factual (acyclic == Just True)
   tally <- tallied firings
-  base <- defaultReduceContext loc
+  base <- documentContext expr loc
   pure
     base
       { _partial = partial == Just True
@@ -687,7 +683,7 @@ spec = do
           loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
           table <- withLambdasOf (T.pack symbolic) readLambdas
           joins <- newIORef Map.empty
-          ctx <- contextOf pack loc table (\case EvJoined _ _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides'); _ -> pure ())
+          ctx <- contextOf pack expr loc table (\case EvJoined _ _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides'); _ -> pure ())
           (yielded -> morphed, _, _) <- morph expr emptyState ctx
           known' <- readIORef joins
           chosen known' answers morphed `shouldBe` Just expected
@@ -855,10 +851,9 @@ spec = do
       table <- withLambdasOf rules readLambdas
       cells <- memoized True
       facts <- factual True
-      base <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+      base <- documentContext program (ExDispatch ExRoot (AtLabel "app"))
       let ctx = base{_symbolic = table, _acyclic = True, _memo = cells, _facts = Just facts}
           printed term = printExpressionHidingRho' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
-      seedTaus program
       started program ctx
       (yielded -> answer, _, _) <- morph program emptyState ctx
       expected <- parseExpressionThrows' MONOFORM wanted
