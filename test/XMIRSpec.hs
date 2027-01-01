@@ -13,7 +13,7 @@ import Control.Exception (SomeException, displayException, try)
 import Control.Monad (forM_, unless, void)
 import Data.Aeson
 import Data.Char (isDigit)
-import Data.List (intercalate)
+import Data.List (intercalate, isInfixOf)
 import Data.Map qualified as M
 import Data.Text qualified as T
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
@@ -325,6 +325,9 @@ spec = do
       , ("keeps Δ data behind a sibling binding", "[[ top -> [[ a -> [[]], D> FF- ]] ]]")
       , ("keeps Δ data between sibling bindings", "[[ top -> [[ a -> [[]], D> 01-02, b -> [[]] ]] ]]")
       , ("keeps a bare 'Q' bound to a named attribute", "[[ x -> Q ]]")
+      , ("keeps a dollar sign inside a label", "[[ j$com -> Q ]]")
+      , ("keeps uppercase letters and underscores inside a label", "[[ j$Native_debug -> Q ]]")
+      , ("keeps at signs and percent signs inside JEO labels", "[[ jm$object@init@ -> Q, annotation-0-Ljava%2Flang%2FDeprecated%3B -> Q ]]")
       , ("keeps a formation bound to φ", "[[ k -> [[ @ -> [[ L> S8 ]] ]] ]]")
       , ("keeps byte data and sibling bindings in an application argument", "[[ x -> Q.y(a -> [[ D> 01-02, b -> Q.z ]]) ]]")
       , ("keeps data after an application argument's sibling binding", "[[ top -> [[ @ -> ⊥(a -> [[ x -> [[]], D> 00-FF ]]) ]] ]]")
@@ -336,6 +339,42 @@ spec = do
           back <- xmirToPhi xmir'
           back `shouldBe` expr
       )
+
+  describe "XMIR byte data" $ do
+    forM_ ["hello", "0a-0b", "ZZ-QQ", "01-02-", "!d1", "!d"] $ \datum ->
+      it ("rejects data written as " ++ show datum) $ do
+        let element = "<o name=\"y\">" ++ datum ++ "</o>"
+        result <- try (void (parseXMIRThrows ("<object><o name=\"x\">" ++ element ++ "</o></object>") >>= xmirToPhi)) :: IO (Either SomeException ())
+        let message = either displayException (const "") result
+        unless (all (`isInfixOf` message) ["The data '" ++ datum ++ "' is not a sequence of bytes", element]) $
+          expectationFailure ("The reader did not reject invalid byte data with its XMIR element, got " ++ show result)
+    forM_ ["--", "A8-", "01-99-FE"] $ \datum ->
+      it ("keeps the byte data " ++ datum ++ " when printed as phi") $ do
+        expected <- parseExpressionThrows ("⟦ a ↦ ⟦ Δ ⤍ " ++ datum ++ " ⟧ ⟧")
+        expr <- parseXMIRThrows ("<object><o name=\"a\"> \n  " ++ datum ++ "\n </o></object>") >>= xmirToPhi
+        parseExpressionThrows (printExpression expr) `shouldReturn` expected
+
+  describe "XMIR based objects" $ do
+    forM_
+      [ ("a named dispatch with text", "<o base=\"Φ.x\" name=\"a\">AB-CD</o>", "It's illegal in XMIR to have @base and text() at the same time")
+      , ("a void with text", "<o base=\"∅\" name=\"a\">AB-CD</o>", "A void binding can't contain text or child objects")
+      , ("a void with a child object", "<o base=\"∅\" name=\"a\"><o name=\"b\"/></o>", "A void binding can't contain text or child objects")
+      ]
+      ( \(description, element, message) -> it ("rejects " ++ description) $ do
+          result <- try (void (parseXMIRThrows ("<object>" ++ element ++ "</object>") >>= xmirToPhi)) :: IO (Either SomeException ())
+          let diagnostic = either displayException (const "") result
+          unless (all (`isInfixOf` diagnostic) [message, takeWhile (/= '>') element ++ ">"]) $
+            expectationFailure ("The reader did not reject invalid content with its XMIR element, got " ++ show result)
+      )
+    it "preserves the diagnostic for a based application argument with text" $
+      (parseXMIRThrows "<object><o name=\"a\" base=\"Φ.x\"><o as=\"b\" base=\"ξ\">AB-CD</o></o></object>" >>= xmirToPhi)
+        `shouldThrow` (\exception -> "It's illegal in XMIR to have @base and text() at the same time" `isInfixOf` displayException (exception :: SomeException))
+    it "keeps a named argument next to whitespace and a comment" $ do
+      expected <- parseExpressionThrows "⟦ a ↦ Φ.x( b ↦ ξ ) ⟧"
+      (parseXMIRThrows "<object><o name=\"a\" base=\"Φ.x\">\n <!-- argument --> <o as=\"b\" base=\"ξ\"/>\n </o></object>" >>= xmirToPhi) `shouldReturn` expected
+    it "reads a void binding containing whitespace and a comment" $ do
+      expected <- parseExpressionThrows "⟦ a ↦ ∅ ⟧"
+      (parseXMIRThrows "<object><o name=\"a\" base=\"∅\">\n <!-- void --> \n </o></object>" >>= xmirToPhi) `shouldReturn` expected
 
   describe "XMIR exception messages" $
     forM_
@@ -471,8 +510,8 @@ spec = do
       printXMIR xmir' `shouldContain` "<!-- \"foo\" -->"
 
     it "keeps text on both sides of a comment inside an object" $ do
-      split <- parseXMIRThrows "<object><o name=\"x\">foo<!-- note -->bar</o></object>"
-      joined <- parseXMIRThrows "<object><o name=\"x\">foobar</o></object>"
+      split <- parseXMIRThrows "<object><o name=\"x\">01<!-- note -->-02</o></object>"
+      joined <- parseXMIRThrows "<object><o name=\"x\">01-02</o></object>"
       actual <- xmirToPhi split
       expected <- xmirToPhi joined
       actual `shouldBe` expected
@@ -533,11 +572,8 @@ spec = do
         _ -> expectationFailure "expected exactly one argument named yu"
 
     it "escapes XML special characters in attribute values" $ do
-      expr <- parseExpressionThrows "[[ a&b -> \"<quoted>\" ]]"
-      xmir' <- expressionToXMIR expr defaultXmirContext
-      let out = printXMIR xmir'
-      out `shouldContain` "name=\"a&amp;b\""
-      xmirToPhi xmir' `shouldReturn` expr
+      doc <- expressionToXMIR (ExFormation [BiVoid (AtLabel "a&b")]) defaultXmirContext
+      printXMIR doc `shouldContain` "name=\"a&amp;b\""
 
   describe "XMIR malformed input containing a processing instruction" $
     it "embeds a processing instruction verbatim when rendering the offending element" $ do
@@ -549,14 +585,18 @@ spec = do
         Left exc -> displayException exc `shouldContain` "Couldn't traverse though given XMIR"
         Right _ -> expectationFailure "expected an exception"
 
-  describe "XMIR name of a test" $ do
-    it "accepts a formation named with a plus, the way EO names a test" $
-      void (parseXMIRThrows "<object><o name=\"app\"><o name=\"+works\"/></o></object>" >>= xmirToPhi)
-    it "accepts a formation named with a minus, the way EO names a test that must fail" $
-      void (parseXMIRThrows "<object><o name=\"app\"><o name=\"-stops\"/></o></object>" >>= xmirToPhi)
-    it "prints 𝜑 of a test name that reads back the same" $ do
-      expr <- parseXMIRThrows "<object><o name=\"app\"><o name=\"+works\" base=\"Φ.x\"/><o name=\"-stops\"/></o></object>" >>= xmirToPhi
-      parseExpressionThrows (printExpression expr) `shouldReturn` expr
-    it "still refuses the rest of the name when it is not a label" $
-      (parseXMIRThrows "<object><o name=\"app\"><o name=\"+Works\"/></o></object>" >>= xmirToPhi)
+  forM_ ["Ab", "_a", "a/"] $ \name ->
+    it ("rejects the invalid XMIR label " ++ name) $
+      (parseXMIRThrows ("<object><o name=\"" ++ name ++ "\" base=\"∅\"/></object>") >>= xmirToPhi)
         `shouldThrow` anyException
+
+  describe "XMIR name of a test" $ do
+    it "rejects a formation with a leading plus" $
+      (parseXMIRThrows "<object><o name=\"app\"><o name=\"+works\"/></o></object>" >>= xmirToPhi)
+        `shouldThrow` anyException
+    it "rejects a binding with a leading minus" $
+      (parseXMIRThrows "<object><o name=\"app\"><o name=\"-stops\" base=\"Φ.x\"/></o></object>" >>= xmirToPhi)
+        `shouldThrow` anyException
+    it "reads back both EO test names after printing them in φ" $ do
+      expr <- parseXMIRThrows "<object><o name=\"app\"><o name=\"p🌵works\" base=\"Φ.x\"/><o name=\"n🌵stops\"/></o></object>" >>= xmirToPhi
+      parseExpressionThrows (printExpression expr) `shouldReturn` expr

@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# 'L_give' hands over an object that lost its 'b', and the memo answers the
-# second call of 'give' with that object, its symbol renamed. The renamed
-# object lost its 'b' too, so its void must not be named by what is left of
-# it, and the 'cant' of the object read through 'b' has a name of its own
-# (#2759).
+# The memo renames the symbol in the answer of 'L_give'. The reads in 'l' and
+# 'r' belong to the same object with 'b'. The literal in 'm' has a different
+# void (#2759, #2799).
 acyclic: true
 symbolic: |
   - λ: L_one
@@ -123,6 +121,7 @@ protocol: |
         renamed 𝑛·1·6 ⇛ ⟦ cant ↦ ∅, w ↦ 𝜎4:λ ⟧  # from 𝑛·1·3, 𝜎3 as 𝜎4
         𝑛·7·1 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎4:λ, b ↦ ξ ⟧.b  # 𝑛 of L_give
         𝑛·7·2 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎4:λ ⟧  # 𝕄(𝑛·7·1)
+        remembered 𝑛·7·2 ≡ 𝑛·1·6
         evaluated 𝑛·7·3 ≔ 𝑛·7·2  # 𝑛·1·6
       𝑛5·1 ≔ 𝑛·7·3  # 𝔼(𝑛2 of L_hold)
       𝔼(L_one):  # 𝔼(𝑛3 of L_hold)
@@ -134,28 +133,29 @@ protocol: |
       𝑛·1·9 ≔ Φ.trio( l ↦ 𝑛·7·3.cant, m ↦ 𝑛·7·3.cant, r ↦ ⟦ cant ↦ ∅, w ↦ 𝜎4:λ, b ↦ ξ ⟧.b.cant )  # 𝑛 of L_hold
       𝕄(𝑛·1·9):
         emptied 𝑛·1·10 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎4:λ, b ↦ ξ ⟧.cant  # ⊥
-        remembered 𝑛·1·11 ≡ Φ.trio  # ⟦ l ↦ ∅, m ↦ ∅, r ↦ ∅, λ ⤍ L_trio ⟧
-        𝑛·1·12 ≔ Φ.trio( l ↦ ⊥ )
-        𝑛·1·13 ≔ ⟦ m ↦ ∅, r ↦ ∅, λ ⤍ L_trio, l ↦ ⊥ ⟧
-        remembered 𝑛·1·13 ≡ 𝑛·1·11( l ↦ ⊥ )
-        𝑛·1·14 ≔ 𝑛·1·12( m ↦ ⊥ )
-        𝑛·1·15 ≔ ⟦ r ↦ ∅, λ ⤍ L_trio, l ↦ ⊥, m ↦ ⊥ ⟧
-        remembered 𝑛·1·15 ≡ 𝑛·1·13( m ↦ ⊥ )
-        𝑛·1·16 ≔ 𝑛·1·14( r ↦ 𝑛·1·10 )
-        𝑛·1·17 ≔ ⟦ λ ⤍ L_trio, l ↦ ⊥, m ↦ ⊥, r ↦ 𝑛·1·10 ⟧
-        remembered 𝑛·1·17 ≡ 𝑛·1·15( r ↦ 𝑛·1·10 )
-        morphed 𝑛·1·18 ≔ 𝑛·1·17
-      𝑛·1·19 ≔ 𝑛·1·17  # 𝕄(𝑛·1·9)
-      memoized 𝑛·1·20 ⇛ 𝑛·1·17  # ⟦ p ↦ 𝑛·2·4, q ↦ 𝑛·3·1, g ↦ 𝑛·1·2, h ↦ 𝑛·1·5, λ ⤍ L_hold ⟧
-      evaluated 𝑛·1·21 ≔ 𝑛·1·17  # 𝑛·1·20
+        emptied 𝑛·1·11 ≔ 𝑛·7·3.cant  # ⊥
+        remembered 𝑛·1·12 ≡ Φ.trio  # ⟦ l ↦ ∅, m ↦ ∅, r ↦ ∅, λ ⤍ L_trio ⟧
+        𝑛·1·13 ≔ Φ.trio( l ↦ 𝑛·1·10 )
+        𝑛·1·14 ≔ ⟦ m ↦ ∅, r ↦ ∅, λ ⤍ L_trio, l ↦ 𝑛·1·10 ⟧
+        remembered 𝑛·1·14 ≡ 𝑛·1·12( l ↦ 𝑛·1·10 )
+        𝑛·1·15 ≔ 𝑛·1·13( m ↦ 𝑛·1·11 )
+        𝑛·1·16 ≔ ⟦ r ↦ ∅, λ ⤍ L_trio, l ↦ 𝑛·1·10, m ↦ 𝑛·1·11 ⟧
+        remembered 𝑛·1·16 ≡ 𝑛·1·14( m ↦ 𝑛·1·11 )
+        𝑛·1·17 ≔ 𝑛·1·15( r ↦ 𝑛·1·10 )
+        𝑛·1·18 ≔ ⟦ λ ⤍ L_trio, l ↦ 𝑛·1·10, m ↦ 𝑛·1·11, r ↦ 𝑛·1·10 ⟧
+        remembered 𝑛·1·18 ≡ 𝑛·1·16( r ↦ 𝑛·1·10 )
+        morphed 𝑛·1·19 ≔ 𝑛·1·18
+      𝑛·1·20 ≔ 𝑛·1·18  # 𝕄(𝑛·1·9)
+      memoized 𝑛·1·21 ⇛ 𝑛·1·18  # ⟦ p ↦ 𝑛·2·4, q ↦ 𝑛·3·1, g ↦ 𝑛·1·2, h ↦ 𝑛·1·5, λ ⤍ L_hold ⟧
+      evaluated 𝑛·1·22 ≔ 𝑛·1·18  # 𝑛·1·21
     𝔼(L_trio):
       𝑛·9·1 ≔ ⟦⟧  # 𝑛 of L_trio
       𝕄(𝑛·9·1):
         morphed 𝑛·9·2 ≔ ⟦⟧
       𝑛·9·3 ≔ 𝑛·9·2  # 𝕄(𝑛·9·1)
-      remembered 𝑛·9·3 ≡ 𝑛·1·17
-      memoized 𝑛·1·17 ⇛ 𝑛·9·3
-      evaluated 𝑛·9·4 ≔ 𝑛·9·3  # 𝑛·1·17
+      remembered 𝑛·9·3 ≡ 𝑛·1·18
+      memoized 𝑛·1·18 ⇛ 𝑛·9·3
+      evaluated 𝑛·9·4 ≔ 𝑛·9·3  # 𝑛·1·18
     normalized 𝑛·0·1 ≔ ⊥  # 𝑛·9·4.φ
     morphed 𝑛·0·2 ≔ ⊥
 markup: |
@@ -256,6 +256,7 @@ markup: |
         <formed meta="𝑒·7·2"><void attr="cant"/><symbol attr="w">𝜎4</symbol><ref attr="b">ξ</ref></formed>
         <built meta="𝑛·7·1">𝑒·7·2.b</built>
         <answered meta="𝑛·7·2">𝑒·7·1</answered>
+        <remembered of="𝑛·7·2" as="𝑛·1·6"/>
         <evaluated meta="𝑛·7·3" of="𝑛·1·6">𝑛·7·2</evaluated>
       </evaluate>
       <bound meta="𝑛5·1">𝑛·7·3</bound>
@@ -270,24 +271,25 @@ markup: |
       <built meta="𝑛·1·9">𝑒·1·3</built>
       <morph at="𝑛·1·9">
         <emptied meta="𝑛·1·10" of="𝑒·7·2" attr="cant"/>
-        <remembered meta="𝑛·1·11" as="Φ.trio"/>
-        <applied meta="𝑛·1·12" by="morph" at="𝑛·1·9" of="Φ.trio"><bottom attr="l"/></applied>
-        <formed meta="𝑛·1·13" of="Φ.trio"><bottom attr="l"/></formed>
-        <applied meta="𝑒·1·4" of="𝑛·1·11"><bottom attr="l"/></applied>
-        <remembered of="𝑛·1·13" as="𝑒·1·4"/>
-        <applied meta="𝑛·1·14" by="morph" at="𝑛·1·9" of="𝑛·1·12"><bottom attr="m"/></applied>
-        <formed meta="𝑛·1·15" of="Φ.trio"><bottom attr="l"/><bottom attr="m"/></formed>
-        <applied meta="𝑒·1·5" of="𝑛·1·13"><bottom attr="m"/></applied>
-        <remembered of="𝑛·1·15" as="𝑒·1·5"/>
-        <applied meta="𝑛·1·16" by="morph" at="𝑛·1·9" of="𝑛·1·14"><meta attr="r">𝑛·1·10</meta></applied>
-        <formed meta="𝑛·1·17" of="Φ.trio"><bottom attr="l"/><bottom attr="m"/><meta attr="r">𝑛·1·10</meta></formed>
-        <applied meta="𝑒·1·6" of="𝑛·1·15"><meta attr="r">𝑛·1·10</meta></applied>
-        <remembered of="𝑛·1·17" as="𝑒·1·6"/>
-        <morphed meta="𝑛·1·18">𝑛·1·17</morphed>
+        <emptied meta="𝑛·1·11" of="𝑛·7·3" attr="cant"/>
+        <remembered meta="𝑛·1·12" as="Φ.trio"/>
+        <applied meta="𝑛·1·13" by="morph" at="𝑛·1·9" of="Φ.trio"><meta attr="l">𝑛·1·10</meta></applied>
+        <formed meta="𝑛·1·14" of="Φ.trio"><meta attr="l">𝑛·1·10</meta></formed>
+        <applied meta="𝑒·1·4" of="𝑛·1·12"><meta attr="l">𝑛·1·10</meta></applied>
+        <remembered of="𝑛·1·14" as="𝑒·1·4"/>
+        <applied meta="𝑛·1·15" by="morph" at="𝑛·1·9" of="𝑛·1·13"><meta attr="m">𝑛·1·11</meta></applied>
+        <formed meta="𝑛·1·16" of="Φ.trio"><meta attr="l">𝑛·1·10</meta><meta attr="m">𝑛·1·11</meta></formed>
+        <applied meta="𝑒·1·5" of="𝑛·1·14"><meta attr="m">𝑛·1·11</meta></applied>
+        <remembered of="𝑛·1·16" as="𝑒·1·5"/>
+        <applied meta="𝑛·1·17" by="morph" at="𝑛·1·9" of="𝑛·1·15"><meta attr="r">𝑛·1·10</meta></applied>
+        <formed meta="𝑛·1·18" of="Φ.trio"><meta attr="l">𝑛·1·10</meta><meta attr="m">𝑛·1·11</meta><meta attr="r">𝑛·1·10</meta></formed>
+        <applied meta="𝑒·1·6" of="𝑛·1·16"><meta attr="r">𝑛·1·10</meta></applied>
+        <remembered of="𝑛·1·18" as="𝑒·1·6"/>
+        <morphed meta="𝑛·1·19">𝑛·1·18</morphed>
       </morph>
-      <answered meta="𝑛·1·19">𝑛·1·17</answered>
-      <memoized meta="𝑛·1·20" as="𝑛·1·17"/>
-      <evaluated meta="𝑛·1·21" of="𝑛·1·20">𝑛·1·17</evaluated>
+      <answered meta="𝑛·1·20">𝑛·1·18</answered>
+      <memoized meta="𝑛·1·21" as="𝑛·1·18"/>
+      <evaluated meta="𝑛·1·22" of="𝑛·1·21">𝑛·1·18</evaluated>
     </evaluate>
     <evaluate λ="L_trio" by="morph" at="Φ.y">
       <formed meta="𝑒·9·1"/>
@@ -296,9 +298,9 @@ markup: |
         <morphed meta="𝑛·9·2">𝑒·9·1</morphed>
       </morph>
       <answered meta="𝑛·9·3">𝑛·9·2</answered>
-      <remembered of="𝑛·9·3" as="𝑛·1·17"/>
-      <memoized of="𝑛·1·17" as="𝑛·9·3"/>
-      <evaluated meta="𝑛·9·4" of="𝑛·1·17">𝑛·9·3</evaluated>
+      <remembered of="𝑛·9·3" as="𝑛·1·18"/>
+      <memoized of="𝑛·1·18" as="𝑛·9·3"/>
+      <evaluated meta="𝑛·9·4" of="𝑛·1·18">𝑛·9·3</evaluated>
     </evaluate>
     <normalized meta="𝑛·0·1" of="𝑛·9·4.φ">⊥</normalized>
     <morphed meta="𝑛·0·2">⊥</morphed>

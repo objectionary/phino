@@ -95,6 +95,7 @@ protocol: |
           renamed 𝑛·1·14 ⇛ 𝑛·2·12  # from ⟦ λ ⤍ L_pick, f ↦ Φ.keep( x ↦ ⊥ ), s ↦ 𝜎1:λ ⟧, 𝜎1 as 𝜎2
           𝑛·3·1 ≔ Φ.box( f ↦ Φ.keep( x ↦ ⟦ λ ⤍ L_keep, x ↦ ⊥ ⟧.q ).q )  # 𝑛 of L_pick
           𝑛·3·2 ≔ 𝑛·2·12  # 𝕄(𝑛·3·1)
+          remembered 𝑛·3·2 ≡ 𝑛·1·14
           evaluated 𝑛·3·3 ≔ 𝑛·3·2  # 𝑛·1·14
         normalized 𝑛·1·15 ≔ Φ.step( f ↦ 𝑛·2 )  # 𝑛·3·3.k
         𝑛·1·16 ≔ Φ.step( f ↦ 𝑛·2 )
@@ -199,6 +200,7 @@ markup: |
           <applied meta="𝑒·3·4" of="Φ.box"><ref attr="f">𝑒·3·3.q</ref></applied>
           <built meta="𝑛·3·1">𝑒·3·4</built>
           <answered meta="𝑛·3·2">𝑛·2·12</answered>
+          <remembered of="𝑛·3·2" as="𝑛·1·14"/>
           <evaluated meta="𝑛·3·3" of="𝑛·1·14">𝑛·3·2</evaluated>
         </evaluate>
         <normalized meta="𝑛·1·15" of="𝑛·3·3.k">𝑒·1·6</normalized>

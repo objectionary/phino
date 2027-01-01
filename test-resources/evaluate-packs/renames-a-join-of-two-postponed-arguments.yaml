@@ -98,6 +98,7 @@ protocol: |
           joined 𝜎9 ≔ 𝜎5 ? 𝜎6 : 𝜎7
           renamed 𝑛·1·15 ⇛ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝜎9:λ ⟧  # from 𝑛·1·7, 𝜎2 as 𝜎5, 𝜎3 as 𝜎6, 𝜎4 as 𝜎7, 𝜎8 as 𝜎9
           𝑛·3·1 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝜎9:λ ⟧
+          remembered 𝑛·3·1 ≡ 𝑛·1·15
           evaluated 𝑛·3·2 ≔ 𝑛·3·1  # 𝑛·1·15
         normalized 𝑛·1·16 ≔ 𝜎9:λ  # 𝑛·3·2.v
         morphed 𝑛·1·17 ≔ 𝑛·1·16

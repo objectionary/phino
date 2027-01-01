@@ -78,11 +78,11 @@ protocol: |
         𝑛·3·3 ≔ Φ.pair( l ↦ 𝑛·4·4.c, r ↦ Φ )  # 𝑛 of L_next
         𝕄(𝑛·3·3):
           remembered 𝑛·3·4 ≡ Φ.pair  # ⟦ l ↦ ∅, r ↦ ∅, λ ⤍ L_pair ⟧
-          𝑛·3·5 ≔ Φ.pair( l ↦ ⊥ )
-          𝑛·3·6 ≔ ⟦ r ↦ ∅, λ ⤍ L_pair, l ↦ ⊥ ⟧
-          remembered 𝑛·3·6 ≡ 𝑛·3·4( l ↦ ⊥ )
+          𝑛·3·5 ≔ Φ.pair( l ↦ 𝑛·2·2 )
+          𝑛·3·6 ≔ ⟦ r ↦ ∅, λ ⤍ L_pair, l ↦ 𝑛·2·2 ⟧
+          remembered 𝑛·3·6 ≡ 𝑛·3·4( l ↦ 𝑛·2·2 )
           𝑛·3·7 ≔ 𝑛·3·5( r ↦ Φ )
-          𝑛·3·8 ≔ ⟦ λ ⤍ L_pair, l ↦ ⊥, r ↦ Φ ⟧
+          𝑛·3·8 ≔ ⟦ λ ⤍ L_pair, l ↦ 𝑛·2·2, r ↦ Φ ⟧
           remembered 𝑛·3·8 ≡ 𝑛·3·6( r ↦ Φ )
           morphed 𝑛·3·9 ≔ 𝑛·3·8
         𝑛·3·10 ≔ 𝑛·3·8  # 𝕄(𝑛·3·3)
@@ -153,12 +153,12 @@ markup: |
         <built meta="𝑛·3·3">𝑒·3·1</built>
         <morph at="𝑛·3·3">
           <remembered meta="𝑛·3·4" as="Φ.pair"/>
-          <applied meta="𝑛·3·5" by="morph" at="𝑛·3·3" of="Φ.pair"><bottom attr="l"/></applied>
-          <formed meta="𝑛·3·6" of="Φ.pair"><bottom attr="l"/></formed>
-          <applied meta="𝑒·3·2" of="𝑛·3·4"><bottom attr="l"/></applied>
+          <applied meta="𝑛·3·5" by="morph" at="𝑛·3·3" of="Φ.pair"><meta attr="l">𝑛·2·2</meta></applied>
+          <formed meta="𝑛·3·6" of="Φ.pair"><meta attr="l">𝑛·2·2</meta></formed>
+          <applied meta="𝑒·3·2" of="𝑛·3·4"><meta attr="l">𝑛·2·2</meta></applied>
           <remembered of="𝑛·3·6" as="𝑒·3·2"/>
           <applied meta="𝑛·3·7" by="morph" at="𝑛·3·3" of="𝑛·3·5"><ref attr="r">Φ</ref></applied>
-          <formed meta="𝑛·3·8" of="Φ.pair"><bottom attr="l"/><ref attr="r">Φ</ref></formed>
+          <formed meta="𝑛·3·8" of="Φ.pair"><meta attr="l">𝑛·2·2</meta><ref attr="r">Φ</ref></formed>
           <applied meta="𝑒·3·3" of="𝑛·3·6"><ref attr="r">Φ</ref></applied>
           <remembered of="𝑛·3·8" as="𝑒·3·3"/>
           <morphed meta="𝑛·3·9">𝑛·3·8</morphed>
