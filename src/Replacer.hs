@@ -15,7 +15,7 @@ import AST
 import Control.Monad (zipWithM)
 import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', runState)
 import qualified Data.IntMap.Strict as IntMap
-import Data.List (isInfixOf, isPrefixOf, sortOn)
+import Data.List (find, isInfixOf, isPrefixOf, sortOn)
 import Pointer (identical)
 
 type ReplaceState a = (a, [Expression], [Expression -> Expression])
@@ -106,8 +106,8 @@ replaceEverywhere (whole, patterns, replacements) = fst (evalState (go whole) In
     quiet = not (any inert patterns)
     go :: Expression -> State (IntMap.IntMap [(Expression, (Expression, Bool))]) (Expression, Bool)
     go expr =
-      gets (lookup expr . IntMap.findWithDefault [] (hashExpression expr)) >>= \case
-        Just done -> pure done
+      gets (find (identical expr . fst) . IntMap.findWithDefault [] (hashExpression expr)) >>= \case
+        Just (_, done) -> pure done
         Nothing -> do
           done <- case lookup expr (IntMap.findWithDefault [] (hashExpression expr) wanted) of
             Just repl -> do

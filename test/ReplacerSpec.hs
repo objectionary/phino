@@ -411,6 +411,12 @@ spec = do
       it ("keeps the result's binding order while visiting its children " ++ mode) $
         show (replace (formation, [formation, ExRoot, ExXi], [const reordered, const ExTermination, const ExRoot]))
           `shouldBe` show (ExFormation [labeled "b" ExRoot, labeled "a" ExTermination])
+    it "preserves both binding orders when equal siblings match everywhere" $ do
+      let left = ExFormation [labeled "a" ExTermination, labeled "b" ExTermination]
+          right = ExFormation [labeled "b" ExTermination, labeled "a" ExTermination]
+          outer = pair left right
+      show (replaceEverywhere (pair outer ExXi, [outer, left, ExXi], [id, id, const ExRoot]))
+        `shouldBe` show (pair outer ExRoot)
     it "keeps a reordered child's bindings across an ordered identity match" $
       show (replaceExpression (wrap formation, [wrap formation, formation, ExRoot], [const (wrap reordered), id, const ExTermination]))
         `shouldBe` show (wrap (ExFormation [labeled "b" ExXi, labeled "a" ExTermination]))
