@@ -394,6 +394,37 @@ spec = do
       replaced <- timeout 10000000 (evaluate (replaceExpression (expr, [site, other], [const ExRoot, const ExXi]) == ExFormation [BiTau (AtLabel "bu") ExRoot, BiTau (AtLabel "le") ExXi]))
       replaced `shouldBe` Just True
 
+  describe "nested matches" $ do
+    let wrap inner = ExFormation [BiTau (AtLabel "k") inner]
+        pair left right = ExApplication left (ArTau (AtLabel "a") right)
+        site = wrap ExRoot
+    it "visits a shared unchanged match everywhere" $
+      replaceEverywhere (pair site site, [site, ExRoot], [id, const ExXi])
+        `shouldBe` pair (wrap ExXi) (wrap ExXi)
+    it "consumes an unchanged ordered match before its child and an equal sibling" $
+      replaceExpression (pair site site, [site, ExRoot, site], [id, const ExXi, const ExTermination])
+        `shouldBe` pair (wrap ExXi) ExTermination
+    let labeled name = BiTau (AtLabel name)
+        formation = ExFormation [labeled "a" ExRoot, labeled "b" ExXi]
+        reordered = ExFormation [labeled "b" ExXi, labeled "a" ExRoot]
+    forM_ [("ordered", replaceExpression), ("everywhere", replaceEverywhere)] $ \(mode, replace) ->
+      it ("keeps the result's binding order while visiting its children " ++ mode) $
+        show (replace (formation, [formation, ExRoot, ExXi], [const reordered, const ExTermination, const ExRoot]))
+          `shouldBe` show (ExFormation [labeled "b" ExRoot, labeled "a" ExTermination])
+    it "preserves both binding orders when equal siblings match everywhere" $ do
+      let left = ExFormation [labeled "a" ExTermination, labeled "b" ExTermination]
+          right = ExFormation [labeled "b" ExTermination, labeled "a" ExTermination]
+          outer = pair left right
+      show (replaceEverywhere (pair outer ExXi, [outer, left, ExXi], [id, id, const ExRoot]))
+        `shouldBe` show (pair outer ExRoot)
+    it "keeps a reordered child's bindings across an ordered identity match" $
+      show (replaceExpression (wrap formation, [wrap formation, formation, ExRoot], [const (wrap reordered), id, const ExTermination]))
+        `shouldBe` show (wrap (ExFormation [labeled "b" ExXi, labeled "a" ExTermination]))
+    forM_ [("ordered", replaceExpression), ("everywhere", replaceEverywhere)] $ \(mode, replace) ->
+      it ("defers a retained child of a changed match when replacing " ++ mode) $
+        replace (site, [site, ExRoot], [const (wrap site), const ExXi])
+          `shouldBe` wrap site
+
   describe "replace everywhere" $ do
     it "puts the result at every place the pattern stands" $
       replaceEverywhere (ExApplication (ExDispatch ExTermination (AtLabel "wy")) (ArTau (AtLabel "ka") (ExDispatch ExTermination (AtLabel "wy"))), [ExDispatch ExTermination (AtLabel "wy")], [const ExRoot])
@@ -401,6 +432,12 @@ spec = do
     it "leaves alone a site that a replaced site holds, but not where it stands alone" $
       replaceEverywhere (ExFormation [BiTau (AtLabel "jo") (ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec")), BiTau (AtLabel "ti") (ExDispatch ExXi (AtLabel "pu"))], [ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec"), ExDispatch ExXi (AtLabel "pu")], [const ExRoot, const ExTermination])
         `shouldBe` ExFormation [BiTau (AtLabel "jo") ExRoot, BiTau (AtLabel "ti") ExTermination]
+    it "replaces children of separately allocated equal siblings in bounded time" $ do
+      let entries build = ExFormation [BiTau (AtLabel name) (build name) | i <- [1 .. 100000 :: Int], let name = T.pack (show i)]
+          site name = ExDispatch ExXi (AtLabel (T.dropWhile (/= 'k') (name <> "k")))
+          expected = entries (const (ExDispatch ExRoot (AtLabel "k")))
+      replaced <- timeout 5000000 (evaluate (replaceEverywhere (entries site, [ExXi], [const ExRoot]) == expected))
+      replaced `shouldBe` Just True
     it "replaces a site that a term holds at every place of a doubling chain, walking every distinct part once" $ do
       let doubled :: Expression -> Expression
           doubled inner = ExFormation [BiTau (AtLabel "gu") inner, BiTau (AtLabel "ri") inner]

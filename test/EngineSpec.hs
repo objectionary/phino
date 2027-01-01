@@ -9,8 +9,8 @@ import AST
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Deps (Term (TeExpression))
-import Engine (Engine (..), building, cheat, fresh, stepOf, yaml)
-import Functions (buildTerm)
+import Engine (Engine (..), builder, cheat, fresh, stepOf, yaml)
+import Fixtures (buildTerm)
 import Matcher (substEmpty)
 import Rule (RuleContext (..), Step (..))
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
@@ -47,7 +47,8 @@ spec = do
       fresh yaml{_sources = ["Rule {name = \"gone\"}"]} `shouldBe` False
   describe "building" $
     it "hands contextualization to the engine" $ do
-      TeExpression term <- building yaml{_contextualize = \_ _ -> pure (ExDispatch ExRoot (AtLabel "qo"))} "contextualize" [Y.ArgExpression ExXi, Y.ArgExpression (ExFormation [])] substEmpty
+      build <- builder yaml{_contextualize = \_ _ -> pure (ExDispatch ExRoot (AtLabel "qo"))} ExRoot
+      TeExpression term <- build "contextualize" [Y.ArgExpression ExXi, Y.ArgExpression (ExFormation [])] substEmpty
       term `shouldBe` ExDispatch ExRoot (AtLabel "qo")
   where
     told :: Step

@@ -3,7 +3,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Engine (Engine (..), attached, building, cheat, current, dispatch, fresh, ready, stepOf, yaml) where
+module Engine (Engine (..), attached, builder, cheat, current, dispatch, fresh, ready, stepOf, yaml) where
 
 import AST
 import Builder (nameIn)
@@ -19,6 +19,7 @@ import Matcher (sites)
 import Replacer (replaceEverywhere)
 import Rewriter (cheated, cheating, every, interpreted)
 import Rule (RuleContext (RuleContext), Step (Step), normal, normalHeld)
+import Tau (seedTaus)
 import qualified Yaml as Y
 
 data Engine = Engine
@@ -55,9 +56,12 @@ current =
 fresh :: Engine -> Bool
 fresh engine = engine._sources == current
 
-building :: Engine -> BuildTermFunc
-building engine "contextualize" = contextualizing engine._contextualize
-building _ func = buildTerm func
+builder :: Engine -> Expression -> IO BuildTermFunc
+builder engine expr = do
+  next <- seedTaus expr
+  let build "contextualize" = contextualizing engine._contextualize
+      build func = buildTerm next func
+  pure build
 
 dispatch :: Engine -> Step
 dispatch engine = Step "dot" applied

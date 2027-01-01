@@ -21,10 +21,10 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize, dataize', reduction)
 import Deps (Duration (..), Judgment (..), State, dontSaveEval, dontSaveStep)
-import Engine (Engine (_normal), building)
+import Engine (Engine (_normal))
 import Evaluate (evaluation)
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, linked, loopingLambdas, overdue, primitives, recorded, withLambdas)
+import Fixtures (building, defaultReduceContext, documentContext, fixtureLambdas, linked, loopingLambdas, overdue, primitives, recorded, withLambdas)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
@@ -36,7 +36,6 @@ import Rewriter (Rewritten)
 import Rule (RuleContext (RuleContext), matchFirst)
 import Sides (sides)
 import System.FilePath (makeRelative)
-import Tau (seedTaus)
 import Test.Hspec
 import Watch (watch)
 import World (barren)
@@ -65,7 +64,7 @@ testDataize turn known pth = do
   DataizePack{..} <- Decode.decodeFileThrow pth
   expr <- turn <$> parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
-  base <- defaultReduceContext loc
+  base <- documentContext expr loc
   deadline <- timed ((\cap -> Duration (show cap) (fromIntegral cap)) <$> seconds)
   let ctx = base{_symbolic = if symbolic == Just True then known else emptyLambdas, _deadline = deadline}
   case (result, fails) of
@@ -80,9 +79,8 @@ testDataize turn known pth = do
 partially :: Lambdas -> String -> IO ((Outcome, [Rewritten]), String)
 partially known src = do
   expr <- parseExpressionThrows (primitives src)
-  seedTaus expr
   recorded $ \record -> do
-    base <- defaultReduceContext ExRoot
+    base <- documentContext expr ExRoot
     let ctx = (withLambdas known base){_partial = True, _saveEval = record}
     (outcome, chain, _) <- dataize expr emptyState ctx
     pure (outcome, chain)

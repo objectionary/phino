@@ -17,10 +17,9 @@ import Control.Monad
 import Data.Aeson
 import Data.List (isInfixOf)
 import Data.Yaml qualified as Y
-import Engine (Engine (_normal))
+import Engine (Engine (_normal), builder)
 import Files (allPathsIn)
-import Fixtures (frugal, linked)
-import Functions (buildTerm)
+import Fixtures (buildTerm, frugal, linked)
 import GHC.Generics
 import Grown (Grown (..))
 import Logger (LogLevel (DEBUG, ERROR), setLogConfig)
@@ -216,10 +215,7 @@ spec = do
         timeout 10000000 (frugal 100 (evaluate (test deep))) `shouldReturn` Just True
 
   describe "matchExpressionWithRule via a 'where' extension or a φ-marker meta" $ do
-    let ctx :: RuleContext
-        ctx = RuleContext buildTerm Nothing (_normal linked) False
-
-        joinRule :: Yaml.Rule
+    let joinRule :: Yaml.Rule
         joinRule =
           Yaml.Rule
             "extra-join-test"
@@ -293,7 +289,8 @@ spec = do
         )
       ]
       ( \(desc, expr, rule, expectNonEmpty) -> it desc $ do
-          matched <- matchExpressionWithRule expr rule ctx
+          build <- builder linked expr
+          matched <- matchExpressionWithRule expr rule (RuleContext build Nothing (_normal linked) False)
           if expectNonEmpty
             then matched `shouldSatisfy` (not . null)
             else matched `shouldBe` []

@@ -145,6 +145,12 @@ voids EO declares there.
 
 ### Pattern-based rewriting
 
+Each run asks `builder` of `Engine.hs` for a term builder once, with the
+whole input document. It captures the action that `seedTaus` of `Tau.hs`
+returns. Its private supply reserves the input labels and keeps the next
+index. Both `random-tau` and `join` draw from it, including calls made by a
+symbolic rewrite. Starting another run leaves that supply intact (#2771).
+
 YAML rule files (`resources/<judgment>/<rule>.yaml`, plus user-supplied via
 `--rule`) each define a `pattern`, `result`, optional `when`/`having`
 conditions, and `where` extensions. Every judgment keeps its rules in its own

@@ -30,7 +30,7 @@ import Deps (Duration (..), Evaluation (EvEmptied, EvHeader, EvJoined, EvMinted,
 import Encoding (Encoding (UNICODE))
 import Engine qualified
 import Files (allPathsIn)
-import Fixtures (defaultReduceContext, fixtureLambdas, frugal, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf, yielded)
+import Fixtures (defaultReduceContext, documentContext, fixtureLambdas, frugal, recorded, recorded', recordedTerse, recordedXml, withLambdas, withLambdasOf, yielded)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
@@ -46,9 +46,11 @@ import Sides qualified
 import Sugar (SugarType (SWEET))
 import System.FilePath (makeRelative, takeFileName)
 import System.Timeout (timeout)
-import Tau (seedTaus)
 import Test.Hspec
 import Yaml (ExtraArgument (..))
+
+data Fetch = Fresh | Prewarmed | Dispatched
+  deriving (Eq)
 
 data SymbolPack = SymbolPack
   { symbolic :: String
@@ -79,13 +81,12 @@ testSymbols :: FilePath -> Expectation
 testSymbols pth = do
   pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
-  seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   let hidden = hideRho /= Just False
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     (_, written) <- recorded' hidden $ \record -> do
-      ctx <- contextOf pack loc known record
+      ctx <- contextOf pack expr loc known record
       record (EvRun Morphing (T.pack (printExpression loc)))
       started expr ctx
       case fails of
@@ -106,12 +107,11 @@ testMarkup :: FilePath -> Expectation
 testMarkup pth = do
   pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
-  seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     (_, written) <- recordedXml $ \record -> do
-      ctx <- contextOf pack loc known record
+      ctx <- contextOf pack expr loc known record
       record (EvRun Morphing (T.pack (printExpression loc)))
       started expr ctx
       morph expr emptyState ctx
@@ -121,13 +121,12 @@ tersely :: FilePath -> IO (SymbolPack, Expression, String)
 tersely pth = do
   pack@SymbolPack{..} <- Decode.decodeFileThrow pth
   expr <- parseExpressionThrows' MONOFORM input
-  seedTaus expr
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     now <- getZonedTime
     (_, written) <- recordedTerse $ \record -> do
-      ctx <- contextOf pack loc known record
+      ctx <- contextOf pack expr loc known record
       record . EvHeader (Header "0.0.183" Nothing now ["morph"] (World Nothing 1 1 1 1) Nothing) loc =<< locatedExpression loc expr
       started expr ctx
       try (void (morph expr emptyState ctx)) :: IO (Either SomeException ())
@@ -163,7 +162,7 @@ testReversed pth = do
   withLambdasOf (T.pack symbolic) $ \file -> do
     known <- readLambdas file
     let reduced :: Expression -> IO Expression
-        reduced term = seedTaus term >> fst <$> recorded' True (contextOf pack loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> yielded morphed) <$> morph term emptyState ctx))
+        reduced term = fst <$> recorded' True (contextOf pack term loc known >=> (\ctx -> started term ctx >> (\(morphed, _, _) -> yielded morphed) <$> morph term emptyState ctx))
     case fails of
       Just message -> reduced (reversed expr) `shouldThrow` (\err -> message `isInfixOf` show (err :: SomeException))
       Nothing -> do
@@ -173,12 +172,12 @@ testReversed pth = do
     shouldReturnAlike :: IO Expression -> Expression -> Expectation
     shouldReturnAlike action expected = action >>= (`shouldSatisfy` alike expected)
 
-contextOf :: SymbolPack -> Expression -> Lambdas -> SaveEvalFunc -> IO ReduceContext
-contextOf SymbolPack{..} loc known record = do
+contextOf :: SymbolPack -> Expression -> Expression -> Lambdas -> SaveEvalFunc -> IO ReduceContext
+contextOf SymbolPack{..} expr loc known record = do
   cells <- memoized (acyclic == Just True)
   facts <- factual (acyclic == Just True)
   tally <- tallied firings
-  base <- defaultReduceContext loc
+  base <- documentContext expr loc
   pure
     base
       { _partial = partial == Just True
@@ -352,10 +351,30 @@ spec = do
           ]
 
   describe "renaming arguments while evaluating a closed call" $ do
-    let cases = [("keeps a symbol recalled inside a fresh call", False), ("keeps a symbol recalled from a prewarmed call", True)]
-    forM_ cases $ \(description, warm) -> it description $ do
-      program <- parseExpressionThrows' MONOFORM "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, p(i) ↦ ⟦ λ ⤍ L_p ⟧, fetch ↦ ⟦ λ ⤍ L_fetch ⟧, h(b, a) ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ).got, q ↦ Φ.new( x ↦ 22-:Δ ).got ) ⟧, out(a) ↦ ⟦ λ ⤍ L_out ⟧, app ↦ Φ.out( a ↦ Φ.go.out ).got ⟧"
-      preserved' "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎3:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎4:λ ⟧ ⟧" program $
+    let cases =
+          [ ("keeps a symbol recalled inside a fresh call", Fresh, True, Nothing)
+          , ("keeps a symbol recalled from a prewarmed call", Prewarmed, True, Nothing)
+          , ("keeps a recalled symbol when renaming an argument to its producer", Prewarmed, False, Nothing)
+          , ("keeps a symbol an exact cache hit supplied inside a wrapper", Prewarmed, False, Just "𝑛3")
+          , ("keeps a symbol a replayed call supplied inside a wrapper", Prewarmed, False, Just "𝑛4")
+          , ("keeps the symbol supplied while morphing a closed dispatch", Dispatched, False, Nothing)
+          ]
+    forM_ cases $ \(description, fetching, direct, wrapped) -> it description $ do
+      let call = maybe "Φ.h" (const "Φ.wrap") wrapped
+          prelude = maybe "" (\arg -> "w ↦ Φ.h( a ↦ " <> arg <> " ).got, ") wrapped
+          dispatch = fetching == Dispatched
+          argument = case fetching of
+            Fresh -> "𝜎1:λ"
+            Prewarmed -> "Φ.new( x ↦ 11-:Δ ).got"
+            Dispatched -> "$.i"
+          fetch = if dispatch then "Φ.fetch( i ↦ 𝜎1:λ ).got" else "Φ.fetch"
+          bindings = if direct then "b, a" else "a"
+          first = if direct then "b ↦ 𝑛5, " else ""
+          second = if direct then "b ↦ 𝑛6, " else ""
+          field = if direct then "$.b" else "$.a"
+          wanted = if direct then "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎3:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎4:λ ⟧ ⟧" else "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎2:λ ⟧ ⟧"
+      program <- parseExpressionThrows' MONOFORM ("⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, p(i) ↦ ⟦ λ ⤍ L_p ⟧, fetch" <> (if dispatch then "(i)" else "") <> " ↦ ⟦ λ ⤍ L_fetch ⟧, wrap(a) ↦ ⟦ λ ⤍ L_wrap ⟧, h(" <> bindings <> ") ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ).got, q ↦ Φ.new( x ↦ 22-:Δ ).got ) ⟧, out(a) ↦ ⟦ λ ⤍ L_out ⟧, app ↦ Φ.out( a ↦ Φ.go.out ).got ⟧")
+      preserved' wanted program $
         T.unlines $
           [ "- λ: L_new"
           , "  dataize:"
@@ -377,32 +396,68 @@ spec = do
           , "    𝑛3: $.a.a1"
           , "    𝑛4: $.a.a2"
           ]
-            ++ ["    𝑛7: Φ.fetch" | warm]
+            ++ ["    𝑛7: " <> fetch | fetching /= Fresh]
             ++ [ "  evaluate:"
                , "    𝑛5: 𝑛1"
                , "    𝑛6: 𝑛2"
                ]
-            ++ ["    𝑛8: 𝑛7" | warm]
-            ++ [ "  𝑛: ⟦ out ↦ ⟦ x ↦ Φ.h( b ↦ 𝑛5, a ↦ 𝑛3 ).got, y ↦ Φ.h( b ↦ 𝑛6, a ↦ 𝑛4 ).got ⟧ ⟧"
+            ++ ["    𝑛8: 𝑛7" | fetching /= Fresh]
+            ++ [ "  𝑛: ⟦ out ↦ ⟦ " <> prelude <> "x ↦ " <> call <> "( " <> first <> "a ↦ 𝑛3 ).got, y ↦ " <> call <> "( " <> second <> "a ↦ 𝑛4 ).got ⟧ ⟧"
+               , "- λ: L_wrap"
+               , "  morph:"
+               , "    𝑛1: Φ.h( a ↦ $.a ).got"
+               , "  𝑛: ⟦ got ↦ 𝑛1 ⟧"
                , "- λ: L_h"
                , "  morph:"
-               , "    𝑛1: Φ.fetch"
-               , "    𝑛2: $.b"
-               , "    𝑛3: $.a"
-               , "  evaluate:"
+               , "    𝑛1: " <> fetch
+               , "    𝑛2: " <> field
+               ]
+            ++ ["    𝑛3: $.a" | direct]
+            ++ [ "  evaluate:"
                , "    𝑛4: 𝑛1"
                , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛4, two ↦ 𝑛2 ⟧ ⟧"
                , "- λ: L_out"
                , "  morph:"
-               , "    𝑛1: $.a.x"
-               , "    𝑛2: $.a.y"
-               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+               ]
+            ++ ["    𝑛1: $.a.w" | isJust wrapped]
+            ++ [ "    𝑛2: $.a.x"
+               , "    𝑛3: $.a.y"
+               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛2, y ↦ 𝑛3 ⟧ ⟧"
                , "- λ: L_fetch"
                , "  morph:"
-               , "    𝑛1: Φ.p( i ↦ " <> (if warm then "Φ.new( x ↦ 11-:Δ ).got" else "𝜎1:λ") <> " )"
+               , "    𝑛1: Φ.p( i ↦ " <> argument <> " )"
                , "  evaluate:"
                , "    𝑛2: 𝑛1"
-               , "  𝑛: 𝑛2"
+               , if dispatch then "  𝑛: ⟦ got ↦ 𝑛2 ⟧" else "  𝑛: 𝑛2"
+               ]
+
+  describe "a producer first called inside a closed operand" $
+    forM_ [("keeps the symbol minted by a fresh replay", True, "𝜎4:λ"), ("keeps the symbol minted by a first evaluation", False, "𝜎3:λ")] $ \(description, replay, symbol) -> it description $ do
+      program <- parseExpressionThrows' MONOFORM "⟦ new(x) ↦ L_new:λ, p(i) ↦ L_p:λ, h(a) ↦ L_h:λ, hold(a, b) ↦ L_hold:λ, out(a) ↦ L_out:λ, app ↦ Φ.out( a ↦ Φ.hold( a ↦ Φ.new( x ↦ 11-:Δ ).got, b ↦ Φ.new( x ↦ 22-:Δ ).got ).out ).got ⟧"
+      preserved' ("⟦ x ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎2:λ ⟧ ⟧") program $
+        T.unlines $
+          [ "- λ: L_new"
+          , "  dataize: {𝛿1: $.x}"
+          , "  𝑛: ⟦ got ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
+          , "- λ: L_p"
+          , "  morph: {𝑛1: $.i}"
+          , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
+          , "- λ: L_hold"
+          , "  morph:"
+          , "    𝑛1: $.a"
+          , "    𝑛2: $.b"
+          ]
+            ++ (if replay then ["    𝑛3: Φ.p( i ↦ $.b )", "  evaluate: {𝑛4: 𝑛3}"] else [])
+            ++ [ "  𝑛: ⟦ out ↦ ⟦ x ↦ Φ.h( a ↦ 𝑛1 ).got, y ↦ Φ.h( a ↦ 𝑛2 ).got ⟧ ⟧"
+               , "- λ: L_h"
+               , "  morph:"
+               , "    𝑛1: Φ.p( i ↦ 𝜎1:λ )"
+               , "    𝑛2: $.a"
+               , "  evaluate: {𝑛3: 𝑛1}"
+               , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
+               , "- λ: L_out"
+               , "  morph: {𝑛1: $.a.x, 𝑛2: $.a.y}"
+               , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
                ]
 
   describe "renaming a symbol that stands for a datum" $ do
@@ -628,7 +683,7 @@ spec = do
           loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
           table <- withLambdasOf (T.pack symbolic) readLambdas
           joins <- newIORef Map.empty
-          ctx <- contextOf pack loc table (\case EvJoined _ _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides'); _ -> pure ())
+          ctx <- contextOf pack expr loc table (\case EvJoined _ _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides'); _ -> pure ())
           (yielded -> morphed, _, _) <- morph expr emptyState ctx
           known' <- readIORef joins
           chosen known' answers morphed `shouldBe` Just expected
@@ -796,10 +851,9 @@ spec = do
       table <- withLambdasOf rules readLambdas
       cells <- memoized True
       facts <- factual True
-      base <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+      base <- documentContext program (ExDispatch ExRoot (AtLabel "app"))
       let ctx = base{_symbolic = table, _acyclic = True, _memo = cells, _facts = Just facts}
           printed term = printExpressionHidingRho' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
-      seedTaus program
       started program ctx
       (yielded -> answer, _, _) <- morph program emptyState ctx
       expected <- parseExpressionThrows' MONOFORM wanted
