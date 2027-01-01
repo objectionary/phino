@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Marks, Voids, bottomed, doored, doubtful, dubbed, faded, holders, imprinted, kept, legible, marked, marks, novel, overlaid, remade, revealed, revived, shed, silent, surviving, swapped, unprinted, vacated, voids)
+import Voids (Marks, Voids, bottomed, concealed, disclosed, doored, doubtful, dubbed, faded, holders, imprinted, kept, legible, marked, marks, novel, overlaid, remade, revealed, revived, shed, silent, surviving, swapped, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -232,6 +232,22 @@ spec = do
       let deep :: Expression -> Expression
           deep leaf = iterate (\below -> ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ю")) (ArTau (AtLabel "l") below)) (ArTau (AtLabel "r") below)) (taken leaf) !! 60
       timeout 2000000 (evaluate (faded (deep (ExMeta "n·⊥")) (deep (ExMeta "n·⊥2")))) >>= (`shouldBe` Just False)
+  describe "disclosed" $
+    it "reports only surviving reads in their original order" $ do
+      store <- voids
+      let quiet = silent store
+          name = ExMeta "n·5"
+          source attr = ExDispatch (ExFormation [BiVoid attr]) attr
+          readVoid attr = fst <$> vacated quiet marks [source attr] (source attr)
+          one = AtLabel "first"
+          two = AtLabel "second"
+      first <- readVoid one
+      _ <- readVoid (AtLabel "discarded")
+      second <- readVoid two
+      let result = ExFormation [BiTau two second, BiTau one first]
+      concealed quiet name (bottomed result) (Just result)
+      report <- disclosed store name
+      fmap (map snd . snd) report `shouldBe` Just [source one, source two]
   describe "legible" $ do
     it "leaves bare a terminator of a void read in silence" $ do
       store <- voids
