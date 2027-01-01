@@ -689,9 +689,14 @@ of `ReduceContext`. The count is an `IORef`, as the tally of `--max-firings`
 is, since a parked frame hands back the state it started from, and a count kept
 there would hand out again the symbols its protocol records already spell
 (#1738). `started` of `CLI/Helpers.hs` sets it past the symbols the program
-carries. Dataizing a symbol answers a fixed 42, so a `𝛿` always
-holds data. A λ name no entry answers gets stuck, and so does a λ naming a
-symbol, since nothing answers that either; that is what `--partial`
+carries. For an answer template, `minted` of `Lambdas.hs` checks the entire
+batch against the remaining `Supply` before adding any offsets. Only the
+initial supply stands for zero. Each `SymbolId` is positive. If even one slot
+would exceed the largest `Int`, the firing reports `Exhausted`. The counter,
+protocol and memo receive the new symbols only after all slots are bound
+and the answer is built (#2774). Dataizing a symbol answers a fixed 42, so a
+`𝛿` always holds data. A λ name no entry answers gets stuck, and so does a λ naming
+a symbol, since nothing answers that either; that is what `--partial`
 parks on. A dispatch off a formation whose λ is a symbol, such as
 `⟦ λ ⤍ 𝜎1 ⟧.foo`, fires nothing: an attribute of an object nobody knows is
 another object nobody knows, so `morph''` of `Morph.hs` answers it with a

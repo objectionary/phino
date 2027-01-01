@@ -26,7 +26,7 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text qualified as T
 import Data.Time (getZonedTime)
 import Data.Yaml qualified as Decode
-import Deps (Duration (..), Evaluation (EvEmptied, EvHeader, EvJoined, EvRecalled, EvRun), Header (Header), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), World (World))
+import Deps (Duration (..), Evaluation (EvEmptied, EvHeader, EvJoined, EvMinted, EvRecalled, EvRun), Header (Header), Judgment (Morphing), SaveEvalFunc, Term (TeExpression), World (World))
 import Encoding (Encoding (UNICODE))
 import Engine qualified
 import Files (allPathsIn)
@@ -34,7 +34,7 @@ import Fixtures (defaultReduceContext, fixtureLambdas, frugal, recorded, recorde
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
-import Lambdas (Lambdas, readLambdas)
+import Lambdas (Exhausted (..), Lambdas, readLambdas)
 import Lining (LineFormat (SINGLELINE))
 import Locator (locatedExpression)
 import Margin (defaultMargin)
@@ -503,6 +503,33 @@ spec = do
           known' <- readIORef joins
           chosen known' answers morphed `shouldBe` Just expected
       )
+
+  describe "answer symbol supply" $ do
+    let setup index = do
+          world <- parseExpressionThrows' MONOFORM ("⟦ λ ⤍ 𝜎" ++ show (index :: Int) ++ " ⟧")
+          table <- withLambdasOf "- λ: L_pair\n  𝑛: ⟦ a ↦ ⟦ λ ⤍ 𝜎 ⟧, b ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧\n- λ: L_one\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n" readLambdas
+          ctx <- withLambdas table <$> defaultReduceContext ExRoot
+          started world ctx
+          readIORef ctx._minted `shouldReturn` index
+          events <- newIORef []
+          let record (EvMinted _ idx _) = modifyIORef' events (idx :)
+              record _ = pure ()
+              fire name = execBuildTerm world ctx{_saveEval = record} "evaluate" [ArgExpression (ExFormation [BiLambda (Function name)]), ArgExpression world] substEmpty
+          pure (fire, readIORef ctx._minted, reverse <$> readIORef events)
+    it "refuses the next symbol after the largest one the parser accepts" $ do
+      (fire, count, events) <- setup maxBound
+      fire "L_one" `shouldThrow` (== Exhausted)
+      count `shouldReturn` maxBound
+      events `shouldReturn` []
+    it "leaves the last symbol available after a request for two fails" $ do
+      (fire, count, events) <- setup (maxBound - 1)
+      fire "L_pair" `shouldThrow` (== Exhausted)
+      count `shouldReturn` (maxBound - 1)
+      events `shouldReturn` []
+      TeExpression answer <- fire "L_one"
+      answer `shouldBe` ExFormation [BiLambda (FnSymbol maxBound)]
+      events `shouldReturn` [maxBound]
+      count `shouldReturn` maxBound
 
   describe "execBuildTerm 'evaluate'" $ do
     let univ = ExFormation []
