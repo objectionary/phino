@@ -111,7 +111,7 @@ replaceEverywhere (whole, patterns, replacements) = fst (unsafePerformIO (evalSt
     quiet = not (any inert patterns)
     go :: Expression -> Memo (Expression, Bool)
     go expr = do
-      name <- lift (expr `seq` makeStableName expr)
+      name <- lift (makeStableName $! expr)
       gets (lookup name . IntMap.findWithDefault [] (hashStableName name)) >>= \case
         Just done -> pure done
         Nothing -> do
