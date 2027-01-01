@@ -19,7 +19,7 @@ import Builder (buildExpressionThrows, nameIn)
 import Chains (Chains, chained, copying, dotted, follow, planted, renamed, rounds, started)
 import Control.Applicative ((<|>))
 import Control.Exception (Exception, catch, evaluate, handle, throwIO, try)
-import Control.Monad (foldM, forM_, guard, join, mfilter, unless, when, (>=>))
+import Control.Monad (foldM, forM, forM_, guard, join, mfilter, unless, when, (>=>))
 import qualified Control.Monad.Trans.State.Strict as Strict
 import Data.Bifunctor (first, second)
 import Data.Either (lefts, rights)
@@ -777,15 +777,17 @@ adopt ctx renaming@(Renaming table visiting _ _) firing inputs form answer targe
       let shown = answered look answer
           own = [idx | idx <- shown, Map.lookup idx minters == Just firing, Map.notMember idx known]
       stamps <- coins ctx._memo
-      forM_ own $ \idx -> do
+      pairs <- forM own $ \idx -> do
         fresh <- coined ctx
         modifyIORef' table (Map.insert idx fresh)
         respell ctx._memo idx fresh
+        pure (idx, fresh)
+      forM_ pairs $ \(idx, fresh) ->
         forM_ (Map.lookup idx stamps) (recoined ctx renaming operands fresh)
       answer' <- reanswered answer
       remember ctx._memo firing' target answer'
       table' <- readIORef table
-      minted' ctx._memo firing' [fresh | idx <- own, Just fresh <- [Map.lookup idx table']]
+      minted' ctx._memo firing' (map snd pairs)
       stamp <- counted ctx._memo
       forM_ target (\call -> retained ctx._memo call stamp (Answered answer'))
       inherited ctx form target answer answer'

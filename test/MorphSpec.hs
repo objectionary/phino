@@ -27,7 +27,7 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Decode
 import Dataize (Outcome (..), dataize)
-import Deps (Duration (..), Evaluation (EvDeferred, EvDispatched, EvFed, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvParented, EvRecalled, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
+import Deps (Duration (..), Evaluation (EvDeferred, EvDispatched, EvFed, EvFiring, EvJoined, EvLooped, EvMorphed, EvNormalized, EvOpaqued, EvParented, EvRecalled, EvRenamed, EvShared, EvWorld), Judgment (..), State, Term (TeExpression))
 import Engine (Engine (_cheats, _normal))
 import Engine qualified
 import Files (allPathsIn)
@@ -459,6 +459,18 @@ spec = do
           Right kin <- kindred ctx (form 13)
           _ <- adopted ctx kin (form 13)
           readIORef records
+        together first second = replay (Firing "L_outer" [Left 7] [] Nothing) (Answer (symbol 20) (symbol 19) Nothing) [(20, first), (19, second)]
+        dispatch idx = ExDispatch (symbol idx) AtPhi
+    it "defines the owned symbol referenced by an earlier opaque result" $ do
+      events <- together (Opaqued (dispatch 19)) (Opaqued (dispatch 7))
+      let definitions = [(idx, term) | EvOpaqued _ idx term <- reverse events]
+      [(normal, definitions) | EvRenamed _ _ normal _ _ <- events] `shouldBe` [(symbol 33, [(32, dispatch 33), (33, dispatch 13)])]
+    it "keeps both sides of a joint definition tied to the returned symbols" $ do
+      events <- together (Joint (symbol 7) (Left 7) (20, 19) Nothing Nothing) (Opaqued (dispatch 7))
+      [(joined, left, right, idx) | EvJoined _ _ _ joined (left, right) _ _ <- events, EvOpaqued _ idx _ <- events] `shouldBe` [(32, 32, 33, 33)]
+    it "keeps a cycle tied to the opaque symbol that refers back to it" $ do
+      events <- together (Cycle Dataization (symbol 7) (symbol 20) (dispatch 19)) (Opaqued (dispatch 20))
+      [(idx, call, other, term) | EvLooped _ _ _ _ (Just (idx, call)) <- events, EvOpaqued _ other term <- events] `shouldBe` [(32, dispatch 33, 33, dispatch 32)]
     it "renames the application that fed a symbol" $ do
       records <- owned (Fed (ExApplication (symbol 7) (ArTau AtPhi (symbol 7))))
       [(idx, term) | EvFed _ idx term <- records] `shouldBe` [(32, ExApplication (symbol 13) (ArTau AtPhi (symbol 13)))]
