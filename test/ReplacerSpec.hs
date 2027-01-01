@@ -394,6 +394,21 @@ spec = do
       replaced <- timeout 10000000 (evaluate (replaceExpression (expr, [site, other], [const ExRoot, const ExXi]) == ExFormation [BiTau (AtLabel "bu") ExRoot, BiTau (AtLabel "le") ExXi]))
       replaced `shouldBe` Just True
 
+  describe "nested matches" $ do
+    let wrap inner = ExFormation [BiTau (AtLabel "k") inner]
+        pair left right = ExApplication left (ArTau (AtLabel "a") right)
+        site = wrap ExRoot
+    it "visits a shared unchanged match everywhere" $
+      replaceEverywhere (pair site site, [site, ExRoot], [id, const ExXi])
+        `shouldBe` pair (wrap ExXi) (wrap ExXi)
+    it "consumes an unchanged ordered match before its child and an equal sibling" $
+      replaceExpression (pair site site, [site, ExRoot, site], [id, const ExXi, const ExTermination])
+        `shouldBe` pair (wrap ExXi) ExTermination
+    forM_ [("ordered", replaceExpression), ("everywhere", replaceEverywhere)] $ \(mode, replace) ->
+      it ("defers a retained child of a changed match when replacing " ++ mode) $
+        replace (site, [site, ExRoot], [const (wrap site), const ExXi])
+          `shouldBe` wrap site
+
   describe "replace everywhere" $ do
     it "puts the result at every place the pattern stands" $
       replaceEverywhere (ExApplication (ExDispatch ExTermination (AtLabel "wy")) (ArTau (AtLabel "ka") (ExDispatch ExTermination (AtLabel "wy"))), [ExDispatch ExTermination (AtLabel "wy")], [const ExRoot])

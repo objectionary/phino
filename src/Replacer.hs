@@ -62,9 +62,11 @@ replaceExpression' (whole, patterns, replacements) =
     visit ptn ptns repl repls expr
       | inert expr && not (inert ptn) = pure expr
       | expr == ptn = do
-          let (ptns', repls') = swallowed expr (ptns, repls)
+          let result = repl expr
+              unchanged = result == expr
+              (ptns', repls') = if unchanged then (ptns, repls) else swallowed expr (ptns, repls)
           modify' (\walk -> walk{_replaced = _replaced walk + 1, _patterns = ptns', _replacements = repls'})
-          go (repl expr)
+          if unchanged then descend expr else go result
       | otherwise = do
           barren <- gets (any (\(term, pattern) -> term == expr && pattern == ptn) . IntMap.findWithDefault [] (hashExpression expr) . _barren)
           if barren
@@ -100,8 +102,11 @@ replaceEverywhere (whole, patterns, replacements) = fst (evalState (go whole) In
         Just done -> pure done
         Nothing -> do
           done <- case lookup expr (IntMap.findWithDefault [] (hashExpression expr) wanted) of
-            Just repl -> pure (repl expr, True)
-            Nothing
+            Just repl
+              | result <- repl expr
+              , result /= expr ->
+                  pure (result, True)
+            _
               | quiet && inert expr -> pure (expr, False)
               | otherwise -> descend expr
           modify' (IntMap.insertWith (++) (hashExpression expr) [(expr, done)])
