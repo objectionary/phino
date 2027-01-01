@@ -38,7 +38,7 @@ import Deps (BuildTermFunc, BuildTermMethod, Duration (..), Evaluation (..), Jud
 import Engine (Engine (..), attached, dispatch, ready)
 import GHC.Clock (getMonotonicTime)
 import qualified Inference as In
-import Lambdas (Lambdas, matched, readings, sited, stayed, templates, terminators, thrown, unread)
+import Lambdas (Lambda (..), Lambdas, matched, readings, sited, stayed, templates, terminators, thrown, unread)
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty, subterms)
 import Must (Must (..))
@@ -530,6 +530,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           , kin@(Kindred before first firing answer kept) <- Map.findWithDefault [] (hashShape key) known
           , Just abstract <- [bijection' look before key]
           , Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]
+          , not (staticCollision look firing swaps)
           , Just pairing <- [widened look kin swaps abstract]
           , not (spells look ctx._world [first, form] [idx | (idx, other) <- Map.toList pairing, idx /= other])
           , let added = Map.filterWithKey (\idx other -> not (holds ctx._world idx) && not (same spelt idx other)) (Map.difference pairing abstract)
@@ -540,6 +541,45 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           ]
   awaited ctx (evaluate (isJust found `seq` maybe (Left (key <$ guard clean)) Right found))
   where
+    staticCollision :: (T.Text -> Maybe Expression) -> Firing -> Store Expression -> Bool
+    staticCollision look (Firing func _ normals _) swaps =
+      maybe False collision (matched ctx._symbolic func)
+      where
+        collision :: Lambda -> Bool
+        collision entry =
+          any (held' (children look) look independent) [left | (left, right) <- concat (Map.elems swaps), left /= right, not (bare left)]
+          where
+            independent = [normal | (source, normal) <- zip (map snd (entry._morphed ++ entry._undressed)) normals, closedSource False source]
+        bare :: Expression -> Bool
+        bare (ExMeta name) = maybe False bareSymbol (look name)
+        bare term = bareSymbol term
+        bareSymbol :: Expression -> Bool
+        bareSymbol (ExFormation [BiLambda (FnSymbol _)]) = True
+        bareSymbol _ = False
+        closedSource :: Bool -> Expression -> Bool
+        closedSource scope ExXi = scope
+        closedSource _ ExRoot = True
+        closedSource _ ExTermination = True
+        closedSource _ (ExBytes bytes) = literal bytes
+        closedSource _ (ExFormation bds) = all closedBinding bds
+        closedSource scope (ExApplication expr (ArTau attr arg)) = plainAttr attr && closedSource scope expr && closedSource scope arg
+        closedSource scope (ExDispatch expr attr) = plainAttr attr && closedSource scope expr
+        closedSource _ _ = False
+        closedBinding :: Binding -> Bool
+        closedBinding (BiDelta bytes) = literal bytes
+        closedBinding (BiLambda (Function _)) = True
+        closedBinding (BiLambda (FnSymbol _)) = True
+        closedBinding (BiTau attr term) = plainAttr attr && closedSource True term
+        closedBinding (BiVoid attr) = plainAttr attr
+        closedBinding _ = False
+        literal :: Bytes -> Bool
+        literal (BtMeta _) = False
+        literal (BtAny _) = False
+        literal _ = True
+        plainAttr :: Attribute -> Bool
+        plainAttr (AtMeta _) = False
+        plainAttr (AtAny _) = False
+        plainAttr _ = True
     dataOperands :: Firing -> [Bytes]
     dataOperands (Firing _ operands _ _) = rights operands
     same :: Map.Map Int Bytes -> Int -> Int -> Bool
@@ -569,13 +609,13 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
     place _ (ExFormation [BiLambda (FnSymbol _)]) = True
     place spots term = isJust (spotted spots term)
     widened :: (T.Text -> Maybe Expression) -> Kindred -> Store Expression -> Map.Map Int Int -> Maybe (Map.Map Int Int)
-    widened look kin swaps pairing = List.foldl' joined (Just pairing) [pair | pair@(left, _) <- concat (Map.elems swaps), held' inner look (learned look kin) left]
+    widened look kin swaps pairing = List.foldl' joined (Just pairing) [pair | pair@(left, _) <- concat (Map.elems swaps), held' (children look) look (learned look kin) left]
       where
-        inner :: Expression -> [Expression]
-        inner (ExMeta name) = maybeToList (look name)
-        inner term = subterms term
         joined :: Maybe (Map.Map Int Int) -> (Expression, Expression) -> Maybe (Map.Map Int Int)
         joined known (left, right) = known >>= \sofar -> united sofar =<< bijection' look left right
+    children :: (T.Text -> Maybe Expression) -> Expression -> [Expression]
+    children look (ExMeta name) = maybeToList (look name)
+    children _ term = subterms term
     united :: Map.Map Int Int -> Map.Map Int Int -> Maybe (Map.Map Int Int)
     united one two = whole <$ guard (and (Map.elems (Map.intersectionWith (==) one two)) && Set.size (Set.fromList (Map.elems whole)) == Map.size whole)
       where
