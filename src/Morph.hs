@@ -1854,7 +1854,6 @@ vouched ctx form made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
 spreading :: ReduceContext -> Voids -> [Expression] -> Expression -> IO ()
 spreading ctx empties sources made = overlaid empties (nameIn ctx._universe) sources made >>= mapM_ (uncurry (holding ctx empties)) . holders
 
--- Deferred rewrites use the marks of the candidate forcing them.
 data Shade = Shade Bool (ReaderT (IORef Marks) IO Expression)
 
 data Shadows = Shadows
@@ -1999,7 +1998,6 @@ continuing ctx@ReduceContext{..} morphs = go
             else pure made'
         case _facts of
           Just (Facts a b c d e empties) | named' /= made' -> do
-            -- Distinct sources can split a postponed name before the loop check.
             (private, publish) <- preview _sides
             (trial, commit) <- trialVoids empties
             table' <- origins trial

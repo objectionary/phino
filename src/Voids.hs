@@ -76,7 +76,6 @@ voids = do
   table <- newIORef marks
   (`Voids` False) <$> newIORef (Store table IntMap.empty IntMap.empty 0 IntMap.empty Map.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
 
--- Keep the shared origins reference stable when publishing a candidate.
 trialVoids :: Voids -> IO (Voids, IO ())
 trialVoids (Voids store quiet) = do
   before <- readIORef store
