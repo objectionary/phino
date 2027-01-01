@@ -23,7 +23,7 @@ import GHC.Generics (Generic)
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Printer (printExpression)
 import System.FilePath (makeRelative)
-import Test.Hspec (Spec, anyException, describe, expectationFailure, it, runIO, shouldBe, shouldContain, shouldNotContain, shouldReturn, shouldThrow)
+import Test.Hspec (Spec, anyException, describe, expectationFailure, it, runIO, shouldBe, shouldContain, shouldMatchList, shouldNotContain, shouldReturn, shouldThrow)
 import Text.XML (Document (..), Element (..), Node (NodeElement), Prologue (..))
 import Text.XML.Cursor qualified as C
 import XMIR (XmirContext (XmirContext), defaultXmirContext, escapeXML, expressionToXMIR, parseXMIRThrows, printXMIR, renameAtoms, toName, xmirAtoms, xmirTime, xmirToPhi)
@@ -241,6 +241,23 @@ spec = do
           [(cur C.$/ C.content, C.attribute (toName "atom") cur) | cur <- markers]
             `shouldBe` [(["L_app_y"], ["Φ.a"]), (["L_app_y_2"], ["Φ.b"]), (["L_app_z"], ["Φ.c"])]
       )
+
+    forM_
+      [ ("L_app_y", "L_app_y_2", "L_app_y_3")
+      , ("L_app_y_2", "L_app_y", "L_app_y_3")
+      ]
+      $ \(reserved, first, second) ->
+        forM_ [("before", flip (++)), ("after", (++))] $ \(order, arrange) ->
+          it ("reserves " ++ reserved ++ " when its marker comes " ++ order ++ " derived markers") $ do
+            let explicit = "<o name='z'><o name='λ' atom='Φ.c'> " ++ reserved ++ " </o></o>"
+                siblings = arrange (argument "m" "Φ.a" ++ argument "n" "Φ.b") explicit
+            doc <- parseXMIRThrows ("<object><o name='app'>" ++ siblings ++ "</o></object>")
+            expr <- xmirToPhi doc
+            atoms <- xmirAtoms doc
+            result <- expressionToXMIR expr (XmirContext True True False (const "") atoms)
+            let markers = C.fromDocument result C.$// C.element (toName "o") C.>=> C.attributeIs (toName "name") "λ"
+            [(cur C.$/ C.content, C.attribute (toName "atom") cur) | cur <- markers]
+              `shouldMatchList` [([T.pack first], ["Φ.a"]), ([T.pack second], ["Φ.b"]), ([T.pack reserved], ["Φ.c"])]
 
   describe "types of the voids of an atom in XMIR" $ do
     let alloc :: String

@@ -33,7 +33,7 @@ import Control.Monad (unless, when)
 import Data.Bifunctor (bimap)
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Foldable (foldlM)
-import Data.List (find, groupBy, intercalate)
+import Data.List (find, groupBy, intercalate, partition)
 import qualified Data.Map as M
 import Data.Maybe (catMaybes, fromMaybe)
 import qualified Data.Text as T
@@ -522,14 +522,14 @@ position cur = map (length . C.precedingSibling) (cur : C.ancestor cur)
 
 lambdaName :: Derived -> C.Cursor -> [String] -> IO Function
 lambdaName derived cur fqn
-  | hasText cur = do
-      name <- T.strip . T.pack <$> getText cur
+  | not (T.null name) =
       case T.unpack name of
         ('𝜎' : digits@(first : _)) | all isDigit digits && first /= '0' && (read digits :: Integer) <= toInteger (maxBound :: Int) -> pure (FnSymbol (read digits))
         text | grammatical text -> pure (Function name)
         _ -> throwIO (InvalidXMIRFormat (printf "The λ name '%s' is neither a function name nor a symbol the phi grammar reads" (T.unpack name)) cur)
   | otherwise = pure (Function (M.findWithDefault (spelled fqn) (position cur) derived))
   where
+    name = trimmed cur
     grammatical :: String -> Bool
     grammatical (first : rest) = isAsciiUpper first && all (\ch -> isDigit ch || isAsciiLower ch || ch == '_' || ch == 'φ') rest
     grammatical [] = False
@@ -541,14 +541,9 @@ spelled fqn = T.pack (intercalate "_" ("L" : map (map spell) (reverse fqn)))
     spell ch = if isDigit ch || isAsciiLower ch || ch == '_' || ch == 'φ' then ch else '_'
 
 derivedNames :: Document -> Derived
-derivedNames xmir = snd (foldl assign ([], M.empty) markers)
+derivedNames xmir = snd (foldl assign (map trimmed explicit, M.empty) markers)
   where
-    markers :: [C.Cursor]
-    markers =
-      [ cur
-      | cur <- C.fromDocument xmir C.$// C.element (toName "o") C.>=> C.attributeIs (toName "name") "λ"
-      , not (hasText cur)
-      ]
+    (explicit, markers) = partition hasText (C.fromDocument xmir C.$// C.element (toName "o") C.>=> C.attributeIs (toName "name") "λ")
     bases :: [T.Text]
     bases = map (spelled . lambdaPath) markers
     assign :: ([T.Text], Derived) -> C.Cursor -> ([T.Text], Derived)
@@ -711,14 +706,7 @@ baseText :: C.Cursor -> XMIRException
 baseText = InvalidXMIRFormat "It's illegal in XMIR to have @base and text() at the same time"
 
 hasText :: C.Cursor -> Bool
-hasText cur = any isNonEmptyTextNode (C.child cur)
-  where
-    isNonEmptyTextNode cur' = case C.node cur' of
-      NodeContent t -> not (T.null (T.strip t))
-      _ -> False
+hasText = not . T.null . trimmed
 
-getText :: C.Cursor -> IO String
-getText cur =
-  case [t | c <- C.child cur, NodeContent t <- [C.node c]] of
-    [] -> throwIO (InvalidXMIRFormat "Text content inside <o> element can't be empty" cur)
-    texts -> pure (T.unpack (T.concat texts))
+trimmed :: C.Cursor -> T.Text
+trimmed cur = T.strip (T.concat (cur C.$/ C.content))
