@@ -275,6 +275,11 @@ spec = do
       fork "L_hi" (Left 35) "⟦ left🌵 ↦ ⟦ do ↦ ⟦ ke ↦ Φ.su ⟧ ⟧, do ↦ ⟦ λ ⤍ L_plus, ag ↦ Φ.mi ⟧ ⟧" "⟦ do ↦ ⟦ ke ↦ ∅ ⟧ ⟧" >>= (`shouldSatisfy` isRight)
     it "takes no atom reading a neighbour by the name of its own attribute for a fork" $
       fork "L_pu" (Left 58) "⟦ ag ↦ ⟦ do ↦ ⟦ ke ↦ Φ.su ⟧ ⟧, do ↦ ⟦ λ ⤍ L_plus, ag ↦ ξ.ρ.ag.do ⟧ ⟧" "⟦ do ↦ ⟦ ke ↦ ∅ ⟧ ⟧" >>= (`shouldSatisfy` isRight)
+    it "refuses an atom with no forwarding paths to its parent's shared sides" $ do
+      let void = BiVoid (AtLabel "n")
+          atom = [BiLambda (Function "L_plain"), void]
+          parent = ExFormation [BiTau (AtLabel "p") (ExFormation (BiVoid AtRho : atom)), BiTau (AtLabel "unrelated🌵") (ExMeta "n·1"), BiTau (AtLabel "also-unrelated🌵") (ExMeta "n·2")]
+      forked (leading (const Nothing) []) (fabric (Function "L_outer")) Nothing (Left 41) (ExMeta "n·3", ExFormation (BiTau AtRho parent : atom)) (ExMeta "n·4", ExFormation [void]) >>= (`shouldBe` Left (Holding Lefthand AtLambda))
     it "tells about a void behind an alias of an attribute the other side binds in full" $
       fork "L_ok" (Left 41) "⟦ fe ↦ ξ.ha, ha ↦ ⟦ iq ↦ ∅ ⟧ ⟧" "⟦ fe ↦ ⟦ iq ↦ Φ.vu ⟧ ⟧" >>= (`shouldBe` Left (Unripe Lefthand [AtLabel "fe", AtLabel "iq"]))
     it "keeps a path both sides bind an attribute to" $ do
@@ -348,6 +353,8 @@ spec = do
     it "asks the copies of both sides for an attribute they bind to two other attributes" $ do
       expected <- parseExpressionThrows "⟦ left🌵 ↦ ⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ma ⟧, right🌵 ↦ ⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ni ⟧, ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ⟦ ρ ↦ ∅, λ ⤍ L_ud, on🌵 ↦ ⟦ Δ ⤍ 3B- ⟧, left🌵 ↦ ξ.ρ.left🌵.ky, right🌵 ↦ ξ.ρ.right🌵.ky ⟧ ⟧"
       fork "L_ud" (Right (BtOne "3B")) "⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ma ⟧" "⟦ ma ↦ Φ.ro, ni ↦ Φ.su, ky ↦ ξ.ni ⟧" >>= (`shouldBe` Right expected)
+    it "refuses a handwritten atom even when both paths forward its empty argument" $
+      fork "L_fork" (Left 1) "⟦ λ ⤍ L_fork, n ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎2 ⟧, left🌵 ↦ ξ.ρ.left🌵.p( n ↦ ξ.n ), right🌵 ↦ ξ.ρ.right🌵.p( n ↦ ξ.n ) ⟧" "⟦ n ↦ ∅ ⟧" >>= (`shouldBe` Left (Holding Lefthand AtLambda))
     it "tells that the left side has a datum" $
       fork "L_ax" (Right (BtOne "11")) "⟦ Δ ⤍ 4F- ⟧" "⟦ φ ↦ Φ.bu ⟧" >>= (`shouldBe` Left (Holding Lefthand AtDelta))
     it "tells that the left side has a λ function" $

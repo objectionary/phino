@@ -5150,6 +5150,13 @@ spec = do
                     ["morph", "--symbolic=" ++ file, "--locator=Q.t", "--acyclic", "--minutes=" ++ path, "--quiet"]
                     []
               lines <$> readProtocol path
+      it "keeps symbols from different opaque operands distinct" $
+        withLambdasOf (T.pack "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛3, y ↦ 𝑛4 ⟧ ⟧\n- λ: L_id\n  morph:\n    𝑛1: $.a\n  𝑛: ⟦ got ↦ 𝑛1 ⟧") $ \file ->
+          withStdin "⟦ atom(a) ↦ ⟦ λ ⤍ L_id ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.atom( a ↦ ⟦ λ ⤍ 𝜎3 ⟧.foo ), b ↦ Φ.atom( a ↦ ⟦ λ ⤍ 𝜎4 ⟧.foo ) ⟧, app ↦ Φ.go.out ⟧" $
+            testCLISucceeded
+              ["morph", "--symbolic=" ++ file, "--locator=Q.app", "--acyclic", "--flat", "--hide-rho", "--sweet"]
+              ["⟦ x ↦ 𝜎5:λ:got, y ↦ 𝜎6:λ:got ⟧"]
+
       it "charges a firing the memo answers" $
         withLambdasOf pairs $ \file ->
           withStdin twins $
