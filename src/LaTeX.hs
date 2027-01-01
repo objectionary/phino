@@ -284,10 +284,13 @@ tersely shape ctx =
     operand term = printf "\\text{\\phiq{%s}}" (renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE})
 
 piped :: T.Text -> T.Text
-piped str = "|" <> T.concatMap unicode str <> "|"
+piped str = "|" <> T.concat (map literal (zip3 (' ' : chars) chars (drop 1 chars ++ " "))) <> "|"
   where
-    unicode :: Char -> T.Text
-    unicode ch
+    chars :: String
+    chars = T.unpack str
+    literal :: (Char, Char, Char) -> T.Text
+    literal surrounded@(_, ch, _)
+      | standaloneLetter surrounded = "{" <> T.singleton ch <> "}"
       | ch `elem` ("φρξ" :: String) = T.pack (printf "[U+%04X]" (ord ch))
       | otherwise = toLaTeX (T.singleton ch)
 
@@ -317,10 +320,10 @@ plain str =
   not (null str)
     && not (any (`elem` ("?|\">" :: String)) str)
     && not (any (`isInfixOf` str) ["<<", "==", ":=", "[[", "]]"])
-    && not (any letter (zip3 (' ' : str) str (drop 1 str ++ " ")))
-  where
-    letter :: (Char, Char, Char) -> Bool
-    letter (before, ch, after) = ch `elem` ("QTDL" :: String) && not (alnum before) && not (alnum after)
+    && not (any standaloneLetter (zip3 (' ' : str) str (drop 1 str ++ " ")))
+
+standaloneLetter :: (Char, Char, Char) -> Bool
+standaloneLetter (before, ch, after) = ch `elem` ("QTDL" :: String) && not (alnum before) && not (alnum after)
 
 alnum :: Char -> Bool
 alnum ch = isAsciiUpper ch || isAsciiLower ch || isDigit ch

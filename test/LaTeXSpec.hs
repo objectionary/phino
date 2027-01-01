@@ -154,6 +154,29 @@ spec = do
           expressionToLaTeX expr (adjustContext defaultLatexContext) `shouldBe` expected
       )
 
+    forM_
+      [ ("a_D", "a\\char95{}{D}")
+      , ("x-Q", "x-{Q}")
+      , ("a-T", "a-{T}")
+      , ("x1-L", "x1-{L}")
+      , ("a-D-Q", "a-{D}-{Q}")
+      , ("aD", "aD")
+      , ("a-D2", "a-D2")
+      , ("a-Dx", "a-Dx")
+      ]
+      ( \(name, expected) -> it ("preserves literal capital in piped attribute " ++ name) $ do
+          expr <- parseExpressionThrows ("[[ " ++ name ++ " -> ? ]]")
+          expressionToLaTeX expr defaultLatexContext
+            `shouldContain` ("|" ++ expected ++ "|")
+      )
+
+    forM_ ["Q", "T", "D", "L", "Q2", "L2"] $ \name ->
+      it ("preserves literal capital in piped function " ++ name) $ do
+        expr <- parseExpressionThrows ("[[ L> " ++ name ++ " ]]")
+        let expected = if length name == 1 then "{" ++ name ++ "}" else name
+        expressionToLaTeX expr defaultLatexContext
+          `shouldContain` ("|" ++ expected ++ "|")
+
     it "renders a non-finite double as a piped dispatch off the root" $ do
       nan <- parseExpressionThrows "[[ x -> Q.number(@ -> Q.bytes(@ -> [[ D> 7F-F8-00-00-00-00-00-00 ]])) ]]"
       expressionToLaTeX nan defaultLatexContext
