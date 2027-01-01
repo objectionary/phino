@@ -13,10 +13,13 @@ where
 
 import AST
 import Control.Monad (zipWithM)
-import Control.Monad.Trans.State.Strict (State, evalState, gets, modify', runState)
+import Control.Monad.Trans.Class (lift)
+import Control.Monad.Trans.State.Strict (State, StateT, evalState, evalStateT, gets, modify', runState)
 import qualified Data.IntMap.Strict as IntMap
-import Data.List (find, isInfixOf, isPrefixOf, sortOn)
+import Data.List (isInfixOf, isPrefixOf, sortOn)
 import Pointer (identical)
+import System.IO.Unsafe (unsafePerformIO)
+import System.Mem.StableName (StableName, hashStableName, makeStableName)
 
 type ReplaceState a = (a, [Expression], [Expression -> Expression])
 
@@ -97,17 +100,20 @@ replaceExpression' (whole, patterns, replacements) =
     binding (BiTau _ expr) (BiTau attr target) = BiTau attr <$> go expr target
     binding _ target = pure target
 
+type Memo = StateT (IntMap.IntMap [(StableName Expression, (Expression, Bool))]) IO
+
 replaceEverywhere :: ReplaceExpressionFunc
-replaceEverywhere (whole, patterns, replacements) = fst (evalState (go whole) IntMap.empty)
+replaceEverywhere (whole, patterns, replacements) = fst (unsafePerformIO (evalStateT (go whole) IntMap.empty))
   where
     wanted :: IntMap.IntMap [(Expression, Expression -> Expression)]
     wanted = IntMap.fromListWith (flip (++)) [(hashExpression ptn, [(ptn, repl)]) | (ptn, repl) <- zip patterns replacements]
     quiet :: Bool
     quiet = not (any inert patterns)
-    go :: Expression -> State (IntMap.IntMap [(Expression, (Expression, Bool))]) (Expression, Bool)
-    go expr =
-      gets (find (identical expr . fst) . IntMap.findWithDefault [] (hashExpression expr)) >>= \case
-        Just (_, done) -> pure done
+    go :: Expression -> Memo (Expression, Bool)
+    go expr = do
+      name <- lift (expr `seq` makeStableName expr)
+      gets (lookup name . IntMap.findWithDefault [] (hashStableName name)) >>= \case
+        Just done -> pure done
         Nothing -> do
           done <- case lookup expr (IntMap.findWithDefault [] (hashExpression expr) wanted) of
             Just repl -> do
@@ -118,9 +124,9 @@ replaceEverywhere (whole, patterns, replacements) = fst (evalState (go whole) In
             Nothing
               | quiet && inert expr -> pure (expr, False)
               | otherwise -> descend expr
-          modify' (IntMap.insertWith (++) (hashExpression expr) [(expr, done)])
+          modify' (IntMap.insertWith (++) (hashStableName name) [(name, done)])
           pure done
-    descend :: Expression -> State (IntMap.IntMap [(Expression, (Expression, Bool))]) (Expression, Bool)
+    descend :: Expression -> Memo (Expression, Bool)
     descend expr@(ExDispatch inner attr) = (\(inner', changed) -> if changed then (ExDispatch inner' attr, True) else (expr, False)) <$> go inner
     descend expr@(ExApplication inner (ArTau attr arg)) = do
       (inner', head') <- go inner
@@ -130,7 +136,7 @@ replaceEverywhere (whole, patterns, replacements) = fst (evalState (go whole) In
       bds' <- mapM binding bds
       pure (if any snd bds' then (ExFormation (map fst bds'), True) else (expr, False))
     descend expr = pure (expr, False)
-    binding :: Binding -> State (IntMap.IntMap [(Expression, (Expression, Bool))]) (Binding, Bool)
+    binding :: Binding -> Memo (Binding, Bool)
     binding (BiTau attr expr) = (\(expr', changed) -> (BiTau attr expr', changed)) <$> go expr
     binding bd = pure (bd, False)
 

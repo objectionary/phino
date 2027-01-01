@@ -432,6 +432,12 @@ spec = do
     it "leaves alone a site that a replaced site holds, but not where it stands alone" $
       replaceEverywhere (ExFormation [BiTau (AtLabel "jo") (ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec")), BiTau (AtLabel "ti") (ExDispatch ExXi (AtLabel "pu"))], [ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec"), ExDispatch ExXi (AtLabel "pu")], [const ExRoot, const ExTermination])
         `shouldBe` ExFormation [BiTau (AtLabel "jo") ExRoot, BiTau (AtLabel "ti") ExTermination]
+    it "replaces children of separately allocated equal siblings in bounded time" $ do
+      let entries build = ExFormation [BiTau (AtLabel name) (build name) | i <- [1 .. 100000 :: Int], let name = T.pack (show i)]
+          site name = ExDispatch ExXi (AtLabel (T.dropWhile (/= 'k') (name <> "k")))
+          expected = entries (const (ExDispatch ExRoot (AtLabel "k")))
+      replaced <- timeout 5000000 (evaluate (replaceEverywhere (entries site, [ExXi], [const ExRoot]) == expected))
+      replaced `shouldBe` Just True
     it "replaces a site that a term holds at every place of a doubling chain, walking every distinct part once" $ do
       let doubled :: Expression -> Expression
           doubled inner = ExFormation [BiTau (AtLabel "gu") inner, BiTau (AtLabel "ri") inner]
