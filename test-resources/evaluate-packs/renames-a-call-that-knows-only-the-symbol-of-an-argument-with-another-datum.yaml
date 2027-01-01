@@ -158,6 +158,7 @@ protocol: |
           renamed 𝑛·1·24 ⇛ ⟦ v ↦ 𝜎8:λ, m ↦ 𝑛·1·12 ⟧:got  # from 𝑛·1·18, 𝜎3 as 𝜎4, 𝜎5 as 𝜎6, 𝜎7 as 𝜎8, 𝜎1 as 𝜎2
           𝑛·8·1 ≔ ⟦ v ↦ 𝜎8:λ, m ↦ 𝑛·1·12 ⟧:got  # 𝑛 of L_neg
           𝑛·8·2 ≔ ⟦ v ↦ 𝜎8:λ, m ↦ 𝑛·1·12 ⟧:got  # 𝕄(𝑛·8·1)
+          remembered 𝑛·8·2 ≡ 𝑛·1·24
           evaluated 𝑛·8·3 ≔ 𝑛·8·2  # 𝑛·1·24
         normalized 𝑛·1·25 ≔ ⟦ v ↦ 𝜎8:λ, m ↦ 𝑛·1·12 ⟧  # 𝑛·8·3.got
         morphed 𝑛·1·26 ≔ 𝑛·1·25

@@ -124,7 +124,7 @@ untested = \case
       BiVoid (AtLabel label) -> not (test label)
       _ -> True
     test :: Text -> Bool
-    test label = any (`T.isPrefixOf` label) ["p🌵", "n🌵", "+", "-"]
+    test label = any (`T.isPrefixOf` label) ["p🌵", "n🌵"]
     inner :: Binding -> Binding
     inner = \case
       BiTau attr value -> BiTau attr (untested value)

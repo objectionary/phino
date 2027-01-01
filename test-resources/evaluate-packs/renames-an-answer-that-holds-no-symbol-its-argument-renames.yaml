@@ -226,6 +226,7 @@ protocol: |
           renamed 𝑛·4·14 ⇛ 𝜎4:λ:one:got  # from 𝑛·4·10, 𝜎3 as 𝜎4
           𝑛·12·1 ≔ 𝜎4:λ:one:got  # 𝑛 of L_h
           𝑛·12·2 ≔ 𝜎4:λ:one:got  # 𝕄(𝑛·12·1)
+          remembered 𝑛·12·2 ≡ 𝑛·4·14
           evaluated 𝑛·12·3 ≔ 𝑛·12·2  # 𝑛·4·14
         normalized 𝑛·4·15 ≔ 𝜎4:λ:one  # 𝑛·12·3.got
         morphed 𝑛·4·16 ≔ 𝑛·4·15

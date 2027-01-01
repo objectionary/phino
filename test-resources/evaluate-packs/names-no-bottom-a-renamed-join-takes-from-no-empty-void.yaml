@@ -92,8 +92,9 @@ protocol: |
           joined 𝜎6 ≔ 𝜎3 ? 𝜎7 : 𝜎2  # where 𝜎7 is ⊥
           renamed 𝑛·1·15 ⇛ ⟦ λ ⤍ L_keep, v ↦ 𝜎6:λ ⟧  # from 𝑛·1·8, 𝜎1 as 𝜎3, 𝜎5 as 𝜎6
           𝑛·3·1 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝜎6:λ ⟧
-          evaluated 𝑛·3·2 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝜎6:λ ⟧  # 𝑛·1·15
-        normalized 𝑛·1·16 ≔ 𝜎6:λ  # ⟦ λ ⤍ L_keep, v ↦ 𝜎6:λ ⟧.v
+          remembered 𝑛·3·2 ≡ 𝑛·1·15  # ⟦ λ ⤍ L_keep, v ↦ 𝜎6:λ ⟧
+          evaluated 𝑛·3·3 ≔ 𝑛·3·2  # 𝑛·1·15
+        normalized 𝑛·1·16 ≔ 𝜎6:λ  # 𝑛·3·2.v
         morphed 𝑛·1·17 ≔ 𝑛·1·16
       𝑛2·1 ≔ 𝑛·1·16  # 𝕄(ξ.y)
       𝑛·1·18 ≔ 𝜎8:λ  # 𝑛 of L_out
@@ -180,9 +181,10 @@ markup: |
           <formed meta="𝑒·3·1" of="Φ.keep"><symbol attr="v">𝜎6</symbol></formed>
           <renamed of="𝑛·1·15" as="𝑒·3·1" from="𝑛·1·8"><as symbol="𝜎1" by="𝜎3"/><as symbol="𝜎5" by="𝜎6"/></renamed>
           <answered meta="𝑛·3·1">𝑒·3·1</answered>
-          <evaluated meta="𝑛·3·2" of="𝑛·1·15">𝑒·3·1</evaluated>
+          <remembered meta="𝑛·3·2" of="𝑒·3·1" as="𝑛·1·15"/>
+          <evaluated meta="𝑛·3·3" of="𝑛·1·15">𝑛·3·2</evaluated>
         </evaluate>
-        <normalized meta="𝑛·1·16" of="𝑒·3·1.v">𝜎6</normalized>
+        <normalized meta="𝑛·1·16" of="𝑛·3·2.v">𝜎6</normalized>
         <morphed meta="𝑛·1·17">𝜎6</morphed>
       </morph>
       <bound meta="𝑛2·1">𝜎6</bound>

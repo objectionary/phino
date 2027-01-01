@@ -32,14 +32,15 @@ protocol: |
       𝔼(L_first):  # 𝔼(𝑛1 of L_hold)
         𝑛·2·1 ≔ Φ.keep( v ↦ ⟦ cant ↦ ∅, i ↦ ⟦⟧:y.y, c ↦ cant, b ↦ ξ ⟧.b.c )  # 𝑛 of L_first
         𝕄(𝑛·2·1):
-          remembered 𝑛·2·2 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
-          𝑛·2·3 ≔ Φ.keep( v ↦ ⊥ )
-          𝑛·2·4 ≔ ⟦ λ ⤍ L_keep, v ↦ ⊥ ⟧
-          remembered 𝑛·2·4 ≡ 𝑛·2·2( v ↦ ⊥ )
-          morphed 𝑛·2·5 ≔ 𝑛·2·4
-        𝑛·2·6 ≔ 𝑛·2·4  # 𝕄(𝑛·2·1)
-        evaluated 𝑛·2·7 ≔ 𝑛·2·4  # L_first:λ
-      𝑛2·1 ≔ 𝑛·2·4  # 𝔼(𝑛1 of L_hold)
+          emptied 𝑛·2·2 ≔ ⟦ cant ↦ ∅, i ↦ ⟦⟧, c ↦ cant, b ↦ ξ ⟧.cant  # ⊥
+          remembered 𝑛·2·3 ≡ Φ.keep  # ⟦ v ↦ ∅, λ ⤍ L_keep ⟧
+          𝑛·2·4 ≔ Φ.keep( v ↦ 𝑛·2·2 )
+          𝑛·2·5 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·2·2 ⟧
+          remembered 𝑛·2·5 ≡ 𝑛·2·3( v ↦ 𝑛·2·2 )
+          morphed 𝑛·2·6 ≔ 𝑛·2·5
+        𝑛·2·7 ≔ 𝑛·2·5  # 𝕄(𝑛·2·1)
+        evaluated 𝑛·2·8 ≔ 𝑛·2·5  # L_first:λ
+      𝑛2·1 ≔ 𝑛·2·5  # 𝔼(𝑛1 of L_hold)
       𝑛·1·2 ≔ L_first:λ:φ  # 𝑛 of L_hold
       𝕄(𝑛·1·2):
         morphed 𝑛·1·3 ≔ L_first:λ:φ
@@ -64,17 +65,19 @@ markup: |
         <applied meta="𝑒·2·5" of="Φ.keep"><ref attr="v">𝑒·2·4.b.c</ref></applied>
         <built meta="𝑛·2·1">𝑒·2·5</built>
         <morph at="𝑛·2·1">
-          <remembered meta="𝑛·2·2" as="Φ.keep"/>
-          <applied meta="𝑛·2·3" by="morph" at="𝑛·2·1" of="Φ.keep"><bottom attr="v"/></applied>
-          <formed meta="𝑛·2·4" of="Φ.keep"><bottom attr="v"/></formed>
-          <applied meta="𝑒·2·6" of="𝑛·2·2"><bottom attr="v"/></applied>
-          <remembered of="𝑛·2·4" as="𝑒·2·6"/>
-          <morphed meta="𝑛·2·5">𝑛·2·4</morphed>
+          <formed meta="𝑒·2·6"><void attr="cant"/><meta attr="i">𝑒·2·2</meta><ref attr="c">cant</ref><ref attr="b">ξ</ref></formed>
+          <emptied meta="𝑛·2·2" of="𝑒·2·6" attr="cant"/>
+          <remembered meta="𝑛·2·3" as="Φ.keep"/>
+          <applied meta="𝑛·2·4" by="morph" at="𝑛·2·1" of="Φ.keep"><meta attr="v">𝑛·2·2</meta></applied>
+          <formed meta="𝑛·2·5" of="Φ.keep"><meta attr="v">𝑛·2·2</meta></formed>
+          <applied meta="𝑒·2·7" of="𝑛·2·3"><meta attr="v">𝑛·2·2</meta></applied>
+          <remembered of="𝑛·2·5" as="𝑒·2·7"/>
+          <morphed meta="𝑛·2·6">𝑛·2·5</morphed>
         </morph>
-        <answered meta="𝑛·2·6">𝑛·2·4</answered>
-        <evaluated meta="𝑛·2·7" of="𝑒·1·1">𝑛·2·4</evaluated>
+        <answered meta="𝑛·2·7">𝑛·2·5</answered>
+        <evaluated meta="𝑛·2·8" of="𝑒·1·1">𝑛·2·5</evaluated>
       </evaluate>
-      <bound meta="𝑛2·1">𝑛·2·4</bound>
+      <bound meta="𝑛2·1">𝑛·2·5</bound>
       <formed meta="𝑒·1·2"><meta attr="φ">𝑒·1·1</meta></formed>
       <built meta="𝑛·1·2">𝑒·1·2</built>
       <morph at="𝑛·1·2">

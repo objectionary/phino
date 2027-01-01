@@ -10,14 +10,19 @@
 
 module Lambdas
   ( Ending (..)
+  , Exhausted (..)
   , Lambda (..)
   , LambdaException (..)
   , Lambdas
   , Line (..)
   , Meta (..)
+  , Supply
+  , SymbolId
   , Trace
   , cast
+  , cursor
   , emptyLambdas
+  , freshSlots
   , ignored
   , matched
   , minted
@@ -29,6 +34,8 @@ module Lambdas
   , rewritten
   , sized
   , stayed
+  , supply
+  , symbolIndex
   , symbolized
   , taken
   , templates
@@ -98,6 +105,7 @@ data Ending
 
 data Lambda = Lambda
   { _key :: Text
+  , _alias :: Maybe Text
   , _dataized :: [(Meta, Expression)]
   , _morphed :: [(Meta, Expression)]
   , _undressed :: [(Meta, Expression)]
@@ -121,12 +129,13 @@ instance FromJSON Lambda where
   parseJSON = withObject "Lambda" $ \entry -> do
     key <- entry .:? "λ" >>= maybe (fail "The entry has no 'λ' key") pure
     unknown (T.unpack key) entry
+    alias <- entry .:? "alias"
     (dataized, weighing) <- partitionEithers <$> reductions key bytesMeta Dataized entry "dataize"
     ending <- concluded (T.unpack key) dataized entry
     (morphed, reading) <- partitionEithers <$> reductions key expressionMeta Morphed entry "morph"
     (undressed, peeling) <- partitionEithers <$> reductions key expressionMeta Undressed entry "undress"
     lambda <-
-      Lambda key dataized morphed undressed
+      Lambda key alias dataized morphed undressed
         <$> (written (T.unpack key) entry >>= ordered (T.unpack key) (map (_name . fst) (morphed ++ undressed)) . ((weighing ++ reading ++ peeling) ++))
         <*> entry .:? "terminators" .!= []
         <*> (entry .:? "site" >>= traverse (located (T.unpack key)))
@@ -144,7 +153,7 @@ instance FromJSON Lambda where
         name : _ -> fail (printf "The key '%s' of λ function '%s' is none of the keys an entry reads: %s" (T.unpack name) key (T.unpack (T.intercalate ", " known)))
         where
           known :: [Text]
-          known = ["λ", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "site", "𝑛"]
+          known = ["λ", "alias", "dataize", "morph", "undress", "evaluate", "defer", "stay", "rewrite", "symbolize", "cast", "join", "terminators", "site", "𝑛"]
       located :: String -> Text -> Yaml.Parser Attribute
       located key spelling = case parseExpression (T.unpack spelling) of
         Right (ExDispatch ExXi attr@(AtLabel _)) -> pure attr
@@ -528,11 +537,45 @@ ignored entry bds = [bd | bd@(BiTau attr _) <- bds, attr /= AtRho, Just attr /= 
     passed (ExDispatch inner _) = passed inner
     passed _ = []
 
-minted :: Expression -> Int -> ([(Slot, Function)], Int)
-minted answer spent = (zip fresh [FnSymbol idx | idx <- [spent + 1 ..]], spent + length fresh)
+newtype SymbolId = SymbolId Int
+  deriving stock (Eq, Show)
+
+symbolIndex :: SymbolId -> Int
+symbolIndex (SymbolId idx) = idx
+
+data Supply = Initial | After SymbolId
+  deriving stock (Eq, Show)
+
+data Exhausted = Exhausted
+  deriving stock (Eq)
+  deriving anyclass (Exception)
+
+instance Show Exhausted where
+  show Exhausted = "Symbol supply exhausted"
+
+supply :: Int -> Either Exhausted Supply
+supply spent
+  | spent < 0 = Left Exhausted
+  | spent == 0 = Right Initial
+  | otherwise = Right (After (SymbolId spent))
+
+cursor :: Supply -> Int
+cursor Initial = 0
+cursor (After idx) = symbolIndex idx
+
+freshSlots :: Expression -> [Slot]
+freshSlots answer = [slot | slot@(Slot "S" _) <- slots answer]
+
+minted :: Expression -> Supply -> Either Exhausted ([(Slot, SymbolId)], Supply)
+minted answer current
+  | count > maxBound - spent = Left Exhausted
+  | count == 0 = Right ([], current)
+  | otherwise = Right (zip fresh (map identifier [1 .. count]), After (identifier count))
   where
-    fresh :: [Slot]
-    fresh = [slot | slot@(Slot kind _) <- slots answer, kind == "S"]
+    fresh = freshSlots answer
+    count = length fresh
+    spent = cursor current
+    identifier offset = SymbolId (spent + offset)
 
 terminators :: Lambdas -> [Text]
 terminators (Lambdas registered) = nub (concatMap ((._terminators) . snd) registered)

@@ -159,6 +159,7 @@ protocol: |
         renamed 𝑛·1·8 ⇛ 𝜎6:λ:s:got  # from 𝑛·1·4, 𝜎3 as 𝜎4, 𝜎5 as 𝜎6
         𝑛·6·1 ≔ 𝜎6:λ:s:got  # 𝑛 of L_id
         𝑛·6·2 ≔ 𝜎6:λ:s:got  # 𝕄(𝑛·6·1)
+        remembered 𝑛·6·2 ≡ 𝑛·1·8
         evaluated 𝑛·6·3 ≔ 𝑛·6·2  # 𝑛·1·8
       𝑛4·1 ≔ 𝑛·6·3  # 𝔼(𝑛2 of L_hold)
       𝑛·1·10 ≔ ⟦ x ↦ 𝑛·2·9, y ↦ 𝑛·6·3 ⟧:out  # 𝑛 of L_hold

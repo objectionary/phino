@@ -138,6 +138,7 @@ protocol: |
         renamed 𝑛·1·7 ⇛ ⟦ cant ↦ ∅, w ↦ 𝜎4:λ ⟧  # from 𝑛·1·4, 𝜎3 as 𝜎4
         𝑛·8·1 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎4:λ ⟧  # 𝑛 of L_give
         𝑛·8·2 ≔ ⟦ cant ↦ ∅, w ↦ 𝜎4:λ ⟧  # 𝕄(𝑛·8·1)
+        remembered 𝑛·8·2 ≡ 𝑛·1·7
         evaluated 𝑛·8·3 ≔ 𝑛·8·2  # 𝑛·1·7
       𝑛7·1 ≔ 𝑛·8·3  # 𝔼(𝑛3 of L_hold)
       𝔼(L_one):  # 𝔼(𝑛4 of L_hold)
@@ -286,6 +287,7 @@ markup: |
         <renamed of="𝑛·1·7" as="𝑒·8·1" from="𝑛·1·4"><as symbol="𝜎3" by="𝜎4"/></renamed>
         <built meta="𝑛·8·1">𝑒·8·1</built>
         <answered meta="𝑛·8·2">𝑒·8·1</answered>
+        <remembered of="𝑛·8·2" as="𝑛·1·7"/>
         <evaluated meta="𝑛·8·3" of="𝑛·1·7">𝑛·8·2</evaluated>
       </evaluate>
       <bound meta="𝑛7·1">𝑛·8·3</bound>

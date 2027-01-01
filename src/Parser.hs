@@ -25,7 +25,6 @@ where
 
 import AST
 import Bytes (nonFiniteBts, nonFiniteOf, numToBts, strToBts)
-import Control.Applicative ((<**>))
 import qualified Control.Applicative as A
 import Control.Exception (Exception)
 import Control.Monad (unless, when)
@@ -168,8 +167,12 @@ number = do
 dot :: Grammar g => g String
 dot = symbol "."
 
-root :: Grammar g => g Expression
-root = global *> (exclude Sugar (try labelled) <|> pure ExRoot)
+locator :: Grammar g => g Locator
+locator = rule "Locator" (Root <$ global <|> Xi <$ twofold (symbol "$") (symbol "ξ"))
+
+located :: Locator -> Parser Expression
+located Xi = pure ExXi
+located Root = try labelled <|> pure ExRoot
   where
     labelled :: Parser Expression
     labelled = do
@@ -247,7 +250,7 @@ tauValue = arrow *> expression <|> exclude Sugar inline
             bds <- formationBindingsOffsets
             tailed <- option False (True <$ lookAhead (oneOf ".(:"))
             if tailed
-              then exTail (ExFormation <$> reportDuplicates bds) >>= opening voids
+              then continued (ExFormation <$> reportDuplicates bds) operations >>= opening voids
               else ExFormation <$> reportDuplicates (voids ++ bds)
         , expression >>= opening voids
         ]
@@ -286,18 +289,20 @@ metaBinding :: Parser Binding
 metaBinding = either BiAny BiMeta <$> metaVar 'B' "𝐵"
 
 binding :: Grammar g => g Binding
-binding =
-  rule "Binding" $
-    expect "binding" $
-      choice
-        [ BiDelta <$ attempt delta <*> bytes
-        , exclude Meta (try metaBinding)
-        , BiLambda <$ attempt lambda <*> lambdaName
-        , attribute <**> value
-        ]
-  where
-    value = rule "Value" (BiVoid <$ attempt blank <|> flip BiTau <$> tauValue)
-    blank = arrow *> vacant <* action (notFollowedBy colon)
+binding = expect "binding" (exclude Meta (try metaBinding) <|> BiPair <$> pair)
+
+pair :: Grammar g => g Pair
+pair =
+  rule "Pair" $
+    choice
+      [ rule "VoidPair" (attempt (PaVoid <$> attribute <* arrow <* vacant <* action (notFollowedBy colon)))
+      , PaTau <$> tauPair
+      , rule "DeltaPair" (PaDelta <$ attempt delta <*> bytes)
+      , rule "LambdaPair" (PaLambda <$ attempt lambda <*> lambdaName)
+      ]
+
+tauPair :: Grammar g => g Argument
+tauPair = rule "TauPair" (ArTau <$> attribute <*> tauValue)
 
 void' :: Grammar g => g Attribute
 void' =
@@ -311,7 +316,7 @@ attribute :: Grammar g => g Attribute
 attribute = rule "Attribute" $ expect "attribute" (void' <|> exclude Meta (either AtAny AtMeta <$> metaVar 't' "𝜏"))
 
 argument :: Grammar g => g Argument
-argument = rule "Argument" (action named *> (ArTau <$> attribute <* arrow <*> expression))
+argument = action named *> tauPair
   where
     named :: Parser ()
     named = do
@@ -338,48 +343,39 @@ formationBindingsOffsets :: Grammar g => g [(Int, Binding)]
 formationBindingsOffsets =
   rule "Formation" $
     twofold (symbol "[[") (symbol "⟦")
-      *> option [] ((:) <$> item <*> A.many (symbol "," *> item))
+      *> rule "Binding" (option [] ((:) <$> item <*> A.many (symbol "," *> item)))
       <* twofold (symbol "]]") (symbol "⟧")
   where
     item = (,) <$> action getOffset <*> binding
 
-exHead :: Grammar g => g Expression
-exHead =
-  rule "Head" $
-    expect "expression head" $
-      choice
-        [ ExFormation <$> check formationBindingsOffsets reportDuplicates
-        , ExXi <$ twofold (symbol "$") (symbol "ξ")
-        , root
-        , ExTermination <$ twofold (ascii 'T') (symbol "⊥")
-        , exclude Sugar (lexeme (DataString . strToBts <$> quotedStr))
-        , exclude Sugar deltaHead
-        , exclude Sugar number
-        , exclude Meta (try (either ExAny ExMeta <$> metaVar 'e' "𝑒"))
-        , exclude Meta (try (either ExAny ExMeta <$> metaVar 'n' "𝑛"))
-        , exclude Meta (try (either ExAny ExMeta <$> metaVar 'k' "𝑘"))
-        , exclude Sugar lambdaHead
-        , exclude Sugar (ExDispatch ExXi <$> attribute)
-        , exclude Sugar voidHead
-        ]
+expression :: Grammar g => g Expression
+expression =
+  expect "expression head" $
+    recursive "Expression" $
+      [Base (ExFormation <$> check formationBindingsOffsets reportDuplicates)]
+        ++ operations
+        ++ [ Base (check locator located)
+           , Base (ExTermination <$ twofold (ascii 'T') (symbol "⊥"))
+           , Base (exclude Sugar (lexeme (DataString . strToBts <$> quotedStr)))
+           , Base (exclude Sugar deltaHead)
+           , Base (exclude Sugar number)
+           , Base (exclude Meta (try (either ExAny ExMeta <$> metaVar 'e' "𝑒")))
+           , Base (exclude Meta (try (either ExAny ExMeta <$> metaVar 'n' "𝑛")))
+           , Base (exclude Meta (try (either ExAny ExMeta <$> metaVar 'k' "𝑘")))
+           , Base (exclude Sugar lambdaHead)
+           , Base (exclude Sugar (ExDispatch ExXi <$> attribute))
+           , Base (exclude Sugar voidHead)
+           ]
 
-tailStep :: Grammar g => g (Expression -> Expression)
-tailStep =
-  expect "dispatch or application" $
-    choice
-      [ rule "Dispatch" (flip ExDispatch <$ dot <*> attribute)
-      , rule "Application" (apply <$ symbol "(" <*> argument <*> A.many (exclude Sugar (symbol "," *> argument)) <* symbol ")")
-      , exclude Sugar (wrap <$ colon <*> attribute)
-      ]
+operations :: Grammar g => [Branch g Expression]
+operations =
+  [ Postfix (rule "Application") (apply <$ symbol "(" <*> argument <*> A.many (exclude Sugar (symbol "," *> argument)) <* symbol ")")
+  , Postfix (rule "Dispatch") (flip ExDispatch <$ dot <*> attribute)
+  , Postfix id (exclude Sugar (wrap <$ colon <*> attribute))
+  ]
   where
     apply first rest expr = foldl ExApplication expr (first : rest)
     wrap attr expr = ExFormation [BiTau attr expr]
-
-exTail :: Grammar g => g Expression -> g Expression
-exTail expr = foldl (flip ($)) <$> expr <*> A.many tailStep
-
-expression :: Grammar g => g Expression
-expression = rule "Expression" (exTail exHead)
 
 parse' :: String -> Parser a -> String -> Either String a
 parse' name parser input = do
