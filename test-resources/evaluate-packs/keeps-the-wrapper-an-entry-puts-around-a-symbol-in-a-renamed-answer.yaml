@@ -96,6 +96,7 @@ protocol: |
                 renamed 𝑛·3·6 ⇛ Φ.bits( φ ↦ 𝜎3:λ ):φ  # from 𝑛·1·10, 𝜎2 as 𝜎3
                 𝑛·4·1 ≔ Φ.bits( φ ↦ 𝜎3:λ ):φ  # 𝑛 of L_wrap
                 𝑛·4·2 ≔ Φ.bits( φ ↦ 𝜎3:λ ):φ  # 𝕄(𝑛·4·1)
+                remembered 𝑛·4·2 ≡ 𝑛·3·6
                 evaluated 𝑛·4·3 ≔ 𝑛·4·2  # 𝑛·3·6
               normalized 𝑛·3·7 ≔ Φ.bits( φ ↦ 𝜎3:λ ).cat  # 𝑛·4·3.φ.cat
               𝑛·3·8 ≔ Φ.bits( φ ↦ 𝜎3:λ )

@@ -310,7 +310,13 @@ attribute other than ρ, a name ending with 🌵 or a void of the first object
 the facts lead it back to (`voided` of `Morph.hs`), such as the `tag` of a
 copy of `box(v) ↦ ⟦ tag ↦ ξ.v, λ ⤍ L_box ⟧`, since its λ stands for its φ
 alone and a later dispatch on `tag` must find it (`owned` of
-`Evaluate.hs`, #2265). A formation no fact holds, such as one written in place
+`Evaluate.hs`, #2265). When the facts know a call, `attributed` records its
+answer against that call in both `worked` and `adopting`, provided the
+answer is a formation other than a bare λ. This lets `owned` trace an atom
+inside a renamed answer through the new call, so an `evaluate` line
+leaves it alone when it owns an attribute (#2792).
+
+A formation no fact holds, such as one written in place
 as `⟦ v ↦ ∅, λ ⤍ L_box ⟧( v ↦ 𝜎2 )`, holds no attribute of its own, so the line
 fires it (#2267). One formation may hold several facts, so `voided` reads them
 all: one saying it is an application comes first, since it leads to the object
@@ -601,16 +607,17 @@ A side may not hold the formation in place, so `forked` asks `leading` of
 does, through paths of the normalized world, calls, `ξ`, ρ, names and φ, but
 fires nothing, normalizes nothing, mints nothing and writes no record but the
 `starved` one below, so it costs no firing and shifts no name. An argument
-nobody reads is never looked at. A term met again on its own way ends the
-walk, so a circle of paths ends after one lap. What a term inside a circle came
-to is kept together with the terms its circles close at, and is used again only
-while all of these are still on the way, since another search may start inside
-the circle. A term keeps its 16 newest answers, and one dropped is only walked
-again. Where the circles close at other terms on every way, no answer fits and
-the search still grows as 2^n, up to `--max-steps` (#2811).
+nobody reads is never looked at. A term met again on its own path uses the
+formations found for that term in the previous round, starting with none.
+Each round walks a term at most once and keeps newly found formations.
+Terms whose results did not depend on a cycle are reused in later rounds.
+The search converges when the terms that closed a cycle stop gaining
+formations. A join can therefore see a bound attribute reached on a later
+pass around a cycle (#2811).
 Every search may take as many steps as `--max-steps` allows, however many the
-frames above have spent, and counts every dispatch, while 𝕄 counts only its
-depth. Where they run out, nobody knows whether `n` is void, and a branch made
+frames above have spent, and counts dispatches across all its rounds. The
+step limit in 𝕄 counts depth. Where the search runs out of steps, nobody
+knows whether `n` is void, and a branch made
 without knowing it may answer ⊥, so the run writes `starved` and stops, as
 `deeper` does, even if nobody reads `p`. The record names the term the search
 started from, as `starved 17  # 𝕄(𝑛·1·1.p)`. So an object with an endless φ
