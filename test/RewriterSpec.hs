@@ -44,6 +44,7 @@ import Rewriter
   , interpreted'
   , reduce
   , rewrite
+  , stepHeaders
   )
 import Rule (RuleContext (RuleContext), Step (Step, _applied))
 import System.FilePath (makeRelative, replaceExtension, (</>))
@@ -111,7 +112,14 @@ spec = do
   fastRules
 
 resourceLimits :: Spec
-resourceLimits =
+resourceLimits = do
+  describe "stepHeaders" $
+    it "prints the exact size of a large shared expression" $ do
+      let doubled inner = ExFormation [BiTau AtRho inner, BiTau (AtLabel "qa") inner]
+          deep = iterate doubled (ExFormation [BiVoid AtRho]) !! 60
+      stepHeaders [(deep, Just (Morphing, "large")), (ExRoot, Nothing)]
+        `shouldBe` ["=== Step #1", "=== Step #2, Rule 'large', 13835058055282163705t -> 1t"]
+
   describe "--max-cycles and --max-depth limits" $
     forM_
       [

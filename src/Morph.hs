@@ -511,7 +511,7 @@ measured :: ReduceContext -> Expression -> IO ()
 measured ctx term = do
   forM_ ctx._maxNodes $ \cap ->
     when
-      (countNodes term > cap)
+      (toInteger (unNodeCount (countNodes term)) > toInteger cap)
       (overflown (EvOversized ctx._nesting cap ctx._judgment ctx._site) (Nodes cap))
   roomed ctx
   where

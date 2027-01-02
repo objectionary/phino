@@ -1346,7 +1346,9 @@ may grow until it takes all memory long before any other limit runs out
 (#2320). It counts only the term at the locator, never the program around it,
 and never the world `universed` normalizes, so attributes the run never
 touches cannot push it over the limit (#2324). The count spells a part shared
-in memory again every time it appears, so `blown …` (`EvBlown`) is written by
+in memory again every time it appears. Its cached `NodeCount` in `AST.hs`
+uses unbounded natural numbers, so even an exponentially shared term cannot
+wrap below the limit (#2773). The separate `blown …` (`EvBlown`) is written by
 `measured` at the same places where the live bytes of the last collection of
 the garbage collector pass `--max-memory` (`_maxMemory` of `ReduceContext`),
 read by `getRTSStats`, which both the binary and the specs enable with
