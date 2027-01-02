@@ -16,6 +16,7 @@ module LaTeX
   , rewrittensToLatex
   , expressionToLaTeX
   , tersely
+  , latexMinutes
   , defaultLatexContext
   , defaultMeetLength
   , defaultMeetPopularity
@@ -33,7 +34,7 @@ import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, ord)
 import Data.List (intercalate, isInfixOf, nub, zipWith4)
 import Data.Maybe (isJust)
 import qualified Data.Text as T
-import Deps (Judgment (..))
+import Deps (Judgment (..), MinutesFormat (MinutesFormat))
 import Encoding
 import Lining
 import Locator (locatedExpression)
@@ -278,6 +279,67 @@ expressionToLaTeX ex ctx =
     , renderToLatex (shown ctx (expressionToCST ex)) ctx
     , period ctx
     ]
+
+latexMinutes :: MinutesFormat
+latexMinutes = MinutesFormat line (printf "  %% %s")
+  where
+    line :: String -> String
+    line ('#' : ' ' : text) = "% " ++ contents text
+    line "" = ""
+    line text =
+      printf
+        "{\\ttfamily\\raggedright\\leftskip=%dem\\relax %s\\par}"
+        (length padding `div` 2)
+        (contents record)
+      where
+        (padding, record) = span (== ' ') text
+    contents :: String -> String
+    contents "" = ""
+    contents text@(token : rest)
+      | isAscii token = escaped ascii ++ contents suffix
+      | Just glyph <- lookup token notation =
+          printf "\\ensuremath{%s%s}%s" glyph (subscript index) (contents remaining)
+      | otherwise = escaped [token] ++ contents rest
+      where
+        (ascii, suffix) = span isAscii text
+        (index, remaining) =
+          if token `elem` ("𝑒𝑛𝑘𝐵𝛿𝑓𝜎𝜏" :: String) then span isDigit rest else ("", rest)
+    subscript :: String -> String
+    subscript "" = ""
+    subscript index = "_{" ++ index ++ "}"
+    notation :: [(Char, String)]
+    notation =
+      [ ('𝒩', "\\mathcal{N}")
+      , ('𝕄', "\\mathbb{M}")
+      , ('𝔻', "\\mathbb{D}")
+      , ('𝔼', "\\mathbb{E}")
+      , ('𝒞', "\\mathcal{C}")
+      , ('Φ', "\\Phi")
+      , ('ξ', "\\xi")
+      , ('φ', "\\varphi")
+      , ('ρ', "\\rho")
+      , ('λ', "\\lambda")
+      , ('Δ', "\\Delta")
+      , ('⟦', "\\llbracket")
+      , ('⟧', "\\rrbracket")
+      , ('↦', "\\mapsto")
+      , ('⤍', "\\mapstochar\\dashrightarrow")
+      , ('∅', "\\varnothing")
+      , ('⊥', "\\bot")
+      , ('≔', "\\coloneqq")
+      , ('≡', "\\equiv")
+      , ('⇒', "\\Rightarrow")
+      , ('⇛', "\\Rrightarrow")
+      , ('·', "\\cdot")
+      , ('𝑒', "e")
+      , ('𝑛', "n")
+      , ('𝑘', "k")
+      , ('𝐵', "B")
+      , ('𝛿', "\\delta")
+      , ('𝑓', "f")
+      , ('𝜎', "\\sigma")
+      , ('𝜏', "\\tau")
+      ]
 
 tersely :: (SugarType -> EXPRESSION -> EXPRESSION) -> LatexContext -> Dialect
 tersely shape ctx =

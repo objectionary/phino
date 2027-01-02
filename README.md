@@ -308,6 +308,10 @@ The `--protocol` option writes every λ function the run fired into a file,
 as a tree in XML, for a program to read.
 The `--minutes` option writes the same tree as indented text, and one run
 may take both.
+With `--output=latex`, the full minutes are an indented LaTeX fragment.
+Use `\input{minutes.tex}` in a document that loads `mathtools`, `amssymb`,
+and `stmaryrd`. The `--abridged` option still folds long formations in
+the trace.
 With `--profile`, every record of the minutes ends with the milliseconds
 it took, the time since the start, and the memory in use.
 Here, `L_down` answers with a call of its own object over the same argument, so
