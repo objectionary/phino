@@ -3,7 +3,7 @@
 # yamllint disable rule:line-length
 ---
 latex: |-
-  \phinoNormalizationRule{norho}
+  \phinoNormalizationRule{lone}
     { [[ B ]] . \phiTerminal{\rho} }
     { T }
     { \phiTerminal{\rho} \notin B }
