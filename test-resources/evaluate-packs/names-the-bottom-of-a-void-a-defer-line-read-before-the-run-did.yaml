@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: MIT
 ---
 # yamllint disable rule:line-length
-# The 'defer' line opens the name '𝑛·1' and reads 'cant' on the way, but writes no
-# 'emptied', so the run meets the call with a name nobody knows yet and has to
-# tell it again once it reads 'cant' itself (#2719).
+# The first visible use of the cached argument names the void. Reading the
+# same void directly later reuses that name (#2719, #2729).
 cheat: true
 symbolic: |
   - λ: L_two
@@ -61,22 +60,21 @@ protocol: |
     𝑛·0·15 ≔ 𝑛·0·14( r ↦ ⟦⟧ )
     𝑛·0·16 ≔ ⟦ φ ↦ r, l ↦ 𝑛·1, r ↦ ⟦⟧ ⟧
     remembered 𝑛·0·16 ≡ 𝑛·0·15
-    normalized 𝑛·0·17 ≔ Φ.pair( v ↦ 07-:Δ, w ↦ ⊥ )  # 𝑛·0·16.l
-    normalized 𝑛·0·18 ≔ ⟦ v ↦ ∅, w ↦ ∅, next ↦ 𝑛·0·9.t ⟧  # Φ.pair
-    𝑛·0·19 ≔ Φ.pair( v ↦ 07-:Δ )
-    𝑛·0·20 ≔ ⟦ w ↦ ∅, next ↦ 𝑛·0·9.t, v ↦ 07-:Δ ⟧
-    𝑛·0·21 ≔ 𝑛·0·19( w ↦ ⊥ )
-    𝑛·0·22 ≔ ⟦ next ↦ 𝑛·0·9.t, v ↦ 07-:Δ, w ↦ ⊥ ⟧
-    normalized 𝑛·0·23 ≔ 𝑛·0·9.t  # 𝑛·0·22.next
-    𝑛·0·24 ≔ Φ.mk( x ↦ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ )
-    𝑛·0·25 ≔ ⟦ s ↦ Φ.sel( l ↦ x.go, r ↦ ⟦⟧ ).l, t ↦ x.go, x(cant) ↦ ⟦ d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ⟧
-    emptied 𝑛·0·26 ≔ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧.cant  # ⊥
-    normalized 𝑛·0·27 ≔ 𝑛·0·19( w ↦ 𝑛·0·26 )  # 𝑛·0·25.t
-    𝑛·0·28 ≔ Φ.pair( v ↦ 07-:Δ )
-    𝑛·0·29 ≔ ⟦ w ↦ ∅, next ↦ 𝑛·0·24.t, v ↦ 07-:Δ ⟧
-    𝑛·0·30 ≔ 𝑛·0·28( w ↦ 𝑛·0·26 )
-    𝑛·0·31 ≔ ⟦ next ↦ 𝑛·0·24.t, v ↦ 07-:Δ, w ↦ 𝑛·0·26 ⟧
-    morphed 𝑛·0·32 ≔ 𝑛·0·31
+    emptied 𝑛·0·17 ≔ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧.cant  # ⊥
+    normalized 𝑛·0·18 ≔ Φ.pair( v ↦ 07-:Δ, w ↦ 𝑛·0·17 )  # 𝑛·0·16.l
+    normalized 𝑛·0·19 ≔ ⟦ v ↦ ∅, w ↦ ∅, next ↦ 𝑛·0·9.t ⟧  # Φ.pair
+    𝑛·0·20 ≔ Φ.pair( v ↦ 07-:Δ )
+    𝑛·0·21 ≔ ⟦ w ↦ ∅, next ↦ 𝑛·0·9.t, v ↦ 07-:Δ ⟧
+    𝑛·0·22 ≔ 𝑛·0·20( w ↦ 𝑛·0·17 )
+    𝑛·0·23 ≔ ⟦ next ↦ 𝑛·0·9.t, v ↦ 07-:Δ, w ↦ 𝑛·0·17 ⟧
+    normalized 𝑛·0·24 ≔ 𝑛·0·9.t  # 𝑛·0·23.next
+    𝑛·0·25 ≔ Φ.mk( x ↦ ⟦ cant ↦ ∅, d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ )
+    𝑛·0·26 ≔ ⟦ s ↦ Φ.sel( l ↦ x.go, r ↦ ⟦⟧ ).l, t ↦ x.go, x(cant) ↦ ⟦ d ↦ 07-:Δ, go ↦ Φ.pair( v ↦ d, w ↦ cant ) ⟧ ⟧
+    𝑛·0·27 ≔ Φ.pair( v ↦ 07-:Δ )
+    𝑛·0·28 ≔ ⟦ w ↦ ∅, next ↦ 𝑛·0·25.t, v ↦ 07-:Δ ⟧
+    𝑛·0·29 ≔ 𝑛·0·27( w ↦ 𝑛·0·17 )
+    𝑛·0·30 ≔ ⟦ next ↦ 𝑛·0·25.t, v ↦ 07-:Δ, w ↦ 𝑛·0·17 ⟧
+    morphed 𝑛·0·31 ≔ 𝑛·0·30
 markup: |
   <?xml version="1.0" encoding="UTF-8"?>
   <morph at="Φ.app">
@@ -130,22 +128,20 @@ markup: |
     <applied meta="𝑛·0·15" by="morph" at="Φ.app" of="𝑛·0·14"><meta attr="r">𝑒·0·3</meta></applied>
     <formed meta="𝑛·0·16" of="Φ.sel"><meta attr="l">𝑛·1</meta><meta attr="r">𝑒·0·3</meta></formed>
     <remembered of="𝑛·0·16" as="𝑛·0·15"/>
-    <applied meta="𝑒·0·8" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/><meta attr="ρ">𝑛·0·16</meta></applied>
-    <normalized meta="𝑛·0·17" of="𝑛·0·16.l">𝑒·0·8</normalized>
-    <normalized meta="𝑛·0·18" of="Φ.pair">Φ.pair</normalized>
-    <applied meta="𝑛·0·19" by="morph" at="Φ.app" of="Φ.pair"><datum attr="v">07-</datum></applied>
-    <formed meta="𝑛·0·20" of="Φ.pair"><datum attr="v">07-</datum></formed>
-    <applied meta="𝑛·0·21" by="morph" at="Φ.app" of="𝑛·0·19"><bottom attr="w"/></applied>
-    <formed meta="𝑛·0·22" of="Φ.pair"><datum attr="v">07-</datum><bottom attr="w"/></formed>
-    <normalized meta="𝑛·0·23" of="𝑛·0·22.next">𝑛·0·9.t</normalized>
-    <applied meta="𝑛·0·24" by="morph" at="Φ.app" of="Φ.mk"><meta attr="x">𝑒·1·3</meta></applied>
-    <formed meta="𝑛·0·25" of="Φ.mk"><meta attr="x">𝑒·1·3</meta></formed>
-    <emptied meta="𝑛·0·26" of="𝑒·1·3" attr="cant"/>
-    <applied meta="𝑒·0·9" of="𝑛·0·19"><meta attr="w">𝑛·0·26</meta></applied>
-    <normalized meta="𝑛·0·27" of="𝑛·0·25.t">𝑒·0·9</normalized>
-    <applied meta="𝑛·0·28" by="morph" at="Φ.app" of="Φ.pair"><datum attr="v">07-</datum></applied>
-    <formed meta="𝑛·0·29" of="Φ.pair"><datum attr="v">07-</datum></formed>
-    <applied meta="𝑛·0·30" by="morph" at="Φ.app" of="𝑛·0·28"><meta attr="w">𝑛·0·26</meta></applied>
-    <formed meta="𝑛·0·31" of="Φ.pair"><datum attr="v">07-</datum><meta attr="w">𝑛·0·26</meta></formed>
-    <morphed meta="𝑛·0·32">𝑛·0·31</morphed>
+    <emptied meta="𝑛·0·17" of="𝑒·1·3" attr="cant"/>
+    <applied meta="𝑒·0·8" of="Φ.pair"><datum attr="v">07-</datum><meta attr="w">𝑛·0·17</meta><meta attr="ρ">𝑛·0·16</meta></applied>
+    <normalized meta="𝑛·0·18" of="𝑛·0·16.l">𝑒·0·8</normalized>
+    <normalized meta="𝑛·0·19" of="Φ.pair">Φ.pair</normalized>
+    <applied meta="𝑛·0·20" by="morph" at="Φ.app" of="Φ.pair"><datum attr="v">07-</datum></applied>
+    <formed meta="𝑛·0·21" of="Φ.pair"><datum attr="v">07-</datum></formed>
+    <applied meta="𝑛·0·22" by="morph" at="Φ.app" of="𝑛·0·20"><meta attr="w">𝑛·0·17</meta></applied>
+    <formed meta="𝑛·0·23" of="Φ.pair"><datum attr="v">07-</datum><meta attr="w">𝑛·0·17</meta></formed>
+    <normalized meta="𝑛·0·24" of="𝑛·0·23.next">𝑛·0·9.t</normalized>
+    <applied meta="𝑛·0·25" by="morph" at="Φ.app" of="Φ.mk"><meta attr="x">𝑒·1·3</meta></applied>
+    <formed meta="𝑛·0·26" of="Φ.mk"><meta attr="x">𝑒·1·3</meta></formed>
+    <applied meta="𝑛·0·27" by="morph" at="Φ.app" of="Φ.pair"><datum attr="v">07-</datum></applied>
+    <formed meta="𝑛·0·28" of="Φ.pair"><datum attr="v">07-</datum></formed>
+    <applied meta="𝑛·0·29" by="morph" at="Φ.app" of="𝑛·0·27"><meta attr="w">𝑛·0·17</meta></applied>
+    <formed meta="𝑛·0·30" of="Φ.pair"><datum attr="v">07-</datum><meta attr="w">𝑛·0·17</meta></formed>
+    <morphed meta="𝑛·0·31">𝑛·0·30</morphed>
   </morph>

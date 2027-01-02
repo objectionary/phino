@@ -40,15 +40,25 @@ import Text.Regex.PCRE ((=~))
 
 shiftYamlError :: String -> String
 shiftYamlError msg =
-  case (msg =~ ("^YAML parse exception at line ([0-9]+), column ([0-9]+)([:,])" :: String)) :: (String, String, String, [String]) of
+  case (msg =~ ("^YAML parse exception at line ([0-9]+), column ([0-9]+)([:,])" :: String)) ::
+         (String, String, String, [String]) of
     (before, _, after, [ln, col, sep]) ->
-      printf "%sYAML parse exception at line %d, column %d%s%s" before (read ln + 1 :: Int) (read col + 1 :: Int) sep after
+      printf
+        "%sYAML parse exception at line %d, column %d%s%s"
+        before
+        (read ln + 1 :: Int)
+        (read col + 1 :: Int)
+        sep
+        after
     _ -> msg
 
 validateYamlObject :: (MonadFail a) => Object -> [String] -> a ()
 validateYamlObject v keys
-  | length current > 1 = fail ("Exactly one condition type is expected, when multiple condition types specified: " ++ show current)
-  | null present = fail (printf "Unknown condition type '%s', expected one of: %s" (show current) (show keys))
+  | length current > 1 =
+      fail
+        ("Exactly one condition type is expected, when multiple condition types specified: " ++ show current)
+  | null present =
+      fail (printf "Unknown condition type '%s', expected one of: %s" (show current) (show keys))
   | otherwise = pure ()
   where
     present :: [Key.Key]
@@ -99,15 +109,21 @@ instance FromJSON Number where
       validateYamlObject o ["length"]
       Length <$> o .: "length"
     Number num
-      | toRational (round num :: Integer) /= toRational num -> fail (printf "Expected an integer, got a fractional number %s" (show num))
-      | (round num :: Integer) < toInteger (minBound :: Int) || (round num :: Integer) > toInteger (maxBound :: Int) -> fail (printf "The literal %s does not fit into Int" (show num))
+      | toRational (round num :: Integer) /= toRational num ->
+          fail (printf "Expected an integer, got a fractional number %s" (show num))
+      | (round num :: Integer) < toInteger (minBound :: Int)
+          || (round num :: Integer) > toInteger (maxBound :: Int) ->
+          fail (printf "The literal %s does not fit into Int" (show num))
       | otherwise -> pure (Literal (round num))
     _ ->
       fail "Expected a numerable expression (object or number)"
 
 instance FromJSON Comparable where
   parseJSON (Number num)
-    | isInteger num && ((round num :: Integer) < toInteger (minBound :: Int) || (round num :: Integer) > toInteger (maxBound :: Int)) =
+    | isInteger num
+        && ( (round num :: Integer) < toInteger (minBound :: Int)
+               || (round num :: Integer) > toInteger (maxBound :: Int)
+           ) =
         fail (printf "The literal %s does not fit into Int" (show num))
   parseJSON v@(Number _) = CmpNum <$> parseJSON v
   parseJSON v@(Object _) = CmpNum <$> parseJSON v
@@ -117,7 +133,9 @@ instance FromJSON Comparable where
       [ CmpAttr <$> parseJSON v
       , CmpExpr <$> parseJSON v
       ]
-  parseJSON _ = fail "An argument of 'eq' or 'gt' is a number, an attribute, an expression, or an object of 'length'"
+  parseJSON _ =
+    fail
+      "An argument of 'eq' or 'gt' is a number, an attribute, an expression, or an object of 'length'"
 
 instance FromJSON Condition where
   parseJSON = withObject "Condition" $ \v -> do
@@ -126,7 +144,21 @@ instance FromJSON Condition where
 
 parseCondition :: Object -> Parser Condition
 parseCondition v = do
-  validateYamlObject v ["and", "or", "not", "nf", "absolute", "eq", "gt", "in", "matches", "part-of", "disjoint", "formation"]
+  validateYamlObject
+    v
+    [ "and"
+    , "or"
+    , "not"
+    , "nf"
+    , "absolute"
+    , "eq"
+    , "gt"
+    , "in"
+    , "matches"
+    , "part-of"
+    , "disjoint"
+    , "formation"
+    ]
   case KeyMap.keys v of
     [key] -> case Key.toString key of
       "and" -> do
@@ -146,7 +178,7 @@ parseCondition v = do
       "disjoint" -> do
         vals <- v .: "disjoint"
         case vals of
-          [attrs_, bds_] -> Disjoint <$> parseJSON attrs_ <*> parseJSON bds_
+          [attrs_, bds_] -> Disjoint <$> several attrs_ <*> several bds_
           _ -> fail "'disjoint' expects exactly two arguments"
       "eq" -> do
         vals <- v .: "eq"
@@ -199,7 +231,14 @@ wellCompared = \case
   where
     mismatch :: String -> String -> Comparable -> Comparable -> Either String ()
     mismatch verb allowed left right =
-      Left (printf "The '%s' condition compares %s with %s, while it can compare only %s" verb (kindOf left) (kindOf right) allowed)
+      Left
+        ( printf
+            "The '%s' condition compares %s with %s, while it can compare only %s"
+            verb
+            (kindOf left)
+            (kindOf right)
+            allowed
+        )
 
 instance FromJSON ExtraArgument where
   parseJSON v@(String _) =
@@ -210,7 +249,9 @@ instance FromJSON ExtraArgument where
       , ArgBytes <$> parseJSON v
       , ArgExpression <$> parseJSON v
       ]
-  parseJSON _ = fail "An argument of a 'where' function is a string holding an attribute, a binding, bytes or an expression"
+  parseJSON _ =
+    fail
+      "An argument of a 'where' function is a string holding an attribute, a binding, bytes or an expression"
 
 instance FromJSON Extra where
   parseJSON =
@@ -224,9 +265,40 @@ instance FromJSON Extra where
             <*> o .:? "args" .!= []
       )
 
+buildSignatures :: [(String, (String, [ExtraArgument] -> Bool))]
+buildSignatures =
+  [ ("contextualize", ("2 expressions", accepts (== 2) isExpression))
+  , ("random-tau", ("no arguments", null))
+  , ("dataize", ("1 expression or bytes", accepts (== 1) isDatum))
+  , ("concat", ("expressions or bytes", all isDatum))
+  , ("sed", ("at least 2 expressions or bytes", accepts (>= 2) isDatum))
+  , ("random-string", ("1 expression or bytes", accepts (== 1) isDatum))
+  , ("size", ("1 binding meta", accepts (== 1) isBindingMeta))
+  , ("tau", ("1 expression", accepts (== 1) isExpression))
+  , ("string", ("1 expression or attribute", accepts (== 1) isTextual))
+  , ("number", ("1 expression", accepts (== 1) isExpression))
+  , ("sum", ("at least 1 expression or bytes", accepts (>= 1) isDatum))
+  , ("join", ("bindings", all isBinding))
+  , ("named", ("1 expression", accepts (== 1) isExpression))
+  ]
+  where
+    accepts count fits arguments = count (length arguments) && all fits arguments
+    isExpression (ArgExpression _) = True
+    isExpression _ = False
+    isDatum (ArgBytes _) = True
+    isDatum arg = isExpression arg
+    isTextual (ArgAttribute _) = True
+    isTextual arg = isExpression arg
+    isBindingMeta (ArgBinding (BiMeta _)) = True
+    isBindingMeta _ = False
+    isBinding (ArgBinding _) = True
+    isBinding _ = False
+
 instance FromJSON Rule where
   parseJSON value@(Object fields) = do
-    validateKnownYamlKeys fields ["name", "label", "description", "pattern", "result", "e-match", "when", "having", "where"]
+    validateKnownYamlKeys
+      fields
+      ["name", "label", "description", "pattern", "result", "e-match", "when", "having", "where"]
     rule <-
       genericParseJSON
         defaultOptions
@@ -252,10 +324,21 @@ instance FromJSON Rule where
         ArgAttribute (AtMeta bound) -> fresh rule known bound >> targets rule (bound : known) rest
         ArgBinding (BiMeta bound) -> fresh rule known bound >> targets rule (bound : known) rest
         ArgBytes (BtMeta bound) -> fresh rule known bound >> targets rule (bound : known) rest
-        _ -> fail (printf "The rule '%s' has a 'where' step whose 'meta' is not a meta, while only a meta can take its result" rule.name)
+        _ ->
+          fail
+            ( printf
+                "The rule '%s' has a 'where' step whose 'meta' is not a meta, while only a meta can take its result"
+                rule.name
+            )
       fresh :: Rule -> [Text] -> Text -> Parser ()
       fresh rule known bound
-        | bound `elem` known = fail (printf "The rule '%s' has a 'where' step that binds the meta '%s' again, while it is already bound" rule.name (unpack bound))
+        | bound `elem` known =
+            fail
+              ( printf
+                  "The rule '%s' has a 'where' step that binds the meta '%s' again, while it is already bound"
+                  rule.name
+                  (unpack bound)
+              )
         | otherwise = pure ()
       named :: [Text] -> [Text]
       named = filter ((> 1) . T.length)
@@ -265,7 +348,11 @@ instance FromJSON Rule where
         unread rule known "having" (metas rule.having)
       steps rule known (extra : rest) = do
         unread rule known "where" (metas extra.args)
-        steps rule (known ++ named (metas extra.meta)) rest
+        case lookup extra.function buildSignatures of
+          Just (expected, accepts)
+            | not (accepts extra.args) ->
+                fail (printf "Function '%s' in rule '%s' takes %s" extra.function rule.name expected)
+          _ -> steps rule (known ++ named (metas extra.meta)) rest
       unread :: Rule -> [Text] -> String -> [Text] -> Parser ()
       unread rule known field used = case filter (`notElem` known) (named used) of
         [] -> pure ()
@@ -444,7 +531,8 @@ instance Metas Operation where
   bare names (OpDataize expr universe) = OpDataize (bare names expr) (bare names universe)
 
 instance Metas Rule where
-  metas rule = metas rule.pattern ++ metas rule.result ++ metas rule.when ++ metas rule.having ++ metas rule.where_
+  metas rule =
+    metas rule.pattern ++ metas rule.result ++ metas rule.when ++ metas rule.having ++ metas rule.where_
   bare names rule =
     rule
       { pattern = bare names rule.pattern
@@ -455,7 +543,12 @@ instance Metas Rule where
       }
 
 instance Metas MorphRule where
-  metas rule = metas rule.match ++ metas rule.ematch ++ metas rule.nresult ++ metas rule.when ++ metas rule.premises
+  metas rule =
+    metas rule.match
+      ++ metas rule.ematch
+      ++ metas rule.nresult
+      ++ metas rule.when
+      ++ metas rule.premises
   bare names rule =
     rule
       { match = bare names rule.match
@@ -466,7 +559,12 @@ instance Metas MorphRule where
       }
 
 instance Metas DataizeRule where
-  metas rule = metas rule.match ++ metas rule.ematch ++ metas rule.dresult ++ metas rule.when ++ metas rule.premises
+  metas rule =
+    metas rule.match
+      ++ metas rule.ematch
+      ++ metas rule.dresult
+      ++ metas rule.when
+      ++ metas rule.premises
   bare names rule =
     rule
       { match = bare names rule.match
@@ -488,7 +586,9 @@ instance Metas ContextualizeRule where
 
 universeless :: String -> Value -> Parser ()
 universeless rule (Object fields)
-  | KeyMap.member "e-match" fields = fail (printf "The rule '%s' carries an 'e-match', which only a morphing or a dataization rule may" rule)
+  | KeyMap.member "e-match" fields =
+      fail
+        (printf "The rule '%s' carries an 'e-match', which only a morphing or a dataization rule may" rule)
 universeless _ _ = pure ()
 
 referenceless :: (MonadFail m, Slots a) => String -> String -> a -> m ()
@@ -526,10 +626,16 @@ yamlRule path = do
       | BS.null value = Libyaml.EventScalar (BC.pack tag) Libyaml.StrTag style anchor
     worded event = event
     spelled :: [BS.ByteString]
-    spelled = ["y", "Y", "yes", "Yes", "YES", "n", "N", "no", "No", "NO", "on", "On", "ON", "off", "Off", "OFF"]
+    spelled =
+      ["y", "Y", "yes", "Yes", "YES", "n", "N", "no", "No", "NO", "on", "On", "ON", "off", "Off", "OFF"]
     reportDuplicateKey :: Warning -> IO ()
     reportDuplicateKey (DuplicateKey jsonPath) =
-      fail (printf "The key '%s' is repeated in the rule file '%s', only the last value is kept" (formatRelativePath jsonPath) path)
+      fail
+        ( printf
+            "The key '%s' is repeated in the rule file '%s', only the last value is kept"
+            (formatRelativePath jsonPath)
+            path
+        )
 
 data Premise = Premise
   { result :: Text
@@ -627,6 +733,7 @@ instance FromJSON MorphRule where
     withObject
       "MorphRule"
       ( \o -> do
+          validateKnownYamlKeys o ["name", "label", "match", "universe", "conclusion", "when", "premises"]
           ruleName <- o .: "name"
           rule <-
             MorphRule ruleName
@@ -647,6 +754,7 @@ instance FromJSON DataizeRule where
     withObject
       "DataizeRule"
       ( \o -> do
+          validateKnownYamlKeys o ["name", "label", "match", "universe", "conclusion", "when", "premises"]
           ruleName <- o .: "name"
           rule <-
             DataizeRule ruleName
@@ -667,6 +775,7 @@ instance FromJSON ContextualizeRule where
     withObject
       "ContextualizeRule"
       ( \o -> do
+          validateKnownYamlKeys o ["name", "label", "match", "c-match", "c-result", "premises"]
           ruleName <- o .: "name"
           rule <-
             ContextualizeRule ruleName

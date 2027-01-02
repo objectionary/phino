@@ -9,6 +9,7 @@ module CLI.Types where
 import AST
 import Control.Exception (Exception)
 import Deps (Duration)
+import qualified Ebnf
 import Lining (LineFormat)
 import Logger (LogLevel)
 import Must (Must)
@@ -61,11 +62,14 @@ instance Show CmdException where
   show (AnonymousMetaInCondition kind) =
     printf "Anonymous meta '!%s' cannot be referenced in --when, only a named one can" kind
   show (UnboundMetaInCondition kind) =
-    printf "The --when condition reads the meta '!%s' it never binds, since neither --pattern binds it" kind
+    printf
+      "The --when condition reads the meta '!%s' it never binds, since neither --pattern binds it"
+      kind
   show (VersionMismatch expected actual) =
     printf "Version mismatch: --pin requires '%s', but this is phino %s" expected actual
   show (CouldNotCompile reason) = reason
-  show StaleEngine = "The compiled rules are stale, since the rules of phino changed after 'phino compile', so run it again and rebuild"
+  show StaleEngine =
+    "The compiled rules are stale, since the rules of phino changed after 'phino compile', so run it again and rebuild"
 
 data Command
   = CmdRewrite OptsRewrite
@@ -202,6 +206,7 @@ data OptsMorph = OptsMorph
 data OptsEbnf = OptsEbnf
   { _logLevel :: LogLevel
   , _logLines :: Int
+  , _outputFormat :: Ebnf.Format
   , _targetFile :: Maybe FilePath
   }
 

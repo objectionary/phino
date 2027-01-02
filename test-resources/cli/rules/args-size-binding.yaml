@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# Calls size with a literal binding instead of a binding meta.
+name: size-binding
+pattern: "⟦ foo ↦ 𝑒1 ⟧"
+result: "⟦ foo ↦ 𝑒2 ⟧"
+where:
+  - meta: "𝑒2"
+    function: size
+    args:
+      - "foo ↦ 𝑒1"

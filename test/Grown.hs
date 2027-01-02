@@ -13,7 +13,18 @@ import Bytes (numToBts, strToBts)
 import Data.Functor.Identity (Identity (..))
 import Data.List (nub)
 import Data.Text qualified as T
-import Test.QuickCheck (Arbitrary (..), Gen, chooseInt, elements, frequency, shrinkList, shuffle, sized, suchThat, vectorOf)
+import Test.QuickCheck
+  ( Arbitrary (..)
+  , Gen
+  , chooseInt
+  , elements
+  , frequency
+  , shrinkList
+  , shuffle
+  , sized
+  , suchThat
+  , vectorOf
+  )
 
 newtype Grown = Grown Expression
   deriving (Show)
@@ -53,7 +64,10 @@ instance Arbitrary Grown where
       bindings :: Int -> Gen [Binding]
       bindings depth = do
         attrs <- nub <$> (chooseInt (0, 4) >>= (`vectorOf` attribute))
-        named <- mapM (\attr -> frequency [(1, pure (BiVoid attr)), (3, BiTau attr <$> expression (depth - 1))]) attrs
+        named <-
+          mapM
+            (\attr -> frequency [(1, pure (BiVoid attr)), (3, BiTau attr <$> expression (depth - 1))])
+            attrs
         wildcard <- frequency [(3, pure []), (1, pure . BiMeta <$> meta "B")]
         delta <- frequency [(2, pure []), (1, pure . BiDelta <$> bytes)]
         lambda <- frequency [(2, pure []), (1, pure . BiLambda <$> function)]
@@ -61,15 +75,31 @@ instance Arbitrary Grown where
       attribute :: Gen Attribute
       attribute = frequency [(6, AtLabel <$> label), (1, pure AtPhi), (1, pure AtRho), (1, AtMeta <$> meta "t")]
       label :: Gen T.Text
-      label = T.pack <$> spelt ['a' .. 'z'] (['a' .. 'z'] ++ ['0' .. '9'] ++ "-_")
+      label = T.pack <$> spelt ['a' .. 'z'] (['a' .. 'z'] ++ ['0' .. '9'] ++ "-🌵")
       function :: Gen Function
-      function = frequency [(4, Function . T.pack <$> spelt ['A' .. 'Z'] (['a' .. 'z'] ++ ['0' .. '9'] ++ "_")), (1, FnMeta <$> meta "F"), (2, FnSymbol <$> chooseInt (1, 99))]
+      function =
+        frequency
+          [ (4, Function . T.pack <$> spelt ['A' .. 'Z'] (['a' .. 'z'] ++ ['0' .. '9'] ++ "_"))
+          , (1, FnMeta <$> meta "F")
+          , (2, FnSymbol <$> chooseInt (1, 99))
+          ]
       bytes :: Gen Bytes
-      bytes = frequency [(1, pure BtEmpty), (2, BtOne <$> byte), (3, BtMany <$> (chooseInt (2, 9) >>= (`vectorOf` byte))), (1, BtMeta <$> meta "d")]
+      bytes =
+        frequency
+          [ (1, pure BtEmpty)
+          , (2, BtOne <$> byte)
+          , (3, BtMany <$> (chooseInt (2, 9) >>= (`vectorOf` byte)))
+          , (1, BtMeta <$> meta "d")
+          ]
       byte :: Gen String
       byte = vectorOf 2 (elements (['0' .. '9'] ++ ['A' .. 'F']))
       meta :: String -> Gen T.Text
-      meta heads = T.pack <$> ((:) <$> elements heads <*> (chooseInt (1, 3) >>= (`vectorOf` elements (['1' .. '9'] ++ ['a' .. 'z']))))
+      meta heads =
+        T.pack
+          <$> ( (:)
+                  <$> elements heads
+                  <*> (chooseInt (1, 3) >>= (`vectorOf` elements (['1' .. '9'] ++ ['a' .. 'z'])))
+              )
       spelt :: String -> String -> Gen String
       spelt heads rest = (:) <$> elements heads <*> (chooseInt (0, 5) >>= (`vectorOf` elements rest))
   shrink (Grown expr) = Grown <$> smaller expr
@@ -78,7 +108,11 @@ instance Arbitrary Grown where
       smaller = \case
         ExFormation bds -> [inner | BiTau _ inner <- bds] ++ (ExFormation <$> shrinkList binding bds)
         ExDispatch inner attr -> inner : (ExDispatch <$> smaller inner <*> pure attr)
-        ExApplication inner arg -> inner : held arg : (ExApplication <$> smaller inner <*> pure arg) ++ (ExApplication inner <$> argued arg)
+        ExApplication inner arg ->
+          inner
+            : held arg
+            : (ExApplication <$> smaller inner <*> pure arg)
+            ++ (ExApplication inner <$> argued arg)
         _ -> []
       binding :: Binding -> [Binding]
       binding (BiTau attr inner) = BiTau attr <$> smaller inner
@@ -97,7 +131,8 @@ instance Arbitrary Shuffled where
 reversed :: Expression -> Expression
 reversed = runIdentity . stirred (Identity . reverse)
 
-stirred :: forall stir. (Monad stir) => ([Binding] -> stir [Binding]) -> Expression -> stir Expression
+stirred ::
+  forall stir. (Monad stir) => ([Binding] -> stir [Binding]) -> Expression -> stir Expression
 stirred turn = goExpr
   where
     goExpr :: Expression -> stir Expression

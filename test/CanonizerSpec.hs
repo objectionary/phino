@@ -13,6 +13,11 @@ import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec
 spec = do
+  expressionNames
+  canonicalNames
+
+expressionNames :: Spec
+expressionNames =
   describe "canonizeExpr" $ do
     let nestedInput :: Expression
         nestedInput =
@@ -59,7 +64,11 @@ spec = do
         , ExFormation [BiLambda (Function "Package"), BiLambda (Function "Fn1")]
         )
       , ("leaves a meta lambda binding untouched", metaLambda, metaLambda)
-      , ("numbers several lambdas at different nesting depths in document order", nestedInput, nestedExpected)
+      ,
+        ( "numbers several lambdas at different nesting depths in document order"
+        , nestedInput
+        , nestedExpected
+        )
       ,
         ( "gives the same Fn label to two bindings sharing one lambda name"
         , ExFormation
@@ -91,6 +100,8 @@ spec = do
       ]
       (\(desc, input, expected) -> it desc (canonizeExpr input `shouldBe` expected))
 
+canonicalNames :: Spec
+canonicalNames =
   describe "canonize" $ do
     it "returns an empty list for an empty input" $
       canonize [] `shouldBe` []
@@ -104,10 +115,17 @@ spec = do
                    ]
 
     it "keeps the name of a function across the steps of a sequence" $ do
-      let first = ExFormation [BiTau (AtLabel "x") (ExFormation [BiLambda (Function "Fa")]), BiTau (AtLabel "y") (ExFormation [BiLambda (Function "Fb")])]
+      let first =
+            ExFormation
+              [ BiTau (AtLabel "x") (ExFormation [BiLambda (Function "Fa")])
+              , BiTau (AtLabel "y") (ExFormation [BiLambda (Function "Fb")])
+              ]
           second = ExFormation [BiTau (AtLabel "y") (ExFormation [BiLambda (Function "Fb")])]
       map fst (canonize [(first, Nothing), (second, Nothing)])
-        `shouldBe` [ ExFormation [BiTau (AtLabel "x") (ExFormation [BiLambda (Function "Fn1")]), BiTau (AtLabel "y") (ExFormation [BiLambda (Function "Fn2")])]
+        `shouldBe` [ ExFormation
+                       [ BiTau (AtLabel "x") (ExFormation [BiLambda (Function "Fn1")])
+                       , BiTau (AtLabel "y") (ExFormation [BiLambda (Function "Fn2")])
+                       ]
                    , ExFormation [BiTau (AtLabel "y") (ExFormation [BiLambda (Function "Fn2")])]
                    ]
 

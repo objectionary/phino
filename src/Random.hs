@@ -42,7 +42,14 @@ regenerate :: String -> IO String
 regenerate pat = go maxAttempts
   where
     go :: Int -> IO String
-    go 0 = throwIO (userError (printf "randomString() cannot produce a unique value for pattern '%s': the value space is exhausted" pat))
+    go 0 =
+      throwIO
+        ( userError
+            ( printf
+                "randomString() cannot produce a unique value for pattern '%s': the value space is exhausted"
+                pat
+            )
+        )
     go attempts = do
       next <- generate pat
       fresh <- atomicModifyIORef' strings $ \set ->

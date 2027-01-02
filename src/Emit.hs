@@ -9,7 +9,9 @@ module Emit (emitted) where
 
 import AST
 import Control.Monad (zipWithM)
+import qualified Data.Bifunctor as Bifunctor
 import Data.Char (isAlphaNum, isDigit, toLower, toUpper)
+import Data.Either (isRight, rights)
 import Data.List (intercalate, mapAccumL, nub, partition)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
@@ -27,7 +29,7 @@ data Scope = Scope (Map.Map Meta String) (Map.Map Expression String) Int
 newtype Emitting a = Emitting (Scope -> Either String (a, Scope))
 
 instance Functor Emitting where
-  fmap func (Emitting walk) = Emitting (fmap (\(value, scope) -> (func value, scope)) . walk)
+  fmap func (Emitting walk) = Emitting (fmap (Bifunctor.first func) . walk)
 
 instance Applicative Emitting where
   pure value = Emitting (\scope -> Right (value, scope))
@@ -53,7 +55,14 @@ data Pat
   | PPair Pat Pat
   | PNil
 
-emitted :: [Y.Rule] -> [Y.Rule] -> [Y.ContextualizeRule] -> [Y.MorphRule] -> [Y.DataizeRule] -> [String] -> Either String String
+emitted ::
+  [Y.Rule] ->
+  [Y.Rule] ->
+  [Y.ContextualizeRule] ->
+  [Y.MorphRule] ->
+  [Y.DataizeRule] ->
+  [String] ->
+  Either String String
 emitted builtin custom contextual morphs dataizes sources = do
   let rules = zip (named (map (.name) (builtin ++ custom))) (builtin ++ custom)
   functions <- mapM rewriting rules
@@ -88,7 +97,11 @@ emitted builtin custom contextual morphs dataizes sources = do
             , ""
             , "-- The rules of 𝕄, in the order of their files."
             , "morphings :: [(String, In.Inference Expression)]"
-            , "morphings = " ++ listed [printf "(%s, In.direct morphing%s)" (show rule.name) name | (rule, name) <- zip morphs (named (map (.name) morphs))]
+            , "morphings = "
+                ++ listed
+                  [ printf "(%s, In.direct morphing%s)" (show rule.name) name
+                  | (rule, name) <- zip morphs (named (map (.name) morphs))
+                  ]
             , ""
             , "-- The rules of 𝔻, in the order of their files."
             , "dataizations :: [In.Inference Bytes]"
@@ -117,7 +130,12 @@ emitted builtin custom contextual morphs dataizes sources = do
             , "matchingBy :: (Expression -> Bool) -> Maybe Expression -> Expression -> [Int]"
             , "matchingBy normal ="
             , "  M.hits"
-            , "    " ++ listed' 4 [printf "(%d, %s, rewrite%s normal)" idx (show (redex rule)) name | (idx, (name, rule)) <- zip [0 :: Int ..] (take (length builtin) rules)]
+            , "    "
+                ++ listed'
+                  4
+                  [ printf "(%d, %s, rewrite%s normal)" idx (show (redex rule)) name
+                  | (idx, (name, rule)) <- zip [0 :: Int ..] (take (length builtin) rules)
+                  ]
             , ""
             , "-- The Contextualization function 𝒞, the conclusion of the one rule matching"
             , "-- the term and the context."
@@ -126,7 +144,10 @@ emitted builtin custom contextual morphs dataizes sources = do
             , "  C.tabled"
             , "    ( \\recursion term context ->"
             , "        concat"
-            , "          " ++ listed' 10 [printf "contextualize%s recursion term context" name | name <- named (map (.name) contextual)]
+            , "          "
+                ++ listed'
+                  10
+                  [printf "contextualize%s recursion term context" name | name <- named (map (.name) contextual)]
             , "    )"
             , ""
             ]
@@ -171,7 +192,9 @@ emitted builtin custom contextual morphs dataizes sources = do
               ]
         )
     qualifiers :: String -> [String]
-    qualifiers body = [takeWhile (/= '.') word ++ "." | word <- words (map spaced body), '.' `elem` word, isUpperStart word]
+    qualifiers body =
+      [ takeWhile (/= '.') word ++ "." | word <- words (map spaced body), '.' `elem` word, isUpperStart word
+      ]
     spaced :: Char -> Char
     spaced char
       | isAlphaNum char || char == '.' || char == '_' = char
@@ -197,7 +220,9 @@ named names = snd (mapAccumL unique (Set.fromList stems) (zip [0 :: Int ..] stem
           | candidate `Set.member` taken = available (candidate ++ "_")
           | otherwise = candidate
     camel :: String -> String
-    camel name = case filter isAlphaNum (concatMap upper (words (map (\char -> if isAlphaNum char then char else ' ') name))) of
+    camel name = case concatMap
+      (filter isAlphaNum . upper)
+      (words (map (\char -> if isAlphaNum char then char else ' ') name)) of
       [] -> "Rule"
       word@(first : _)
         | isDigit first -> "Rule" ++ word
@@ -213,9 +238,13 @@ rewriting (name, rule) = do
     pattern' <- matching rule.pattern "term"
     when' <- maybe (pure []) (fmap (pure . Guard) . condition "normal") rule.when
     absolute <- mapM (fmap (\var -> Guard ("Ru.xiFree " ++ var)) . held) (prefixed "k" rule.pattern)
-    normal <- mapM (fmap (\var -> Guard ("Ru.normalHeld normal " ++ var)) . held) (prefixed "n" rule.pattern ++ prefixed "k" rule.pattern)
+    normal <-
+      mapM
+        (fmap (\var -> Guard ("Ru.normalHeld normal " ++ var)) . held)
+        (prefixed "n" rule.pattern ++ prefixed "k" rule.pattern)
     extras <- concat <$> mapM extended (fromMaybe [] rule.where_)
-    result <- built True rule.result >>= maybe (refuse "its result names a meta its pattern does not bind") pure
+    result <-
+      built True rule.result >>= maybe (refuse "its result names a meta its pattern does not bind") pure
     pure (pattern' ++ when' ++ absolute ++ normal ++ extras, result)
   let body = comprehension quals result
       universe = if "universe" `elem` tokens body then "universe" else "_"
@@ -226,17 +255,27 @@ rewriting (name, rule) = do
         , printf "step%s = R.directed %s %s rewrite%s" name (show rule.name) (show (redex rule)) name
         , ""
         , printf "rewrite%s :: (Expression -> Bool) -> Maybe Expression -> Expression -> [Expression]" name
-        , printf "rewrite%s %s %s %s =" name (if "normal" `elem` tokens body then "normal" else "_") universe (if "term" `elem` tokens body then "term" else "_")
+        , printf
+            "rewrite%s %s %s %s ="
+            name
+            (if "normal" `elem` tokens body then "normal" else "_")
+            universe
+            (if "term" `elem` tokens body then "term" else "_")
         , body
         ]
     )
   where
     refused :: Either String ()
     refused
-      | isJust rule.having = Left (printf "The rule '%s' cannot be compiled, since it has a 'having' condition" rule.name)
+      | isJust rule.having =
+          Left (printf "The rule '%s' cannot be compiled, since it has a 'having' condition" rule.name)
       | otherwise = Right ()
     walked :: Emitting a -> Either String a
-    walked (Emitting walk) = either (Left . printf "The rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty Map.empty 1))
+    walked (Emitting walk) =
+      either
+        (Left . printf "The rule '%s' cannot be compiled, since %s" rule.name)
+        (Right . fst)
+        (walk (Scope Map.empty Map.empty 1))
     extended :: Y.Extra -> Emitting [Qual]
     extended extra = case (extra.meta, extra.function, extra.args) of
       (Y.ArgExpression (ExMeta meta), "contextualize", [Y.ArgExpression expr, Y.ArgExpression context]) -> do
@@ -246,9 +285,13 @@ rewriting (name, rule) = do
       (Y.ArgExpression (ExMeta meta), "named", [Y.ArgExpression expr]) -> do
         expr' <- argument expr
         into meta (printf "B.nameIn universe %s" expr')
-      (_, func, _) -> refuse (printf "its 'where' calls the function '%s', which only 'contextualize' and 'named' can be" func)
+      (_, func, _) ->
+        refuse
+          (printf "its 'where' calls the function '%s', which only 'contextualize' and 'named' can be" func)
     argument :: Expression -> Emitting String
-    argument expr = built True expr >>= maybe (refuse "its 'where' names a meta its pattern does not bind") (pure . parens)
+    argument expr =
+      built True expr
+        >>= maybe (refuse "its 'where' names a meta its pattern does not bind") (pure . parens)
     into :: T.Text -> String -> Emitting [Qual]
     into meta value =
       known (Named meta) >>= \case
@@ -264,7 +307,8 @@ contextualizing name rule = do
     term <- matching rule.match "term"
     context <- matching rule.cmatch "context"
     premises <- mapM premised rule.premises
-    result <- resulted rule.match rule.cresult >>= maybe (refuse "its conclusion names a meta nothing binds") pure
+    result <-
+      resulted rule.match rule.cresult >>= maybe (refuse "its conclusion names a meta nothing binds") pure
     pure (term ++ context, conclusion premises result)
   let body = comprehension quals result
       arg var = if var `elem` tokens body then var else "_"
@@ -278,7 +322,11 @@ contextualizing name rule = do
     )
   where
     walked :: Emitting a -> Either String a
-    walked (Emitting walk) = either (Left . printf "The contextualization rule '%s' cannot be compiled, since %s" rule.name) (Right . fst) (walk (Scope Map.empty Map.empty 1))
+    walked (Emitting walk) =
+      either
+        (Left . printf "The contextualization rule '%s' cannot be compiled, since %s" rule.name)
+        (Right . fst)
+        (walk (Scope Map.empty Map.empty 1))
     resulted :: Expression -> Expression -> Emitting (Maybe String)
     resulted (ExFormation [BiMeta matched]) (ExFormation [BiMeta result])
       | matched == result = pure (Just "B.validated term")
@@ -300,12 +348,34 @@ contextualizing name rule = do
         (parens result)
 
 morphing :: String -> Y.MorphRule -> Either String String
-morphing name rule = inferring "morphing" ("morphing" ++ name, "Expression") (Y.Rule rule.name Nothing Nothing rule.match ExRoot rule.when Nothing Nothing) rule.ematch (built True) (In.morphingSpine rule)
+morphing name rule =
+  inferring
+    "morphing"
+    ("morphing" ++ name, "Expression")
+    (Y.Rule rule.name Nothing Nothing rule.match ExRoot rule.when Nothing Nothing)
+    rule.ematch
+    (built True)
+    (In.morphingSpine rule)
 
 dataizing :: String -> Y.DataizeRule -> Either String String
-dataizing name rule = inferring "dataization" ("dataization" ++ name, "Bytes") (Y.Rule rule.name Nothing Nothing rule.match ExRoot rule.when Nothing Nothing) rule.ematch builtBytes (In.dataizationSpine rule)
+dataizing name rule =
+  inferring
+    "dataization"
+    ("dataization" ++ name, "Bytes")
+    (Y.Rule rule.name Nothing Nothing rule.match ExRoot rule.when Nothing Nothing)
+    rule.ematch
+    builtBytes
+    (In.dataizationSpine rule)
 
-inferring :: forall value. String -> (String, String) -> Y.Rule -> Expression -> (value -> Emitting (Maybe String)) -> Either String ([Y.Premise], In.Conclusion value) -> Either String String
+inferring ::
+  forall value.
+  String ->
+  (String, String) ->
+  Y.Rule ->
+  Expression ->
+  (value -> Emitting (Maybe String)) ->
+  Either String ([Y.Premise], In.Conclusion value) ->
+  Either String String
 inferring kind (name, answer) rule ematch builder spine = do
   (sides, conclusion) <- either (Left . refusal) Right spine
   (quals, result) <- walked $ do
@@ -313,7 +383,10 @@ inferring kind (name, answer) rule ematch builder spine = do
     term <- matching rule.pattern "term"
     when' <- maybe (pure []) (fmap (pure . Guard) . condition "nf") rule.when
     absolute <- mapM (fmap (\var -> Guard ("Ru.xiFree " ++ var)) . held) (prefixed "k" rule.pattern)
-    normal <- mapM (fmap (\var -> Guard ("Ru.normalHeld nf " ++ var)) . held) (prefixed "n" rule.pattern ++ prefixed "k" rule.pattern)
+    normal <-
+      mapM
+        (fmap (\var -> Guard ("Ru.normalHeld nf " ++ var)) . held)
+        (prefixed "n" rule.pattern ++ prefixed "k" rule.pattern)
     result <- premised sides conclusion
     pure (universe ++ term ++ when' ++ absolute ++ normal, result)
   let body = comprehension quals result
@@ -338,13 +411,32 @@ inferring kind (name, answer) rule ematch builder spine = do
         Y.OpMorph expr world -> (,,) "In.Morphs" <$> argued "a premise" expr <*> argued "a premise" world
         Y.OpEvaluate expr world -> (,,) "In.Evaluates" <$> argued "a premise" expr <*> argued "a premise" world
         Y.OpContextualize expr context -> (,,) "In.Contextualizes" <$> argued "a premise" expr <*> argued "a premise" context
-        _ -> refuse (printf "its premise '%s' runs beside the spine, which only a 'morph', an 'evaluate' or a 'contextualize' can" (T.unpack premise.result))
+        _ ->
+          refuse
+            ( printf
+                "its premise '%s' runs beside the spine, which only a 'morph', an 'evaluate' or a 'contextualize' can"
+                (T.unpack premise.result)
+            )
       var <- introduced premise.result
       next <- premised rest conclusion
-      pure (printf "%s %s %s (\\%s -> pure %s)" constructor first second (if var `elem` tokens next then var else "_") (parens next))
+      pure
+        ( printf
+            "%s %s %s (\\%s -> pure %s)"
+            constructor
+            first
+            second
+            (if var `elem` tokens next then var else "_")
+            (parens next)
+        )
     concluded :: In.Conclusion value -> Emitting String
-    concluded (In.Answered step value) = printf "In.Answered %s %s" (stepped step) . parens <$> (builder value >>= maybe (refuse "its conclusion names a meta nothing binds") pure)
-    concluded (In.Onward way expr world) = printf "In.Onward %s %s %s" <$> (parens <$> wayOf way) <*> argued "its conclusion" expr <*> argued "its conclusion" world
+    concluded (In.Answered step value) =
+      printf "In.Answered %s %s" (stepped step) . parens
+        <$> (builder value >>= maybe (refuse "its conclusion names a meta nothing binds") pure)
+    concluded (In.Onward way expr world) =
+      printf "In.Onward %s %s %s" . parens
+        <$> wayOf way
+        <*> argued "its conclusion" expr
+        <*> argued "its conclusion" world
     wayOf :: In.Way -> Emitting String
     wayOf (In.Taken step) = pure ("In.Taken " ++ stepped step)
     wayOf (In.Normalized step) = pure ("In.Normalized " ++ stepped step)
@@ -412,8 +504,14 @@ matching (ExApplication expr (ArTau attr arg)) var = do
   attribute' <- attribute attr attr'
   expression <- matching expr head'
   argument <- matching arg arg'
-  pure (Gen (PCon "ExApplication" [PVar head', PCon "ArTau" [PVar attr', PVar arg']]) (single var) : attribute' ++ expression ++ argument)
-matching expr _ = refuse (printf "its pattern holds the term '%s', which only a rule of YAML can match" (show expr))
+  pure
+    ( Gen (PCon "ExApplication" [PVar head', PCon "ArTau" [PVar attr', PVar arg']]) (single var)
+        : attribute'
+        ++ expression
+        ++ argument
+    )
+matching expr _ =
+  refuse (printf "its pattern holds the term '%s', which only a rule of YAML can match" (show expr))
 
 bindings :: [Binding] -> String -> Emitting [Qual]
 bindings bds = picked [bd | bd <- bds, not (loose bd)]
@@ -423,7 +521,8 @@ bindings bds = picked [bd | bd <- bds, not (loose bd)]
       [] -> pure [Gen PNil (single var)]
       [BiMeta meta] -> grouped (Named meta) var
       [BiAny _] -> pure []
-      _ -> refuse "its pattern holds a formation with two binding metas, which match bindings in no single way"
+      _ ->
+        refuse "its pattern holds a formation with two binding metas, which match bindings in no single way"
     picked (bd : rest) var = do
       first <- fresh
       after <- fresh
@@ -454,7 +553,10 @@ binding (BiDelta (BtMeta meta)) var = do
 binding (BiDelta (BtAny _)) var = pure [Gen (PCon "BiDelta" [PVar "_"]) (single var)]
 binding (BiDelta bts) var = do
   data' <- fresh
-  pure [Gen (PCon "BiDelta" [PVar data']) (single var), Guard (printf "%s == %s" data' (parens (show bts)))]
+  pure
+    [ Gen (PCon "BiDelta" [PVar data']) (single var)
+    , Guard (printf "%s == %s" data' (parens (show bts)))
+    ]
 binding (BiLambda (FnMeta meta)) var = do
   func <- fresh
   bound <- meta' (Named meta) func
@@ -524,7 +626,14 @@ present every attrs bds = do
   bds' <- mapM bindingsOf bds
   pure $
     if all isJust attrs' && all isJust bds'
-      then (if every then id else ("not " ++) . parens) (printf "%s (`Ru.presentIn` concat %s) %s" (if every then "all" else "any") (listed (map (fromMaybe "") bds')) (listed (map (fromMaybe "") attrs')))
+      then
+        (if every then id else ("not " ++) . parens)
+          ( printf
+              "%s (`Ru.presentIn` concat %s) %s"
+              (if every then "all" else "any")
+              (listed (map (fromMaybe "") bds'))
+              (listed (map (fromMaybe "") attrs'))
+          )
       else "False"
   where
     attr' :: Attribute -> Emitting (Maybe String)
@@ -571,11 +680,8 @@ built checked (ExFormation bds) = do
     formation parts = constructor ++ " " ++ parens (joined parts)
     joined :: [Either String String] -> String
     joined parts
-      | all isRight parts = listed [bd | Right bd <- parts]
+      | all isRight parts = listed (rights parts)
       | otherwise = "concat " ++ listed (map (either id (\bd -> "[" ++ bd ++ "]")) parts)
-    isRight :: Either String String -> Bool
-    isRight (Right _) = True
-    isRight (Left _) = False
     constructor :: String
     constructor = if checked then "B.formed" else "ExFormation"
 built checked (ExDispatch expr attr) = do
@@ -586,7 +692,12 @@ built checked (ExApplication expr (ArTau attr arg)) = do
   expr' <- built checked expr
   attr' <- builtAttribute attr
   arg' <- built checked arg
-  pure (printf "ExApplication %s (ArTau %s %s)" <$> fmap parens expr' <*> fmap parens attr' <*> fmap parens arg')
+  pure
+    ( printf "ExApplication %s (ArTau %s %s)"
+        <$> fmap parens expr'
+        <*> fmap parens attr'
+        <*> fmap parens arg'
+    )
 built _ expr = refuse (printf "it builds the term '%s', which only a rule of YAML can build" (show expr))
 
 builtBinding :: Bool -> Binding -> Emitting (Maybe String)
@@ -663,7 +774,8 @@ refuse reason = Emitting (const (Left reason))
 variable :: Meta -> String
 variable (Named meta) = case T.unpack meta of
   first : rest | all isDigit rest -> toLower first : rest
-  name -> "m_" ++ map (\char -> if isAlphaNum char then char else '_') name
+  name ->
+    "m_" ++ concatMap (\char -> if isAlphaNum char then [char] else printf "_%d_" (fromEnum char)) name
 variable (Anon (Slot kind offset)) = printf "a_%s%d" (T.unpack kind) offset
 
 single :: String -> String
@@ -674,7 +786,12 @@ listed items = "[" ++ intercalate ", " items ++ "]"
 
 listed' :: Int -> [String] -> String
 listed' _ [] = "[]"
-listed' indent items = "[ " ++ intercalate ("\n" ++ replicate indent ' ' ++ ", ") items ++ "\n" ++ replicate indent ' ' ++ "]"
+listed' indent items =
+  "[ "
+    ++ intercalate ("\n" ++ replicate indent ' ' ++ ", ") items
+    ++ "\n"
+    ++ replicate indent ' '
+    ++ "]"
 
 parens :: String -> String
 parens text

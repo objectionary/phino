@@ -16,20 +16,49 @@ leafExpr = EX_GLOBAL Φ
 
 multilineFormation :: EXPRESSION
 multilineFormation =
-  EX_FORMATION LSB EOL (TAB 1) (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leafExpr) (BDS_EMPTY (TAB 1)) (TAB 1)) EOL (TAB 0) RSB
+  EX_FORMATION
+    LSB
+    EOL
+    (TAB 1)
+    (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leafExpr) (BDS_EMPTY (TAB 1)) (TAB 1))
+    EOL
+    (TAB 0)
+    RSB
 
 singlelineFormation :: EXPRESSION
 singlelineFormation =
-  EX_FORMATION LSB NO_EOL TAB' (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leafExpr) (BDS_EMPTY (TAB 1)) TAB') NO_EOL TAB' RSB
+  EX_FORMATION
+    LSB
+    NO_EOL
+    TAB'
+    (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leafExpr) (BDS_EMPTY (TAB 1)) TAB')
+    NO_EOL
+    TAB'
+    RSB
 
 biPair :: BINDING
-biPair = BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leafExpr) (BDS_PAIR EOL (TAB 1) (PA_TAU (AT_LABEL "y") ARROW leafExpr) (BDS_EMPTY (TAB 1))) (TAB 1)
+biPair =
+  BI_PAIR
+    (PA_TAU (AT_LABEL "x") ARROW leafExpr)
+    (BDS_PAIR EOL (TAB 1) (PA_TAU (AT_LABEL "y") ARROW leafExpr) (BDS_EMPTY (TAB 1)))
+    (TAB 1)
 
 expectedBiPair :: BINDING
-expectedBiPair = BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leafExpr) (BDS_PAIR NO_EOL TAB' (PA_TAU (AT_LABEL "y") ARROW leafExpr) (BDS_EMPTY (TAB 1))) TAB'
+expectedBiPair =
+  BI_PAIR
+    (PA_TAU (AT_LABEL "x") ARROW leafExpr)
+    (BDS_PAIR NO_EOL TAB' (PA_TAU (AT_LABEL "y") ARROW leafExpr) (BDS_EMPTY (TAB 1)))
+    TAB'
 
 spec :: Spec
 spec = do
+  expressionLayout
+  argumentLayout
+  conditionLayout
+  lineFormats
+
+expressionLayout :: Spec
+expressionLayout = do
   describe "toSingleLine on EXPRESSION" $ do
     forM_
       [ ("collapses a multiline formation into one line", multilineFormation, singlelineFormation)
@@ -48,8 +77,16 @@ spec = do
         , EX_APPLICATION multilineFormation NO_SPACE EOL (TAB 1) (AA_TAUS biPair) EOL (TAB 0) 1
         , EX_APPLICATION singlelineFormation NO_SPACE NO_EOL TAB' (AA_TAUS expectedBiPair) NO_EOL TAB' 1
         )
-      , ("recurses through EX_PHI_MEET", EX_PHI_MEET (Just "p") 3 multilineFormation, EX_PHI_MEET (Just "p") 3 singlelineFormation)
-      , ("recurses through EX_PHI_AGAIN", EX_PHI_AGAIN Nothing 4 multilineFormation, EX_PHI_AGAIN Nothing 4 singlelineFormation)
+      ,
+        ( "recurses through EX_PHI_MEET"
+        , EX_PHI_MEET (Just "p") 3 multilineFormation
+        , EX_PHI_MEET (Just "p") 3 singlelineFormation
+        )
+      ,
+        ( "recurses through EX_PHI_AGAIN"
+        , EX_PHI_AGAIN Nothing 4 multilineFormation
+        , EX_PHI_AGAIN Nothing 4 singlelineFormation
+        )
       ]
       (\(desc, node, expected) -> it desc (toSingleLine node `shouldBe` expected))
 
@@ -95,6 +132,8 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (toSingleLine node `shouldBe` expected))
 
+argumentLayout :: Spec
+argumentLayout = do
   describe "toSingleLine on PAIR" $
     forM_
       [
@@ -107,7 +146,11 @@ spec = do
         , PA_FORMATION (AT_LABEL "x") [AT_RHO RHO] ARROW multilineFormation
         , PA_FORMATION (AT_LABEL "x") [AT_RHO RHO] ARROW singlelineFormation
         )
-      , ("leaves every other constructor untouched", PA_VOID (AT_LABEL "x") ARROW EMPTY, PA_VOID (AT_LABEL "x") ARROW EMPTY)
+      ,
+        ( "leaves every other constructor untouched"
+        , PA_VOID (AT_LABEL "x") ARROW EMPTY
+        , PA_VOID (AT_LABEL "x") ARROW EMPTY
+        )
       ]
       (\(desc, node, expected) -> it desc (toSingleLine node `shouldBe` expected))
 
@@ -149,6 +192,8 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (toSingleLine node `shouldBe` expected))
 
+conditionLayout :: Spec
+conditionLayout = do
   describe "toSingleLine on CONDITION" $ do
     let stBinding = ST_BINDING biPair
         coBelongs = CO_BELONGS (AT_LABEL "x") IN stBinding
@@ -160,15 +205,31 @@ spec = do
         , CO_LOGIC [CO_BELONGS (AT_LABEL "x") IN (ST_BINDING expectedBiPair), CO_EMPTY] AND
         )
       , ("recurses through CO_NF", CO_NF multilineFormation, CO_NF singlelineFormation)
-      , ("recurses through CO_ABSOLUTE", CO_ABSOLUTE multilineFormation IN, CO_ABSOLUTE singlelineFormation IN)
-      , ("recurses through CO_NOT", CO_NOT coBelongs, CO_NOT (CO_BELONGS (AT_LABEL "x") IN (ST_BINDING expectedBiPair)))
+      ,
+        ( "recurses through CO_ABSOLUTE"
+        , CO_ABSOLUTE multilineFormation IN
+        , CO_ABSOLUTE singlelineFormation IN
+        )
+      ,
+        ( "recurses through CO_NOT"
+        , CO_NOT coBelongs
+        , CO_NOT (CO_BELONGS (AT_LABEL "x") IN (ST_BINDING expectedBiPair))
+        )
       ,
         ( "recurses through CO_COMPARE"
         , CO_COMPARE (CMP_ATTR (AT_LABEL "x")) EQUAL (CMP_EXPR multilineFormation)
         , CO_COMPARE (CMP_ATTR (AT_LABEL "x")) EQUAL (CMP_EXPR singlelineFormation)
         )
-      , ("recurses through CO_MATCHES", CO_MATCHES "abc" multilineFormation, CO_MATCHES "abc" singlelineFormation)
-      , ("recurses through CO_PART_OF", CO_PART_OF multilineFormation biPair, CO_PART_OF singlelineFormation expectedBiPair)
+      ,
+        ( "recurses through CO_MATCHES"
+        , CO_MATCHES "abc" multilineFormation
+        , CO_MATCHES "abc" singlelineFormation
+        )
+      ,
+        ( "recurses through CO_PART_OF"
+        , CO_PART_OF multilineFormation biPair
+        , CO_PART_OF singlelineFormation expectedBiPair
+        )
       ,
         ( "recurses through every group in CO_DISJOINT"
         , CO_DISJOINT [AT_LABEL "x"] [biPair]
@@ -194,15 +255,27 @@ spec = do
           expected = EXTRA (ARG_EXPR singlelineFormation) "func" [ARG_ATTR (AT_LABEL "x"), ARG_BYTES BT_EMPTY]
       toSingleLine extra `shouldBe` expected
 
+lineFormats :: Spec
+lineFormats =
   describe "withLineFormat" $ do
     it "MULTILINE is the identity" $
       withLineFormat MULTILINE multilineFormation `shouldBe` multilineFormation
     it "SINGLELINE is toSingleLine" $
       withLineFormat SINGLELINE multilineFormation `shouldBe` toSingleLine multilineFormation
     it "COMPACT pads no bracket but keeps the space after a comma" $
-      withLineFormat COMPACT (EX_APPLICATION multilineFormation NO_SPACE EOL (TAB 1) (AA_TAUS biPair) EOL (TAB 0) 1)
+      withLineFormat
+        COMPACT
+        (EX_APPLICATION multilineFormation NO_SPACE EOL (TAB 1) (AA_TAUS biPair) EOL (TAB 0) 1)
         `shouldBe` EX_APPLICATION
-          (EX_FORMATION LSB NO_EOL NO_TAB (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leafExpr) (BDS_EMPTY (TAB 1)) TAB') NO_EOL NO_TAB RSB)
+          ( EX_FORMATION
+              LSB
+              NO_EOL
+              NO_TAB
+              (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leafExpr) (BDS_EMPTY (TAB 1)) TAB')
+              NO_EOL
+              NO_TAB
+              RSB
+          )
           NO_SPACE
           NO_EOL
           NO_TAB

@@ -51,7 +51,9 @@ spec = do
               thrown <- try (merge parsed) :: IO (Either SomeException Expression)
               case thrown of
                 Left err -> show err `shouldContain` message
-                Right merged -> expectationFailure (printf "Merge united the sides into %s, while the pack expects it to fail" (printExpression merged))
+                Right merged ->
+                  expectationFailure
+                    (printf "Merge united the sides into %s, while the pack expects it to fail" (printExpression merged))
             _ -> expectationFailure "The pack holds neither a single 'result' nor a single 'fails'"
       )
 
@@ -71,4 +73,6 @@ spec = do
       thrown <- try (merge []) :: IO (Either SomeException Expression)
       case thrown of
         Left err -> show err `shouldContain` "Nothing to merge: provide at least one expression"
-        Right merged -> expectationFailure (printf "Merge answered %s, while an empty list has nothing to unite" (printExpression merged))
+        Right merged ->
+          expectationFailure
+            (printf "Merge answered %s, while an empty list has nothing to unite" (printExpression merged))

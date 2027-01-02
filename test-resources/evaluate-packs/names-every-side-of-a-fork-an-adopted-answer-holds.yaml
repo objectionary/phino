@@ -116,6 +116,7 @@ protocol: |
         shared 𝑛·4 ≔ ⟦ ok ↦ 𝜎6:λ, y ↦ 02-:Δ ⟧
         renamed 𝑛·1·19 ⇛ ⟦ left🌵 ↦ 𝑛·3, right🌵 ↦ 𝑛·4, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, x ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧, y ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.y, right🌵 ↦ ρ.right🌵.y ⟧ ⟧  # from 𝑛·1·9, 𝜎1 as 𝜎4, 𝜎2 as 𝜎5, 𝜎3 as 𝜎6
         𝑛·3·1 ≔ ⟦ left🌵 ↦ 𝑛·3, right🌵 ↦ 𝑛·4, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, x ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧, y ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎4:λ, left🌵 ↦ ρ.left🌵.y, right🌵 ↦ ρ.right🌵.y ⟧ ⟧
+        remembered 𝑛·3·1 ≡ 𝑛·1·19
         evaluated 𝑛·3·2 ≔ 𝑛·3·1  # 𝑛·1·19
       𝑛4·1 ≔ 𝑛·3·2  # 𝔼(𝑛2 of L_fork)
       shared 𝑛·5 ≔ ⟦ left🌵 ↦ 𝑛·1, right🌵 ↦ 𝑛·2, ok ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.ok, right🌵 ↦ ρ.right🌵.ok ⟧, x ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.x, right🌵 ↦ ρ.right🌵.x ⟧, y ↦ ⟦ λ ⤍ L_fork, site🌵 ↦ A1-:Δ, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.y, right🌵 ↦ ρ.right🌵.y ⟧ ⟧
@@ -243,6 +244,7 @@ markup: |
         <formed meta="𝑒·3·4"><meta attr="left🌵">𝑛·3</meta><meta attr="right🌵">𝑛·4</meta><meta attr="ok">𝑒·3·1</meta><meta attr="x">𝑒·3·2</meta><meta attr="y">𝑒·3·3</meta></formed>
         <renamed of="𝑛·1·19" as="𝑒·3·4" from="𝑛·1·9"><as symbol="𝜎1" by="𝜎4"/><as symbol="𝜎2" by="𝜎5"/><as symbol="𝜎3" by="𝜎6"/></renamed>
         <answered meta="𝑛·3·1">𝑒·3·4</answered>
+        <remembered of="𝑛·3·1" as="𝑛·1·19"/>
         <evaluated meta="𝑛·3·2" of="𝑛·1·19">𝑛·3·1</evaluated>
       </evaluate>
       <bound meta="𝑛4·1">𝑛·3·2</bound>

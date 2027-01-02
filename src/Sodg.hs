@@ -41,7 +41,13 @@ data SodgException
 
 instance Show SodgException where
   show (Patterned place what) =
-    T.unpack ("The term at " <> place <> " holds " <> what <> ", which only a pattern of a rule may hold, not a program")
+    T.unpack
+      ( "The term at "
+          <> place
+          <> " holds "
+          <> what
+          <> ", which only a pattern of a rule may hold, not a program"
+      )
   show (Unbound place) =
     T.unpack ("The ξ at " <> place <> " has no formation around it")
 
@@ -124,7 +130,7 @@ untested = \case
       BiVoid (AtLabel label) -> not (test label)
       _ -> True
     test :: Text -> Bool
-    test label = any (`T.isPrefixOf` label) ["p🌵", "n🌵", "+", "-"]
+    test label = any (`T.isPrefixOf` label) ["p🌵", "n🌵"]
     inner :: Binding -> Binding
     inner = \case
       BiTau attr value -> BiTau attr (untested value)

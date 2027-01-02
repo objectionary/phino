@@ -47,19 +47,24 @@ spec = do
           expr <- parseExpressionThrows input
           case (output, fails, commands expr) of
             (Just expected, Nothing, Right graph) -> printCommands graph `shouldBe` expected
-            (Just _, Nothing, Left err) -> expectationFailure (printf "The term failed with '%s', while the pack expects commands" (show err))
+            (Just _, Nothing, Left err) ->
+              expectationFailure (printf "The term failed with '%s', while the pack expects commands" (show err))
             (Nothing, Just message, Left err) -> show err `shouldContain` message
-            (Nothing, Just _, Right graph) -> expectationFailure (printf "The term gave commands, while the pack expects it to fail:\n%s" (printCommands graph))
+            (Nothing, Just _, Right graph) ->
+              expectationFailure
+                (printf "The term gave commands, while the pack expects it to fail:\n%s" (printCommands graph))
             _ -> expectationFailure "The pack holds neither a single 'output' nor a single 'fails'"
       )
 
   describe "untested" $ do
     it "drops the tests of every object, however deep" $ do
-      expr <- parseExpressionThrows "⟦ a ↦ Φ.f( x ↦ ⟦ y ↦ ⟦ n🌵no ↦ ∅, z ↦ Φ.u ⟧ ⟧ ).g, p🌵it ↦ ⟦ q ↦ Φ.v ⟧ ⟧"
+      expr <-
+        parseExpressionThrows "⟦ a ↦ Φ.f( x ↦ ⟦ y ↦ ⟦ n🌵no ↦ ∅, z ↦ Φ.u ⟧ ⟧ ).g, p🌵it ↦ ⟦ q ↦ Φ.v ⟧ ⟧"
       expected <- parseExpressionThrows "⟦ a ↦ Φ.f( x ↦ ⟦ y ↦ ⟦ z ↦ Φ.u ⟧ ⟧ ).g ⟧"
       untested expr `shouldBe` expected
-    it "drops the tests the XMIR reader names with a sign" $
-      untested (ExFormation [BiTau (AtLabel "+ok") ExRoot, BiTau (AtLabel "x") ExRoot, BiVoid (AtLabel "-bad")])
+    it "drops both kinds of EO tests and keeps ordinary attributes" $
+      untested
+        (ExFormation [BiTau (AtLabel "p🌵ok") ExRoot, BiTau (AtLabel "x") ExRoot, BiVoid (AtLabel "n🌵bad")])
         `shouldBe` ExFormation [BiTau (AtLabel "x") ExRoot]
 
   describe "sodg keeps its four promises on any program" $ do

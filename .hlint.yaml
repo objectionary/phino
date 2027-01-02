@@ -6,13 +6,8 @@
 # Configuration for the phino Haskell project
 # See https://github.com/ndmitchell/hlint for documentation
 
-# Enable some additional checks
-- group: {name: default, enabled: true}
-
-# Disable some suggestions that might be too pedantic for this project
-- ignore: {name: "Use camelCase"}
-# Ignore parse errors for field names like 'pattern'
-- ignore: {name: "Parse error"}
+# Only modules that declare PatternSynonyms reserve the word 'pattern'.
+- arguments: [-XNoPatternSynonyms]
 
 # Enable warnings for redundant imports, spacing, etc.
 - warn: {name: "Redundant do"}
@@ -26,4 +21,5 @@
 - modules:
     - {name: [Prelude], within: []}
 
-# Custom rules for this project can be added here
+# Report functions spanning 100 lines or more.
+- smell: {type: long functions, limit: 100}

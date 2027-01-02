@@ -37,6 +37,13 @@ import Test.Hspec (Spec, anyErrorCall, describe, it, shouldBe, shouldSatisfy, sh
 
 spec :: Spec
 spec = do
+  numericEncoding
+  stringEncoding
+  byteConversion
+  byteOperations
+
+numericEncoding :: Spec
+numericEncoding = do
   describe "numToBts" $
     forM_
       [ ("0.0", 0.0 :: Double, BtMany ["00", "00", "00", "00", "00", "00", "00", "00"])
@@ -65,7 +72,8 @@ spec = do
   describe "nonFiniteBts and btsToNonFinite round trip" $
     forM_
       nonFinites
-      (\value -> it (T.unpack (nonFiniteName value)) (btsToNonFinite (nonFiniteBts value) `shouldBe` Just value))
+      ( \value -> it (T.unpack (nonFiniteName value)) (btsToNonFinite (nonFiniteBts value) `shouldBe` Just value)
+      )
 
   describe "btsToNonFinite tells the named patterns from every other one" $
     forM_
@@ -102,6 +110,8 @@ spec = do
     it "errors out" $
       evaluate (btsToNum (BtMany ["40", "45"])) `shouldThrow` (== InvalidNumberLength 2)
 
+stringEncoding :: Spec
+stringEncoding = do
   describe "strToBts" $
     forM_
       [ ("", BtEmpty)
@@ -175,6 +185,8 @@ spec = do
           it desc $ strToBts (unescapeStr (btsToStr bts)) `shouldBe` bts
       )
 
+byteConversion :: Spec
+byteConversion = do
   describe "btsToUnescapedStr" $
     forM_
       [ ("non-printable", BtMany ["01", "02"], "\SOH\STX")
@@ -246,6 +258,8 @@ spec = do
     it "errors out since meta bytes cannot be converted to actual bytes" $
       evaluate (btsSize (BtMeta "alpha")) `shouldThrow` anyErrorCall
 
+byteOperations :: Spec
+byteOperations = do
   describe "hex byte decoding" $
     forM_
       [
@@ -299,7 +313,11 @@ spec = do
         , btsShift (-8) (BtMany ["01", "02", "03"])
         , BtMany ["02", "03", "00"]
         )
-      , ("large negative shift empties out", btsShift (-2147483648) (BtMany ["BF", "F0"]), BtMany ["00", "00"])
+      ,
+        ( "large negative shift empties out"
+        , btsShift (-2147483648) (BtMany ["BF", "F0"])
+        , BtMany ["00", "00"]
+        )
       ,
         ( "minimum Int shift empties out"
         , btsShift (minBound :: Int) (BtMany ["BF", "F0"])

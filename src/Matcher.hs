@@ -125,7 +125,8 @@ matchBindingsMeta bind pbs tbs = go [] tbs
   where
     go :: [Binding] -> [Binding] -> [Subst]
     go before after =
-      catMaybes [combine (bind (MvBindings (reverse before))) subst | subst <- matchBindings Ordered pbs after]
+      catMaybes
+        [combine (bind (MvBindings (reverse before))) subst | subst <- matchBindings Ordered pbs after]
         ++ case after of
           [] -> []
           (tb : rest) -> go (tb : before) rest
@@ -159,7 +160,8 @@ matchExpression'' _ ExRoot ExRoot = [substEmpty]
 matchExpression'' _ ExTermination ExTermination = [substEmpty]
 matchExpression'' order (ExFormation pbs) (ExFormation tbs) = matchBindings order pbs tbs
 matchExpression'' order (ExDispatch pexp pattr) (ExDispatch texp tattr) = combineMany (matchAttribute pattr tattr) (matchExpression'' order (pinned pattr tattr pexp) texp)
-matchExpression'' order (ExApplication pexp parg@(ArTau pattr _)) (ExApplication texp targ@(ArTau tattr _)) = combineMany (matchExpression'' order (pinned pattr tattr pexp) texp) (matchArgument order parg targ)
+matchExpression'' order (ExApplication pexp parg@(ArTau pattr _)) (ExApplication texp targ@(ArTau tattr _)) =
+  combineMany (matchExpression'' order (pinned pattr tattr pexp) texp) (matchArgument order parg targ)
 matchExpression'' order (ExPhiAgain prefix idx expr) (ExPhiAgain prefix' idx' expr')
   | prefix == prefix' && idx == idx' = matchExpression'' order expr expr'
   | otherwise = []
@@ -312,7 +314,9 @@ spot redex wanted whole = evalState (go whole) IntMap.empty
     first [] = pure Nothing
     first (expr : rest) = go expr >>= maybe (first rest) (pure . Just)
 
-hits :: forall a. [(Int, Bool, Maybe Expression -> Expression -> [a])] -> Maybe Expression -> Expression -> [Int]
+hits ::
+  forall a.
+  [(Int, Bool, Maybe Expression -> Expression -> [a])] -> Maybe Expression -> Expression -> [Int]
 hits rules universe tgt = evalState (go [tgt] rules) IntMap.empty
   where
     go :: [Expression] -> [(Int, Bool, Maybe Expression -> Expression -> [a])] -> State Visited [Int]

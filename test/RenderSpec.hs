@@ -29,6 +29,15 @@ bindingXi attrLabel = BI_PAIR (pairXi attrLabel) (BDS_EMPTY NO_TAB) NO_TAB
 
 spec :: Spec
 spec = do
+  measuredWidth
+  tokensAndPairs
+  expressionsAndBindings
+  numbersAndAttributes
+  conditionsAndArguments
+  extraValues
+
+measuredWidth :: Spec
+measuredWidth = do
   describe "widthAtMost" $ do
     prop "agrees with measuring the complete rendering" $ \(Grown expression) ->
       forAll (chooseInt (0, 120)) $ \limit ->
@@ -47,7 +56,16 @@ spec = do
               lines' -> displayWidth (last lines')
          in lastLineWidthAtMost limit node == min (limit + 1) expected
     it "stops at a newline without rendering the preceding subtrees" $
-      let node = EX_APPLICATION (error "callee rendered") NO_SPACE EOL (TAB 1) (error "argument rendered") EOL (TAB 0) 1
+      let node =
+            EX_APPLICATION
+              (error "callee rendered")
+              NO_SPACE
+              EOL
+              (TAB 1)
+              (error "argument rendered")
+              EOL
+              (TAB 0)
+              1
        in lastLineWidthAtMost 80 node `shouldBe` 1
     it "stops at the width limit without rendering the preceding subtree" $
       let node = EX_DISPATCH (error "callee rendered") NO_SPACE (AT_LABEL (T.replicate 100 "x"))
@@ -93,6 +111,8 @@ spec = do
       ]
       (\(desc, actual, expected) -> it desc (actual `shouldBe` expected))
 
+tokensAndPairs :: Spec
+tokensAndPairs = do
   describe "render BYTES" $
     forM_
       [ ("empty", BT_EMPTY, "--")
@@ -147,7 +167,11 @@ spec = do
   describe "render PAIR" $
     forM_
       [ ("PA_TAU", PA_TAU (AT_LABEL "x") ARROW xiExpr, "x ↦ ξ")
-      , ("PA_FORMATION with no voids delegates to PA_TAU", PA_FORMATION (AT_LABEL "f") [] ARROW xiExpr, "f ↦ ξ")
+      ,
+        ( "PA_FORMATION with no voids delegates to PA_TAU"
+        , PA_FORMATION (AT_LABEL "f") [] ARROW xiExpr
+        , "f ↦ ξ"
+        )
       ,
         ( "PA_FORMATION with voids"
         , PA_FORMATION (AT_LABEL "f") [AT_LABEL "p", AT_LABEL "q"] ARROW xiExpr
@@ -166,6 +190,8 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
 
+expressionsAndBindings :: Spec
+expressionsAndBindings = do
   describe "render BINDINGS" $ do
     it "empty" (render (BDS_EMPTY (TAB 1)) `shouldBe` "")
     it
@@ -241,12 +267,15 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
 
+numbersAndAttributes :: Spec
+numbersAndAttributes = do
   describe "render EX_NUMBER as show does" $ do
     prop "for any double" $
       \value -> render (EX_NUMBER value (TAB 0) []) `shouldBe` T.pack (show value)
     prop "for a whole number on either side of ten million" $
       forAll (chooseInt (-20000000, 20000000)) $ \whole ->
-        render (EX_NUMBER (fromIntegral whole) (TAB 0) []) `shouldBe` T.pack (show (fromIntegral whole :: Double))
+        render (EX_NUMBER (fromIntegral whole) (TAB 0) [])
+          `shouldBe` T.pack (show (fromIntegral whole :: Double))
 
   describe "render [ATTRIBUTE]" $
     it "joins with comma space" (render [AT_LABEL "a", AT_LABEL "b"] `shouldBe` "a, b")
@@ -309,6 +338,8 @@ spec = do
       ]
       (\(eq, expected) -> it (show eq) (render eq `shouldBe` expected))
 
+conditionsAndArguments :: Spec
+conditionsAndArguments = do
   describe "render CONDITION" $
     forM_
       [ ("CO_BELONGS", CO_BELONGS (AT_LABEL "x") IN (ST_BINDING (bindingXi "y")), "x \\in y ↦ ξ")
@@ -336,7 +367,11 @@ spec = do
       , ("CO_MATCHES", CO_MATCHES "^a+$" xiExpr, "matches\\lparen ^a+$, ξ \\rparen")
       , ("CO_PART_OF", CO_PART_OF xiExpr (bindingXi "y"), "part-of\\lparen ξ, y ↦ ξ \\rparen")
       , ("CO_FORMATION", CO_FORMATION xiExpr, "\\phinoIsFormation{ ξ }")
-      , ("CO_DISJOINT single group", CO_DISJOINT [AT_LABEL "a"] [bindingXi "x"], "[ a ] \\cap x ↦ ξ = \\emptyset")
+      ,
+        ( "CO_DISJOINT single group"
+        , CO_DISJOINT [AT_LABEL "a"] [bindingXi "x"]
+        , "[ a ] \\cap x ↦ ξ = \\emptyset"
+        )
       ,
         ( "CO_DISJOINT multiple groups"
         , CO_DISJOINT [AT_LABEL "a", AT_LABEL "b"] [bindingXi "x", bindingXi "y"]
@@ -347,7 +382,11 @@ spec = do
         , CO_SUBSET [AT_LABEL "a", AT_LABEL "b"] IN [bindingXi "x", bindingXi "y"]
         , "[ a \\char44{} b ] \\subseteq \\lparen x ↦ ξ \\cup y ↦ ξ \\rparen"
         )
-      , ("CO_SUBSET negated", CO_SUBSET [AT_LABEL "a", AT_LABEL "b"] NOT_IN [bindingXi "x"], "[ a \\char44{} b ] \\not\\subseteq x ↦ ξ")
+      ,
+        ( "CO_SUBSET negated"
+        , CO_SUBSET [AT_LABEL "a", AT_LABEL "b"] NOT_IN [bindingXi "x"]
+        , "[ a \\char44{} b ] \\not\\subseteq x ↦ ξ"
+        )
       ,
         ( "CO_SUBSET of one attribute prints membership"
         , CO_SUBSET [AT_LABEL "q"] IN [bindingXi "k", bindingXi "w"]
@@ -371,6 +410,8 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
 
+extraValues :: Spec
+extraValues =
   describe "render EXTRA" $ do
     it
       "contextualize wraps the first arg, the rest, and the meta separately"

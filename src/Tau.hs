@@ -3,29 +3,29 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Tau (seedTaus, freshTau) where
+module Tau (Supply, advance, seedTaus, supply) where
 
 import AST
-import Data.IORef (IORef, atomicModifyIORef', newIORef, writeIORef)
+import Data.IORef (atomicModifyIORef', newIORef)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
-import GHC.IO (unsafePerformIO)
 
-taus :: IORef (Set Text, Int)
-{-# NOINLINE taus #-}
-taus = unsafePerformIO (newIORef (Set.empty, 0))
+data Supply = Supply (Set Text) Int
 
-seedTaus :: Expression -> IO ()
-seedTaus expr = writeIORef taus (exprLabels expr, 0)
+supply :: Expression -> Supply
+supply expr = Supply (exprLabels expr) 0
 
-freshTau :: IO Text
-freshTau = atomicModifyIORef' taus advance
-  where
-    advance (taken, cursor) =
-      let (minted, idx) = mint taken cursor
-       in ((Set.insert minted taken, idx + 1), minted)
+advance :: Supply -> (Supply, Text)
+advance (Supply taken cursor) =
+  let (minted, idx) = mint taken cursor
+   in (Supply (Set.insert minted taken) (idx + 1), minted)
+
+seedTaus :: Expression -> IO (IO Text)
+seedTaus expr = do
+  ref <- newIORef (supply expr)
+  pure (atomicModifyIORef' ref advance)
 
 mint :: Set Text -> Int -> (Text, Int)
 mint taken idx

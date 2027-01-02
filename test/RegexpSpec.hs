@@ -10,13 +10,28 @@ import Data.List (isInfixOf)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Regexp qualified as R
-import Test.Hspec (Spec, anyException, describe, it, shouldBe, shouldReturn, shouldSatisfy, shouldThrow)
+import Test.Hspec
+  ( Spec
+  , anyException
+  , describe
+  , it
+  , shouldBe
+  , shouldReturn
+  , shouldSatisfy
+  , shouldThrow
+  )
 
 utf8 :: String -> ByteString
 utf8 = TE.encodeUtf8 . T.pack
 
 spec :: Spec
 spec = do
+  patternMatching
+  captureGroups
+  replacements
+
+patternMatching :: Spec
+patternMatching = do
   describe "execution limits" $ do
     it "rejects a deeply recursive match with a normal error" $
       R.match (utf8 "^(a|b)*$") (utf8 (replicate 9000 'a'))
@@ -88,11 +103,19 @@ spec = do
       , ("matches non-ASCII digits with \\d", "^\\d+$", "١٢٣", True)
       , ("matches non-ASCII letters with [[:alpha:]]", "^[[:alpha:]]+$", "héllo", True)
       ]
-      (\(desc, pattern, input, expected) -> it desc $ R.match (utf8 pattern) (utf8 input) `shouldReturn` expected)
+      ( \(desc, pattern, input, expected) -> it desc $ R.match (utf8 pattern) (utf8 input) `shouldReturn` expected
+      )
 
+captureGroups :: Spec
+captureGroups = do
   describe "extractGroups" $
     forM_
-      [ ("extracts groups from pattern with capturing groups", "(\\w+)@(\\w+)", "user@domain", ["user@domain", "user", "domain"])
+      [
+        ( "extracts groups from pattern with capturing groups"
+        , "(\\w+)@(\\w+)"
+        , "user@domain"
+        , ["user@domain", "user", "domain"]
+        )
       , ("returns empty list when no match", "(foo)", "bar", [])
       , ("extracts nested groups", "((a)(b))", "ab", ["ab", "ab", "a", "b"])
       , ("handles optional group that did not match", "(a)(b)?", "a", ["a", "a", ""])
@@ -150,6 +173,8 @@ spec = do
           it desc $ R.substituteGroups (utf8 template) (map utf8 groups) `shouldBe` utf8 expected
       )
 
+replacements :: Spec
+replacements = do
   describe "replaceFirst" $
     forM_
       [ ("replaces first occurrence", "cat", "dog", "cat and cat", "dog and cat")

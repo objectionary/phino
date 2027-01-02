@@ -3,7 +3,12 @@
 
 module Main where
 
-import AST (Attribute (AtLabel), Binding (BiTau), Expression (ExDispatch, ExFormation, ExRoot), hashExpression)
+import AST
+  ( Attribute (AtLabel)
+  , Binding (BiTau)
+  , Expression (ExDispatch, ExFormation, ExRoot)
+  , hashExpression
+  )
 import CLI.Helpers (started)
 import Compiled (compiled)
 import Control.Exception (evaluate)
@@ -13,22 +18,37 @@ import qualified Data.List.NonEmpty as NE
 import Data.String (fromString)
 import Data.Time.Clock
 import Dataize (Outcome (Dataized, Residual), dataize, reduction)
-import Deps (Judgment (Dataization, Morphing), dontSaveEval, dontSaveMade, dontSaveStep)
+import Deps
+  ( BuildTermFunc
+  , Judgment (Dataization, Morphing)
+  , dontSaveEval
+  , dontSaveMade
+  , dontSaveStep
+  )
 import Encoding (Encoding (UNICODE))
-import Engine (Engine (_matching, _normal), building, stepOf, yaml)
+import Engine (Engine (_matching, _normal), builder, stepOf, yaml)
 import Evaluate (evaluation)
 import Lambdas (Lambdas, readLambdas)
 import Lining (LineFormat (MULTILINE, SINGLELINE))
 import Margin (defaultMargin)
 import Merge (merge)
-import Morph (Facts, Memo, ReduceContext (..), Steps (Steps), Yield (..), emptyState, factual, memoized, morph)
+import Morph
+  ( Facts
+  , Memo
+  , ReduceContext (..)
+  , Steps (Steps)
+  , Yield (..)
+  , emptyState
+  , factual
+  , memoized
+  , morph
+  )
 import Must (Must (MtDisabled))
 import Parser (parseExpressionThrows)
 import Printer (printExpression')
 import Rewriter (RewriteContext (RewriteContext), rewrite)
 import Sides (Sides, sides)
 import Sugar (SugarType (SALTY, SWEET))
-import Tau (seedTaus)
 import Text.Printf (printf)
 import Watch (Watch, watch)
 import World (barren)
@@ -47,15 +67,15 @@ targetBatchMs = 20.0
 budget :: Double
 budget = 30.0 * 1e6
 
-rewriteCtx :: Engine -> RewriteContext
-rewriteCtx engine =
+rewriteCtx :: Engine -> BuildTermFunc -> RewriteContext
+rewriteCtx engine build =
   RewriteContext
     ExRoot
     1000
     1000
     False
     Nothing
-    (building engine)
+    build
     (_normal engine)
     (_matching engine)
     MtDisabled
@@ -63,8 +83,19 @@ rewriteCtx engine =
     dontSaveStep
     dontSaveMade
 
-symbolicCtx :: Engine -> Int -> Maybe Memo -> Maybe Facts -> IORef Int -> Sides -> Watch -> Lambdas -> Expression -> ReduceContext
-symbolicCtx engine loops memo facts minted named sentry lambdas locator =
+symbolicCtx ::
+  Engine ->
+  BuildTermFunc ->
+  Int ->
+  Maybe Memo ->
+  Maybe Facts ->
+  IORef Int ->
+  Sides ->
+  Watch ->
+  Lambdas ->
+  Expression ->
+  ReduceContext
+symbolicCtx engine build loops memo facts minted named sentry lambdas locator =
   ReduceContext
     locator
     locator
@@ -97,7 +128,7 @@ symbolicCtx engine loops memo facts minted named sentry lambdas locator =
     []
     False
     Nothing
-    (building engine)
+    build
     reduction
     evaluation
     dontSaveStep
@@ -162,7 +193,16 @@ main = do
   counters <- readLambdas "benchmark/accum.yaml"
   runBench "parse/phi" (parseExpressionThrows src)
   runBench "parse/xmir" (parseXMIRThrows xsrc >>= xmirToPhi)
-  mapM_ (\(label, engine) -> runBench (normalizing label) (hashExpression . fst . NE.last . fst <$> rewrite nested (map (stepOf engine) normalizationRules) (rewriteCtx engine))) engines
+  mapM_
+    ( \(label, engine) ->
+        runBench
+          (normalizing label)
+          ( builder engine nested >>= \build ->
+              hashExpression . fst . NE.last . fst
+                <$> rewrite nested (map (stepOf engine) normalizationRules) (rewriteCtx engine build)
+          )
+    )
+    engines
   runBench
     "print/sweet/multiline"
     (evaluate (length (printExpression' expr (SWEET, UNICODE, MULTILINE, defaultMargin))))
@@ -188,7 +228,11 @@ main = do
     normalizing "symbolic" = "rewrite/normalize"
     normalizing label = printf "rewrite/%s/normalize" label
     nested :: Expression
-    nested = iterate (`ExDispatch` AtLabel (fromString "x")) (iterate (\inner -> ExFormation [BiTau (AtLabel (fromString "x")) inner]) (ExFormation []) !! depth) !! depth
+    nested =
+      iterate
+        (`ExDispatch` AtLabel (fromString "x"))
+        (iterate (\inner -> ExFormation [BiTau (AtLabel (fromString "x")) inner]) (ExFormation []) !! depth)
+        !! depth
     depth :: Int
     depth = 200
     rounds :: [Int]
@@ -234,7 +278,8 @@ main = do
     dataized :: Engine -> Int -> Expression -> Lambdas -> Expression -> IO Int
     dataized engine loops universe lambdas locator = do
       ctx <- prepared engine loops universe lambdas locator
-      (outcome, _, _) <- dataize universe emptyState ctx{_judgment = Dataization, _opened = Just (1, Dataization, locator)}
+      (outcome, _, _) <-
+        dataize universe emptyState ctx{_judgment = Dataization, _opened = Just (1, Dataization, locator)}
       pure
         ( case outcome of
             Dataized bts -> length (show bts)
@@ -242,11 +287,11 @@ main = do
         )
     prepared :: Engine -> Int -> Expression -> Lambdas -> Expression -> IO ReduceContext
     prepared engine loops universe lambdas locator = do
-      seedTaus universe
+      build <- builder engine universe
       memo <- memoized True
       facts <- Just <$> factual True
       minted <- newIORef 0
       named <- sides
       sentry <- watch
-      let ctx = symbolicCtx engine loops memo facts minted named sentry lambdas locator
+      let ctx = symbolicCtx engine build loops memo facts minted named sentry lambdas locator
       ctx <$ started universe ctx

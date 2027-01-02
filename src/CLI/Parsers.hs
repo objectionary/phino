@@ -8,6 +8,7 @@ import Data.Char (isDigit, toLower, toUpper)
 import Data.List (intercalate)
 import Data.Version (showVersion)
 import Deps (Duration (..), sized)
+import qualified Ebnf
 import LaTeX (defaultMeetLength, defaultMeetPopularity)
 import Lining (LineFormat (..))
 import Logger
@@ -56,29 +57,64 @@ optLogLines :: Parser Int
 optLogLines =
   option
     (boundedIntOption >>= validateIntOption (>= -1) "--log-lines must be >= -1")
-    (long "log-lines" <> metavar "LINES" <> help "Amount of lines printed to console per each log operation (0 - print nothing, -1 - no limits)" <> value 25 <> showDefault)
+    ( long "log-lines"
+        <> metavar "LINES"
+        <> help "Amount of lines printed to console per each log operation (0 - print nothing, -1 - no limits)"
+        <> value 25
+        <> showDefault
+    )
 
 optRule :: Parser [FilePath]
 optRule = many (strOption (long "rule" <> metavar "[FILE]" <> help "Path to custom rule"))
 
 optInputFormat :: Parser IOFormat
-optInputFormat = option (parseIOFormat "input") (long "input" <> metavar "FORMAT" <> help "Expression input format (phi, xmir)" <> value PHI <> showDefault)
+optInputFormat =
+  option
+    (parseIOFormat "input")
+    ( long "input"
+        <> metavar "FORMAT"
+        <> help "Expression input format (phi, xmir)"
+        <> value PHI
+        <> showDefault
+    )
 
 parseIOFormat :: String -> ReadM IOFormat
 parseIOFormat type' = eitherReader $ \format -> case (map toLower format, type') of
   ("xmir", _) -> Right XMIR
   ("phi", _) -> Right PHI
   ("latex", "output") -> Right LATEX
-  _ -> Left (printf "The value '%s' can't be used for '--%s' option, use --help to check possible values" format type')
+  _ ->
+    Left
+      ( printf
+          "The value '%s' can't be used for '--%s' option, use --help to check possible values"
+          format
+          type'
+      )
 
 optMonoform :: Parser Form
-optMonoform = flag POLYFORM MONOFORM (long "monoform" <> help "Reject a 𝜑-expression that spells some symbols in ASCII and others in Unicode, such as -> inside ⟦ ⟧")
+optMonoform =
+  flag
+    POLYFORM
+    MONOFORM
+    ( long "monoform"
+        <> help
+          "Reject a 𝜑-expression that spells some symbols in ASCII and others in Unicode, such as -> inside ⟦ ⟧"
+    )
 
 optOutputFormat :: Parser IOFormat
 optOutputFormat =
   option
     (parseIOFormat "output")
-    (long "output" <> metavar "FORMAT" <> help (printf "Result and intermediate (see %s option(s)) expressions output format (phi, xmir, latex)" _intermediateOptions) <> value PHI <> showDefault)
+    ( long "output"
+        <> metavar "FORMAT"
+        <> help
+          ( printf
+              "Result and intermediate (see %s option(s)) expressions output format (phi, xmir, latex)"
+              _intermediateOptions
+          )
+        <> value PHI
+        <> showDefault
+    )
 
 argInputFile :: Parser (Maybe FilePath)
 argInputFile = optional (argument str (metavar "FILE" <> help "Path to input file"))
@@ -87,37 +123,59 @@ optMaxDepth :: Parser Int
 optMaxDepth =
   option
     (boundedIntOption >>= validateIntOption (> 0) "--max-depth must be positive")
-    (long "max-depth" <> metavar "DEPTH" <> help "Maximum number of rewriting iterations per rule" <> value 25 <> showDefault)
+    ( long "max-depth"
+        <> metavar "DEPTH"
+        <> help "Maximum number of rewriting iterations per rule"
+        <> value 25
+        <> showDefault
+    )
 
 optMaxCycles :: Parser Int
 optMaxCycles =
   option
     (boundedIntOption >>= validateIntOption (> 0) "--max-cycles must be positive")
-    (long "max-cycles" <> metavar "CYCLES" <> help "Maximum number of rewriting cycles across all rules" <> value 25 <> showDefault)
+    ( long "max-cycles"
+        <> metavar "CYCLES"
+        <> help "Maximum number of rewriting cycles across all rules"
+        <> value 25
+        <> showDefault
+    )
 
 optMaxSteps :: Parser Int
 optMaxSteps =
   option
     (boundedIntOption >>= validateIntOption (> 0) "--max-steps must be positive")
-    (long "max-steps" <> metavar "STEPS" <> help "Maximum number of nested morphing and dataization steps" <> value 1000 <> showDefault)
+    ( long "max-steps"
+        <> metavar "STEPS"
+        <> help "Maximum number of nested morphing and dataization steps"
+        <> value 1000
+        <> showDefault
+    )
 
 optMaxFirings :: Parser (Maybe Int)
 optMaxFirings =
   optional
     ( option
         (boundedIntOption >>= validateIntOption (> 0) "--max-firings must be positive")
-        (long "max-firings" <> metavar "FIRINGS" <> help "Maximum number of λ functions the whole run may fire, unlimited unless given")
+        ( long "max-firings"
+            <> metavar "FIRINGS"
+            <> help "Maximum number of λ functions the whole run may fire, unlimited unless given"
+        )
     )
 
 durationOption :: ReadM Duration
 durationOption = do
   given <- str
   case readMaybe given :: Maybe Integer of
-    Just _ -> Duration given . fromIntegral <$> (boundedIntOption >>= validateIntOption (> 0) "--max-seconds must be positive")
+    Just _ ->
+      Duration given . fromIntegral
+        <$> (boundedIntOption >>= validateIntOption (> 0) "--max-seconds must be positive")
     Nothing -> case readMaybe given :: Maybe Double of
       Just span'
-        | isNaN span' || isInfinite span' -> readerError (printf "--max-seconds must be a finite number, not '%s'" given)
-        | span' >= fromIntegral (maxBound :: Int) -> readerError (printf "value must be between %d and %d" (minBound :: Int) (maxBound :: Int))
+        | isNaN span' || isInfinite span' ->
+            readerError (printf "--max-seconds must be a finite number, not '%s'" given)
+        | span' >= fromIntegral (maxBound :: Int) ->
+            readerError (printf "value must be between %d and %d" (minBound :: Int) (maxBound :: Int))
         | span' > 0 -> return (Duration given span')
         | otherwise -> readerError "--max-seconds must be positive"
       Nothing -> readerError (printf "cannot parse '%s' as a number of seconds" given)
@@ -127,7 +185,10 @@ optMaxSeconds =
   optional
     ( option
         durationOption
-        (long "max-seconds" <> metavar "SECONDS" <> help "Maximum number of seconds the whole run may take, such as 2 or 0.5, unlimited unless given")
+        ( long "max-seconds"
+            <> metavar "SECONDS"
+            <> help "Maximum number of seconds the whole run may take, such as 2 or 0.5, unlimited unless given"
+        )
     )
 
 optMaxNodes :: Parser (Maybe Int)
@@ -135,7 +196,10 @@ optMaxNodes =
   optional
     ( option
         (boundedIntOption >>= validateIntOption (> 0) "--max-nodes must be positive")
-        (long "max-nodes" <> metavar "NODES" <> help "Maximum number of nodes the term of the run may grow to, unlimited unless given")
+        ( long "max-nodes"
+            <> metavar "NODES"
+            <> help "Maximum number of nodes the term of the run may grow to, unlimited unless given"
+        )
     )
 
 defaultMaxMemory :: Int
@@ -145,15 +209,25 @@ optMaxMemory :: Parser Int
 optMaxMemory =
   option
     (eitherReader bytes >>= validateIntOption (> 0) "--max-memory must be positive")
-    (long "max-memory" <> metavar "BYTES" <> help "Maximum size of the live heap the run may grow to, such as 512M or 8G" <> value defaultMaxMemory <> showDefaultWith sized)
+    ( long "max-memory"
+        <> metavar "BYTES"
+        <> help "Maximum size of the live heap the run may grow to, such as 512M or 8G"
+        <> value defaultMaxMemory
+        <> showDefaultWith sized
+    )
   where
     bytes :: String -> Either String Int
     bytes spelling = case span isDigit spelling of
-      (digits@(_ : _), unit) -> maybe malformed (bounded . (read digits *)) (lookup (map toUpper unit) (zip ["", "K", "M", "G", "T"] (iterate (* 1024) 1)))
+      (digits@(_ : _), unit) ->
+        maybe
+          malformed
+          (bounded . (read digits *))
+          (lookup (map toUpper unit) (zip ["", "K", "M", "G", "T"] (iterate (* 1024) 1)))
       _ -> malformed
     bounded :: Integer -> Either String Int
     bounded num
-      | num > toInteger (maxBound :: Int) = Left (printf "--max-memory must not exceed %d bytes" (maxBound :: Int))
+      | num > toInteger (maxBound :: Int) =
+          Left (printf "--max-memory must not exceed %d bytes" (maxBound :: Int))
       | otherwise = Right (fromInteger num)
     malformed :: Either String Int
     malformed = Left "--max-memory must be a number of bytes, optionally ending with K, M, G or T"
@@ -162,7 +236,11 @@ optMargin :: Parser Int
 optMargin =
   option
     (boundedIntOption >>= validateIntOption (> 0) "--margin must be positive")
-    (long "margin" <> help "The maximum right margin for the printed 𝜑-expressions" <> value defaultMargin <> showDefault)
+    ( long "margin"
+        <> help "The maximum right margin for the printed 𝜑-expressions"
+        <> value defaultMargin
+        <> showDefault
+    )
 
 optMeetPopularity :: Parser (Maybe Int)
 optMeetPopularity =
@@ -174,7 +252,11 @@ optMeetPopularity =
         )
         ( long "meet-popularity"
             <> metavar "PERCENTAGE"
-            <> help (printf "The minimum popularity of an expression in order to be suitable for \\phinoMeet{}, in percentage (default: %d)" defaultMeetPopularity)
+            <> help
+              ( printf
+                  "The minimum popularity of an expression in order to be suitable for \\phinoMeet{}, in percentage (default: %d)"
+                  defaultMeetPopularity
+              )
         )
     )
 
@@ -185,40 +267,86 @@ optMeetLength =
         (boundedIntOption >>= validateIntOption (> 0) "--meet-length must be positive")
         ( long "meet-length"
             <> metavar "NODES"
-            <> help (printf "The minimum length of an expression that fits into \\phinoMeet{}, in AST nodes (default: %d)" defaultMeetLength)
+            <> help
+              ( printf
+                  "The minimum length of an expression that fits into \\phinoMeet{}, in AST nodes (default: %d)"
+                  defaultMeetLength
+              )
         )
     )
 
 optDepthSensitive :: Parser Bool
-optDepthSensitive = switch (long "depth-sensitive" <> help "Fail if rewriting is not finished after reaching max attempts (see --max-cycles or --max-depth)")
+optDepthSensitive =
+  switch
+    ( long "depth-sensitive"
+        <> help
+          "Fail if rewriting is not finished after reaching max attempts (see --max-cycles or --max-depth)"
+    )
 
 optNonumber :: Parser Bool
-optNonumber = switch (long "nonumber" <> help "Turn off equation auto numbering in LaTeX rendering (see --output option)")
+optNonumber =
+  switch
+    (long "nonumber" <> help "Turn off equation auto numbering in LaTeX rendering (see --output option)")
 
 optSequence :: Parser Bool
-optSequence = switch (long "sequence" <> help "Result output contains all intermediate 𝜑-expressions concatenated with EOL")
+optSequence =
+  switch
+    ( long "sequence"
+        <> help "Result output contains all intermediate 𝜑-expressions concatenated with EOL"
+    )
 
 optHeaders :: Parser Bool
 optHeaders =
   switch
     ( long "headers"
-        <> help "Prefix every intermediate step (see --sequence) with a header line: step number, the rule that produced it, and AST node count before and after that rule"
+        <> help
+          "Prefix every intermediate step (see --sequence) with a header line: step number, the rule that produced it, and AST node count before and after that rule"
     )
 
 optCanonize :: Parser Bool
 optCanonize = switch (long "canonize" <> help "Rename all functions attached to λ binding with Fn1, Fn2, etc.")
 
 optExpression :: Parser (Maybe String)
-optExpression = optional (strOption (long "expression" <> metavar "NAME" <> help "Name for 'phiExpression' element when rendering to LaTeX (see --output option)"))
+optExpression =
+  optional
+    ( strOption
+        ( long "expression"
+            <> metavar "NAME"
+            <> help "Name for 'phiExpression' element when rendering to LaTeX (see --output option)"
+        )
+    )
 
 optLabel :: Parser (Maybe String)
-optLabel = optional (strOption (long "label" <> metavar "NAME" <> help "Name for 'label' element when rendering to LaTeX (see --output option)"))
+optLabel =
+  optional
+    ( strOption
+        ( long "label"
+            <> metavar "NAME"
+            <> help "Name for 'label' element when rendering to LaTeX (see --output option)"
+        )
+    )
 
 optMeetPrefix :: Parser (Maybe String)
-optMeetPrefix = optional (strOption (long "meet-prefix" <> metavar "PREFIX" <> help "Prefix to be inserted before index in \\phinoMeet{} and \\phinoAgain{} LaTeX functions, e.g. \\phinoMeet{foo:1}"))
+optMeetPrefix =
+  optional
+    ( strOption
+        ( long "meet-prefix"
+            <> metavar "PREFIX"
+            <> help
+              "Prefix to be inserted before index in \\phinoMeet{} and \\phinoAgain{} LaTeX functions, e.g. \\phinoMeet{foo:1}"
+        )
+    )
 
 optBreakpoint :: Parser (Maybe FilePath)
-optBreakpoint = optional (strOption (long "breakpoint" <> metavar "FILE" <> help "The name of the first unmatched rule which leads to stopping entire rewriting process and returning original expression"))
+optBreakpoint =
+  optional
+    ( strOption
+        ( long "breakpoint"
+            <> metavar "FILE"
+            <> help
+              "The name of the first unmatched rule which leads to stopping entire rewriting process and returning original expression"
+        )
+    )
 
 optHide :: Parser [String]
 optHide =
@@ -226,7 +354,8 @@ optHide =
     ( strOption
         ( long "hide"
             <> metavar "FQN"
-            <> help "Location of object to exclude from result and intermediate expressions after rewriting. Must be a valid dispatch expression; e.g. Q.org.eolang"
+            <> help
+              "Location of object to exclude from result and intermediate expressions after rewriting. Must be a valid dispatch expression; e.g. Q.org.eolang"
         )
     )
 
@@ -243,14 +372,23 @@ optShow =
     )
 
 optLocator :: Parser String
-optLocator = strOption (long "locator" <> metavar "FQN" <> help "Location of object to rewrite, dataize or morph. Must be a valid dispatch expression; e.g. Q.foo.bar" <> value "Q" <> showDefault)
+optLocator =
+  strOption
+    ( long "locator"
+        <> metavar "FQN"
+        <> help
+          "Location of object to rewrite, dataize or morph. Must be a valid dispatch expression; e.g. Q.foo.bar"
+        <> value "Q"
+        <> showDefault
+    )
 
 optFocus :: Parser String
 optFocus =
   strOption
     ( long "focus"
         <> metavar "FQN"
-        <> help "Location of only object to be printed in entire expression. Must be a valid dispatch expression; e.g. Q.foo.bar"
+        <> help
+          "Location of only object to be printed in entire expression. Must be a valid dispatch expression; e.g. Q.foo.bar"
         <> value "Q"
         <> showDefault
     )
@@ -268,22 +406,46 @@ optContextualize :: Parser Bool
 optContextualize = switch (long "contextualize" <> help "Explain built-in contextualization rules")
 
 optTarget :: Parser (Maybe FilePath)
-optTarget = optional (strOption (long "target" <> short 't' <> metavar "FILE" <> help "File to save output to"))
+optTarget =
+  optional (strOption (long "target" <> short 't' <> metavar "FILE" <> help "File to save output to"))
 
 optStepsDir :: Parser (Maybe FilePath)
-optStepsDir = optional (strOption (long "steps-dir" <> metavar "FILE" <> help "Directory to save intermediate steps during rewriting/dataizing"))
+optStepsDir =
+  optional
+    ( strOption
+        ( long "steps-dir"
+            <> metavar "FILE"
+            <> help "Directory to save intermediate steps during rewriting/dataizing"
+        )
+    )
 
 optPartial :: Parser Bool
-optPartial = switch (long "partial" <> help "Partial evaluation: compute what the known inputs decide and, instead of failing on a λ function that cannot fire (no entry of the --symbolic file answers it), leave it in place and print the residual 𝜑-program")
+optPartial =
+  switch
+    ( long "partial"
+        <> help
+          "Partial evaluation: compute what the known inputs decide and, instead of failing on a λ function that cannot fire (no entry of the --symbolic file answers it), leave it in place and print the residual 𝜑-program"
+    )
 
 optAcyclic :: Parser Bool
-optAcyclic = switch (long "acyclic" <> help "Stop reducing as soon as the reduction enters a formation it is already inside (fires its λ function or dataizes its φ body again), or one more copy made at the place of the program where the copies it is inside were made, instead of going round until --max-steps runs out, answering a copy of an object binding φ with a fresh symbol and leaving any other term in place the way --partial leaves a λ function that cannot fire")
+optAcyclic =
+  switch
+    ( long "acyclic"
+        <> help
+          "Stop reducing as soon as the reduction enters a formation it is already inside (fires its λ function or dataizes its φ body again), or one more copy made at the place of the program where the copies it is inside were made, instead of going round until --max-steps runs out, answering a copy of an object binding φ with a fresh symbol and leaving any other term in place the way --partial leaves a λ function that cannot fire"
+    )
 
 optMaxLoops :: Parser Int
 optMaxLoops =
   option
     (boundedIntOption >>= validateIntOption (>= 0) "--max-loops must be >= 0")
-    (long "max-loops" <> metavar "LOOPS" <> help "Number of times the reduction may enter again a formation like one it is already inside before --acyclic cuts it, so that a recursion stopping after that many rounds is not cut" <> value 0 <> showDefault)
+    ( long "max-loops"
+        <> metavar "LOOPS"
+        <> help
+          "Number of times the reduction may enter again a formation like one it is already inside before --acyclic cuts it, so that a recursion stopping after that many rounds is not cut"
+        <> value 0
+        <> showDefault
+    )
 
 optSymbolic :: Parser (Maybe FilePath)
 optSymbolic =
@@ -401,25 +563,55 @@ optSeed =
     boundedIntOption
     ( long "seed"
         <> metavar "SEED"
-        <> help "Seed for the random generator that mints fresh synthetic names, making output reproducible across runs"
+        <> help
+          "Seed for the random generator that mints fresh synthetic names, making output reproducible across runs"
         <> value 0
         <> showDefault
     )
 
 optSugar :: Parser SugarType
-optSugar = flag SALTY SWEET (long "sweet" <> help (printf "Print result and intermediate (see %s option(s)) 𝜑-expressions using syntax sugar" _intermediateOptions))
+optSugar =
+  flag
+    SALTY
+    SWEET
+    ( long "sweet"
+        <> help
+          ( printf
+              "Print result and intermediate (see %s option(s)) 𝜑-expressions using syntax sugar"
+              _intermediateOptions
+          )
+    )
 
 optCheat :: Parser Bool
-optCheat = switch (long "cheat" <> help "Let normalization take shortcuts its rules do not spell, such as dropping a ρ applied to a term that already ends with one; the steps then differ from what the rules prescribe")
+optCheat =
+  switch
+    ( long "cheat"
+        <> help
+          "Let normalization take shortcuts its rules do not spell, such as dropping a ρ applied to a term that already ends with one; the steps then differ from what the rules prescribe"
+    )
 
 optHideRho :: Parser Bool
-optHideRho = switch (long "hide-rho" <> help "Remove every ρ binding from result and intermediate 𝜑-expressions for cleaner output")
+optHideRho =
+  switch
+    ( long "hide-rho"
+        <> help "Remove every ρ binding from result and intermediate 𝜑-expressions for cleaner output"
+    )
 
 optSugar' :: Parser SugarType
 optSugar' = flag SALTY SWEET (long "sweet" <> help "Print result 𝜑-expression using syntax sugar")
 
 optLineFormat :: Parser LineFormat
-optLineFormat = flag MULTILINE SINGLELINE (long "flat" <> help (printf "Print result and intermediate (see %s option(s)) 𝜑-expressions in one line" _intermediateOptions))
+optLineFormat =
+  flag
+    MULTILINE
+    SINGLELINE
+    ( long "flat"
+        <> help
+          ( printf
+              "Print result and intermediate (see %s option(s)) 𝜑-expressions in one line"
+              _intermediateOptions
+          )
+    )
 
 optLineFormat' :: Parser LineFormat
 optLineFormat' = flag MULTILINE SINGLELINE (long "flat" <> help "Print result 𝜑-expression in one line")
@@ -430,7 +622,8 @@ optMust =
     auto
     ( long "must"
         <> metavar "RANGE"
-        <> help "Must-rewrite range (e.g., '3', '..5', '3..', '3..5'). Stops execution if number of rewriting cycles is not in range. Use 0 to disable."
+        <> help
+          "Must-rewrite range (e.g., '3', '..5', '3..', '3..5'). Stops execution if number of rewriting cycles is not in range. Use 0 to disable."
         <> value MtDisabled
         <> showDefaultWith show
     )
@@ -442,13 +635,31 @@ optOmitComments :: Parser Bool
 optOmitComments = switch (long "omit-comments" <> help "Omit comments in XMIR output")
 
 optCompress :: Parser Bool
-optCompress = switch (long "compress" <> help "Compress expressions in LaTeX output using \\phinoMeet{} and \\phinoAgain{} functions")
+optCompress =
+  switch
+    ( long "compress"
+        <> help "Compress expressions in LaTeX output using \\phinoMeet{} and \\phinoAgain{} functions"
+    )
 
 _intermediateOptions :: String
 _intermediateOptions = intercalate ", " ["--sequence", "--steps-dir"]
 
 ebnfParser :: Parser Command
-ebnfParser = CmdEbnf <$> (OptsEbnf <$> optLogLevel <*> optLogLines <*> optTarget)
+ebnfParser = CmdEbnf <$> (OptsEbnf <$> optLogLevel <*> optLogLines <*> output <*> optTarget)
+  where
+    output =
+      option
+        (eitherReader parse)
+        ( long "output"
+            <> metavar "FORMAT"
+            <> help "Grammar output format (text, latex)"
+            <> value Ebnf.Plain
+            <> showDefaultWith (const "text")
+        )
+    parse name = case map toLower name of
+      "text" -> Right Ebnf.Plain
+      "latex" -> Right Ebnf.Latex
+      _ -> Left (printf "Unknown grammar format '%s', use text or latex" name)
 
 explainParser :: Parser Command
 explainParser =
@@ -598,7 +809,11 @@ rewriteParser =
             <*> optOmitComments
             <*> optDepthSensitive
             <*> optCheat
-            <*> switch (long "preserve-order" <> help "Match the bindings of every formation of a --rule pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs")
+            <*> switch
+              ( long "preserve-order"
+                  <> help
+                    "Match the bindings of every formation of a --rule pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs"
+              )
             <*> optNonumber
             <*> switch (long "in-place" <> help "Edit file in-place instead of printing to output")
             <*> switch (long "update" <> help "Skip rewriting if --target file is newer than the input file")
@@ -633,7 +848,14 @@ mergeParser =
             <*> optLogLines
             <*> optInputFormat
             <*> optMonoform
-            <*> option (parseIOFormat "output") (long "output" <> metavar "FORMAT" <> help (printf "Result expression output format (phi, xmir, latex)") <> value PHI <> showDefault)
+            <*> option
+              (parseIOFormat "output")
+              ( long "output"
+                  <> metavar "FORMAT"
+                  <> help (printf "Result expression output format (phi, xmir, latex)")
+                  <> value PHI
+                  <> showDefault
+              )
             <*> optSugar'
             <*> optLineFormat'
             <*> optOmitListing
@@ -653,9 +875,15 @@ matchParser =
             <*> optMonoform
             <*> optSugar'
             <*> optLineFormat'
-            <*> optional (strOption (long "pattern" <> metavar "EXPRESSION" <> help "Pattern expression to match against"))
-            <*> optional (strOption (long "when" <> metavar "CONDITION" <> help "Predicate for matched substitutions"))
-            <*> switch (long "preserve-order" <> help "Match the bindings of every formation of the --pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs")
+            <*> optional
+              (strOption (long "pattern" <> metavar "EXPRESSION" <> help "Pattern expression to match against"))
+            <*> optional
+              (strOption (long "when" <> metavar "CONDITION" <> help "Predicate for matched substitutions"))
+            <*> switch
+              ( long "preserve-order"
+                  <> help
+                    "Match the bindings of every formation of the --pattern by their position, allowing two binding metas in one formation, as hone-maven-plugin needs"
+              )
             <*> argInputFile
             <*> optSeed
         )
@@ -667,7 +895,10 @@ sodgParser =
             <$> optLogLevel
             <*> optLogLines
             <*> optInputFormat
-            <*> switch (long "drop-tests" <> help "Drop the unit tests of every object, the attributes named p🌵…, n🌵…, +… or -…, with all they hold")
+            <*> switch
+              ( long "drop-tests"
+                  <> help "Drop the unit tests of every object, the attributes named p🌵… or n🌵…, with all they hold"
+              )
             <*> argInputFile
         )
 
@@ -678,7 +909,14 @@ compileParser =
             <$> optLogLevel
             <*> optLogLines
             <*> optRule
-            <*> strOption (long "target" <> short 't' <> metavar "FILE" <> value "compiled/generated/Compiled.hs" <> showDefault <> help "File to write the Haskell module to")
+            <*> strOption
+              ( long "target"
+                  <> short 't'
+                  <> metavar "FILE"
+                  <> value "compiled/generated/Compiled.hs"
+                  <> showDefault
+                  <> help "File to write the Haskell module to"
+              )
         )
 
 commandParser :: Parser Command
@@ -687,12 +925,29 @@ commandParser =
     ( command "rewrite" (info rewriteParser (progDesc "Rewrite the 𝜑-expression"))
         <> command "dataize" (info dataizeParser (progDesc "Dataize the 𝜑-expression"))
         <> command "morph" (info morphParser (progDesc "Morph the 𝜑-expression"))
-        <> command "ebnf" (info ebnfParser (progDesc "Print the canonical 𝜑 grammar in LaTeX"))
+        <> command "ebnf" (info ebnfParser (progDesc "Print the canonical 𝜑 grammar in EBNF"))
         <> command "explain" (info explainParser (progDesc "Explain rules in LaTeX format"))
-        <> command "merge" (info mergeParser (progDesc "Merge 𝜑-expressions into single one by merging their top level formations"))
-        <> command "match" (info matchParser (progDesc "Match 𝜑-expression against provided pattern and build matched substitutions"))
-        <> command "sodg" (info sodgParser (progDesc "Print the SODG commands that build the graph of the 𝜑-expression"))
-        <> command "compile" (info compileParser (progDesc "Compile the rules into a Haskell module a build with the flag 'compiled' links in"))
+        <> command
+          "merge"
+          ( info
+              mergeParser
+              (progDesc "Merge 𝜑-expressions into single one by merging their top level formations")
+          )
+        <> command
+          "match"
+          ( info
+              matchParser
+              (progDesc "Match 𝜑-expression against provided pattern and build matched substitutions")
+          )
+        <> command
+          "sodg"
+          (info sodgParser (progDesc "Print the SODG commands that build the graph of the 𝜑-expression"))
+        <> command
+          "compile"
+          ( info
+              compileParser
+              (progDesc "Compile the rules into a Haskell module a build with the flag 'compiled' links in")
+          )
     )
 
 optPin :: Parser (Maybe Pin)

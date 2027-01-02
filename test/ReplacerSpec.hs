@@ -13,16 +13,99 @@ import Replacer
 import System.Timeout (timeout)
 import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, describe, it, shouldBe)
 
-test :: ReplaceExpressionFunc -> [(String, Expression, [Expression], [Expression], Expression)] -> SpecWith (Arg Expectation)
+test ::
+  ReplaceExpressionFunc ->
+  [(String, Expression, [Expression], [Expression], Expression)] ->
+  SpecWith (Arg Expectation)
 test function useCases =
   forM_ useCases $ \(desc, expr, ptns, repls, res) ->
     it desc $ function (expr, ptns, map const repls) `shouldBe` res
 
 spec :: Spec
 spec = do
+  replacementCases
+  sharedSites
+  nestedPatterns
+  allOccurrences
+
+replacementCases :: Spec
+replacementCases = do
   describe "replace expression: ([Expression], [Expression]) => Expression" $
     test
       replaceExpression
+      (subtreeReplacements ++ primitiveReplacements ++ nestedReplacements ++ partialReplacements)
+
+  describe "replace expression fast: ([Expression], [Expression]) => Expression" $
+    test
+      replaceExpressionFast
+      (nestedFastReplacements ++ bindingReplacements ++ argumentReplacements)
+
+  describe "replace expression fast on edge cases" $
+    test
+      replaceExpressionFast
+      [
+        ( "Q -> [[ ^ -> ? ]] => [[ ^ -> ? ]] => [[ ^ -> [[ ^ -> ? ]] ]] => Q -> [[ ^ -> [[ ^ -> ? ]] ]]"
+        , ExFormation [BiVoid AtRho]
+        , [ExFormation [BiVoid AtRho]]
+        , [ExFormation [BiTau AtRho (ExFormation [BiVoid AtRho])]]
+        , ExFormation [BiTau AtRho (ExFormation [BiVoid AtRho])]
+        )
+      ,
+        ( "Q -> [[a -> ?]] => ([[ ]], [[z -> Q]]) => Q -> [[z -> Q]] (empty pattern formation wholesale-replaces bindings)"
+        , ExFormation [BiVoid (AtLabel "a")]
+        , [ExFormation []]
+        , [ExFormation [BiTau (AtLabel "z") ExRoot]]
+        , ExFormation [BiTau (AtLabel "z") ExRoot]
+        )
+      ]
+
+  describe "replace expression inside an inert term" $
+    test
+      replaceExpression
+      [
+        ( "Q -> [[ vt -> ξ.ek ]] => ([ξ.ek], [Φ]) => Q -> [[ vt -> Φ ]] (an inert pattern is still looked for inside an inert term)"
+        , ExFormation [BiTau (AtLabel "vt") (ExDispatch ExXi (AtLabel "ek"))]
+        , [ExDispatch ExXi (AtLabel "ek")]
+        , [ExRoot]
+        , ExFormation [BiTau (AtLabel "vt") ExRoot]
+        )
+      ,
+        ( "Q -> [[ vt -> ξ.ek, te -> ⊥.ke ]] => ([⊥.ke], [Φ]) => Q -> [[ vt -> ξ.ek, te -> Φ ]] (a redex beside an inert term is replaced)"
+        , ExFormation
+            [ BiTau (AtLabel "vt") (ExDispatch ExXi (AtLabel "ek"))
+            , BiTau (AtLabel "te") (ExDispatch ExTermination (AtLabel "ke"))
+            ]
+        , [ExDispatch ExTermination (AtLabel "ke")]
+        , [ExRoot]
+        , ExFormation [BiTau (AtLabel "vt") (ExDispatch ExXi (AtLabel "ek")), BiTau (AtLabel "te") ExRoot]
+        )
+      ]
+
+  describe "replace expression around a shared inert term" $
+    it "does not walk an inert term for the sites a replaced site may hold" $ do
+      let shared =
+            iterate (\inner -> ExFormation [BiTau (AtLabel "l") inner, BiTau (AtLabel "r") inner]) ExRoot !! 20
+          nested = ExDispatch (ExFormation []) (AtLabel "go")
+          site =
+            ExDispatch
+              ( ExFormation
+                  ( BiTau (AtLabel "h") shared
+                      : [BiTau (AtLabel (T.pack ("n" ++ show idx))) nested | idx <- [1 .. 1000 :: Int]]
+                  )
+              )
+              (AtLabel "go")
+          expr = ExFormation [BiTau (AtLabel "a") site, BiTau (AtLabel "b") nested]
+      replaced <-
+        timeout
+          5000000
+          ( evaluate
+              ( replaceExpression (expr, site : replicate 1001 nested, map const (ExRoot : replicate 1001 ExXi))
+                  == ExFormation [BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "b") ExXi]
+              )
+          )
+      replaced `shouldBe` Just True
+  where
+    subtreeReplacements =
       [
         ( "Q -> Q.y.x => ([Q.y], [$]) => Q -> $.x"
         , ExDispatch (ExDispatch ExRoot (AtLabel "y")) (AtLabel "x")
@@ -54,7 +137,10 @@ spec = do
       ,
         ( "Q -> Q.org.eolang => ([Q.org.eolang, Q.org], [$, $]) => $"
         , ExDispatch (ExDispatch ExRoot (AtLabel "org")) (AtLabel "eolang")
-        , [ExDispatch (ExDispatch ExRoot (AtLabel "org")) (AtLabel "eolang"), ExDispatch ExRoot (AtLabel "org")]
+        ,
+          [ ExDispatch (ExDispatch ExRoot (AtLabel "org")) (AtLabel "eolang")
+          , ExDispatch ExRoot (AtLabel "org")
+          ]
         , [ExXi, ExXi]
         , ExXi
         )
@@ -98,7 +184,9 @@ spec = do
                 )
             )
         )
-      ,
+      ]
+    primitiveReplacements =
+      [
         ( "Q -> T => ([], []) => Q -> T"
         , ExTermination
         , []
@@ -133,16 +221,24 @@ spec = do
         , [ExRoot, ExXi]
         , ExFormation [BiTau AtRho ExRoot, BiTau AtPhi ExXi]
         )
-      ,
+      ]
+    nestedReplacements =
+      [
         ( "Q -> [[x -> [[y -> Q]]]].x => ([[y -> Q]], [[[z -> $]]]) => Q -> [[x -> [[z -> $]]]].x"
-        , ExDispatch (ExFormation [BiTau (AtLabel "x") (ExFormation [BiTau (AtLabel "y") ExRoot])]) (AtLabel "x")
+        , ExDispatch
+            (ExFormation [BiTau (AtLabel "x") (ExFormation [BiTau (AtLabel "y") ExRoot])])
+            (AtLabel "x")
         , [ExFormation [BiTau (AtLabel "y") ExRoot]]
         , [ExFormation [BiTau (AtLabel "z") ExXi]]
-        , ExDispatch (ExFormation [BiTau (AtLabel "x") (ExFormation [BiTau (AtLabel "z") ExXi])]) (AtLabel "x")
+        , ExDispatch
+            (ExFormation [BiTau (AtLabel "x") (ExFormation [BiTau (AtLabel "z") ExXi])])
+            (AtLabel "x")
         )
       ,
         ( "Q -> Q.a(b -> Q.c) => ([Q.a, Q.c], [$, T]) => Q -> $(b -> T)"
-        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArTau (AtLabel "b") (ExDispatch ExRoot (AtLabel "c")))
+        , ExApplication
+            (ExDispatch ExRoot (AtLabel "a"))
+            (ArTau (AtLabel "b") (ExDispatch ExRoot (AtLabel "c")))
         , [ExDispatch ExRoot (AtLabel "a"), ExDispatch ExRoot (AtLabel "c")]
         , [ExXi, ExTermination]
         , ExApplication ExXi (ArTau (AtLabel "b") ExTermination)
@@ -156,7 +252,8 @@ spec = do
         )
       ,
         ( "Q -> [[@ -> $.x, ^ -> $.y]] => ([$.x, $.y], [T, Q]) => Q -> [[@ -> T, ^ -> Q]]"
-        , ExFormation [BiTau AtPhi (ExDispatch ExXi (AtLabel "x")), BiTau AtRho (ExDispatch ExXi (AtLabel "y"))]
+        , ExFormation
+            [BiTau AtPhi (ExDispatch ExXi (AtLabel "x")), BiTau AtRho (ExDispatch ExXi (AtLabel "y"))]
         , [ExDispatch ExXi (AtLabel "x"), ExDispatch ExXi (AtLabel "y")]
         , [ExTermination, ExRoot]
         , ExFormation [BiTau AtPhi ExTermination, BiTau AtRho ExRoot]
@@ -174,12 +271,16 @@ spec = do
         )
       ,
         ( "Q -> Q.a(k -> Q.c) => ([Q.a, Q.c], [$, T]) => Q -> $(k -> T)"
-        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArTau (AtLabel "k") (ExDispatch ExRoot (AtLabel "c")))
+        , ExApplication
+            (ExDispatch ExRoot (AtLabel "a"))
+            (ArTau (AtLabel "k") (ExDispatch ExRoot (AtLabel "c")))
         , [ExDispatch ExRoot (AtLabel "a"), ExDispatch ExRoot (AtLabel "c")]
         , [ExXi, ExTermination]
         , ExApplication ExXi (ArTau (AtLabel "k") ExTermination)
         )
-      ,
+      ]
+    partialReplacements =
+      [
         ( "Q -> Q.x => ([Q.x], []) => Q -> Q.x (replacements exhausted before patterns)"
         , ExDispatch ExRoot (AtLabel "x")
         , [ExDispatch ExRoot (AtLabel "x")]
@@ -201,10 +302,7 @@ spec = do
         , ExFormation [BiDelta BtEmpty, BiTau (AtLabel "b") ExXi]
         )
       ]
-
-  describe "replace expression fast: ([Expression], [Expression]) => Expression" $
-    test
-      replaceExpressionFast
+    nestedFastReplacements =
       [
         ( "Q -> [[^ -> ?, @ -> ?, D> -> ?]] => [[ !B1, !t -> ?, !B2 ]] => [[ !B1, !t -> $, !B2 ]] => Q -> [[ ^ -> $, @ -> $, D> -> $ ]]"
         , ExFormation [BiVoid AtRho, BiVoid AtPhi, BiVoid AtDelta]
@@ -221,26 +319,53 @@ spec = do
         )
       ,
         ( "Q -> [[a -> [[b -> [[c -> [[d -> ?]]]]]]]] => ([[d -> ?]], [[d -> Q]]) => Q -> [[a -> [[b -> [[c -> [[d -> Q]]]]]]]] (a match deep inside is replaced)"
-        , ExFormation [BiTau (AtLabel "a") (ExFormation [BiTau (AtLabel "b") (ExFormation [BiTau (AtLabel "c") (ExFormation [BiVoid (AtLabel "d")])])])]
+        , ExFormation
+            [ BiTau
+                (AtLabel "a")
+                ( ExFormation
+                    [BiTau (AtLabel "b") (ExFormation [BiTau (AtLabel "c") (ExFormation [BiVoid (AtLabel "d")])])]
+                )
+            ]
         , [ExFormation [BiVoid (AtLabel "d")]]
         , [ExFormation [BiTau (AtLabel "d") ExRoot]]
-        , ExFormation [BiTau (AtLabel "a") (ExFormation [BiTau (AtLabel "b") (ExFormation [BiTau (AtLabel "c") (ExFormation [BiTau (AtLabel "d") ExRoot])])])]
+        , ExFormation
+            [ BiTau
+                (AtLabel "a")
+                ( ExFormation
+                    [BiTau (AtLabel "b") (ExFormation [BiTau (AtLabel "c") (ExFormation [BiTau (AtLabel "d") ExRoot])])]
+                )
+            ]
         )
       ,
         ( "Q -> [[x -> [[a -> ?]], y -> [[a -> ?]]]] => ([[a -> ?]], [[a -> $]]) => Q -> [[x -> [[a -> $]], y -> [[a -> ?]]]] (one pair replaces in one formation)"
-        , ExFormation [BiTau (AtLabel "x") (ExFormation [BiVoid (AtLabel "a")]), BiTau (AtLabel "y") (ExFormation [BiVoid (AtLabel "a")])]
+        , ExFormation
+            [ BiTau (AtLabel "x") (ExFormation [BiVoid (AtLabel "a")])
+            , BiTau (AtLabel "y") (ExFormation [BiVoid (AtLabel "a")])
+            ]
         , [ExFormation [BiVoid (AtLabel "a")]]
         , [ExFormation [BiTau (AtLabel "a") ExXi]]
-        , ExFormation [BiTau (AtLabel "x") (ExFormation [BiTau (AtLabel "a") ExXi]), BiTau (AtLabel "y") (ExFormation [BiVoid (AtLabel "a")])]
+        , ExFormation
+            [ BiTau (AtLabel "x") (ExFormation [BiTau (AtLabel "a") ExXi])
+            , BiTau (AtLabel "y") (ExFormation [BiVoid (AtLabel "a")])
+            ]
         )
       ,
         ( "Q -> [[ ^ -> T ]](^ -> [[ ^ -> $]]).@ => [[ !B1, !t -> ?, !B2 ]] => [[ !B1, !t -> $, !B2 ]] => Q -> [[ ^ -> $ ]].@"
-        , ExDispatch (ExApplication (ExFormation [BiTau AtRho ExTermination]) (ArTau AtRho (ExFormation [BiTau AtRho ExXi]))) AtPhi
+        , ExDispatch
+            ( ExApplication
+                (ExFormation [BiTau AtRho ExTermination])
+                (ArTau AtRho (ExFormation [BiTau AtRho ExXi]))
+            )
+            AtPhi
         , [ExFormation [BiTau AtRho ExTermination], ExFormation [BiTau AtRho ExXi]]
         , [ExFormation [BiTau AtRho ExRoot], ExFormation [BiVoid AtPhi]]
-        , ExDispatch (ExApplication (ExFormation [BiTau AtRho ExRoot]) (ArTau AtRho (ExFormation [BiVoid AtPhi]))) AtPhi
+        , ExDispatch
+            (ExApplication (ExFormation [BiTau AtRho ExRoot]) (ArTau AtRho (ExFormation [BiVoid AtPhi])))
+            AtPhi
         )
-      ,
+      ]
+    bindingReplacements =
+      [
         ( "Q -> [[ ]] => ([], []) => Q -> [[ ]]"
         , ExFormation []
         , []
@@ -273,7 +398,9 @@ spec = do
         , ExDispatch (ExFormation [BiTau (AtLabel "x") (ExFormation [BiVoid (AtLabel "y")])]) (AtLabel "x")
         , [ExFormation [BiVoid (AtLabel "y")]]
         , [ExFormation [BiTau (AtLabel "y") ExRoot]]
-        , ExDispatch (ExFormation [BiTau (AtLabel "x") (ExFormation [BiTau (AtLabel "y") ExRoot])]) (AtLabel "x")
+        , ExDispatch
+            (ExFormation [BiTau (AtLabel "x") (ExFormation [BiTau (AtLabel "y") ExRoot])])
+            (AtLabel "x")
         )
       ,
         ( "Q -> [[アイテム -> ?]] => ([[アイテム -> ?]], [[アイテム -> $]]) => Q -> [[アイテム -> $]]"
@@ -289,12 +416,18 @@ spec = do
         , [ExFormation [BiTau (AtLabel "a") ExRoot]]
         , ExFormation [BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "a") ExRoot]
         )
-      ,
+      ]
+    argumentReplacements =
+      [
         ( "Q -> Q.a(b -> [[c -> ?]]) => ([[c -> ?]], [[c -> T]]) => Q -> Q.a(b -> [[c -> T]])"
-        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArTau (AtLabel "b") (ExFormation [BiVoid (AtLabel "c")]))
+        , ExApplication
+            (ExDispatch ExRoot (AtLabel "a"))
+            (ArTau (AtLabel "b") (ExFormation [BiVoid (AtLabel "c")]))
         , [ExFormation [BiVoid (AtLabel "c")]]
         , [ExFormation [BiTau (AtLabel "c") ExTermination]]
-        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArTau (AtLabel "b") (ExFormation [BiTau (AtLabel "c") ExTermination]))
+        , ExApplication
+            (ExDispatch ExRoot (AtLabel "a"))
+            (ArTau (AtLabel "b") (ExFormation [BiTau (AtLabel "c") ExTermination]))
         )
       ,
         ( "Q -> [[ L> Функція ]] => ([[ L> Функція ]], [[ L> Код ]]) => Q -> [[ L> Код ]]"
@@ -305,10 +438,14 @@ spec = do
         )
       ,
         ( "Q -> Q.a(k -> [[c -> ?]]) => ([[c -> ?]], [[c -> T]]) => Q -> Q.a(k -> [[c -> T]])"
-        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArTau (AtLabel "k") (ExFormation [BiVoid (AtLabel "c")]))
+        , ExApplication
+            (ExDispatch ExRoot (AtLabel "a"))
+            (ArTau (AtLabel "k") (ExFormation [BiVoid (AtLabel "c")]))
         , [ExFormation [BiVoid (AtLabel "c")]]
         , [ExFormation [BiTau (AtLabel "c") ExTermination]]
-        , ExApplication (ExDispatch ExRoot (AtLabel "a")) (ArTau (AtLabel "k") (ExFormation [BiTau (AtLabel "c") ExTermination]))
+        , ExApplication
+            (ExDispatch ExRoot (AtLabel "a"))
+            (ArTau (AtLabel "k") (ExFormation [BiTau (AtLabel "c") ExTermination]))
         )
       ,
         ( "Q -> [[a -> ?]] => ([[a -> ?]], []) => Q -> [[a -> ?]] (replacements exhausted before patterns)"
@@ -319,53 +456,8 @@ spec = do
         )
       ]
 
-  describe "replace expression fast on edge cases" $
-    test
-      replaceExpressionFast
-      [
-        ( "Q -> [[ ^ -> ? ]] => [[ ^ -> ? ]] => [[ ^ -> [[ ^ -> ? ]] ]] => Q -> [[ ^ -> [[ ^ -> ? ]] ]]"
-        , ExFormation [BiVoid AtRho]
-        , [ExFormation [BiVoid AtRho]]
-        , [ExFormation [BiTau AtRho (ExFormation [BiVoid AtRho])]]
-        , ExFormation [BiTau AtRho (ExFormation [BiVoid AtRho])]
-        )
-      ,
-        ( "Q -> [[a -> ?]] => ([[ ]], [[z -> Q]]) => Q -> [[z -> Q]] (empty pattern formation wholesale-replaces bindings)"
-        , ExFormation [BiVoid (AtLabel "a")]
-        , [ExFormation []]
-        , [ExFormation [BiTau (AtLabel "z") ExRoot]]
-        , ExFormation [BiTau (AtLabel "z") ExRoot]
-        )
-      ]
-
-  describe "replace expression inside an inert term" $
-    test
-      replaceExpression
-      [
-        ( "Q -> [[ vt -> ξ.ek ]] => ([ξ.ek], [Φ]) => Q -> [[ vt -> Φ ]] (an inert pattern is still looked for inside an inert term)"
-        , ExFormation [BiTau (AtLabel "vt") (ExDispatch ExXi (AtLabel "ek"))]
-        , [ExDispatch ExXi (AtLabel "ek")]
-        , [ExRoot]
-        , ExFormation [BiTau (AtLabel "vt") ExRoot]
-        )
-      ,
-        ( "Q -> [[ vt -> ξ.ek, te -> ⊥.ke ]] => ([⊥.ke], [Φ]) => Q -> [[ vt -> ξ.ek, te -> Φ ]] (a redex beside an inert term is replaced)"
-        , ExFormation [BiTau (AtLabel "vt") (ExDispatch ExXi (AtLabel "ek")), BiTau (AtLabel "te") (ExDispatch ExTermination (AtLabel "ke"))]
-        , [ExDispatch ExTermination (AtLabel "ke")]
-        , [ExRoot]
-        , ExFormation [BiTau (AtLabel "vt") (ExDispatch ExXi (AtLabel "ek")), BiTau (AtLabel "te") ExRoot]
-        )
-      ]
-
-  describe "replace expression around a shared inert term" $
-    it "does not walk an inert term for the sites a replaced site may hold" $ do
-      let shared = iterate (\inner -> ExFormation [BiTau (AtLabel "l") inner, BiTau (AtLabel "r") inner]) ExRoot !! 20
-          nested = ExDispatch (ExFormation []) (AtLabel "go")
-          site = ExDispatch (ExFormation (BiTau (AtLabel "h") shared : [BiTau (AtLabel (T.pack ("n" ++ show idx))) nested | idx <- [1 .. 1000 :: Int]])) (AtLabel "go")
-          expr = ExFormation [BiTau (AtLabel "a") site, BiTau (AtLabel "b") nested]
-      replaced <- timeout 5000000 (evaluate (replaceExpression (expr, site : replicate 1001 nested, map const (ExRoot : replicate 1001 ExXi)) == ExFormation [BiTau (AtLabel "a") ExRoot, BiTau (AtLabel "b") ExXi]))
-      replaced `shouldBe` Just True
-
+sharedSites :: Spec
+sharedSites = do
   describe "replace expression past a part a term holds twice" $
     it "walks every distinct part once, not once per place it stands" $ do
       let doubled :: Expression -> Expression
@@ -376,7 +468,14 @@ spec = do
           site = ExDispatch ExTermination (AtLabel "wy")
           expr :: Expression
           expr = ExFormation [BiTau (AtLabel "ha") (iterate doubled leaf !! 60), BiTau (AtLabel "ko") site]
-      replaced <- timeout 10000000 (evaluate (replaceExpression (expr, [site], [const ExRoot]) == ExFormation [BiTau (AtLabel "ha") (iterate doubled leaf !! 60), BiTau (AtLabel "ko") ExRoot]))
+      replaced <-
+        timeout
+          10000000
+          ( evaluate
+              ( replaceExpression (expr, [site], [const ExRoot])
+                  == ExFormation [BiTau (AtLabel "ha") (iterate doubled leaf !! 60), BiTau (AtLabel "ko") ExRoot]
+              )
+          )
       replaced `shouldBe` Just True
 
   describe "replace expression at a site holding a part twice" $
@@ -391,20 +490,98 @@ spec = do
           other = ExDispatch ExTermination (AtLabel "fa")
           expr :: Expression
           expr = ExFormation [BiTau (AtLabel "bu") site, BiTau (AtLabel "le") other]
-      replaced <- timeout 10000000 (evaluate (replaceExpression (expr, [site, other], [const ExRoot, const ExXi]) == ExFormation [BiTau (AtLabel "bu") ExRoot, BiTau (AtLabel "le") ExXi]))
+      replaced <-
+        timeout
+          10000000
+          ( evaluate
+              ( replaceExpression (expr, [site, other], [const ExRoot, const ExXi])
+                  == ExFormation [BiTau (AtLabel "bu") ExRoot, BiTau (AtLabel "le") ExXi]
+              )
+          )
       replaced `shouldBe` Just True
 
+nestedPatterns :: Spec
+nestedPatterns =
+  describe "nested matches" $ do
+    let wrap inner = ExFormation [BiTau (AtLabel "k") inner]
+        pair left right = ExApplication left (ArTau (AtLabel "a") right)
+        site = wrap ExRoot
+    it "visits a shared unchanged match everywhere" $
+      replaceEverywhere (pair site site, [site, ExRoot], [id, const ExXi])
+        `shouldBe` pair (wrap ExXi) (wrap ExXi)
+    it "consumes an unchanged ordered match before its child and an equal sibling" $
+      replaceExpression (pair site site, [site, ExRoot, site], [id, const ExXi, const ExTermination])
+        `shouldBe` pair (wrap ExXi) ExTermination
+    let labeled name = BiTau (AtLabel name)
+        formation = ExFormation [labeled "a" ExRoot, labeled "b" ExXi]
+        reordered = ExFormation [labeled "b" ExXi, labeled "a" ExRoot]
+    forM_ [("ordered", replaceExpression), ("everywhere", replaceEverywhere)] $ \(mode, replace) ->
+      it ("keeps the result's binding order while visiting its children " ++ mode) $
+        show
+          (replace (formation, [formation, ExRoot, ExXi], [const reordered, const ExTermination, const ExRoot]))
+          `shouldBe` show (ExFormation [labeled "b" ExRoot, labeled "a" ExTermination])
+    it "preserves both binding orders when equal siblings match everywhere" $ do
+      let left = ExFormation [labeled "a" ExTermination, labeled "b" ExTermination]
+          right = ExFormation [labeled "b" ExTermination, labeled "a" ExTermination]
+          outer = pair left right
+      show (replaceEverywhere (pair outer ExXi, [outer, left, ExXi], [id, id, const ExRoot]))
+        `shouldBe` show (pair outer ExRoot)
+    it "keeps a reordered child's bindings across an ordered identity match" $
+      show
+        ( replaceExpression
+            ( wrap formation
+            , [wrap formation, formation, ExRoot]
+            , [const (wrap reordered), id, const ExTermination]
+            )
+        )
+        `shouldBe` show (wrap (ExFormation [labeled "b" ExXi, labeled "a" ExTermination]))
+    forM_ [("ordered", replaceExpression), ("everywhere", replaceEverywhere)] $ \(mode, replace) ->
+      it ("defers a retained child of a changed match when replacing " ++ mode) $
+        replace (site, [site, ExRoot], [const (wrap site), const ExXi])
+          `shouldBe` wrap site
+
+allOccurrences :: Spec
+allOccurrences =
   describe "replace everywhere" $ do
     it "puts the result at every place the pattern stands" $
-      replaceEverywhere (ExApplication (ExDispatch ExTermination (AtLabel "wy")) (ArTau (AtLabel "ka") (ExDispatch ExTermination (AtLabel "wy"))), [ExDispatch ExTermination (AtLabel "wy")], [const ExRoot])
+      replaceEverywhere
+        ( ExApplication
+            (ExDispatch ExTermination (AtLabel "wy"))
+            (ArTau (AtLabel "ka") (ExDispatch ExTermination (AtLabel "wy")))
+        , [ExDispatch ExTermination (AtLabel "wy")]
+        , [const ExRoot]
+        )
         `shouldBe` ExApplication ExRoot (ArTau (AtLabel "ka") ExRoot)
     it "leaves alone a site that a replaced site holds, but not where it stands alone" $
-      replaceEverywhere (ExFormation [BiTau (AtLabel "jo") (ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec")), BiTau (AtLabel "ti") (ExDispatch ExXi (AtLabel "pu"))], [ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec"), ExDispatch ExXi (AtLabel "pu")], [const ExRoot, const ExTermination])
+      replaceEverywhere
+        ( ExFormation
+            [ BiTau (AtLabel "jo") (ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec"))
+            , BiTau (AtLabel "ti") (ExDispatch ExXi (AtLabel "pu"))
+            ]
+        , [ExDispatch (ExDispatch ExXi (AtLabel "pu")) (AtLabel "ec"), ExDispatch ExXi (AtLabel "pu")]
+        , [const ExRoot, const ExTermination]
+        )
         `shouldBe` ExFormation [BiTau (AtLabel "jo") ExRoot, BiTau (AtLabel "ti") ExTermination]
-    it "replaces a site that a term holds at every place of a doubling chain, walking every distinct part once" $ do
-      let doubled :: Expression -> Expression
-          doubled inner = ExFormation [BiTau (AtLabel "gu") inner, BiTau (AtLabel "ri") inner]
-          site :: Expression
-          site = ExDispatch ExTermination (AtLabel "ow")
-      replaced <- timeout 10000000 (evaluate (replaceEverywhere (iterate doubled site !! 60, [site], [const ExXi]) == iterate doubled ExXi !! 60))
+    it "replaces children of separately allocated equal siblings in bounded time" $ do
+      let entries build =
+            ExFormation
+              [BiTau (AtLabel name) (build name) | i <- [1 .. 100000 :: Int], let name = T.pack (show i)]
+          site name = ExDispatch ExXi (AtLabel (T.dropWhile (/= 'k') (name <> "k")))
+          expected = entries (const (ExDispatch ExRoot (AtLabel "k")))
+      replaced <-
+        timeout 5000000 (evaluate (replaceEverywhere (entries site, [ExXi], [const ExRoot]) == expected))
       replaced `shouldBe` Just True
+    it
+      "replaces a site that a term holds at every place of a doubling chain, walking every distinct part once"
+      $ do
+        let doubled :: Expression -> Expression
+            doubled inner = ExFormation [BiTau (AtLabel "gu") inner, BiTau (AtLabel "ri") inner]
+            site :: Expression
+            site = ExDispatch ExTermination (AtLabel "ow")
+        replaced <-
+          timeout
+            10000000
+            ( evaluate
+                (replaceEverywhere (iterate doubled site !! 60, [site], [const ExXi]) == iterate doubled ExXi !! 60)
+            )
+        replaced `shouldBe` Just True

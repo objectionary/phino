@@ -14,7 +14,17 @@ import GHC.Stats (GCDetails (gcdetails_live_bytes), RTSStats (gc), getRTSStats)
 import System.Mem (performMajorGC)
 import System.Timeout (timeout)
 import Test.Hspec
-import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), glanced, relieved, roomy, watch, watched)
+import Watch
+  ( Budget (..)
+  , Deadline (..)
+  , Gauge (..)
+  , Overrun (..)
+  , glanced
+  , relieved
+  , roomy
+  , watch
+  , watched
+  )
 
 spec :: Spec
 spec = do
@@ -23,11 +33,13 @@ spec = do
       deadline <- overdue 41
       sentry <- watch
       outcome <- timeout 10000000 (try (watched sentry (Just deadline) Nothing (threadDelay 20000000)))
-      fmap (either (\(Overrun budget) -> Just budget) (const Nothing)) outcome `shouldBe` Just (Just (Seconds (_seconds deadline)))
+      fmap (either (\(Overrun budget) -> Just budget) (const Nothing)) outcome
+        `shouldBe` Just (Just (Seconds (_seconds deadline)))
     it "stops an action that never looks at the heap once the heap has outgrown the limit" $ do
       sentry <- watch
       outcome <- timeout 10000000 (try (watched sentry Nothing (Just 53) (threadDelay 20000000)))
-      fmap (either (\(Overrun budget) -> Just budget) (const Nothing)) outcome `shouldBe` Just (Just (Memory 53))
+      fmap (either (\(Overrun budget) -> Just budget) (const Nothing)) outcome
+        `shouldBe` Just (Just (Memory 53))
     it "leaves an action that keeps looking at the clock to its own check" $ do
       deadline <- overdue 43
       sentry <- watch
@@ -42,17 +54,35 @@ spec = do
       sentry <- watch
       let looking :: IO ()
           looking = glanced sentry Clock >> threadDelay 1000 >> looking
-      timeout 10000000 (watched sentry Nothing (Just 59) looking) `shouldThrow` (\(Overrun budget) -> budget == Memory 59)
+      timeout 10000000 (watched sentry Nothing (Just 59) looking)
+        `shouldThrow` (\(Overrun budget) -> budget == Memory 59)
     it "stops an action again after a handler has swallowed the stop" $ do
       deadline <- overdue 47
       sentry <- watch
       stops <- newIORef (0 :: Int)
-      _ <- timeout 20000000 (watched sentry (Just deadline) (Just 61) (replicateM_ 3 (handle (\(Overrun _) -> modifyIORef' stops (+ 1)) (threadDelay 1000000))))
+      _ <-
+        timeout
+          20000000
+          ( watched
+              sentry
+              (Just deadline)
+              (Just 61)
+              (replicateM_ 3 (handle (\(Overrun _) -> modifyIORef' stops (+ 1)) (threadDelay 1000000)))
+          )
       readIORef stops `shouldReturn` 3
     it "stops nothing more once a slow handler has relieved it" $ do
       deadline <- overdue 73
       sentry <- watch
-      watched sentry (Just deadline) (Just 79) (handle (\(Overrun _) -> uninterruptibleMask_ (threadDelay 300000) >> relieved sentry) (threadDelay 20000000) >> threadDelay 300000) `shouldReturn` ()
+      watched
+        sentry
+        (Just deadline)
+        (Just 79)
+        ( handle
+            (\(Overrun _) -> uninterruptibleMask_ (threadDelay 300000) >> relieved sentry)
+            (threadDelay 20000000)
+            >> threadDelay 300000
+        )
+        `shouldReturn` ()
     it "stops nothing for the garbage no collection has taken yet" $ do
       performMajorGC
       live <- fromIntegral . gcdetails_live_bytes . gc <$> getRTSStats
@@ -70,11 +100,14 @@ spec = do
       deadline <- overdue 61
       sentry <- watch
       watched sentry Nothing Nothing (relieved sentry)
-      timeout 10000000 (watched sentry (Just deadline) Nothing (threadDelay 20000000)) `shouldThrow` (\(Overrun _) -> True)
+      timeout 10000000 (watched sentry (Just deadline) Nothing (threadDelay 20000000))
+        `shouldThrow` (\(Overrun _) -> True)
     it "stops nothing after the action has failed" $ do
       deadline <- overdue 67
       sentry <- watch
-      _ <- try (watched sentry (Just deadline) (Just 83) (ioError (userError "ой"))) :: IO (Either IOException ())
+      _ <-
+        try (watched sentry (Just deadline) (Just 83) (ioError (userError "ой"))) ::
+          IO (Either IOException ())
       threadDelay 300000 `shouldReturn` ()
     it "stops nothing after the action has ended" $ do
       deadline <- overdue 59

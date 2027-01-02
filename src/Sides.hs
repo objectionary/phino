@@ -5,14 +5,37 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Sides (Sides, Worth (..), barren, behind, hopeless, late, minted, opened, named, postponed, redubbed, resolver, ripe, shelved, sides, spelled, spelledBy, told, veiled, worths) where
+module Sides
+  ( Sides
+  , Worth (..)
+  , barren
+  , behind
+  , hopeless
+  , late
+  , minted
+  , opened
+  , named
+  , postponed
+  , preview
+  , redubbed
+  , resolver
+  , ripe
+  , separate
+  , shelved
+  , sides
+  , spelled
+  , spelledBy
+  , told
+  , veiled
+  , worths
+  ) where
 
 import AST
 import Control.Monad (forM_, unless, (>=>))
 import Control.Monad.Trans.State.Strict (State, execState, gets, modify')
 import Data.Bifunctor (first, second)
 import Data.Foldable (find)
-import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe)
@@ -40,7 +63,14 @@ data Worth
 newtype Sides = Sides (IORef Store)
 
 sides :: IO Sides
-sides = Sides <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty Set.empty Set.empty Set.empty)
+sides =
+  Sides
+    <$> newIORef (Store Map.empty IntMap.empty 0 Set.empty Map.empty Set.empty Set.empty Set.empty)
+
+preview :: Sides -> IO (Sides, IO ())
+preview (Sides store) = do
+  trial <- newIORef =<< readIORef store
+  pure (Sides trial, readIORef trial >>= writeIORef store)
 
 named :: Sides -> Expression -> IO Expression
 named = given False
@@ -59,13 +89,43 @@ given spelt (Sides store) term = atomicModifyIORef' store found
       Just name -> (if spelt then known{_spelt = Set.insert name kept} else known, ExMeta name)
       Nothing ->
         let name = T.pack ("n·" ++ show (succ count))
-         in (Store (Map.insert name term terms) (IntMap.insertWith (++) digest [(term, name)] names) (succ count) (if spelt then Set.insert name kept else kept) said waiting fruitless idle, ExMeta name)
+         in ( Store
+                (Map.insert name term terms)
+                (IntMap.insertWith (++) digest [(term, name)] names)
+                (succ count)
+                (if spelt then Set.insert name kept else kept)
+                said
+                waiting
+                fruitless
+                idle
+            , ExMeta name
+            )
 
 postponed :: Sides -> Expression -> IO Expression
 postponed (Sides store) term = do
   before <- _count <$> readIORef store
   name <- minted (Sides store) term
-  name <$ modifyIORef' store (\known -> if known._count == before then known else known{_late = Set.union (Set.fromList [meta | ExMeta meta <- [name]]) known._late})
+  name
+    <$ modifyIORef'
+      store
+      ( \known ->
+          if known._count == before
+            then known
+            else known{_late = Set.union (Set.fromList [meta | ExMeta meta <- [name]]) known._late}
+      )
+
+separate :: Sides -> Expression -> IO Expression
+separate (Sides store) term = atomicModifyIORef' store $ \known ->
+  let next = succ known._count
+      name = T.pack ("n·" ++ show next)
+   in ( known
+          { _count = next
+          , _terms = Map.insert name term known._terms
+          , _spelt = Set.insert name known._spelt
+          , _late = Set.insert name known._late
+          }
+      , ExMeta name
+      )
 
 redubbed :: Sides -> Expression -> Expression -> IO Expression
 redubbed (Sides store) (ExMeta name) term = do
@@ -81,11 +141,16 @@ redubbed (Sides store) (ExMeta name) term = do
 redubbed store _ term = named store term
 
 late :: Sides -> Expression -> IO (Maybe Expression)
-late (Sides store) (ExMeta name) = (\known -> if Set.member name known._late then Map.lookup name known._terms else Nothing) <$> readIORef store
+late (Sides store) (ExMeta name) =
+  (\known -> if Set.member name known._late then Map.lookup name known._terms else Nothing)
+    <$> readIORef store
 late _ _ = pure Nothing
 
 ripe :: Sides -> Expression -> Expression -> IO ()
-ripe (Sides store) (ExMeta name) term = modifyIORef' store (\known -> known{_terms = Map.insert name term known._terms, _late = Set.delete name known._late})
+ripe (Sides store) (ExMeta name) term =
+  modifyIORef'
+    store
+    (\known -> known{_terms = Map.insert name term known._terms, _late = Set.delete name known._late})
 ripe _ _ _ = pure ()
 
 spelled :: Sides -> Expression -> IO Expression
@@ -100,7 +165,12 @@ spelledBy revealing (Sides store) whole = do
       cache <- newIORef IntMap.empty
       goExpr terms kept cache whole
   where
-    goExpr :: Map.Map Text Expression -> Set.Set Text -> IORef (IntMap.IntMap [(Expression, Maybe Expression)]) -> Expression -> IO Expression
+    goExpr ::
+      Map.Map Text Expression ->
+      Set.Set Text ->
+      IORef (IntMap.IntMap [(Expression, Maybe Expression)]) ->
+      Expression ->
+      IO Expression
     goExpr terms kept cache term = do
       done <- readIORef cache
       case lookup term (IntMap.findWithDefault [] digest done) of
@@ -148,7 +218,8 @@ worths normal (Sides store) = do
   where
     worth :: Store -> Text -> Maybe Worth
     worth known name
-      | Set.member name known._barren || Set.member name known._shelved || Set.notMember name known._spelt = Nothing
+      | Set.member name known._barren || Set.member name known._shelved || Set.notMember name known._spelt =
+          Nothing
       | Set.member name known._late = Just Waiting
       | otherwise = Known <$> find normal (Map.lookup name known._terms)
 
@@ -162,7 +233,11 @@ veiled store shown whole = do
   where
     digests :: IntMap.IntMap [Expression]
     digests = IntMap.fromListWith (++) [(hashExpression term, [term]) | term <- shown]
-    goExpr :: IORef (IntMap.IntMap [(Expression, (Expression, Bool))]) -> IORef [(Expression, Expression)] -> Expression -> IO (Expression, Bool)
+    goExpr ::
+      IORef (IntMap.IntMap [(Expression, (Expression, Bool))]) ->
+      IORef [(Expression, Expression)] ->
+      Expression ->
+      IO (Expression, Bool)
     goExpr cache given' term
       | mute term = pure (term, False)
       | otherwise = do
@@ -189,7 +264,10 @@ veiled store shown whole = do
         nested app@(ExApplication inner arg@(ArTau attr expr)) = do
           (inner', deep) <- walk inner
           (expr', deep') <- walk expr
-          pure (intact (inner, arg) app (uncurry ExApplication) (inner', intact expr arg (ArTau attr) expr'), deep || deep')
+          pure
+            ( intact (inner, arg) app (uncurry ExApplication) (inner', intact expr arg (ArTau attr) expr')
+            , deep || deep'
+            )
         nested disp@(ExDispatch inner attr) = first (intact inner disp (`ExDispatch` attr)) <$> walk inner
         nested other = pure (other, False)
         goBinding :: Binding -> IO (Binding, Bool)
@@ -215,10 +293,14 @@ told faded (Sides store) (ExMeta name) shadow = atomicModifyIORef' store announc
       _ -> (known{_told = Map.insert name shadow known._told}, True)
 told _ _ _ _ = pure False
 
-behind :: (Expression -> Expression) -> Sides -> [Expression] -> IO [(Expression, Expression, Expression)]
-behind bare (Sides store) whole = (\known -> reverse (snd (execState (mapM_ (go known) whole) (IntMap.empty, [])))) <$> readIORef store
+behind ::
+  (Expression -> Expression) -> Sides -> [Expression] -> IO [(Expression, Expression, Expression)]
+behind bare (Sides store) whole =
+  (\known -> reverse (snd (execState (mapM_ (go known) whole) (IntMap.empty, []))))
+    <$> readIORef store
   where
-    go :: Store -> Expression -> State (IntMap.IntMap [Expression], [(Expression, Expression, Expression)]) ()
+    go ::
+      Store -> Expression -> State (IntMap.IntMap [Expression], [(Expression, Expression, Expression)]) ()
     go known term
       | mute term = pure ()
       | otherwise = do
@@ -226,7 +308,8 @@ behind bare (Sides store) whole = (\known -> reverse (snd (execState (mapM_ (go 
           unless seen $ do
             modify' (first (IntMap.insertWith (++) (hashExpression term) [term]))
             nested known term
-    nested :: Store -> Expression -> State (IntMap.IntMap [Expression], [(Expression, Expression, Expression)]) ()
+    nested ::
+      Store -> Expression -> State (IntMap.IntMap [Expression], [(Expression, Expression, Expression)]) ()
     nested known name@(ExMeta meta) = forM_ (Map.lookup meta known._terms) $ \term -> do
       let said = maybe term bare (Map.lookup meta known._told)
       mapM_ (go known) [said, term]

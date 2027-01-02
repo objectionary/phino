@@ -15,15 +15,38 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Matcher
 import System.Timeout (timeout)
-import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, anyException, describe, it, shouldBe, shouldReturn, shouldSatisfy, shouldThrow)
+import Test.Hspec
+  ( Example (Arg)
+  , Expectation
+  , Spec
+  , SpecWith
+  , anyException
+  , describe
+  , it
+  , shouldBe
+  , shouldReturn
+  , shouldSatisfy
+  , shouldThrow
+  )
 
-test :: (Show a, Eq a) => (a -> Subst -> Either String a) -> [(String, a, [(T.Text, MetaValue)], Either String a)] -> SpecWith (Arg Expectation)
+test ::
+  (Show a, Eq a) =>
+  (a -> Subst -> Either String a) ->
+  [(String, a, [(T.Text, MetaValue)], Either String a)] ->
+  SpecWith (Arg Expectation)
 test function useCases =
   forM_ useCases $ \(desc, expr, mp, res) ->
     it desc $ function expr (Subst (Map.mapKeys Named (Map.fromList mp))) `shouldBe` res
 
 spec :: Spec
 spec = do
+  expressionConstruction
+  bindingConstruction
+  bindingValidation
+  namesInTerms
+
+expressionConstruction :: Spec
+expressionConstruction =
   describe "buildExpression" $
     test
       buildExpression
@@ -36,13 +59,23 @@ spec = do
       ,
         ( "Q.c(!t -> !e) => (!t >> x, !e >> $.y.z) => Q.c(x -> $.y.z)"
         , ExApplication (ExDispatch ExRoot (AtLabel "c")) (ArTau (AtMeta "t") (ExMeta "e"))
-        , [("t", MvAttribute (AtLabel "x")), ("e", MvExpression (ExDispatch (ExDispatch ExXi (AtLabel "y")) (AtLabel "z")))]
-        , Right (ExApplication (ExDispatch ExRoot (AtLabel "c")) (ArTau (AtLabel "x") (ExDispatch (ExDispatch ExXi (AtLabel "y")) (AtLabel "z"))))
+        ,
+          [ ("t", MvAttribute (AtLabel "x"))
+          , ("e", MvExpression (ExDispatch (ExDispatch ExXi (AtLabel "y")) (AtLabel "z")))
+          ]
+        , Right
+            ( ExApplication
+                (ExDispatch ExRoot (AtLabel "c"))
+                (ArTau (AtLabel "x") (ExDispatch (ExDispatch ExXi (AtLabel "y")) (AtLabel "z")))
+            )
         )
       ,
         ( "[[!t -> $.x, !B]] => (!t >> y, !B >> [[b -> ?, L> Func]]) => [[y -> $.x, b -> ?, L> Func]]"
         , ExFormation [BiTau (AtMeta "t") (ExDispatch ExXi (AtLabel "x")), BiMeta "B"]
-        , [("t", MvAttribute (AtLabel "y")), ("B", MvBindings [BiVoid (AtLabel "b"), BiLambda (Function "Func")])]
+        ,
+          [ ("t", MvAttribute (AtLabel "y"))
+          , ("B", MvBindings [BiVoid (AtLabel "b"), BiLambda (Function "Func")])
+          ]
         , Right
             ( ExFormation
                 [ BiTau (AtLabel "y") (ExDispatch ExXi (AtLabel "x"))
@@ -59,7 +92,9 @@ spec = do
         )
       ,
         ( "!e3(!t1 -> !e1, !t2 => !e2) => (!e3 >> [[]], !t1 >> x, !e1 >> Q, !t2 >> y, !e2 >> $) => [[]](x -> Q, y -> $)"
-        , ExApplication (ExApplication (ExMeta "e3") (ArTau (AtMeta "t1") (ExMeta "e1"))) (ArTau (AtMeta "t2") (ExMeta "e2"))
+        , ExApplication
+            (ExApplication (ExMeta "e3") (ArTau (AtMeta "t1") (ExMeta "e1")))
+            (ArTau (AtMeta "t2") (ExMeta "e2"))
         ,
           [ ("e3", MvExpression (ExFormation []))
           , ("t1", MvAttribute (AtLabel "x"))
@@ -67,7 +102,11 @@ spec = do
           , ("t2", MvAttribute (AtLabel "y"))
           , ("e2", MvExpression ExXi)
           ]
-        , Right (ExApplication (ExApplication (ExFormation []) (ArTau (AtLabel "x") ExRoot)) (ArTau (AtLabel "y") ExXi))
+        , Right
+            ( ExApplication
+                (ExApplication (ExFormation []) (ArTau (AtLabel "x") ExRoot))
+                (ArTau (AtLabel "y") ExXi)
+            )
         )
       ,
         ( "⟦!t ↦ ∅, !B⟧.!t => (!t >> t, !B >> ⟦ x ↦ ξ.t ⟧ ) => ⟦ t ↦ ∅, x ↦ ξ.t ⟧.t"
@@ -94,6 +133,8 @@ spec = do
         )
       ]
 
+bindingConstruction :: Spec
+bindingConstruction = do
   describe "buildExpressions" $ do
     it "!e => [(!e >> Q.x), (!e >> $.y)] => [Q.x, $.y]" $ do
       built <-
@@ -167,8 +208,11 @@ spec = do
         , "Couldn't build expression"
         )
       ]
-      (\(desc, action, message) -> it desc (action `shouldThrow` (\exc -> message `isInfixOf` show (exc :: SomeException))))
+      ( \(desc, action, message) -> it desc (action `shouldThrow` (\exc -> message `isInfixOf` show (exc :: SomeException)))
+      )
 
+bindingValidation :: Spec
+bindingValidation = do
   describe "builds an anonymous meta only from the pattern that bound it" $ do
     forM_
       [
@@ -199,9 +243,13 @@ spec = do
 
   describe "build with duplicate attributes in bindings" $ do
     it "build binding with duplicates" $
-      buildBinding (BiMeta "B") (substSingle "B" (MvBindings [BiVoid AtRho, BiVoid AtRho])) `shouldSatisfy` isLeft
+      buildBinding (BiMeta "B") (substSingle "B" (MvBindings [BiVoid AtRho, BiVoid AtRho]))
+        `shouldSatisfy` isLeft
     it "build formation with duplicates" $
-      buildExpression (ExMeta "e") (substSingle "e" (MvExpression (ExFormation [BiVoid AtRho, BiVoid AtRho]))) `shouldSatisfy` isLeft
+      buildExpression
+        (ExMeta "e")
+        (substSingle "e" (MvExpression (ExFormation [BiVoid AtRho, BiVoid AtRho])))
+        `shouldSatisfy` isLeft
 
   describe "buildExpression" $
     it "keeps an application of the global object as it is" $
@@ -218,23 +266,40 @@ spec = do
         `shouldBe` ExRoot
   describe "formed" $ do
     it "builds the formation of the bindings" $
-      formed [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")] `shouldBe` ExFormation [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")]
+      formed [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")]
+        `shouldBe` ExFormation [BiVoid (AtLabel "qp"), BiDelta (BtOne "0C")]
     it "refuses bindings carrying one attribute twice" $
       print (formed [BiVoid (AtLabel "ee"), BiTau (AtLabel "ee") ExXi]) `shouldThrow` anyException
   describe "validated" $
     it "refuses a formation carrying one attribute twice" $
-      evaluate (validated (ExFormation [BiVoid (AtLabel "pq"), BiTau (AtLabel "pq") ExRoot])) `shouldThrow` anyException
+      evaluate (validated (ExFormation [BiVoid (AtLabel "pq"), BiTau (AtLabel "pq") ExRoot]))
+        `shouldThrow` anyException
+
+namesInTerms :: Spec
+namesInTerms =
   describe "nameIn" $ do
     it "leaves a formation as it is where no world is known" $
       nameIn Nothing (ExFormation [BiVoid (AtLabel "vy")]) `shouldBe` ExFormation [BiVoid (AtLabel "vy")]
     it "names a formation by its path in the world" $
-      nameIn (Just (ExFormation [BiTau (AtLabel "sd") (ExFormation [BiVoid (AtLabel "vy")])])) (ExFormation [BiVoid (AtLabel "vy")])
-        `shouldBe` ExDispatch ExRoot (AtLabel "sd")
-    it "names a copy whose bindings stand in another order than in the world, with its arguments in the order of the world" $
       nameIn
-        (Just (ExFormation [BiTau (AtLabel "pf") (ExFormation [BiVoid (AtLabel "ka"), BiVoid (AtLabel "wo"), BiVoid (AtLabel "zu")])]))
+        (Just (ExFormation [BiTau (AtLabel "sd") (ExFormation [BiVoid (AtLabel "vy")])]))
+        (ExFormation [BiVoid (AtLabel "vy")])
+        `shouldBe` ExDispatch ExRoot (AtLabel "sd")
+    it
+      "names a copy whose bindings stand in another order than in the world, with its arguments in the order of the world"
+      $ nameIn
+        ( Just
+            ( ExFormation
+                [ BiTau
+                    (AtLabel "pf")
+                    (ExFormation [BiVoid (AtLabel "ka"), BiVoid (AtLabel "wo"), BiVoid (AtLabel "zu")])
+                ]
+            )
+        )
         (ExFormation [BiTau (AtLabel "zu") ExTermination, BiVoid (AtLabel "wo"), BiTau (AtLabel "ka") ExRoot])
-        `shouldBe` ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "pf")) (ArTau (AtLabel "ka") ExRoot)) (ArTau (AtLabel "zu") ExTermination)
+        `shouldBe` ExApplication
+          (ExApplication (ExDispatch ExRoot (AtLabel "pf")) (ArTau (AtLabel "ka") ExRoot))
+          (ArTau (AtLabel "zu") ExTermination)
     it "leaves a copy taking a dispatch off a name as its argument as it is" $
       nameIn
         (Just (ExFormation [BiTau (AtLabel "mo") (ExFormation [BiVoid (AtLabel "ve")])]))
@@ -242,11 +307,23 @@ spec = do
         `shouldBe` ExFormation [BiTau (AtLabel "ve") (ExDispatch (ExMeta "n·7") (AtLabel "zo"))]
     it "names a copy whose argument holds the level below it twice without walking it as a tree" $ do
       let doubled :: Expression -> Expression
-          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "wu")) (ArTau (AtLabel "hy") inner)) (ArTau (AtLabel "vo") inner)
+          doubled inner =
+            ExApplication
+              (ExApplication (ExDispatch ExRoot (AtLabel "wu")) (ArTau (AtLabel "hy") inner))
+              (ArTau (AtLabel "vo") inner)
           deep :: Expression
           deep = iterate doubled (ExDispatch ExRoot (AtLabel "lk")) !! 60
           called :: Expression -> Maybe Expression
           called (ExApplication target _) = Just target
           called _ = Nothing
-      timeout 10000000 (evaluate (called (nameIn (Just (ExFormation [BiTau (AtLabel "bz") (ExFormation [BiVoid (AtLabel "qe")])])) (ExFormation [BiTau (AtLabel "qe") deep]))))
+      timeout
+        10000000
+        ( evaluate
+            ( called
+                ( nameIn
+                    (Just (ExFormation [BiTau (AtLabel "bz") (ExFormation [BiVoid (AtLabel "qe")])]))
+                    (ExFormation [BiTau (AtLabel "qe") deep])
+                )
+            )
+        )
         `shouldReturn` Just (Just (ExDispatch ExRoot (AtLabel "bz")))

@@ -85,8 +85,9 @@ protocol: |
           renamed 𝑛·1·11 ⇛ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧  # from 𝑛·1·5, 𝜎1 as 𝜎2
           𝑛·3·1 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧  # 𝑛 of L_pass
           𝑛·3·2 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧  # 𝕄(𝑛·3·1)
-          evaluated 𝑛·3·3 ≔ ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧  # 𝑛·1·11
-        normalized 𝑛·1·12 ≔ 𝜎2:λ  # ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧.d
+          remembered 𝑛·3·3 ≡ 𝑛·1·11  # ⟦ λ ⤍ L_keep, v ↦ 𝑛·0·2, d ↦ 𝜎2:λ ⟧
+          evaluated 𝑛·3·4 ≔ 𝑛·3·3  # 𝑛·1·11
+        normalized 𝑛·1·12 ≔ 𝜎2:λ  # 𝑛·3·3.d
         morphed 𝑛·1·13 ≔ 𝑛·1·12
       𝑛2·1 ≔ 𝑛·1·12  # 𝕄(ξ.b)
       𝑛·1·14 ≔ 𝜎3:λ  # 𝑛 of L_both

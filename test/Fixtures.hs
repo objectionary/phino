@@ -4,7 +4,10 @@
 -- SPDX-License-Identifier: MIT
 
 module Fixtures
-  ( defaultReduceContext
+  ( buildTerm
+  , building
+  , defaultReduceContext
+  , documentContext
   , explainPack
   , fixtureLambdas
   , frugal
@@ -20,6 +23,7 @@ module Fixtures
   , recordedWhole
   , recordedTerse
   , recordedXml
+  , recordedXmlWith
   , recording
   , withLambdas
   , withLambdasOf
@@ -30,7 +34,7 @@ where
 
 import AST (Expression (ExRoot))
 import CLI.Helpers (withEvalFunc)
-import CLI.Types (IOFormat (PHI), PrintContext (PrintCtx))
+import CLI.Types (IOFormat (PHI), PrintContext (PrintCtx, _sugar))
 import Compiled (compiled)
 import Control.Exception (bracket, bracket_, evaluate)
 import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
@@ -44,9 +48,10 @@ import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import Data.Yaml qualified as Yaml
 import Dataize (reduction)
-import Deps (Duration (..), Judgment (..), SaveEvalFunc, dontSaveEval, dontSaveStep)
-import Engine (Engine, building, yaml)
+import Deps (BuildTermFunc, Duration (..), Judgment (..), SaveEvalFunc, dontSaveEval, dontSaveStep)
+import Engine (Engine (_contextualize), builder, yaml)
 import Evaluate (evaluation)
+import Functions (basic, contextualizing)
 import GHC.Clock (getMonotonicTime)
 import Lambdas (Lambdas, emptyLambdas, readLambdas)
 import Lining (LineFormat (MULTILINE))
@@ -55,18 +60,77 @@ import Sides (sides)
 import Sugar (SugarType (SWEET))
 import System.Directory (getTemporaryDirectory, removePathForcibly)
 import System.FilePath (takeExtension)
-import System.IO (Handle, IOMode (ReadMode), hClose, hGetContents, hSetEncoding, openBinaryTempFile, utf8, withFile)
+import System.IO
+  ( Handle
+  , IOMode (ReadMode)
+  , hClose
+  , hGetContents
+  , hSetEncoding
+  , openBinaryTempFile
+  , utf8
+  , withFile
+  )
 import System.Mem (disableAllocationLimit, enableAllocationLimit, setAllocationCounter)
 import Watch (watch)
 import World (barren)
 import XMIR (defaultXmirContext)
 
+buildTerm :: BuildTermFunc
+buildTerm = basic
+
+building :: Engine -> BuildTermFunc
+building engine "contextualize" = contextualizing (_contextualize engine)
+building _ func = buildTerm func
+
 defaultReduceContext :: Expression -> IO ReduceContext
-defaultReduceContext loc = do
+defaultReduceContext = documentContext ExRoot
+
+documentContext :: Expression -> Expression -> IO ReduceContext
+documentContext expr loc = do
+  build <- builder linked expr
   minted <- newIORef 0
   named <- sides
   sentry <- watch
-  pure (ReduceContext loc loc Nothing barren 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Morphing [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+  pure
+    ( ReduceContext
+        loc
+        loc
+        Nothing
+        barren
+        25
+        25
+        Nothing
+        Nothing
+        (Steps 250 0)
+        Nothing
+        minted
+        named
+        Nothing
+        sentry
+        Nothing
+        1
+        Nothing
+        False
+        True
+        False
+        False
+        0
+        Morphing
+        []
+        []
+        []
+        Nothing
+        emptyLambdas
+        []
+        False
+        Nothing
+        build
+        reduction
+        evaluation
+        dontSaveStep
+        dontSaveEval
+        linked
+    )
 
 linked :: Engine
 linked = fromMaybe yaml compiled
@@ -84,7 +148,10 @@ loopingLambdas :: (FilePath -> IO a) -> IO a
 loopingLambdas = withLambdasOf "- λ: L_loop\n  𝑛: ⟦ λ ⤍ L_loop ⟧\n"
 
 frugal :: Int64 -> IO a -> IO a
-frugal megabytes = bracket_ (setAllocationCounter (megabytes * 1048576) >> enableAllocationLimit) disableAllocationLimit
+frugal megabytes =
+  bracket_
+    (setAllocationCounter (megabytes * 1048576) >> enableAllocationLimit)
+    disableAllocationLimit
 
 yielded :: Yield -> Expression
 yielded (Finished term) = term
@@ -141,9 +208,12 @@ recordedTerse action =
     pure (answer, written)
 
 recordedXml :: (SaveEvalFunc -> IO a) -> IO (a, String)
-recordedXml action =
+recordedXml = recordedXmlWith SWEET
+
+recordedXmlWith :: SugarType -> (SaveEvalFunc -> IO a) -> IO (a, String)
+recordedXmlWith sugar action =
   withTemp "phino-protocol-.xml" BS.empty $ \path -> do
-    answer <- withEvalFunc (Just path) Nothing False False (printing False) action
+    answer <- withEvalFunc (Just path) Nothing False False ((printing False){_sugar = sugar}) action
     written <- readProtocol path
     pure (answer, written)
 
@@ -231,7 +301,8 @@ withoutWrapper text = case lines text of
   _ -> text
   where
     told :: String -> Bool
-    told line = any (`isPrefixOf` line) ["  <written ", "  <command>", "  <world ", "  <symbolic ", "  <locator>"]
+    told line =
+      any (`isPrefixOf` line) ["  <written ", "  <command>", "  <world ", "  <symbolic ", "  <locator>"]
     withoutRunTotals :: [String] -> Maybe [String]
     withoutRunTotals rest = case reverse (takeWhile (/= "  <statistics>") rest) of
       (fps : firings : msec : kept)

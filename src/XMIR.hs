@@ -27,13 +27,13 @@ module XMIR
 where
 
 import AST
-import Bytes (btsIsUtf8, btsSize, btsToNum, btsToStr, bytesToBts)
+import Bytes (btsIsUtf8, btsSize, btsToNum, btsToStr)
 import Control.Exception (Exception (displayException), throwIO)
 import Control.Monad (unless, when)
 import Data.Bifunctor (bimap)
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Foldable (foldlM)
-import Data.List (find, groupBy, intercalate, nub)
+import Data.List (find, groupBy, intercalate, partition)
 import qualified Data.Map as M
 import Data.Maybe (catMaybes, fromMaybe)
 import qualified Data.Text as T
@@ -44,7 +44,7 @@ import Data.Time.Format (defaultTimeLocale, formatTime)
 import Data.Version (showVersion)
 import Development.GitRev (gitHash)
 import Misc
-import Parser (parseAttribute)
+import Parser (parseAttribute, parseBytes)
 import Paths_phino (version)
 import Printer
 import Text.Printf (printf)
@@ -177,7 +177,13 @@ formationBinding (BiTau AtRho expr) ctx = Just <$> namedBinding (show AtRho) exp
 formationBinding (BiTau AtPhi expr) ctx = Just <$> namedBinding (show AtPhi) expr ctx
 formationBinding (BiDelta bytes) _ = pure (Just (NodeContent (T.pack (printBytes bytes))))
 formationBinding (BiLambda (Function name)) XmirContext{..} =
-  pure (Just (object (maybe [] (\atom -> [("atom", atom)]) (M.lookup name _atoms) ++ [("name", show AtLambda)]) [NodeContent name]))
+  pure
+    ( Just
+        ( object
+            (maybe [] (\atom -> [("atom", atom)]) (M.lookup name _atoms) ++ [("name", show AtLambda)])
+            [NodeContent name]
+        )
+    )
 formationBinding (BiLambda (FnSymbol idx)) _ = pure (Just (object [("name", show AtLambda)] [NodeContent (T.pack ('𝜎' : show idx))]))
 formationBinding (BiVoid AtRho) _ = pure (Just (object [("name", show AtRho), ("base", "∅")] []))
 formationBinding (BiVoid AtPhi) _ = pure (Just (object [("name", show AtPhi), ("base", "∅")] []))
@@ -195,7 +201,21 @@ nestedBindings bds ctx@XmirContext{..} = catMaybes <$> mapM (\bd -> fmap (typed 
   where
     typed :: Binding -> Node -> Node
     typed (BiVoid (AtLabel label)) (NodeElement (Element name attrs kids)) =
-      NodeElement (Element name (M.union attrs (M.fromList [(toName key, T.pack value) | fn <- lambda, key <- ["type", "args"], Just value <- [M.lookup (voidKey fn label key) _atoms]])) kids)
+      NodeElement
+        ( Element
+            name
+            ( M.union
+                attrs
+                ( M.fromList
+                    [ (toName key, T.pack value)
+                    | fn <- lambda
+                    , key <- ["type", "args"]
+                    , Just value <- [M.lookup (voidKey fn label key) _atoms]
+                    ]
+                )
+            )
+            kids
+        )
     typed _ node = node
     lambda :: [T.Text]
     lambda = [fn | BiLambda (Function fn) <- bds]
@@ -254,7 +274,9 @@ programToXMIR expr ctx = do
       [_, BiLambda (Function "Package")] -> True
       _ -> False
     unpackaged :: Expression -> IO ([String], Expression)
-    unpackaged ex = throwIO (userError (printf "Can't extract package from given expression:\n %s" (printExpression ex)))
+    unpackaged ex =
+      throwIO
+        (userError (printf "Can't extract package from given expression:\n %s" (printExpression ex)))
     rootNodes :: Expression -> XmirContext -> IO [Node]
     rootNodes (ExFormation [bd]) c = nestedBindings [bd] c
     rootNodes ex _ = throwIO (UnsupportedExpression ex)
@@ -267,9 +289,9 @@ documentWith XmirContext{..} pckg expr rootsIO = do
   let text = _listing expr
       listing =
         if _omitListing
-          then show (length (lines text)) ++ " line(s)"
-          else text
-      listing' = NodeElement (element "listing" [] [NodeContent (T.pack listing)])
+          then T.pack (show (length (lines text)) ++ " line(s)")
+          else T.replace "\xFFFE" "\\uFFFE" (T.replace "\xFFFF" "\\uFFFF" (T.pack text))
+      listing' = NodeElement (element "listing" [] [NodeContent listing])
       metas = metasWithPackage (intercalate "." pckg)
       ms :: Int
       ms = round (diffUTCTime now started * 1000)
@@ -281,7 +303,10 @@ documentWith XmirContext{..} pckg expr rootsIO = do
         , ("time", xmirTime now)
         , ("version", showVersion version)
         , ("xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance")
-        , ("xsi:noNamespaceSchemaLocation", "https://raw.githubusercontent.com/objectionary/eo/refs/heads/gh-pages/XMIR.xsd")
+        ,
+          ( "xsi:noNamespaceSchemaLocation"
+          , "https://raw.githubusercontent.com/objectionary/eo/refs/heads/gh-pages/XMIR.xsd"
+          )
         ]
           <> revisionAttr
   pure
@@ -323,10 +348,19 @@ xmirTime stamp =
 
 renameAtoms :: [(T.Text, T.Text)] -> XmirContext -> XmirContext
 renameAtoms renames ctx@XmirContext{..} =
-  ctx{_atoms = M.fromList [(new <> rest, atom) | (old, new) <- renames, (key, atom) <- M.toList _atoms, Just rest <- [owned old key]]}
+  ctx
+    { _atoms =
+        M.fromList
+          [ (new <> rest, atom)
+          | (old, new) <- renames
+          , (key, atom) <- M.toList _atoms
+          , Just rest <- [owned old key]
+          ]
+    }
   where
     owned :: T.Text -> T.Text -> Maybe T.Text
-    owned old key = T.stripPrefix old key >>= \rest -> if T.null rest || T.isPrefixOf "." rest then Just rest else Nothing
+    owned old key =
+      T.stripPrefix old key >>= \rest -> if T.null rest || T.isPrefixOf "." rest then Just rest else Nothing
 
 voidKey :: T.Text -> T.Text -> String -> T.Text
 voidKey fn label key = fn <> "." <> label <> "@" <> T.pack key
@@ -397,7 +431,11 @@ printElement indentLevel (Element name attrs nodes) eol
   where
     attrsText =
       mconcat
-        [ TB.fromString " " <> TB.fromText (nameLocalName k) <> TB.fromString "=\"" <> TB.fromText (T.pack (escapeXML (T.unpack v))) <> TB.fromString "\""
+        [ TB.fromString " "
+            <> TB.fromText (nameLocalName k)
+            <> TB.fromString "=\""
+            <> TB.fromText (T.pack (escapeXML (T.unpack v)))
+            <> TB.fromString "\""
         | (k, v) <- M.toList attrs
         ]
 
@@ -451,7 +489,9 @@ xmirToPhi xmir =
    in case C.node doc of
         NodeElement el
           | nameLocalName (elementName el) == "object" -> do
-              unless (null (strayNodes doc)) (throwIO (InvalidXMIRFormat "No processing instructions or bare text are allowed in <object>" doc))
+              unless
+                (null (strayNodes doc))
+                (throwIO (InvalidXMIRFormat "No processing instructions or bare text are allowed in <object>" doc))
               o <- case doc C.$/ C.element (toName "o") of
                 [single] -> pure single
                 _ -> throwIO (InvalidXMIRFormat "Expected single <o> element in <object>" doc)
@@ -461,7 +501,9 @@ xmirToPhi xmir =
                     , let heads = meta C.$/ C.element (toName "head") C.&/ C.content
                     , heads == ["package"]
                     ]
-              when (length packages > 1) (throwIO (InvalidXMIRFormat "A <metas> can hold only one package meta" doc))
+              when
+                (length packages > 1)
+                (throwIO (InvalidXMIRFormat "A <metas> can hold only one package meta" doc))
               let pckg =
                     [ T.unpack t
                     | meta <- packages
@@ -481,7 +523,11 @@ xmirToPhi xmir =
                       pure (ExFormation [bd])
                     else do
                       obj <- xmirToFormationBinding derived o []
-                      let bd = foldr (\part acc -> BiTau (AtLabel (T.pack part)) (ExFormation [acc, BiLambda (Function "Package")])) obj pckg
+                      let bd =
+                            foldr
+                              (\part acc -> BiTau (AtLabel (T.pack part)) (ExFormation [acc, BiLambda (Function "Package")]))
+                              obj
+                              pckg
                       pure (ExFormation [bd])
           | otherwise -> throwIO (InvalidXMIRFormat "Expected single <object> element" doc)
         _ -> throwIO (InvalidXMIRFormat "NodeElement is expected as root element" doc)
@@ -491,15 +537,14 @@ bareRoot o = not (any (`hasAttr` o) ["name", "base", "as"])
 
 xmirToFormationBinding :: Derived -> C.Cursor -> [String] -> IO Binding
 xmirToFormationBinding derived cur fqn
-  | not (hasAttr "name" cur) = throwIO (InvalidXMIRFormat "Formation children must have @name attribute" cur)
+  | not (hasAttr "name" cur) =
+      throwIO (InvalidXMIRFormat "Formation children must have @name attribute" cur)
   | not (hasAttr "base" cur) = do
       name <- getAttr "name" cur
       case name of
         "λ" -> BiLambda <$> lambdaName derived cur fqn
         "φ" -> BiTau AtPhi <$> xmirToFormation derived cur (name : fqn)
         "ρ" -> BiTau AtRho <$> xmirToFormation derived cur (name : fqn)
-        ('+' : test) -> toAttr test cur >> BiTau (AtLabel (T.pack name)) <$> xmirToFormation derived cur (name : fqn)
-        ('-' : test) -> toAttr test cur >> BiTau (AtLabel (T.pack name)) <$> xmirToFormation derived cur (name : fqn)
         _ -> toAttr name cur >>= \attr -> BiTau attr <$> xmirToFormation derived cur (name : fqn)
   | otherwise = do
       name <- getAttr "name" cur
@@ -507,27 +552,41 @@ xmirToFormationBinding derived cur fqn
       attr <- case name of
         "φ" -> pure AtPhi
         "ρ" -> pure AtRho
-        ('+' : test) -> toAttr test cur >> pure (AtLabel (T.pack name))
-        ('-' : test) -> toAttr test cur >> pure (AtLabel (T.pack name))
         _ -> toAttr name cur
       case base of
-        "∅" -> pure (BiVoid attr)
+        "∅" -> do
+          when (hasText cur || not (null (cur C.$/ C.element (toName "o")))) $
+            throwIO (InvalidXMIRFormat "A void binding can't contain text or child objects" cur)
+          pure (BiVoid attr)
         _ -> do
           expr <- xmirToExpression derived cur fqn
           pure (BiTau attr expr)
 
-type Derived = M.Map [String] T.Text
+type Derived = M.Map [Int] T.Text
+
+position :: C.Cursor -> [Int]
+position cur = map (length . C.precedingSibling) (cur : C.ancestor cur)
 
 lambdaName :: Derived -> C.Cursor -> [String] -> IO Function
 lambdaName derived cur fqn
-  | hasText cur = do
-      name <- T.strip . T.pack <$> getText cur
+  | not (T.null name) =
       case T.unpack name of
-        ('𝜎' : digits@(first : _)) | all isDigit digits && first /= '0' && (read digits :: Integer) <= toInteger (maxBound :: Int) -> pure (FnSymbol (read digits))
+        ('𝜎' : digits@(first : _))
+          | all isDigit digits && first /= '0' && (read digits :: Integer) <= toInteger (maxBound :: Int) ->
+              pure (FnSymbol (read digits))
         text | grammatical text -> pure (Function name)
-        _ -> throwIO (InvalidXMIRFormat (printf "The λ name '%s' is neither a function name nor a symbol the phi grammar reads" (T.unpack name)) cur)
-  | otherwise = pure (Function (M.findWithDefault (spelled fqn) fqn derived))
+        _ ->
+          throwIO
+            ( InvalidXMIRFormat
+                ( printf
+                    "The λ name '%s' is neither a function name nor a symbol the phi grammar reads"
+                    (T.unpack name)
+                )
+                cur
+            )
+  | otherwise = pure (Function (M.findWithDefault (spelled fqn) (position cur) derived))
   where
+    name = trimmed cur
     grammatical :: String -> Bool
     grammatical (first : rest) = isAsciiUpper first && all (\ch -> isDigit ch || isAsciiLower ch || ch == '_' || ch == 'φ') rest
     grammatical [] = False
@@ -539,22 +598,25 @@ spelled fqn = T.pack (intercalate "_" ("L" : map (map spell) (reverse fqn)))
     spell ch = if isDigit ch || isAsciiLower ch || ch == '_' || ch == 'φ' then ch else '_'
 
 derivedNames :: Document -> Derived
-derivedNames xmir = snd (foldl assign ([], M.empty) paths)
+derivedNames xmir = snd (foldl assign (map trimmed explicit, M.empty) markers)
   where
-    paths :: [[String]]
-    paths =
-      nub
-        [ lambdaPath cur
-        | cur <- C.fromDocument xmir C.$// C.element (toName "o") C.>=> C.attributeIs (toName "name") "λ"
-        , not (hasText cur)
-        ]
+    (explicit, markers) =
+      partition
+        hasText
+        (C.fromDocument xmir C.$// C.element (toName "o") C.>=> C.attributeIs (toName "name") "λ")
     bases :: [T.Text]
-    bases = map spelled paths
-    assign :: ([T.Text], Derived) -> [String] -> ([T.Text], Derived)
-    assign (used, names) path =
-      let base = spelled path
-          name = fromMaybe base (find (\candidate -> candidate `notElem` used && (candidate == base || candidate `notElem` bases)) (base : [base <> T.pack ('_' : show n) | n <- [2 :: Int ..]]))
-       in (name : used, M.insert path name names)
+    bases = map (spelled . lambdaPath) markers
+    assign :: ([T.Text], Derived) -> C.Cursor -> ([T.Text], Derived)
+    assign (used, names) cur =
+      let base = spelled (lambdaPath cur)
+          name =
+            fromMaybe
+              base
+              ( find
+                  (\candidate -> candidate `notElem` used && (candidate == base || candidate `notElem` bases))
+                  (base : [base <> T.pack ('_' : show n) | n <- [2 :: Int ..]])
+              )
+       in (name : used, M.insert (position cur) name names)
 
 lambdaPath :: C.Cursor -> [String]
 lambdaPath cur =
@@ -587,7 +649,8 @@ xmirAtoms xmir = M.fromList . concat <$> mapM entries markers
       pure
         ( atom
             ++ [ (voidKey name label key, T.unpack value)
-               | void <- (C.parent C.>=> C.child C.>=> C.element (toName "o") C.>=> C.attributeIs (toName "base") "∅") cur
+               | void <-
+                   (C.parent C.>=> C.child C.>=> C.element (toName "o") C.>=> C.attributeIs (toName "base") "∅") cur
                , label <- C.attribute (toName "name") void
                , key <- ["type", "args"]
                , value <- C.attribute (toName key) void
@@ -596,22 +659,35 @@ xmirAtoms xmir = M.fromList . concat <$> mapM entries markers
 
 xmirToFormation :: Derived -> C.Cursor -> [String] -> IO Expression
 xmirToFormation derived cur fqn = do
-  bds <- concat <$> mapM binding (groupBy (\left right -> not (nested left) && not (nested right)) (C.child cur))
+  bds <-
+    concat
+      <$> mapM binding (groupBy (\left right -> not (nested left) && not (nested right)) (C.child cur))
   ExFormation <$> uniqueBindings' bds
   where
     nested :: C.Cursor -> Bool
     nested node = not (null (C.element (toName "o") node))
     binding :: [C.Cursor] -> IO [Binding]
     binding [node] | nested node = pure <$> xmirToFormationBinding derived node fqn
-    binding nodes = pure [BiDelta (bytesToBts (T.unpack text)) | not (T.null text)]
+    binding nodes
+      | T.null text = pure []
+      | otherwise = case parseBytes (T.unpack text) of
+          Right BtMeta{} -> invalid
+          Right BtAny{} -> invalid
+          Right bytes -> pure [BiDelta bytes]
+          Left _ -> invalid
       where
         text :: T.Text
         text = T.strip (T.concat [content | NodeContent content <- map C.node nodes])
+        invalid :: IO [Binding]
+        invalid =
+          throwIO
+            (InvalidXMIRFormat (printf "The data '%s' is not a sequence of bytes, such as '01-AB'" text) cur)
 
 xmirToExpression :: Derived -> C.Cursor -> [String] -> IO Expression
 xmirToExpression derived cur fqn
   | hasAttr "base" cur = do
       base <- getAttr "base" cur
+      when (hasText cur) (throwIO (baseText cur))
       case base of
         '.' : rest ->
           if null rest
@@ -619,7 +695,8 @@ xmirToExpression derived cur fqn
             else
               let args = cur C.$/ C.element (toName "o")
                in case args of
-                    [] -> throwIO (InvalidXMIRFormat (printf "Element with @base='%s' must have at least one child" base) cur)
+                    [] ->
+                      throwIO (InvalidXMIRFormat (printf "Element with @base='%s' must have at least one child" base) cur)
                     arg : args' -> do
                       expr <- xmirToExpression derived arg fqn
                       attr <- toAttr rest cur
@@ -631,7 +708,9 @@ xmirToExpression derived cur fqn
         '⊥' : '.' : rest -> xmirToExpression' ExTermination "⊥" rest cur fqn
         'Φ' : '.' : rest -> xmirToExpression' ExRoot "Φ" rest cur fqn
         'ξ' : '.' : rest -> xmirToExpression' ExXi "ξ" rest cur fqn
-        _ -> throwIO (InvalidXMIRFormat "The @base attribute must be either ['∅'|'Φ'] or start with ['Φ.'|'ξ.'|'.']" cur)
+        _ ->
+          throwIO
+            (InvalidXMIRFormat "The @base attribute must be either ['∅'|'Φ'] or start with ['Φ.'|'ξ.'|'.']" cur)
   | otherwise = xmirToFormation derived cur fqn
   where
     xmirToExpression' :: Expression -> String -> String -> C.Cursor -> [String] -> IO Expression
@@ -654,8 +733,9 @@ xmirToApplication derived expr (arg : args) fqn = do
   where
     applied :: IO Expression
     applied
-      | hasAttr "name" arg = throwIO (InvalidXMIRFormat "Application argument can't have @name attribute" arg)
-      | hasAttr "base" arg && hasText arg = throwIO (InvalidXMIRFormat "It's illegal in XMIR to have @base and text() at the same time" arg)
+      | hasAttr "name" arg =
+          throwIO (InvalidXMIRFormat "Application argument can't have @name attribute" arg)
+      | hasAttr "base" arg && hasText arg = throwIO (baseText arg)
       | not (hasAttr "base" arg) = do
           key <- asToKey arg
           ExApplication expr . ArTau key <$> xmirToFormation derived arg fqn
@@ -667,19 +747,35 @@ xmirToApplication derived expr (arg : args) fqn = do
       | hasAttr "as" cur = do
           as <- getAttr "as" cur
           case as of
-            'α' : _ -> throwIO (InvalidXMIRFormat (printf "The positional @as='%s' is not supported, since an application argument is given by the name of the attribute it goes to" as) cur)
+            'α' : _ ->
+              throwIO
+                ( InvalidXMIRFormat
+                    ( printf
+                        "The positional @as='%s' is not supported, since an application argument is given by the name of the attribute it goes to"
+                        as
+                    )
+                    cur
+                )
             "ρ" -> throwIO (InvalidXMIRFormat "The 'ρ' in @as attribute is illegal in XMIR" cur)
             _ -> toAttr as cur
-      | otherwise = throwIO (InvalidXMIRFormat "Application argument must have @as attribute, since a positional argument is not supported" cur)
+      | otherwise =
+          throwIO
+            ( InvalidXMIRFormat
+                "Application argument must have @as attribute, since a positional argument is not supported"
+                cur
+            )
 
 toAttr :: String -> C.Cursor -> IO Attribute
 toAttr attr cur = case attr of
   "φ" -> pure AtPhi
   "ρ" -> pure AtRho
   ch : _
-    | ch `notElem` ['a' .. 'z'] -> throwIO (InvalidXMIRFormat (printf "The attribute '%s' must start with ['a'..'z']" attr) cur)
+    | ch `notElem` ['a' .. 'z'] ->
+        throwIO (InvalidXMIRFormat (printf "The attribute '%s' must start with ['a'..'z']" attr) cur)
     | '.' `elem` attr -> throwIO (InvalidXMIRFormat "Attribute can't contain dots" cur)
-    | parseAttribute attr /= Right (AtLabel (T.pack attr)) -> throwIO (InvalidXMIRFormat (printf "The attribute '%s' is not a label the phi grammar reads" attr) cur)
+    | parseAttribute attr /= Right (AtLabel (T.pack attr)) ->
+        throwIO
+          (InvalidXMIRFormat (printf "The attribute '%s' is not a label the phi grammar reads" attr) cur)
     | otherwise -> pure (AtLabel (T.pack attr))
   _ -> throwIO (InvalidXMIRFormat (printf "Invalid attribute given: %s" attr) cur)
 
@@ -697,15 +793,11 @@ getAttr key cur =
                 then throwIO (InvalidXMIRFormat (printf "The attribute '%s' is not expected to be empty" key) cur)
                 else pure attr
 
-hasText :: C.Cursor -> Bool
-hasText cur = any isNonEmptyTextNode (C.child cur)
-  where
-    isNonEmptyTextNode cur' = case C.node cur' of
-      NodeContent t -> not (T.null (T.strip t))
-      _ -> False
+baseText :: C.Cursor -> XMIRException
+baseText = InvalidXMIRFormat "It's illegal in XMIR to have @base and text() at the same time"
 
-getText :: C.Cursor -> IO String
-getText cur =
-  case [t | c <- C.child cur, NodeContent t <- [C.node c]] of
-    [] -> throwIO (InvalidXMIRFormat "Text content inside <o> element can't be empty" cur)
-    texts -> pure (T.unpack (T.concat texts))
+hasText :: C.Cursor -> Bool
+hasText = not . T.null . trimmed
+
+trimmed :: C.Cursor -> T.Text
+trimmed cur = T.strip (T.concat (cur C.$/ C.content))

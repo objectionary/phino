@@ -103,6 +103,7 @@ protocol: |
           shared 𝑛·9 ≔ Φ.wrap( v ↦ Φ.wrap( v ↦ 𝜎9:λ ).b )
           renamed 𝑛·1·19 ⇛ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·9 ⟧  # from 𝑛·1·8, 𝜎5 as 𝜎6, 𝜎8 as 𝜎9
           𝑛·3·1 ≔ ⟦ φ ↦ 𝜎1:λ, v ↦ 𝑛·9 ⟧
+          remembered 𝑛·3·1 ≡ 𝑛·1·19
           evaluated 𝑛·3·2 ≔ 𝑛·3·1  # 𝑛·1·19
         normalized 𝑛·1·20 ≔ Φ.wrap( v ↦ Φ.wrap( v ↦ 𝜎9:λ ).b )  # 𝑛·3·2.v
         shared 𝑛·10 ≔ Φ.wrap( v ↦ 𝜎9:λ ).b

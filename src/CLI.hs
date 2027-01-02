@@ -31,8 +31,7 @@ prepareIO =
     >> hSetEncoding stderr utf8
 
 runCLI :: [String] -> IO ()
-runCLI args = handle handler $ do
-  let parsed = execParserPure defaultPrefs parserInfo args
+runCLI args = handle (handler config) $ do
   CliArgs{_pin, _command} <- case parsed of
     Success opts -> pure opts
     Failure failure -> do
@@ -58,34 +57,41 @@ runCLI args = handle handler $ do
     CmdSodg opts -> runSodg opts
     CmdCompile opts -> runCompile opts
   where
+    parsed = execParserPure defaultPrefs parserInfo args
+    config = case parsed of
+      Success CliArgs{_command} -> logOptions _command
+      _ -> (ERROR, 25)
     prefixFirstLine :: String -> String -> String
     prefixFirstLine _ "" = "Failure"
     prefixFirstLine prefix msg = prefix ++ msg
-    handler :: SomeException -> IO ()
-    handler e = case fromException e of
+    handler :: (LogLevel, Int) -> SomeException -> IO ()
+    handler (level, lns) e = case fromException e of
       Just ExitSuccess -> pure ()
       Just (ExitFailure _) -> exitFailure
       _ -> case fromException e of
         Just (ioe :: IOError) | ioeGetErrorType ioe == ResourceVanished -> exitWith (ExitFailure 141)
         _ -> do
-          logError (show e)
+          logErrorWith level lns (show e)
           exitFailure
     setLogger :: Command -> IO ()
-    setLogger cmd =
-      let (level, lns) = case cmd of
-            CmdRewrite OptsRewrite{_logLevel, _logLines} -> (_logLevel, _logLines)
-            CmdDataize OptsDataize{_logLevel, _logLines} -> (_logLevel, _logLines)
-            CmdMorph OptsMorph{_logLevel, _logLines} -> (_logLevel, _logLines)
-            CmdEbnf OptsEbnf{_logLevel, _logLines} -> (_logLevel, _logLines)
-            CmdExplain OptsExplain{_logLevel, _logLines} -> (_logLevel, _logLines)
-            CmdMerge OptsMerge{_logLevel, _logLines} -> (_logLevel, _logLines)
-            CmdMatch OptsMatch{_logLevel, _logLines} -> (_logLevel, _logLines)
-            CmdSodg OptsSodg{_logLevel, _logLines} -> (_logLevel, _logLines)
-            CmdCompile OptsCompile{_logLevel, _logLines} -> (_logLevel, _logLines)
-       in setLogConfig level lns
+    setLogger cmd = uncurry setLogConfig (logOptions cmd)
+    logOptions :: Command -> (LogLevel, Int)
+    logOptions cmd = case cmd of
+      CmdRewrite OptsRewrite{_logLevel, _logLines} -> (_logLevel, _logLines)
+      CmdDataize OptsDataize{_logLevel, _logLines} -> (_logLevel, _logLines)
+      CmdMorph OptsMorph{_logLevel, _logLines} -> (_logLevel, _logLines)
+      CmdEbnf OptsEbnf{_logLevel, _logLines} -> (_logLevel, _logLines)
+      CmdExplain OptsExplain{_logLevel, _logLines} -> (_logLevel, _logLines)
+      CmdMerge OptsMerge{_logLevel, _logLines} -> (_logLevel, _logLines)
+      CmdMatch OptsMatch{_logLevel, _logLines} -> (_logLevel, _logLines)
+      CmdSodg OptsSodg{_logLevel, _logLines} -> (_logLevel, _logLines)
+      CmdCompile OptsCompile{_logLevel, _logLines} -> (_logLevel, _logLines)
     checkPin :: Maybe Pin -> IO ()
     checkPin Nothing = pure ()
-    checkPin (Just (PinFile file)) = ensuredFile file >>= readFile >>= checkPin . Just . PinVersion . dropWhileEnd isSpace . dropWhile isSpace
+    checkPin (Just (PinFile file)) =
+      ensuredFile file
+        >>= readFile
+        >>= checkPin . Just . PinVersion . dropWhileEnd isSpace . dropWhile isSpace
     checkPin (Just (PinVersion expected))
       | expected == actual = pure ()
       | otherwise = throwIO (VersionMismatch expected actual)
