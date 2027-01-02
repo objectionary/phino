@@ -334,13 +334,16 @@ forall a. a -&gt; IO a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-91"></span><span>    </span><span class="annot"><a href="#local-6989586621679829469"><span class="hs-identifier hs-var">checkPin</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="CLI.Types.html#PinFile"><span class="hs-identifier hs-type">PinFile</span></a></span><span> </span><span id="local-6989586621679829563"><span class="annot"><span class="annottext">String
-</span><a href="#local-6989586621679829563"><span class="hs-identifier hs-var">file</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String -&gt; IO String
+</span><a href="#local-6989586621679829563"><span class="hs-identifier hs-var">file</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-92"></span><span>      </span><span class="annot"><span class="annottext">String -&gt; IO String
 </span><a href="Files.html#ensuredFile"><span class="hs-identifier hs-var">ensuredFile</span></a></span><span> </span><span class="annot"><span class="annottext">String
-</span><a href="#local-6989586621679829563"><span class="hs-identifier hs-var">file</span></a></span><span> </span><span class="annot"><span class="annottext">IO String -&gt; (String -&gt; IO String) -&gt; IO String
+</span><a href="#local-6989586621679829563"><span class="hs-identifier hs-var">file</span></a></span><span>
+</span><span id="line-93"></span><span>        </span><span class="annot"><span class="annottext">IO String -&gt; (String -&gt; IO String) -&gt; IO String
 forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
 forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3E%3E%3D"><span class="hs-operator hs-var">&gt;&gt;=</span></a></span><span> </span><span class="annot"><span class="annottext">String -&gt; IO String
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/System.IO.html#readFile"><span class="hs-identifier hs-var">readFile</span></a></span><span> </span><span class="annot"><span class="annottext">IO String -&gt; (String -&gt; IO ()) -&gt; IO ()
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/System.IO.html#readFile"><span class="hs-identifier hs-var">readFile</span></a></span><span>
+</span><span id="line-94"></span><span>        </span><span class="annot"><span class="annottext">IO String -&gt; (String -&gt; IO ()) -&gt; IO ()
 forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
 forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#%3E%3E%3D"><span class="hs-operator hs-var">&gt;&gt;=</span></a></span><span> </span><span class="annot"><span class="annottext">Maybe Pin -&gt; IO ()
@@ -362,9 +365,9 @@ forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
 forall a. (a -&gt; Bool) -&gt; [a] -&gt; [a]
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.List.html#dropWhile"><span class="hs-identifier hs-var">dropWhile</span></a></span><span> </span><span class="annot"><span class="annottext">Char -&gt; Bool
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Unicode.html#isSpace"><span class="hs-identifier hs-var">isSpace</span></a></span><span>
-</span><span id="line-92"></span><span>    </span><span class="annot"><a href="#local-6989586621679829469"><span class="hs-identifier hs-var">checkPin</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="CLI.Types.html#PinVersion"><span class="hs-identifier hs-type">PinVersion</span></a></span><span> </span><span id="local-6989586621679829568"><span class="annot"><span class="annottext">String
+</span><span id="line-95"></span><span>    </span><span class="annot"><a href="#local-6989586621679829469"><span class="hs-identifier hs-var">checkPin</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Maybe.html#Just"><span class="hs-identifier hs-type">Just</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="CLI.Types.html#PinVersion"><span class="hs-identifier hs-type">PinVersion</span></a></span><span> </span><span id="local-6989586621679829568"><span class="annot"><span class="annottext">String
 </span><a href="#local-6989586621679829568"><span class="hs-identifier hs-var">expected</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-93"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">String
+</span><span id="line-96"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">String
 </span><a href="#local-6989586621679829568"><span class="hs-identifier hs-var">expected</span></a></span><span> </span><span class="annot"><span class="annottext">String -&gt; String -&gt; Bool
 forall a. Eq a =&gt; a -&gt; a -&gt; Bool
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/ghc-prim-0.10.0/src/GHC.Classes.html#%3D%3D"><span class="hs-operator hs-var">==</span></a></span><span> </span><span class="annot"><span class="annottext">String
@@ -372,16 +375,16 @@ forall a. Eq a =&gt; a -&gt; a -&gt; Bool
 forall a. a -&gt; IO a
 forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#pure"><span class="hs-identifier hs-var">pure</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
-</span><span id="line-94"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
+</span><span id="line-97"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#otherwise"><span class="hs-identifier hs-var">otherwise</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">CmdException -&gt; IO ()
 forall e a. Exception e =&gt; e -&gt; IO a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.IO.html#throwIO"><span class="hs-identifier hs-var">throwIO</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">String -&gt; String -&gt; CmdException
 </span><a href="CLI.Types.html#VersionMismatch"><span class="hs-identifier hs-var">VersionMismatch</span></a></span><span> </span><span class="annot"><span class="annottext">String
 </span><a href="#local-6989586621679829568"><span class="hs-identifier hs-var">expected</span></a></span><span> </span><span class="annot"><span class="annottext">String
 </span><a href="#local-6989586621679829569"><span class="hs-identifier hs-var">actual</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-95"></span><span>      </span><span class="hs-keyword">where</span><span>
-</span><span id="line-96"></span><span>        </span><span id="local-6989586621679829569"><span class="annot"><span class="annottext">actual :: String
+</span><span id="line-98"></span><span>      </span><span class="hs-keyword">where</span><span>
+</span><span id="line-99"></span><span>        </span><span id="local-6989586621679829569"><span class="annot"><span class="annottext">actual :: String
 </span><a href="#local-6989586621679829569"><span class="hs-identifier hs-var hs-var">actual</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Version -&gt; String
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Version.html#showVersion"><span class="hs-identifier hs-var">showVersion</span></a></span><span> </span><span class="annot"><span class="annottext">Version
 </span><a href="Paths_phino.html#version"><span class="hs-identifier hs-var">version</span></a></span><span>
-</span><span id="line-97"></span></pre></body></html>
+</span><span id="line-100"></span></pre></body></html>

@@ -330,14 +330,19 @@ forall a. Eq a =&gt; a -&gt; a -&gt; Bool
 forall e s (m :: * -&gt; *).
 MonadParsec e s m =&gt;
 ParseError s e -&gt; m ()
-</span><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.html#registerParseError"><span class="hs-identifier hs-var">registerParseError</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Set (ErrorFancy Void) -&gt; ParseError Text Void
+</span><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.html#registerParseError"><span class="hs-identifier hs-var">registerParseError</span></a></span><span>
+</span><span id="line-85"></span><span>              </span><span class="hs-special">(</span><span> </span><span class="annot"><span class="annottext">Int -&gt; Set (ErrorFancy Void) -&gt; ParseError Text Void
 forall s e. Int -&gt; Set (ErrorFancy e) -&gt; ParseError s e
-</span><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.Error.html#FancyError"><span class="hs-identifier hs-var">FancyError</span></a></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679781890"><span class="hs-identifier hs-var">offset</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">ErrorFancy Void -&gt; Set (ErrorFancy Void)
+</span><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.Error.html#FancyError"><span class="hs-identifier hs-var">FancyError</span></a></span><span>
+</span><span id="line-86"></span><span>                  </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679781890"><span class="hs-identifier hs-var">offset</span></a></span><span>
+</span><span id="line-87"></span><span>                  </span><span class="hs-special">(</span><span> </span><span class="annot"><span class="annottext">ErrorFancy Void -&gt; Set (ErrorFancy Void)
 forall a. a -&gt; Set a
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.Set.Internal.html#singleton"><span class="hs-identifier hs-var">Set.singleton</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">String -&gt; ErrorFancy Void
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/containers-0.6.7/src/Data.Set.Internal.html#singleton"><span class="hs-identifier hs-var">Set.singleton</span></a></span><span>
+</span><span id="line-88"></span><span>                      </span><span class="hs-special">(</span><span> </span><span class="annot"><span class="annottext">String -&gt; ErrorFancy Void
 forall e. String -&gt; ErrorFancy e
-</span><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.Error.html#ErrorFail"><span class="hs-identifier hs-var">ErrorFail</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">String
+</span><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.Error.html#ErrorFail"><span class="hs-identifier hs-var">ErrorFail</span></a></span><span>
+</span><span id="line-89"></span><span>                          </span><span class="hs-special">(</span><span> </span><span class="annot"><span class="annottext">String
 -&gt; String
 -&gt; String
 -&gt; String
@@ -346,19 +351,30 @@ forall e. String -&gt; ErrorFancy e
 -&gt; String
 -&gt; String
 forall r. PrintfType r =&gt; String -&gt; r
-</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span> </span><span class="annot"><span class="annottext">String
-</span><span class="hs-string">&quot;The %s symbol \&quot;%s\&quot; at %s mixes with the %s \&quot;%s\&quot; at %s, while --monoform is set&quot;</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Script -&gt; String
+</span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Text.Printf.html#printf"><span class="hs-identifier hs-var">printf</span></a></span><span>
+</span><span id="line-90"></span><span>                              </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;The %s symbol \&quot;%s\&quot; at %s mixes with the %s \&quot;%s\&quot; at %s, while --monoform is set&quot;</span></span><span>
+</span><span id="line-91"></span><span>                              </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Script -&gt; String
 </span><a href="#local-6989586621679781900"><span class="hs-identifier hs-var">named</span></a></span><span> </span><span class="annot"><span class="annottext">Script
-</span><a href="#local-6989586621679781893"><span class="hs-identifier hs-var">script</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">String
-</span><a href="#local-6989586621679781894"><span class="hs-identifier hs-var">word</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">SourcePos -&gt; String
+</span><a href="#local-6989586621679781893"><span class="hs-identifier hs-var">script</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-92"></span><span>                              </span><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679781894"><span class="hs-identifier hs-var">word</span></a></span><span>
+</span><span id="line-93"></span><span>                              </span><span class="hs-special">(</span><span class="annot"><span class="annottext">SourcePos -&gt; String
 </span><a href="#local-6989586621679781901"><span class="hs-identifier hs-var">place</span></a></span><span> </span><span class="annot"><span class="annottext">SourcePos
-</span><a href="#local-6989586621679781892"><span class="hs-identifier hs-var">pos</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Script -&gt; String
+</span><a href="#local-6989586621679781892"><span class="hs-identifier hs-var">pos</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-94"></span><span>                              </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Script -&gt; String
 </span><a href="#local-6989586621679781900"><span class="hs-identifier hs-var">named</span></a></span><span> </span><span class="annot"><span class="annottext">Script
-</span><a href="#local-6989586621679781887"><span class="hs-identifier hs-var">first</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">String
-</span><a href="#local-6989586621679781888"><span class="hs-identifier hs-var">spelling</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">SourcePos -&gt; String
+</span><a href="#local-6989586621679781887"><span class="hs-identifier hs-var">first</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-95"></span><span>                              </span><span class="annot"><span class="annottext">String
+</span><a href="#local-6989586621679781888"><span class="hs-identifier hs-var">spelling</span></a></span><span>
+</span><span id="line-96"></span><span>                              </span><span class="hs-special">(</span><span class="annot"><span class="annottext">SourcePos -&gt; String
 </span><a href="#local-6989586621679781901"><span class="hs-identifier hs-var">place</span></a></span><span> </span><span class="annot"><span class="annottext">SourcePos
-</span><a href="#local-6989586621679781889"><span class="hs-identifier hs-var">at</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-85"></span><span>              </span><span class="annot"><span class="annottext">Parser () -&gt; Parser () -&gt; Parser ()
+</span><a href="#local-6989586621679781889"><span class="hs-identifier hs-var">at</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-97"></span><span>                          </span><span class="hs-special">)</span><span>
+</span><span id="line-98"></span><span>                      </span><span class="hs-special">)</span><span>
+</span><span id="line-99"></span><span>                  </span><span class="hs-special">)</span><span>
+</span><span id="line-100"></span><span>              </span><span class="hs-special">)</span><span>
+</span><span id="line-101"></span><span>              </span><span class="annot"><span class="annottext">Parser () -&gt; Parser () -&gt; Parser ()
 forall a b.
 StateT Style (Parsec Void Text) a
 -&gt; StateT Style (Parsec Void Text) b
@@ -368,14 +384,14 @@ forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; m b -&gt; m b
 forall (m :: * -&gt; *) s. Monad m =&gt; s -&gt; StateT s m ()
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/transformers-0.6.1.0/src/Control.Monad.Trans.State.Strict.html#put"><span class="hs-identifier hs-var">put</span></a></span><span> </span><span class="annot"><span class="annottext">Style
 </span><a href="Grammar.html#Free"><span class="hs-identifier hs-var">Free</span></a></span><span>
-</span><span id="line-86"></span><span>          </span><span class="hs-special">)</span><span>
-</span><span id="line-87"></span><span>        </span><span class="annot"><span class="annottext">String -&gt; Parser String
+</span><span id="line-102"></span><span>          </span><span class="hs-special">)</span><span>
+</span><span id="line-103"></span><span>        </span><span class="annot"><span class="annottext">String -&gt; Parser String
 forall a. a -&gt; StateT Style (Parsec Void Text) a
 forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#return"><span class="hs-identifier hs-var">return</span></a></span><span> </span><span class="annot"><span class="annottext">String
 </span><a href="#local-6989586621679781894"><span class="hs-identifier hs-var">word</span></a></span><span>
-</span><span id="line-88"></span><span>      </span><span class="annot"><a href="#local-6989586621679781886"><span class="hs-identifier hs-type">written</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Grammar.html#Parser"><span class="hs-identifier hs-type">Parser</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Grammar.html#Script"><span class="hs-identifier hs-type">Script</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-89"></span><span>      </span><span id="local-6989586621679781886"><span class="annot"><span class="annottext">written :: Parser (Script, String)
+</span><span id="line-104"></span><span>      </span><span class="annot"><a href="#local-6989586621679781886"><span class="hs-identifier hs-type">written</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Grammar.html#Parser"><span class="hs-identifier hs-type">Parser</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="Grammar.html#Script"><span class="hs-identifier hs-type">Script</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-105"></span><span>      </span><span id="local-6989586621679781886"><span class="annot"><span class="annottext">written :: Parser (Script, String)
 </span><a href="#local-6989586621679781886"><span class="hs-identifier hs-var hs-var">written</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="hs-special">(</span><span class="hs-special">,</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Script
 </span><a href="Grammar.html#Ascii"><span class="hs-identifier hs-var">Ascii</span></a></span><span> </span><span class="annot"><span class="annottext">(String -&gt; (Script, String))
 -&gt; Parser String -&gt; Parser (Script, String)
@@ -394,16 +410,16 @@ forall (f :: * -&gt; *) a. Alternative f =&gt; f a -&gt; f a -&gt; f a
 forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
 </span><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/Data.Functor.html#%3C%24%3E"><span class="hs-operator hs-var">&lt;$&gt;</span></a></span><span> </span><span class="annot"><span class="annottext">Parser String
 </span><a href="#local-6989586621679781879"><span class="hs-identifier hs-var">unicode'</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-90"></span><span>      </span><span class="annot"><a href="#local-6989586621679781900"><span class="hs-identifier hs-type">named</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Grammar.html#Script"><span class="hs-identifier hs-type">Script</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
-</span><span id="line-91"></span><span>      </span><span id="local-6989586621679781900"><span class="annot"><span class="annottext">named :: Script -&gt; String
+</span><span id="line-106"></span><span>      </span><span class="annot"><a href="#local-6989586621679781900"><span class="hs-identifier hs-type">named</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="Grammar.html#Script"><span class="hs-identifier hs-type">Script</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
+</span><span id="line-107"></span><span>      </span><span id="local-6989586621679781900"><span class="annot"><span class="annottext">named :: Script -&gt; String
 </span><a href="#local-6989586621679781900"><span class="hs-identifier hs-var hs-var">named</span></a></span></span><span> </span><span class="annot"><span class="annottext">Script
 </span><a href="Grammar.html#Ascii"><span class="hs-identifier hs-var">Ascii</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String
 </span><span class="hs-string">&quot;ASCII&quot;</span></span><span>
-</span><span id="line-92"></span><span>      </span><span class="annot"><a href="#local-6989586621679781900"><span class="hs-identifier hs-var">named</span></a></span><span> </span><span class="annot"><span class="annottext">Script
+</span><span id="line-108"></span><span>      </span><span class="annot"><a href="#local-6989586621679781900"><span class="hs-identifier hs-var">named</span></a></span><span> </span><span class="annot"><span class="annottext">Script
 </span><a href="Grammar.html#Unicode"><span class="hs-identifier hs-var">Unicode</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String
 </span><span class="hs-string">&quot;Unicode&quot;</span></span><span>
-</span><span id="line-93"></span><span>      </span><span class="annot"><a href="#local-6989586621679781901"><span class="hs-identifier hs-type">place</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.Pos.html#SourcePos"><span class="hs-identifier hs-type">SourcePos</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
-</span><span id="line-94"></span><span>      </span><span id="local-6989586621679781901"><span class="annot"><span class="annottext">place :: SourcePos -&gt; String
+</span><span id="line-109"></span><span>      </span><span class="annot"><a href="#local-6989586621679781901"><span class="hs-identifier hs-type">place</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.Pos.html#SourcePos"><span class="hs-identifier hs-type">SourcePos</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="file:///Users/runner/.ghcup/ghc/9.6.7/lib/ghc-9.6.7/lib/../../../share/doc/ghc-9.6.7/html/libraries/base-4.18.3.0/src/GHC.Base.html#String"><span class="hs-identifier hs-type">String</span></a></span><span>
+</span><span id="line-110"></span><span>      </span><span id="local-6989586621679781901"><span class="annot"><span class="annottext">place :: SourcePos -&gt; String
 </span><a href="#local-6989586621679781901"><span class="hs-identifier hs-var hs-var">place</span></a></span></span><span> </span><span id="local-6989586621679781902"><span class="annot"><span class="annottext">SourcePos
 </span><a href="#local-6989586621679781902"><span class="hs-identifier hs-var">pos</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String -&gt; Int -&gt; Int -&gt; String
 forall r. PrintfType r =&gt; String -&gt; r
@@ -415,4 +431,4 @@ forall r. PrintfType r =&gt; String -&gt; r
 </span><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.Pos.html#unPos"><span class="hs-identifier hs-var">unPos</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">SourcePos -&gt; Pos
 </span><a href="file:///Users/runner/.cabal/store/ghc-9.6.7/mgprsc-10.0.2-280ca8a8/share/doc/html/src/Text.Megaparsec.Pos.html#sourceColumn"><span class="hs-identifier hs-var">sourceColumn</span></a></span><span> </span><span class="annot"><span class="annottext">SourcePos
 </span><a href="#local-6989586621679781902"><span class="hs-identifier hs-var">pos</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-95"></span></pre></body></html>
+</span><span id="line-111"></span></pre></body></html>
