@@ -3,11 +3,31 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, roomy, swollen, watch, watched) where
+module Watch
+  ( Budget (..)
+  , Deadline (..)
+  , Gauge (..)
+  , Overrun (..)
+  , Watch
+  , glanced
+  , past
+  , relieved
+  , roomy
+  , swollen
+  , watch
+  , watched
+  ) where
 
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread, myThreadId, threadDelay, throwTo)
 import Control.Concurrent.MVar (MVar, modifyMVar_, newMVar, swapMVar)
-import Control.Exception (Exception (..), asyncExceptionFromException, asyncExceptionToException, bracket, catch, uninterruptibleMask_)
+import Control.Exception
+  ( Exception (..)
+  , asyncExceptionFromException
+  , asyncExceptionToException
+  , bracket
+  , catch
+  , uninterruptibleMask_
+  )
 import Control.Monad (forM_, unless, void, when)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.Maybe (listToMaybe)
@@ -67,7 +87,11 @@ roomy cap = do
 alive :: IO Int
 alive = do
   enabled <- getRTSStatsEnabled
-  unless enabled (ioError (userError "--max-memory needs the statistics of the runtime, which this binary was linked without"))
+  unless
+    enabled
+    ( ioError
+        (userError "--max-memory needs the statistics of the runtime, which this binary was linked without")
+    )
   fromIntegral . gcdetails_live_bytes . gc <$> getRTSStats
 
 relieved :: Watch -> IO ()
@@ -79,7 +103,10 @@ watched guard@(Watch gate _ _) deadline cap action = do
   when stale performMajorGC
   caller <- myThreadId
   void (swapMVar gate True)
-  bracket (forkIOWithUnmask (\unmask -> unmask (seen >>= watching caller))) (uninterruptibleMask_ . killThread) (const action)
+  bracket
+    (forkIOWithUnmask (\unmask -> unmask (seen >>= watching caller)))
+    (uninterruptibleMask_ . killThread)
+    (const action)
   where
     seen :: IO (Int, Int)
     seen = (,) <$> readIORef (glances guard Clock) <*> readIORef (glances guard Heap)
@@ -93,9 +120,11 @@ watched guard@(Watch gate _ _) deadline cap action = do
     halted _ _ _ False = pure False
     halted caller before passed True = do
       after <- seen
-      forM_ (listToMaybe [budget | (gauge, budget) <- passed, glimpse gauge after == glimpse gauge before]) $ \budget -> do
-        sure <- confirmed budget
-        when sure (throwTo caller (Overrun budget))
+      forM_
+        (listToMaybe [budget | (gauge, budget) <- passed, glimpse gauge after == glimpse gauge before])
+        $ \budget -> do
+          sure <- confirmed budget
+          when sure (throwTo caller (Overrun budget))
       pure True
     confirmed :: Budget -> IO Bool
     confirmed (Memory limit) = performMajorGC >> swollen limit

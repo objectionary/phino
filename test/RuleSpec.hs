@@ -9,7 +9,16 @@
 
 module RuleSpec where
 
-import AST (Argument (..), Attribute (..), Binding (..), Bytes (..), Expression (..), Function (..), Slot (..), inert)
+import AST
+  ( Argument (..)
+  , Attribute (..)
+  , Binding (..)
+  , Bytes (..)
+  , Expression (..)
+  , Function (..)
+  , Slot (..)
+  , inert
+  )
 import Builder (buildExpressionThrows)
 import Control.Concurrent (MVar, newEmptyMVar, putMVar, readMVar)
 import Control.Exception (evaluate, throw)
@@ -27,13 +36,32 @@ import Matcher
 import Parser (Form (MONOFORM), parseExpressionThrows, parseExpressionThrows')
 import Pointer (identical)
 import Printer (printSubsts)
-import Rule (RuleContext (RuleContext), isNF, matchExpressionWithRule, meetCondition, normal, normalHeld, normalWith, redex)
+import Rule
+  ( RuleContext (RuleContext)
+  , isNF
+  , matchExpressionWithRule
+  , meetCondition
+  , normal
+  , normalHeld
+  , normalWith
+  , redex
+  )
 import System.FilePath
 import System.IO (stderr)
 import System.IO.Silently (hCapture)
 import System.IO.Unsafe (unsafePerformIO)
 import System.Timeout (timeout)
-import Test.Hspec (Spec, after_, describe, expectationFailure, it, runIO, shouldBe, shouldReturn, shouldSatisfy)
+import Test.Hspec
+  ( Spec
+  , after_
+  , describe
+  , expectationFailure
+  , it
+  , runIO
+  , shouldBe
+  , shouldReturn
+  , shouldSatisfy
+  )
 import Test.Hspec.QuickCheck (prop)
 import Yaml qualified
 
@@ -56,7 +84,9 @@ spec = do
           pack <- Y.decodeFileThrow pth :: IO ConditionPack
           expr <- parseExpressionThrows' MONOFORM (expression pack)
           let matched = matchExpression (pattern pack) expr
-          unless (matched /= []) (expectationFailure "List of matched substitutions is empty which is not expected")
+          unless
+            (matched /= [])
+            (expectationFailure "List of matched substitutions is empty which is not expected")
           met <- meetCondition (condition pack) matched (RuleContext buildTerm Nothing (_normal linked) False)
           case failure pack of
             Just True ->
@@ -126,12 +156,14 @@ spec = do
     it "keeps the same binding in both orders under 'not'" $
       traverse (buildE1 . Yaml.Not . Yaml.And) [[raising, unmatched], [unmatched, raising]]
         `shouldReturn` [[inner], [inner]]
-    it "keeps the substitution under 'not' when a normal form check raises lazily and another item is false" $ do
-      let context = RuleContext buildTerm Nothing (const (throw (userError "Normal form check failed"))) False
-          delayed = Yaml.NF ExRoot
-          check items = meetCondition (Yaml.Not (Yaml.And items)) [substEmpty] context
-      traverse check [[delayed, unmatched], [unmatched, delayed]]
-        `shouldReturn` [[substEmpty], [substEmpty]]
+    it
+      "keeps the substitution under 'not' when a normal form check raises lazily and another item is false"
+      $ do
+        let context = RuleContext buildTerm Nothing (const (throw (userError "Normal form check failed"))) False
+            delayed = Yaml.NF ExRoot
+            check items = meetCondition (Yaml.Not (Yaml.And items)) [substEmpty] context
+        traverse check [[delayed, unmatched], [unmatched, delayed]]
+          `shouldReturn` [[substEmpty], [substEmpty]]
     it "stays not met in both orders when an item is false" $
       traverse (buildE1 . Yaml.And) [[raising, unmatched], [unmatched, raising]]
         `shouldReturn` [[], []]
@@ -180,16 +212,50 @@ spec = do
       , ("returns true for dispatch on ExXi", ExDispatch ExXi (AtLabel "foo"), True)
       , ("returns true for dispatch on ExRoot", ExDispatch ExRoot (AtLabel "bar"), True)
       , ("returns false for dispatch on ExTermination", ExDispatch ExTermination (AtLabel "x"), False)
-      , ("returns false for application on ExTermination", ExApplication ExTermination (ArTau (AtLabel "y") ExRoot), False)
+      ,
+        ( "returns false for application on ExTermination"
+        , ExApplication ExTermination (ArTau (AtLabel "y") ExRoot)
+        , False
+        )
       , ("returns true for empty formation", ExFormation [], True)
-      , ("returns true for formation with only delta binding", ExFormation [BiDelta (BtMany ["00", "01"])], True)
+      ,
+        ( "returns true for formation with only delta binding"
+        , ExFormation [BiDelta (BtMany ["00", "01"])]
+        , True
+        )
       , ("returns true for formation with only void binding", ExFormation [BiVoid (AtLabel "x")], True)
-      , ("returns true for formation with only lambda binding", ExFormation [BiLambda (Function "Func")], True)
-      , ("returns false for formation with delta void and lambda", ExFormation [BiDelta (BtOne "FF"), BiVoid (AtLabel "y"), BiLambda (Function "G")], False)
-      , ("returns false for formation with delta and lambda, which dl reduces", ExFormation [BiDelta (BtMany ["01"]), BiLambda (Function "Fn")], False)
-      , ("returns true for a formation with a tau binding whose expression is already normal", ExFormation [BiTau (AtLabel "x") ExRoot], True)
-      , ("returns false for a formation with a tau binding matching a normalization rule", ExFormation [BiTau (AtLabel "x") (ExDispatch ExTermination (AtLabel "y"))], False)
-      , ("leaves contextualization of a dispatch to morphing", ExDispatch (ExFormation [BiTau (AtLabel "kq") (ExDispatch (ExMeta "e5") (AtLabel "wb"))]) (AtLabel "kq"), True)
+      ,
+        ( "returns true for formation with only lambda binding"
+        , ExFormation [BiLambda (Function "Func")]
+        , True
+        )
+      ,
+        ( "returns false for formation with delta void and lambda"
+        , ExFormation [BiDelta (BtOne "FF"), BiVoid (AtLabel "y"), BiLambda (Function "G")]
+        , False
+        )
+      ,
+        ( "returns false for formation with delta and lambda, which dl reduces"
+        , ExFormation [BiDelta (BtMany ["01"]), BiLambda (Function "Fn")]
+        , False
+        )
+      ,
+        ( "returns true for a formation with a tau binding whose expression is already normal"
+        , ExFormation [BiTau (AtLabel "x") ExRoot]
+        , True
+        )
+      ,
+        ( "returns false for a formation with a tau binding matching a normalization rule"
+        , ExFormation [BiTau (AtLabel "x") (ExDispatch ExTermination (AtLabel "y"))]
+        , False
+        )
+      ,
+        ( "leaves contextualization of a dispatch to morphing"
+        , ExDispatch
+            (ExFormation [BiTau (AtLabel "kq") (ExDispatch (ExMeta "e5") (AtLabel "wb"))])
+            (AtLabel "kq")
+        , True
+        )
       ]
       (\(desc, expr, expected) -> it desc $ isNF expr ctx `shouldBe` expected)
 
@@ -200,16 +266,33 @@ spec = do
 
   describe "tells a normal form of a chain of nested copies in time" $ do
     let chain :: Int -> Expression
-        chain depth = iterate (ExApplication (ExFormation [BiVoid (AtLabel "x"), BiTau (AtLabel "y") (ExDispatch ExXi (AtLabel "x"))]) . ArTau (AtLabel "x")) (ExFormation [BiDelta (BtOne "00")]) !! depth
+        chain depth =
+          iterate
+            ( ExApplication
+                (ExFormation [BiVoid (AtLabel "x"), BiTau (AtLabel "y") (ExDispatch ExXi (AtLabel "x"))])
+                . ArTau (AtLabel "x")
+            )
+            (ExFormation [BiDelta (BtOne "00")])
+            !! depth
     forM_ [("the rules of YAML", normal), ("the engine linked", _normal linked)] $ \(name, test) ->
       it ("by " ++ name) $
         timeout 10000000 (evaluate (test (chain 40))) `shouldReturn` Just False
 
   describe "tells a normal form of a term holding the level below it twice in little memory" $ do
     let doubled :: Expression -> Expression
-        doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "oz")) (ArTau (AtLabel "hu") inner)) (ArTau (AtLabel "yb") inner)
+        doubled inner =
+          ExApplication
+            (ExApplication (ExDispatch ExRoot (AtLabel "oz")) (ArTau (AtLabel "hu") inner))
+            (ArTau (AtLabel "yb") inner)
         deep :: Expression
-        deep = iterate doubled (ExApplication (ExFormation [BiVoid (AtLabel "ce")]) (ArTau (AtLabel "ce") (ExDispatch ExXi (AtLabel "wu")))) !! 60
+        deep =
+          iterate
+            doubled
+            ( ExApplication
+                (ExFormation [BiVoid (AtLabel "ce")])
+                (ArTau (AtLabel "ce") (ExDispatch ExXi (AtLabel "wu")))
+            )
+            !! 60
     forM_ [("the rules of YAML", normal), ("the engine linked", _normal linked)] $ \(name, test) ->
       it ("by " ++ name) $
         timeout 10000000 (frugal 100 (evaluate (test deep))) `shouldReturn` Just True
@@ -306,15 +389,25 @@ spec = do
             (ExFormation [BiMeta "B", BiVoid AtRho])
             (ExMeta "e2")
             Nothing
-            (Just [Yaml.Extra (Yaml.ArgExpression (ExMeta "e2")) "named" [Yaml.ArgExpression (ExFormation [BiMeta "B", BiVoid AtRho])]])
+            ( Just
+                [ Yaml.Extra
+                    (Yaml.ArgExpression (ExMeta "e2"))
+                    "named"
+                    [Yaml.ArgExpression (ExFormation [BiMeta "B", BiVoid AtRho])]
+                ]
+            )
             Nothing
         world :: Expression
         world = ExFormation [BiTau (AtLabel "qwj") (ExFormation [BiDelta (BtOne "7C")]), BiVoid AtRho]
     it "writes Φ for the whole program the context stands in" $ do
-      (mapM (buildExpressionThrows (ExMeta "e2")) =<< matchExpressionWithRule world namingRule (RuleContext buildTerm (Just world) (_normal linked) False))
+      ( mapM (buildExpressionThrows (ExMeta "e2"))
+          =<< matchExpressionWithRule world namingRule (RuleContext buildTerm (Just world) (_normal linked) False)
+        )
         `shouldReturn` [ExRoot]
     it "writes the formation itself where the context knows no universe" $ do
-      (mapM (buildExpressionThrows (ExMeta "e2")) =<< matchExpressionWithRule world namingRule (RuleContext buildTerm Nothing (_normal linked) False))
+      ( mapM (buildExpressionThrows (ExMeta "e2"))
+          =<< matchExpressionWithRule world namingRule (RuleContext buildTerm Nothing (_normal linked) False)
+        )
         `shouldReturn` [world]
 
   describe "normalHeld" $ do
@@ -328,11 +421,44 @@ spec = do
     it "takes every normalization rule for a redex" $
       all redex Yaml.normalizationRules `shouldBe` True
     it "does not take a rule of a formation holding a λ alone for a redex" $
-      redex (Yaml.Rule "lone" Nothing Nothing (ExFormation [BiMeta "B1", BiLambda (FnMeta "f1")]) ExTermination Nothing Nothing Nothing) `shouldBe` False
+      redex
+        ( Yaml.Rule
+            "lone"
+            Nothing
+            Nothing
+            (ExFormation [BiMeta "B1", BiLambda (FnMeta "f1")])
+            ExTermination
+            Nothing
+            Nothing
+            Nothing
+        )
+        `shouldBe` False
     it "does not take a rule demanding a Δ under 'not' for a redex" $
-      redex (Yaml.Rule "negated" Nothing Nothing (ExFormation [BiMeta "B1", BiLambda (FnMeta "f1")]) ExTermination (Just (Yaml.Not (Yaml.In [AtDelta] [BiMeta "B1"]))) Nothing Nothing) `shouldBe` False
+      redex
+        ( Yaml.Rule
+            "negated"
+            Nothing
+            Nothing
+            (ExFormation [BiMeta "B1", BiLambda (FnMeta "f1")])
+            ExTermination
+            (Just (Yaml.Not (Yaml.In [AtDelta] [BiMeta "B1"])))
+            Nothing
+            Nothing
+        )
+        `shouldBe` False
     it "does not take a rule dispatching on a meta for a redex" $
-      redex (Yaml.Rule "loose" Nothing Nothing (ExDispatch (ExMeta "e1") (AtMeta "t1")) ExTermination Nothing Nothing Nothing) `shouldBe` False
+      redex
+        ( Yaml.Rule
+            "loose"
+            Nothing
+            Nothing
+            (ExDispatch (ExMeta "e1") (AtMeta "t1"))
+            ExTermination
+            Nothing
+            Nothing
+            Nothing
+        )
+        `shouldBe` False
 
   describe "normalization rules over inert terms" $ do
     let samples :: [String]
@@ -344,10 +470,17 @@ spec = do
           ]
         bearers :: [Expression]
         bearers =
-          [ ExFormation [BiTau (AtLabel "le🌵") (ExMeta "n·4"), BiTau (AtLabel "ow") (ExApplication (ExDispatch (ExMeta "n·2·7") (AtLabel "ka")) (ArTau (AtLabel "is") (ExMeta "n·9")))]
+          [ ExFormation
+              [ BiTau (AtLabel "le🌵") (ExMeta "n·4")
+              , BiTau
+                  (AtLabel "ow")
+                  (ExApplication (ExDispatch (ExMeta "n·2·7") (AtLabel "ka")) (ArTau (AtLabel "is") (ExMeta "n·9")))
+              ]
           , ExApplication (ExMeta "n·1") (ArTau AtRho ExXi)
           , ExDispatch (ExMeta "n·1") AtPhi
-          , ExApplication (ExDispatch (ExMeta "n·3·1") (AtLabel "ve")) (ArTau AtPhi (ExFormation [BiTau (AtLabel "gy") (ExMeta "n·3·2"), BiVoid AtRho]))
+          , ExApplication
+              (ExDispatch (ExMeta "n·3·1") (AtLabel "ve"))
+              (ArTau AtPhi (ExFormation [BiTau (AtLabel "gy") (ExMeta "n·3·2"), BiVoid AtRho]))
           ]
         christened :: Expression -> Expression
         christened = \case
@@ -360,7 +493,12 @@ spec = do
         context :: RuleContext
         context = RuleContext buildTerm Nothing (_normal linked) False
         matches :: Expression -> Yaml.Rule -> IO [Subst]
-        matches term rule = maybe pure (\cond substs -> meetCondition cond substs context) rule.when (matchExpressionDeep rule.pattern term)
+        matches term rule =
+          maybe
+            pure
+            (\cond substs -> meetCondition cond substs context)
+            rule.when
+            (matchExpressionDeep rule.pattern term)
     it "takes every sample for inert" $ do
       terms <- mapM parseExpressionThrows samples
       all inert terms `shouldBe` True
@@ -373,9 +511,18 @@ spec = do
     it "does not find a normalization rule matching anywhere in an inert term holding names" $ do
       found <- concat <$> sequence [matches term rule | term <- bearers, rule <- Yaml.normalizationRules]
       found `shouldBe` []
-    prop "does not find a normalization rule matching anywhere in an inert part of a random term holding names" $ \(Grown term) -> do
-      found <- concat <$> sequence [matches part rule | part <- map fst (sites False (const [()]) (christened term)), inert part, rule <- Yaml.normalizationRules]
-      found `shouldBe` []
+    prop
+      "does not find a normalization rule matching anywhere in an inert part of a random term holding names"
+      $ \(Grown term) -> do
+        found <-
+          concat
+            <$> sequence
+              [ matches part rule
+              | part <- map fst (sites False (const [()]) (christened term))
+              , inert part
+              , rule <- Yaml.normalizationRules
+              ]
+        found `shouldBe` []
 
   describe "a condition that cannot be built" $ do
     after_ (setLogConfig ERROR 25) $ do

@@ -16,7 +16,21 @@ import Data.List (isInfixOf)
 import Files (allPathsIn)
 import Parser
 import System.FilePath (takeBaseName)
-import Test.Hspec (Example (Arg), Expectation, Spec, SpecWith, anyException, describe, it, runIO, shouldBe, shouldReturn, shouldSatisfy, shouldStartWith, shouldThrow)
+import Test.Hspec
+  ( Example (Arg)
+  , Expectation
+  , Spec
+  , SpecWith
+  , anyException
+  , describe
+  , it
+  , runIO
+  , shouldBe
+  , shouldReturn
+  , shouldSatisfy
+  , shouldStartWith
+  , shouldThrow
+  )
 import Text.Megaparsec (parseMaybe)
 
 test ::
@@ -64,10 +78,21 @@ spec = do
   describe "parse expression" $
     test
       parseExpression
-      [ ("Φ.f(x ↦ ξ).y", Just (ExDispatch (ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") ExXi)) (AtLabel "y")))
+      [
+        ( "Φ.f(x ↦ ξ).y"
+        , Just
+            ( ExDispatch
+                (ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") ExXi))
+                (AtLabel "y")
+            )
+        )
       , ("Φ", Just (ExLocator Root))
       , ("ξ", Just (ExLocator Xi))
-      , ("Q.x(a -> $)", Just (ExApplication (ExDispatch (ExLocator Root) (AtLabel "x")) (ArTau (AtLabel "a") (ExLocator Xi))))
+      ,
+        ( "Q.x(a -> $)"
+        , Just
+            (ExApplication (ExDispatch (ExLocator Root) (AtLabel "x")) (ArTau (AtLabel "a") (ExLocator Xi)))
+        )
       , ("[[]]", Just (ExFormation []))
       , ("T(x -> Q)", Just (ExApplication ExTermination (ArTau (AtLabel "x") ExRoot)))
       , ("Q.org.eolang", Just (ExDispatch (ExDispatch ExRoot (AtLabel "org")) (AtLabel "eolang")))
@@ -85,7 +110,14 @@ spec = do
                 (ArTau (AtLabel "yy") ExRoot)
             )
         )
-      , ("[[]](x -> $, y -> Q)", Just (ExApplication (ExApplication (ExFormation []) (ArTau (AtLabel "x") ExXi)) (ArTau (AtLabel "y") ExRoot)))
+      ,
+        ( "[[]](x -> $, y -> Q)"
+        , Just
+            ( ExApplication
+                (ExApplication (ExFormation []) (ArTau (AtLabel "x") ExXi))
+                (ArTau (AtLabel "y") ExRoot)
+            )
+        )
       , ("[[!B1, !B2]]", Just (ExFormation [BiMeta "B1", BiMeta "B2"]))
       , ("[[!B2, !t2 -> $]]", Just (ExFormation [BiMeta "B2", BiTau (AtMeta "t2") ExXi]))
       , ("!e1", Just (ExMeta "e1"))
@@ -95,7 +127,10 @@ spec = do
       , ("[[!t1 -> !e1]]", Just (ExFormation [BiTau (AtMeta "t1") (ExMeta "e1")]))
       , ("[[D> --]]", Just (ExFormation [BiDelta BtEmpty]))
       , ("[[D> 1F-]]", Just (ExFormation [BiDelta (BtOne "1F")]))
-      , ("[[\n  L> Func,\n  D> 00-\n]]", Just (ExFormation [BiLambda (Function "Func"), BiDelta (BtOne "00")]))
+      ,
+        ( "[[\n  L> Func,\n  D> 00-\n]]"
+        , Just (ExFormation [BiLambda (Function "Func"), BiDelta (BtOne "00")])
+        )
       , ("[[D> 1F-2A-00]]", Just (ExFormation [BiDelta (BtMany ["1F", "2A", "00"])]))
       , ("[[D> !d1]]", Just (ExFormation [BiDelta (BtMeta "d1")]))
       , ("[[L> Function]]", Just (ExFormation [BiLambda (Function "Function")]))
@@ -275,7 +310,10 @@ spec = do
       parseExpression
       [ ("⟦ a ↦ Φ.foo( x ↦ 1, y ↦ ) ⟧", "expression:1:25:")
       , ("⟦ a ↦ Φ.foo( x ↦ 1, 2 ) ⟧", "expression:1:21:")
-      , ("⟦\n  app ↦ Φ.io.stdout(\n    text ↦ Φ.string(\n      φ ↦ ⟦ Δ ⤍ 48-65-6C-6C-6F ⟧\n    ),\n    size ↦ Φ.number( φ ↦ ⟦ Δ ⤍ 40-14-00-00-00-00-00-00 ⟧,\n    mode ↦ ⟦⟧\n  )\n⟧", "expression:9:1:")
+      ,
+        ( "⟦\n  app ↦ Φ.io.stdout(\n    text ↦ Φ.string(\n      φ ↦ ⟦ Δ ⤍ 48-65-6C-6C-6F ⟧\n    ),\n    size ↦ Φ.number( φ ↦ ⟦ Δ ⤍ 40-14-00-00-00-00-00-00 ⟧,\n    mode ↦ ⟦⟧\n  )\n⟧"
+        , "expression:9:1:"
+        )
       ]
 
   describe "refuses an argument given by its position" $
@@ -363,7 +401,8 @@ spec = do
 
   it "uses the same τ-pair for a bound attribute and an application" $ do
     let pair = ArTau (AtLabel "target") ExXi
-    parseExpression "⟦ target ↦ ξ ⟧(target ↦ ξ)" `shouldBe` Right (ExApplication (ExFormation [BiPair (PaTau pair)]) pair)
+    parseExpression "⟦ target ↦ ξ ⟧(target ↦ ξ)"
+      `shouldBe` Right (ExApplication (ExFormation [BiPair (PaTau pair)]) pair)
 
   describe "parse binding" $
     test
@@ -427,7 +466,10 @@ spec = do
       , ("with_underscore", Just (AtLabel "with_underscore"))
       , ("j$Native_debug", Just (AtLabel "j$Native_debug"))
       , ("jm$object@init@", Just (AtLabel "jm$object@init@"))
-      , ("annotation-0-Ljava%2Flang%2FDeprecated%3B", Just (AtLabel "annotation-0-Ljava%2Flang%2FDeprecated%3B"))
+      ,
+        ( "annotation-0-Ljava%2Flang%2FDeprecated%3B"
+        , Just (AtLabel "annotation-0-Ljava%2Flang%2FDeprecated%3B")
+        )
       , ("@init", Nothing)
       , ("%2F", Nothing)
       , ("Native_debug", Nothing)
@@ -460,7 +502,9 @@ spec = do
       `shouldSatisfy` isInfixOf "expression:4:3:"
 
   it "points at the binding that repeats an inline void's attribute, not past the formation" $
-    fromLeft "" (parseExpression "⟦\n  app(a) ↦ ⟦\n    b ↦ ξ.c,\n    a ↦ ξ.d,\n    e ↦ ξ.f\n  ⟧\n⟧\n\n\n")
+    fromLeft
+      ""
+      (parseExpression "⟦\n  app(a) ↦ ⟦\n    b ↦ ξ.c,\n    a ↦ ξ.d,\n    e ↦ ξ.f\n  ⟧\n⟧\n\n\n")
       `shouldSatisfy` isInfixOf "expression:4:5:"
 
   describe "an arrow ends an attribute name" $
@@ -523,10 +567,22 @@ spec = do
       , ("1.5e2", Just (DataNumber (BtMany ["40", "62", "C0", "00", "00", "00", "00", "00"])))
       , ("2e-3", Just (DataNumber (BtMany ["3F", "60", "62", "4D", "D2", "F1", "A9", "FC"])))
       , ("-1e10", Just (DataNumber (BtMany ["C2", "02", "A0", "5F", "20", "00", "00", "00"])))
-      , ("1e18446744073709551617", Just (DataNumber (BtMany ["7F", "F0", "00", "00", "00", "00", "00", "00"])))
-      , ("-1e18446744073709551617", Just (DataNumber (BtMany ["FF", "F0", "00", "00", "00", "00", "00", "00"])))
-      , ("1e9223372036854775808", Just (DataNumber (BtMany ["7F", "F0", "00", "00", "00", "00", "00", "00"])))
-      , ("5e-18446744073709551615", Just (DataNumber (BtMany ["00", "00", "00", "00", "00", "00", "00", "00"])))
+      ,
+        ( "1e18446744073709551617"
+        , Just (DataNumber (BtMany ["7F", "F0", "00", "00", "00", "00", "00", "00"]))
+        )
+      ,
+        ( "-1e18446744073709551617"
+        , Just (DataNumber (BtMany ["FF", "F0", "00", "00", "00", "00", "00", "00"]))
+        )
+      ,
+        ( "1e9223372036854775808"
+        , Just (DataNumber (BtMany ["7F", "F0", "00", "00", "00", "00", "00", "00"]))
+        )
+      ,
+        ( "5e-18446744073709551615"
+        , Just (DataNumber (BtMany ["00", "00", "00", "00", "00", "00", "00", "00"]))
+        )
       , ("abc", Nothing)
       , ("", Nothing)
       ]
@@ -571,7 +627,11 @@ spec = do
 
   describe "parseNumberThrows" $
     forM_
-      [ ("returns number on valid input", "42", Just (DataNumber (BtMany ["40", "45", "00", "00", "00", "00", "00", "00"])))
+      [
+        ( "returns number on valid input"
+        , "42"
+        , Just (DataNumber (BtMany ["40", "45", "00", "00", "00", "00", "00", "00"]))
+        )
       , ("throws on invalid input", "notanumber", Nothing)
       ]
       ( \(desc, input, expected) -> it desc $ case expected of
@@ -596,7 +656,10 @@ spec = do
       , ("\"\\x00\"", Just (DataString (BtOne "00")))
       , ("\"\\u0041\"", Just (DataString (BtOne "41")))
       , ("\"\\u0000\"", Just (DataString (BtOne "00")))
-      , ("\"line1\\nline2\"", Just (DataString (BtMany ["6C", "69", "6E", "65", "31", "0A", "6C", "69", "6E", "65", "32"])))
+      ,
+        ( "\"line1\\nline2\""
+        , Just (DataString (BtMany ["6C", "69", "6E", "65", "31", "0A", "6C", "69", "6E", "65", "32"]))
+        )
       ]
 
   it "reads a standalone dollar sign as ξ" $
@@ -641,13 +704,47 @@ spec = do
     test
       parseExpression
       [ ("[[]](k -> Q)", Just (ExApplication (ExFormation []) (ArTau (AtLabel "k") ExRoot)))
-      , ("[[]](k -> Q, m -> T)", Just (ExApplication (ExApplication (ExFormation []) (ArTau (AtLabel "k") ExRoot)) (ArTau (AtLabel "m") ExTermination)))
+      ,
+        ( "[[]](k -> Q, m -> T)"
+        , Just
+            ( ExApplication
+                (ExApplication (ExFormation []) (ArTau (AtLabel "k") ExRoot))
+                (ArTau (AtLabel "m") ExTermination)
+            )
+        )
       , ("Q.x(y -> $)", Just (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "y") ExXi)))
-      , ("[[x -> ?]].x(k -> Q)", Just (ExApplication (ExDispatch (ExFormation [BiVoid (AtLabel "x")]) (AtLabel "x")) (ArTau (AtLabel "k") ExRoot)))
+      ,
+        ( "[[x -> ?]].x(k -> Q)"
+        , Just
+            ( ExApplication
+                (ExDispatch (ExFormation [BiVoid (AtLabel "x")]) (AtLabel "x"))
+                (ArTau (AtLabel "k") ExRoot)
+            )
+        )
       , ("[[]](!t1 -> $)", Just (ExApplication (ExFormation []) (ArTau (AtMeta "t1") ExXi)))
       , ("[[]](𝜏1 -> Q)", Just (ExApplication (ExFormation []) (ArTau (AtMeta "t1") ExRoot)))
-      , ("Q.foo(a1 -> Q.y)", Just (ExApplication (ExDispatch ExRoot (AtLabel "foo")) (ArTau (AtLabel "a1") (ExDispatch ExRoot (AtLabel "y")))))
-      , ("Q.f(u -> b(v -> c), w -> d)", Just (ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "u") (ExApplication (ExDispatch ExXi (AtLabel "b")) (ArTau (AtLabel "v") (ExDispatch ExXi (AtLabel "c")))))) (ArTau (AtLabel "w") (ExDispatch ExXi (AtLabel "d")))))
+      ,
+        ( "Q.foo(a1 -> Q.y)"
+        , Just
+            ( ExApplication
+                (ExDispatch ExRoot (AtLabel "foo"))
+                (ArTau (AtLabel "a1") (ExDispatch ExRoot (AtLabel "y")))
+            )
+        )
+      ,
+        ( "Q.f(u -> b(v -> c), w -> d)"
+        , Just
+            ( ExApplication
+                ( ExApplication
+                    (ExDispatch ExRoot (AtLabel "f"))
+                    ( ArTau
+                        (AtLabel "u")
+                        (ExApplication (ExDispatch ExXi (AtLabel "b")) (ArTau (AtLabel "v") (ExDispatch ExXi (AtLabel "c"))))
+                    )
+                )
+                (ArTau (AtLabel "w") (ExDispatch ExXi (AtLabel "d")))
+            )
+        )
       ]
 
   describe "parse meta expressions" $
@@ -733,10 +830,22 @@ spec = do
 
   describe "phiParser record" $
     forM_
-      [ ("exposes an _attribute field parsing an attribute directly", parseMaybe (_attribute phiParser) "foo" `shouldBe` Just (AtLabel "foo"))
-      , ("exposes a _binding field parsing a binding directly", parseMaybe (_binding phiParser) "x -> $" `shouldBe` Just (BiTau (AtLabel "x") ExXi))
-      , ("exposes an _expression field parsing an expression directly", parseMaybe (_expression phiParser) "Q.x" `shouldBe` Just (ExDispatch ExRoot (AtLabel "x")))
-      , ("exposes a _string field parsing a quoted string directly", parseMaybe (_string phiParser) "\"hi\"" `shouldBe` Just "hi")
+      [
+        ( "exposes an _attribute field parsing an attribute directly"
+        , parseMaybe (_attribute phiParser) "foo" `shouldBe` Just (AtLabel "foo")
+        )
+      ,
+        ( "exposes a _binding field parsing a binding directly"
+        , parseMaybe (_binding phiParser) "x -> $" `shouldBe` Just (BiTau (AtLabel "x") ExXi)
+        )
+      ,
+        ( "exposes an _expression field parsing an expression directly"
+        , parseMaybe (_expression phiParser) "Q.x" `shouldBe` Just (ExDispatch ExRoot (AtLabel "x"))
+        )
+      ,
+        ( "exposes a _string field parsing a quoted string directly"
+        , parseMaybe (_string phiParser) "\"hi\"" `shouldBe` Just "hi"
+        )
       ]
       (uncurry it)
 
@@ -749,9 +858,18 @@ spec = do
 
   describe "parser errors are tagged with their entry point name" $
     forM_
-      [ ("parseBinding error is tagged with its entry point name", parseBinding "L>" `shouldSatisfy` either (isInfixOf "binding:1:") (const False))
-      , ("parseNumber error is tagged with its entry point name", parseNumber "abc" `shouldSatisfy` either (isInfixOf "number:1:") (const False))
-      , ("parseAttribute error is tagged with its entry point name", parseAttribute "123" `shouldSatisfy` either (isInfixOf "attribute:1:") (const False))
+      [
+        ( "parseBinding error is tagged with its entry point name"
+        , parseBinding "L>" `shouldSatisfy` either (isInfixOf "binding:1:") (const False)
+        )
+      ,
+        ( "parseNumber error is tagged with its entry point name"
+        , parseNumber "abc" `shouldSatisfy` either (isInfixOf "number:1:") (const False)
+        )
+      ,
+        ( "parseAttribute error is tagged with its entry point name"
+        , parseAttribute "123" `shouldSatisfy` either (isInfixOf "attribute:1:") (const False)
+        )
       ]
       (uncurry it)
 
@@ -830,7 +948,14 @@ spec = do
       parseExpression
       ( map
           (\ipt -> (ipt, Nothing :: Maybe Expression))
-          ["⟦ x(y) ↦ 42 ⟧", "⟦ x(y) ↦ 42:a.b ⟧", "⟦ x(y) ↦ 42:a(z) ⟧", "⟦ x(y) ↦ ξ.a ⟧", "⟦ x(y) ↦ ⟦ ⟧.a ⟧", "⟦ x(y) ↦ ⟦ ⟧(a ↦ ξ) ⟧", "⟦ x(y) ↦ ⟦ ⟧:y ⟧"]
+          [ "⟦ x(y) ↦ 42 ⟧"
+          , "⟦ x(y) ↦ 42:a.b ⟧"
+          , "⟦ x(y) ↦ 42:a(z) ⟧"
+          , "⟦ x(y) ↦ ξ.a ⟧"
+          , "⟦ x(y) ↦ ⟦ ⟧.a ⟧"
+          , "⟦ x(y) ↦ ⟦ ⟧(a ↦ ξ) ⟧"
+          , "⟦ x(y) ↦ ⟦ ⟧:y ⟧"
+          ]
       )
 
   describe "rejects inline voids in an argument of an application (#2258)" $
@@ -838,14 +963,27 @@ spec = do
       parseExpression
       ( map
           (\ipt -> (ipt, Nothing :: Maybe Expression))
-          ["Φ.bool(v(x) ↦ ⟦ λ ⤍ L_fork ⟧)", "Q.x(y(z) ↦ FF-:Δ)", "Q.x(y(z) ↦ ⟦ w ↦ ξ ⟧:a)", "Q.x(a ↦ ξ, y(z, w) ↦ ⟦ ⟧)", "!e1(x(^,@) -> [[w -> !e2]])", "Q.x(y() -> [[]])", "Q.x(y(q) -> [[w -> !e]])"]
+          [ "Φ.bool(v(x) ↦ ⟦ λ ⤍ L_fork ⟧)"
+          , "Q.x(y(z) ↦ FF-:Δ)"
+          , "Q.x(y(z) ↦ ⟦ w ↦ ξ ⟧:a)"
+          , "Q.x(a ↦ ξ, y(z, w) ↦ ⟦ ⟧)"
+          , "!e1(x(^,@) -> [[w -> !e2]])"
+          , "Q.x(y() -> [[]])"
+          , "Q.x(y(q) -> [[w -> !e]])"
+          ]
       )
 
   describe "rejects a mix of ASCII and Unicode symbols under monoform" $
     fails
       (parseExpression' MONOFORM)
-      [ ("⟦ x -> ? ]]", "The ASCII symbol \"->\" at 1:5 mixes with the Unicode \"⟦\" at 1:1, while --monoform is set")
-      , ("[[ x ↦ ∅ ]]", "The Unicode symbol \"↦\" at 1:6 mixes with the ASCII \"[[\" at 1:1, while --monoform is set")
+      [
+        ( "⟦ x -> ? ]]"
+        , "The ASCII symbol \"->\" at 1:5 mixes with the Unicode \"⟦\" at 1:1, while --monoform is set"
+        )
+      ,
+        ( "[[ x ↦ ∅ ]]"
+        , "The Unicode symbol \"↦\" at 1:6 mixes with the ASCII \"[[\" at 1:1, while --monoform is set"
+        )
       , ("⟦\n  x -> ?\n⟧", "The ASCII symbol \"->\" at 2:5 mixes with the Unicode \"⟦\" at 1:1")
       , ("\"hi\".x(y ↦ ξ, z -> $)", "The ASCII symbol \"->\" at 1:17 mixes with the Unicode \"↦\" at 1:10")
       , ("[[ x -> ∅ ]]", "The Unicode symbol \"∅\" at 1:9")
@@ -886,11 +1024,54 @@ spec = do
       (parseExpression' MONOFORM)
       [ ("[[ x -> ? ]]", Just (ExFormation [BiVoid (AtLabel "x")]))
       , ("⟦ x ↦ ∅ ⟧", Just (ExFormation [BiVoid (AtLabel "x")]))
-      , ("\"hi\".x(k -> 42)", Just (ExApplication (ExDispatch (DataString (BtMany ["68", "69"])) (AtLabel "x")) (ArTau (AtLabel "k") (DataNumber (BtMany ["40", "45", "00", "00", "00", "00", "00", "00"])))))
+      ,
+        ( "\"hi\".x(k -> 42)"
+        , Just
+            ( ExApplication
+                (ExDispatch (DataString (BtMany ["68", "69"])) (AtLabel "x"))
+                (ArTau (AtLabel "k") (DataNumber (BtMany ["40", "45", "00", "00", "00", "00", "00", "00"])))
+            )
+        )
       , ("Q:λ", Just (ExFormation [BiLambda (Function "Q")]))
       , ("T:L", Just (ExFormation [BiLambda (Function "T")]))
-      , ("Q.x(k -> [[ D> 00-, L> Fn, ^ -> $, @ -> T, y -> !e1, z -> 01-:D ]])", Just (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "k") (ExFormation [BiDelta (BtOne "00"), BiLambda (Function "Fn"), BiTau AtRho ExXi, BiTau AtPhi ExTermination, BiTau (AtLabel "y") (ExMeta "e1"), BiTau (AtLabel "z") (ExFormation [BiDelta (BtOne "01")])]))))
-      , ("Φ.x(k ↦ ⟦ Δ ⤍ 00-, λ ⤍ Fn, ρ ↦ ξ, φ ↦ ⊥, y ↦ 𝑒1, z ↦ 01-:Δ ⟧)", Just (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "k") (ExFormation [BiDelta (BtOne "00"), BiLambda (Function "Fn"), BiTau AtRho ExXi, BiTau AtPhi ExTermination, BiTau (AtLabel "y") (ExMeta "e1"), BiTau (AtLabel "z") (ExFormation [BiDelta (BtOne "01")])]))))
+      ,
+        ( "Q.x(k -> [[ D> 00-, L> Fn, ^ -> $, @ -> T, y -> !e1, z -> 01-:D ]])"
+        , Just
+            ( ExApplication
+                (ExDispatch ExRoot (AtLabel "x"))
+                ( ArTau
+                    (AtLabel "k")
+                    ( ExFormation
+                        [ BiDelta (BtOne "00")
+                        , BiLambda (Function "Fn")
+                        , BiTau AtRho ExXi
+                        , BiTau AtPhi ExTermination
+                        , BiTau (AtLabel "y") (ExMeta "e1")
+                        , BiTau (AtLabel "z") (ExFormation [BiDelta (BtOne "01")])
+                        ]
+                    )
+                )
+            )
+        )
+      ,
+        ( "Φ.x(k ↦ ⟦ Δ ⤍ 00-, λ ⤍ Fn, ρ ↦ ξ, φ ↦ ⊥, y ↦ 𝑒1, z ↦ 01-:Δ ⟧)"
+        , Just
+            ( ExApplication
+                (ExDispatch ExRoot (AtLabel "x"))
+                ( ArTau
+                    (AtLabel "k")
+                    ( ExFormation
+                        [ BiDelta (BtOne "00")
+                        , BiLambda (Function "Fn")
+                        , BiTau AtRho ExXi
+                        , BiTau AtPhi ExTermination
+                        , BiTau (AtLabel "y") (ExMeta "e1")
+                        , BiTau (AtLabel "z") (ExFormation [BiDelta (BtOne "01")])
+                        ]
+                    )
+                )
+            )
+        )
       ]
 
   describe "accepts a mix of ASCII and Unicode symbols without monoform" $
@@ -902,7 +1083,13 @@ spec = do
 
   describe "parseExpressionThrows' under monoform" $
     forM_
-      [ ("throws on a program mixing ASCII and Unicode symbols", parseExpressionThrows' MONOFORM "⟦ x -> ? ]]" `shouldThrow` anyException)
-      , ("returns the expression of a program spelled in Unicode alone", parseExpressionThrows' MONOFORM "⟦ x ↦ ∅ ⟧" `shouldReturn` ExFormation [BiVoid (AtLabel "x")])
+      [
+        ( "throws on a program mixing ASCII and Unicode symbols"
+        , parseExpressionThrows' MONOFORM "⟦ x -> ? ]]" `shouldThrow` anyException
+        )
+      ,
+        ( "returns the expression of a program spelled in Unicode alone"
+        , parseExpressionThrows' MONOFORM "⟦ x ↦ ∅ ⟧" `shouldReturn` ExFormation [BiVoid (AtLabel "x")]
+        )
       ]
       (uncurry it)

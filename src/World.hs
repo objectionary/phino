@@ -52,12 +52,20 @@ world :: (Text -> [Expression]) -> Expression -> World
 world written whole = World written (IntSet.fromList (symbols whole)) (place [] whole)
   where
     place :: Path -> Expression -> Place
-    place path expr = Place (scanned written (const Nothing) (map Just (drop 1 (reverse (inits path)))) expr) (opened expr) (inside path expr)
+    place path expr =
+      Place
+        (scanned written (const Nothing) (map Just (drop 1 (reverse (inits path)))) expr)
+        (opened expr)
+        (inside path expr)
     opened :: Expression -> Bool
     opened (ExFormation bds) = any ((`elem` [Just AtPhi, Just AtLambda]) . attributeFromBinding) bds
     opened _ = True
     inside :: Path -> Expression -> Map Attribute (Maybe Place)
-    inside path (ExFormation bds) = Map.fromList ([(attr, Nothing) | BiVoid attr <- bds] ++ [(attr, Just (place (path ++ [attr]) expr)) | BiTau attr expr <- bds])
+    inside path (ExFormation bds) =
+      Map.fromList
+        ( [(attr, Nothing) | BiVoid attr <- bds]
+            ++ [(attr, Just (place (path ++ [attr]) expr)) | BiTau attr expr <- bds]
+        )
     inside _ _ = Map.empty
 
 holds :: World -> Int -> Bool
@@ -68,12 +76,16 @@ spells look whole@(World written _ root) terms idxs = not (null (foldl narrowed 
   where
     narrowed :: [Int] -> Expression -> [Int]
     narrowed [] _ = []
-    narrowed left term = filter (`IntSet.member` gathered Set.empty IntSet.empty (Set.toList (scanned written look [] term)._paths)) left
+    narrowed left term =
+      filter
+        (`IntSet.member` gathered Set.empty IntSet.empty (Set.toList (scanned written look [] term)._paths))
+        left
     gathered :: Set Path -> IntSet -> [Path] -> IntSet
     gathered _ held [] = held
     gathered seen held (path : rest)
       | Set.member path seen = gathered seen held rest
-      | otherwise = gathered (Set.insert path seen) (IntSet.union held found._symbols) (Set.toList found._paths ++ rest)
+      | otherwise =
+          gathered (Set.insert path seen) (IntSet.union held found._symbols) (Set.toList found._paths ++ rest)
       where
         found :: Found
         found = walked root path
@@ -90,9 +102,13 @@ scanned written look outer whole = case execState (goExpr outer outer whole) (Wa
   where
     goExpr :: Scope -> Scope -> Expression -> State Walk ()
     goExpr scope home term = do
-      seen <- gets (\(Walk met _ _) -> (scope, home, term) `elem` IntMap.findWithDefault [] (hashExpression term) met)
+      seen <-
+        gets
+          (\(Walk met _ _) -> (scope, home, term) `elem` IntMap.findWithDefault [] (hashExpression term) met)
       unless seen $ do
-        modify' (\(Walk met fired found) -> Walk (IntMap.insertWith (++) (hashExpression term) [(scope, home, term)] met) fired found)
+        modify'
+          ( \(Walk met fired found) -> Walk (IntMap.insertWith (++) (hashExpression term) [(scope, home, term)] met) fired found
+          )
         nested scope home term
     nested :: Scope -> Scope -> Expression -> State Walk ()
     nested scope home term = case (around scope home term, term) of

@@ -75,48 +75,114 @@ runRewrite OptsRewrite{..} = do
   input <- readInput _inputFile
   (expr, atoms) <- parseInputWithAtoms input _inputFormat _monoform
   validateXmirTopLevel _outputFormat expr
-  logDebug (printf "Amount of rewriting cycles across all the rules: %d, per rule: %d" _maxCycles _maxDepth)
+  logDebug
+    (printf "Amount of rewriting cycles across all the rules: %d, per rule: %d" _maxCycles _maxDepth)
   let listing = case (rules, _inputFormat) of
         ([], PHI) -> (\_ -> escapeXMLText input)
-        (_, _) -> (\rewritten -> escapeXMLText (P.printExpression' rewritten (_sugarType, UNICODE, _flat, _margin)))
+        (_, _) ->
+          (\rewritten -> escapeXMLText (P.printExpression' rewritten (_sugarType, UNICODE, _flat, _margin)))
       xmirCtx = XmirContext _omitListing _omitComments _hideRho listing atoms
       printCtx = toPrintCtx xmirCtx foc
       exclude = (`F.exclude` excluded)
       include = (`F.include` included)
   save <- saveStepFunc _stepsDir printCtx included excluded expr
   build <- builder linked expr
-  let steps = map ((if _cheat then cheating else id) . (if _preserveOrder then interpreted' Ordered else stepOf linked)) rules
-  (rewrittens, exceeded) <- rewrite expr steps (RewriteContext loc _maxDepth _maxCycles _depthSensitive Nothing build linked._normal (every steps) _must _breakpoint save dontSaveMade)
+  let steps =
+        map
+          ((if _cheat then cheating else id) . (if _preserveOrder then interpreted' Ordered else stepOf linked))
+          rules
+  (rewrittens, exceeded) <-
+    rewrite
+      expr
+      steps
+      ( RewriteContext
+          loc
+          _maxDepth
+          _maxCycles
+          _depthSensitive
+          Nothing
+          build
+          linked._normal
+          (every steps)
+          _must
+          _breakpoint
+          save
+          dontSaveMade
+      )
   when (isJust _breakpoint && NE.length rewrittens == 1) (clearedStepsDir _stepsDir)
-  rewrittens' <- exclude (if _sequence then NE.toList rewrittens else [NE.last rewrittens]) >>= include
+  rewrittens' <-
+    exclude (if _sequence then NE.toList rewrittens else [NE.last rewrittens]) >>= include
   logDebug (printf "Printing rewritten 𝜑-expression as %s" (show _outputFormat))
   exprs <- printRewrittens printCtx (rewrittens', exceeded)
   output _targetFile exprs
   where
     validateOpts :: IO ()
     validateOpts = do
-      when (_inPlace && isNothing _inputFile) (invalidCLIArguments "The option --in-place requires an input file")
-      when (_inPlace && isJust _targetFile) (invalidCLIArguments "The options --in-place and --target cannot be used together")
-      when (_inPlace && _outputFormat /= _inputFormat) (invalidCLIArguments "The option --in-place requires the output format to match the input format")
-      when (_inPlace && _sequence) (invalidCLIArguments "The options --in-place and --sequence cannot be used together, since the file must keep one program")
+      when
+        (_inPlace && isNothing _inputFile)
+        (invalidCLIArguments "The option --in-place requires an input file")
+      when
+        (_inPlace && isJust _targetFile)
+        (invalidCLIArguments "The options --in-place and --target cannot be used together")
+      when
+        (_inPlace && _outputFormat /= _inputFormat)
+        (invalidCLIArguments "The option --in-place requires the output format to match the input format")
+      when
+        (_inPlace && _sequence)
+        ( invalidCLIArguments
+            "The options --in-place and --sequence cannot be used together, since the file must keep one program"
+        )
       focusedExpr <- parseExpressionThrows _focus
-      when (_inPlace && focusedExpr /= ExRoot) (invalidCLIArguments "The options --in-place and --focus cannot be used together, since the file must keep the whole program")
-      when (_inPlace && not (null _show)) (invalidCLIArguments "The options --in-place and --show cannot be used together, since the file must keep the whole program")
-      when (_inPlace && not (null _hide)) (invalidCLIArguments "The options --in-place and --hide cannot be used together, since the file must keep the whole program")
-      when (_inPlace && _hideRho) (invalidCLIArguments "The options --in-place and --hide-rho cannot be used together, since the file must keep the whole program")
-      when (_update && _inPlace) (invalidCLIArguments "The options --update and --in-place cannot be used together")
-      when (_preserveOrder && _normalize) (invalidCLIArguments "The options --preserve-order and --normalize cannot be used together, since the built-in rules match the bindings of a formation in any order")
-      when (_update && isNothing _targetFile) (invalidCLIArguments "The option --update requires --target")
-      when (_update && isNothing _inputFile) (invalidCLIArguments "The option --update requires an input file")
+      when
+        (_inPlace && focusedExpr /= ExRoot)
+        ( invalidCLIArguments
+            "The options --in-place and --focus cannot be used together, since the file must keep the whole program"
+        )
+      when
+        (_inPlace && not (null _show))
+        ( invalidCLIArguments
+            "The options --in-place and --show cannot be used together, since the file must keep the whole program"
+        )
+      when
+        (_inPlace && not (null _hide))
+        ( invalidCLIArguments
+            "The options --in-place and --hide cannot be used together, since the file must keep the whole program"
+        )
+      when
+        (_inPlace && _hideRho)
+        ( invalidCLIArguments
+            "The options --in-place and --hide-rho cannot be used together, since the file must keep the whole program"
+        )
+      when
+        (_update && _inPlace)
+        (invalidCLIArguments "The options --update and --in-place cannot be used together")
+      when
+        (_preserveOrder && _normalize)
+        ( invalidCLIArguments
+            "The options --preserve-order and --normalize cannot be used together, since the built-in rules match the bindings of a formation in any order"
+        )
+      when
+        (_update && isNothing _targetFile)
+        (invalidCLIArguments "The option --update requires --target")
+      when
+        (_update && isNothing _inputFile)
+        (invalidCLIArguments "The option --update requires an input file")
       when (length _show > 1) (invalidCLIArguments "The option --show can be used only once")
-      when (_headers && not _sequence) (invalidCLIArguments "The option --headers requires --sequence, since only the intermediate steps get headers")
+      when
+        (_headers && not _sequence)
+        ( invalidCLIArguments
+            "The option --headers requires --sequence, since only the intermediate steps get headers"
+        )
       validateLatexOptions
         _outputFormat
         [(_nonumber, "nonumber"), (_compress, "compress")]
         [(_expression, "expression"), (_label, "label"), (_meetPrefix, "meet-prefix")]
         [(_meetPopularity, "meet-popularity"), (_meetLength, "meet-length")]
       validateMust' _must
-      validateXmirOptions _outputFormat [(_omitListing, "omit-listing"), (_omitComments, "omit-comments")] _focus
+      validateXmirOptions
+        _outputFormat
+        [(_omitListing, "omit-listing"), (_omitComments, "omit-comments")]
+        _focus
     checkUpdate :: IO ()
     checkUpdate = case (_update, _inputFile, _targetFile) of
       (True, Just src, Just tgt) -> do
@@ -133,7 +199,13 @@ runRewrite OptsRewrite{..} = do
       let names = map (.name) rules
        in unless
             (rule `elem` names)
-            (invalidCLIArguments (printf "The rule '%s' provided in '--breakpoint' option is absent across given rewriting rules: %s" rule (intercalate ", " names)))
+            ( invalidCLIArguments
+                ( printf
+                    "The rule '%s' provided in '--breakpoint' option is absent across given rewriting rules: %s"
+                    rule
+                    (intercalate ", " names)
+                )
+            )
     output :: Maybe FilePath -> String -> IO ()
     output target expr = case (_inPlace, target, _inputFile) of
       (True, _, Just file) -> do
@@ -176,7 +248,15 @@ printed :: Maybe Deadline -> Int -> Bool -> [IO String] -> IO ()
 printed deadline cap unfinished texts = do
   sentry <- watch
   room <- if unfinished then roomy cap else pure cap
-  handle (throwIO . exceeded) (watched sentry (if unfinished then Nothing else deadline) (Just room) (mapM (>>= spelt . L.pack) texts)) >>= mapM_ L.putStrLn
+  handle
+    (throwIO . exceeded)
+    ( watched
+        sentry
+        (if unfinished then Nothing else deadline)
+        (Just room)
+        (mapM (>>= spelt . L.pack) texts)
+    )
+    >>= mapM_ L.putStrLn
   where
     spelt :: L.Text -> IO L.Text
     spelt text = text <$ evaluate (L.length text)
@@ -195,7 +275,8 @@ runDataize args OptsDataize{..} = do
   [loc] <- validatedDispatches "locator" [_locator]
   [foc] <- validatedDispatches "focus" [_focus]
   validateNoOverlap "show" included "hide" excluded
-  (input, expr, atoms) <- bounded deadline (Just _maxMemory) (loaded _inputFile _inputFormat _monoform)
+  (input, expr, atoms) <-
+    bounded deadline (Just _maxMemory) (loaded _inputFile _inputFormat _monoform)
   setStdGen (mkStdGen _seed)
   let printCtx = toPrintCtx atoms foc
       exclude = (`F.exclude` excluded)
@@ -218,18 +299,64 @@ runDataize args OptsDataize{..} = do
       _terse
       printCtx
       ( \record -> do
-          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Dataization, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Dataization [] [] [] (Just facts) lambdas [] False Nothing build reduction evaluation save record linked
+          let ctx =
+                ReduceContext
+                  loc
+                  loc
+                  Nothing
+                  barren
+                  _maxDepth
+                  _maxCycles
+                  _maxNodes
+                  (Just _maxMemory)
+                  (Steps _maxSteps 0)
+                  tally
+                  minted
+                  named
+                  deadline
+                  sentry
+                  memo
+                  1
+                  (Just (1, Dataization, loc))
+                  _depthSensitive
+                  _shuffle
+                  _partial
+                  _acyclic
+                  _maxLoops
+                  Dataization
+                  []
+                  []
+                  []
+                  (Just facts)
+                  lambdas
+                  []
+                  False
+                  Nothing
+                  build
+                  reduction
+                  evaluation
+                  save
+                  record
+                  linked
           (announcement, universe, aiming) <- aimed printCtx Dataization header _inside expr ctx
-          (,universe,aiming._locator) <$> embarked aiming universe Residual (announcement >> started universe aiming) (dataize universe emptyState aiming)
+          (,universe,aiming._locator)
+            <$> embarked
+              aiming
+              universe
+              Residual
+              (announcement >> started universe aiming)
+              (dataize universe emptyState aiming)
       )
   printed deadline _maxMemory (case outcome of Residual _ -> True; Dataized _ -> False) $
     [exclude chain >>= include >>= \shown -> printRewrittens printCtx (shown, False) | _sequence]
-      ++ [printOutcome printCtx (resolvedAnswer foc aim universe chain excluded included) outcome | not _quiet]
+      ++ [ printOutcome printCtx (resolvedAnswer foc aim universe chain excluded included) outcome | not _quiet
+         ]
   where
     printOutcome :: PrintContext -> (Expression -> IO Expression) -> Outcome -> IO String
     printOutcome _ _ (Dataized bytes) = pure (P.printBytes bytes)
     printOutcome ctx resolve (Residual residue) = do
-      logDebug "Dataization got stuck on a λ function that cannot fire, printing the residual program (--partial)"
+      logDebug
+        "Dataization got stuck on a λ function that cannot fire, printing the residual program (--partial)"
       answer <- resolve residue
       validateXmirTopLevel _outputFormat answer
       printAnswer ctx answer
@@ -240,20 +367,47 @@ runDataize args OptsDataize{..} = do
         [(_nonumber, "nonumber"), (_compress, "compress")]
         [(_expression, "expression"), (_label, "label"), (_meetPrefix, "meet-prefix")]
         [(_meetPopularity, "meet-popularity"), (_meetLength, "meet-length")]
-      validateXmirOptions _outputFormat [(_omitListing, "omit-listing"), (_omitComments, "omit-comments")] _focus
+      validateXmirOptions
+        _outputFormat
+        [(_omitListing, "omit-listing"), (_omitComments, "omit-comments")]
+        _focus
       when (length _show > 1) (invalidCLIArguments "The option --show can be used only once")
-      when (_headers && not _sequence) (invalidCLIArguments "The option --headers requires --sequence, since only the intermediate steps get headers")
-      when (isJust _abridged && isNothing _protocol && isNothing _minutes) (invalidCLIArguments "The option --abridged requires --protocol or --minutes, since only the protocol is abridged")
-      when (_profile && isNothing _minutes) (invalidCLIArguments "The option --profile requires --minutes, since only the minutes are profiled")
-      when (_terse && isNothing _minutes) (invalidCLIArguments "The option --terse requires --minutes, since only the minutes are terse")
-      when (_terse && _profile) (invalidCLIArguments "The options --terse and --profile cannot be used together, since terse lines hold symbols only")
-      when (_abridgedData && isNothing _abridged) (invalidCLIArguments "The option --abridged-data requires --abridged, since only an abridged protocol cuts its data")
-      when (_maxLoops > 0 && not _acyclic) (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
+      when
+        (_headers && not _sequence)
+        ( invalidCLIArguments
+            "The option --headers requires --sequence, since only the intermediate steps get headers"
+        )
+      when
+        (isJust _abridged && isNothing _protocol && isNothing _minutes)
+        ( invalidCLIArguments
+            "The option --abridged requires --protocol or --minutes, since only the protocol is abridged"
+        )
+      when
+        (_profile && isNothing _minutes)
+        (invalidCLIArguments "The option --profile requires --minutes, since only the minutes are profiled")
+      when
+        (_terse && isNothing _minutes)
+        (invalidCLIArguments "The option --terse requires --minutes, since only the minutes are terse")
+      when
+        (_terse && _profile)
+        ( invalidCLIArguments
+            "The options --terse and --profile cannot be used together, since terse lines hold symbols only"
+        )
+      when
+        (_abridgedData && isNothing _abridged)
+        ( invalidCLIArguments
+            "The option --abridged-data requires --abridged, since only an abridged protocol cuts its data"
+        )
+      when
+        (_maxLoops > 0 && not _acyclic)
+        (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
       when (isJust _inside) $ do
         parsed <- parseExpressionThrows _locator
         when
           (parsed /= ExRoot)
-          (invalidCLIArguments "The options --inside and --locator cannot be used together, since --inside aims the run at the binding it mints")
+          ( invalidCLIArguments
+              "The options --inside and --locator cannot be used together, since --inside aims the run at the binding it mints"
+          )
     toPrintCtx :: Atoms -> Expression -> PrintContext
     toPrintCtx atoms focus =
       PrintCtx
@@ -290,7 +444,8 @@ runMorph args OptsMorph{..} = do
   [loc] <- validatedDispatches "locator" [_locator]
   [foc] <- validatedDispatches "focus" [_focus]
   validateNoOverlap "show" included "hide" excluded
-  (input, expr, atoms) <- bounded deadline (Just _maxMemory) (loaded _inputFile _inputFormat _monoform)
+  (input, expr, atoms) <-
+    bounded deadline (Just _maxMemory) (loaded _inputFile _inputFormat _monoform)
   setStdGen (mkStdGen _seed)
   let printCtx = toPrintCtx atoms foc
       exclude = (`F.exclude` excluded)
@@ -313,16 +468,62 @@ runMorph args OptsMorph{..} = do
       _terse
       printCtx
       ( \record -> do
-          let ctx = ReduceContext loc loc Nothing barren _maxDepth _maxCycles _maxNodes (Just _maxMemory) (Steps _maxSteps 0) tally minted named deadline sentry memo 1 (Just (1, Morphing, loc)) _depthSensitive _shuffle _partial _acyclic _maxLoops Morphing [] [] [] (Just facts) lambdas [] False Nothing build reduction evaluation save record linked
+          let ctx =
+                ReduceContext
+                  loc
+                  loc
+                  Nothing
+                  barren
+                  _maxDepth
+                  _maxCycles
+                  _maxNodes
+                  (Just _maxMemory)
+                  (Steps _maxSteps 0)
+                  tally
+                  minted
+                  named
+                  deadline
+                  sentry
+                  memo
+                  1
+                  (Just (1, Morphing, loc))
+                  _depthSensitive
+                  _shuffle
+                  _partial
+                  _acyclic
+                  _maxLoops
+                  Morphing
+                  []
+                  []
+                  []
+                  (Just facts)
+                  lambdas
+                  []
+                  False
+                  Nothing
+                  build
+                  reduction
+                  evaluation
+                  save
+                  record
+                  linked
           (announcement, universe, aiming) <- aimed printCtx Morphing header _inside expr ctx
-          (,universe,aiming._locator) <$> embarked aiming universe Unfinished (announcement >> started universe aiming) (morph universe emptyState aiming)
+          (,universe,aiming._locator)
+            <$> embarked
+              aiming
+              universe
+              Unfinished
+              (announcement >> started universe aiming)
+              (morph universe emptyState aiming)
       )
   let (unfinished, morphed) = case yielded of
         Finished term -> (False, term)
         Unfinished term -> (True, term)
   printed deadline _maxMemory unfinished $
     [exclude chain >>= include >>= \shown -> printRewrittens printCtx (shown, False) | _sequence]
-      ++ [resolvedAnswer foc aim universe chain excluded included morphed >>= \answer -> validateXmirTopLevel _outputFormat answer >> printAnswer printCtx answer | not _quiet]
+      ++ [ resolvedAnswer foc aim universe chain excluded included morphed >>= \answer -> validateXmirTopLevel _outputFormat answer >> printAnswer printCtx answer
+         | not _quiet
+         ]
   where
     validateOpts :: IO ()
     validateOpts = do
@@ -331,20 +532,47 @@ runMorph args OptsMorph{..} = do
         [(_nonumber, "nonumber"), (_compress, "compress")]
         [(_expression, "expression"), (_label, "label"), (_meetPrefix, "meet-prefix")]
         [(_meetPopularity, "meet-popularity"), (_meetLength, "meet-length")]
-      validateXmirOptions _outputFormat [(_omitListing, "omit-listing"), (_omitComments, "omit-comments")] _focus
+      validateXmirOptions
+        _outputFormat
+        [(_omitListing, "omit-listing"), (_omitComments, "omit-comments")]
+        _focus
       when (length _show > 1) (invalidCLIArguments "The option --show can be used only once")
-      when (_headers && not _sequence) (invalidCLIArguments "The option --headers requires --sequence, since only the intermediate steps get headers")
-      when (isJust _abridged && isNothing _protocol && isNothing _minutes) (invalidCLIArguments "The option --abridged requires --protocol or --minutes, since only the protocol is abridged")
-      when (_profile && isNothing _minutes) (invalidCLIArguments "The option --profile requires --minutes, since only the minutes are profiled")
-      when (_terse && isNothing _minutes) (invalidCLIArguments "The option --terse requires --minutes, since only the minutes are terse")
-      when (_terse && _profile) (invalidCLIArguments "The options --terse and --profile cannot be used together, since terse lines hold symbols only")
-      when (_abridgedData && isNothing _abridged) (invalidCLIArguments "The option --abridged-data requires --abridged, since only an abridged protocol cuts its data")
-      when (_maxLoops > 0 && not _acyclic) (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
+      when
+        (_headers && not _sequence)
+        ( invalidCLIArguments
+            "The option --headers requires --sequence, since only the intermediate steps get headers"
+        )
+      when
+        (isJust _abridged && isNothing _protocol && isNothing _minutes)
+        ( invalidCLIArguments
+            "The option --abridged requires --protocol or --minutes, since only the protocol is abridged"
+        )
+      when
+        (_profile && isNothing _minutes)
+        (invalidCLIArguments "The option --profile requires --minutes, since only the minutes are profiled")
+      when
+        (_terse && isNothing _minutes)
+        (invalidCLIArguments "The option --terse requires --minutes, since only the minutes are terse")
+      when
+        (_terse && _profile)
+        ( invalidCLIArguments
+            "The options --terse and --profile cannot be used together, since terse lines hold symbols only"
+        )
+      when
+        (_abridgedData && isNothing _abridged)
+        ( invalidCLIArguments
+            "The option --abridged-data requires --abridged, since only an abridged protocol cuts its data"
+        )
+      when
+        (_maxLoops > 0 && not _acyclic)
+        (invalidCLIArguments "The option --max-loops requires --acyclic, since only --acyclic cuts a loop")
       when (isJust _inside) $ do
         parsed <- parseExpressionThrows _locator
         when
           (parsed /= ExRoot)
-          (invalidCLIArguments "The options --inside and --locator cannot be used together, since --inside aims the run at the binding it mints")
+          ( invalidCLIArguments
+              "The options --inside and --locator cannot be used together, since --inside aims the run at the binding it mints"
+          )
     toPrintCtx :: Atoms -> Expression -> PrintContext
     toPrintCtx atoms focus =
       PrintCtx
@@ -392,17 +620,32 @@ runExplain OptsExplain{..} = do
     validateOpts :: IO ()
     validateOpts = do
       let selected = length (filter id [_morph, _dataize, _contextualize])
-      when (selected == 0 && null _rules && not _normalize) (invalidCLIArguments "Either --rule, --normalize, --morph, --dataize or --contextualize must be specified")
-      when (selected > 1) (invalidCLIArguments "Only one of --morph, --dataize or --contextualize can be specified")
-      when (selected == 1 && not (null _rules)) (invalidCLIArguments "The --rule option cannot be used together with --morph, --dataize or --contextualize")
-      when (selected == 1 && _normalize) (invalidCLIArguments "The --normalize option cannot be used together with --morph, --dataize or --contextualize")
+      when
+        (selected == 0 && null _rules && not _normalize)
+        ( invalidCLIArguments
+            "Either --rule, --normalize, --morph, --dataize or --contextualize must be specified"
+        )
+      when
+        (selected > 1)
+        (invalidCLIArguments "Only one of --morph, --dataize or --contextualize can be specified")
+      when
+        (selected == 1 && not (null _rules))
+        ( invalidCLIArguments
+            "The --rule option cannot be used together with --morph, --dataize or --contextualize"
+        )
+      when
+        (selected == 1 && _normalize)
+        ( invalidCLIArguments
+            "The --normalize option cannot be used together with --morph, --dataize or --contextualize"
+        )
 
 runMerge :: OptsMerge -> IO ()
 runMerge OptsMerge{..} = do
   validateOpts
   inputs' <- traverse (readInput . Just) _inputs
   setStdGen (mkStdGen _seed)
-  (exprs, atoms) <- unzip <$> traverse (\input -> parseInputWithAtoms input _inputFormat _monoform) inputs'
+  (exprs, atoms) <-
+    unzip <$> traverse (\input -> parseInputWithAtoms input _inputFormat _monoform) inputs'
   expr <- merge exprs
   validateXmirTopLevel _outputFormat expr
   let listing = const (escapeXMLText (P.printExpression' expr (_sugarType, UNICODE, _flat, _margin)))
@@ -413,8 +656,13 @@ runMerge OptsMerge{..} = do
   where
     validateOpts :: IO ()
     validateOpts = do
-      when (null _inputs) (throwIO (InvalidCLIArguments "At least one input file must be specified for 'merge' command"))
-      validateXmirOptions _outputFormat [(_omitListing, "omit-listing"), (_omitComments, "omit-comments")] "Q"
+      when
+        (null _inputs)
+        (throwIO (InvalidCLIArguments "At least one input file must be specified for 'merge' command"))
+      validateXmirOptions
+        _outputFormat
+        [(_omitListing, "omit-listing"), (_omitComments, "omit-comments")]
+        "Q"
     toPrintCtx :: XmirContext -> PrintContext
     toPrintCtx xmirCtx =
       PrintCtx
@@ -440,7 +688,11 @@ runMerge OptsMerge{..} = do
 
 runMatch :: OptsMatch -> IO ()
 runMatch OptsMatch{..} = do
-  when (isJust _when && isNothing _pattern) (invalidCLIArguments "The option --when requires --pattern, since there is nothing to check it against")
+  when
+    (isJust _when && isNothing _pattern)
+    ( invalidCLIArguments
+        "The option --when requires --pattern, since there is nothing to check it against"
+    )
   setStdGen (mkStdGen _seed)
   input <- readInput _inputFile
   expr <- parseInput input PHI _monoform
@@ -448,13 +700,22 @@ runMatch OptsMatch{..} = do
     then logDebug "The --pattern is not provided, no substitutions are built"
     else do
       ptn <- parseExpressionThrows (fromJust _pattern)
-      when (crowded ptn && not _preserveOrder) (invalidCLIArguments "The --pattern holds two binding metas in one formation, while the bindings of a formation have no order unless --preserve-order is given")
+      when
+        (crowded ptn && not _preserveOrder)
+        ( invalidCLIArguments
+            "The --pattern holds two binding metas in one formation, while the bindings of a formation have no order unless --preserve-order is given"
+        )
       condition <- traverse parseConditionThrows _when
       traverse_ (throwIO . AnonymousMetaInCondition . T.unpack) (anonymous condition)
       traverse_ (throwIO . UnboundMetaInCondition . T.unpack) (listToMaybe (unboundMetas ptn condition))
       linked <- engine
       build <- builder linked expr
-      substs <- matchExpressionInOrder (if _preserveOrder then Ordered else Unordered) expr (rule ptn condition) (RuleContext build Nothing linked._normal False)
+      substs <-
+        matchExpressionInOrder
+          (if _preserveOrder then Ordered else Unordered)
+          expr
+          (rule ptn condition)
+          (RuleContext build Nothing linked._normal False)
       if null substs
         then throwIO EmptySubstsOnMatch
         else putStrLn (P.printSubsts' substs (_sugarType, UNICODE, _flat, defaultMargin))
@@ -476,7 +737,18 @@ runSodg OptsSodg{..} = do
 runCompile :: OptsCompile -> IO ()
 runCompile OptsCompile{..} = do
   custom <- getRules Unordered False False _rules
-  source <- either (throwIO . CouldNotCompile) pure (emitted Y.normalizationRules custom Y.contextualizationRules Y.morphingRules Y.dataizationRules current)
+  source <-
+    either
+      (throwIO . CouldNotCompile)
+      pure
+      ( emitted
+          Y.normalizationRules
+          custom
+          Y.contextualizationRules
+          Y.morphingRules
+          Y.dataizationRules
+          current
+      )
   overwrite _targetFile source
   logInfo (printf "The rules were compiled into '%s'" _targetFile)
   root <- projectRootOf (takeDirectory _targetFile)
@@ -486,10 +758,16 @@ runCompile OptsCompile{..} = do
       let localFile = dir </> "cabal.project.local"
       exists <- doesFileExist localFile
       if exists
-        then putStrLn (printf "The file '%s' exists, so add these lines to it to link the compiled rules in:\npackage phino\n  flags: +compiled" localFile)
+        then
+          putStrLn
+            ( printf
+                "The file '%s' exists, so add these lines to it to link the compiled rules in:\npackage phino\n  flags: +compiled"
+                localFile
+            )
         else do
           overwrite localFile "package phino\n  flags: +compiled\n"
-          logInfo (printf "The file '%s' was written, so the next build links the compiled rules in" localFile)
+          logInfo
+            (printf "The file '%s' was written, so the next build links the compiled rules in" localFile)
   where
     projectRootOf :: FilePath -> IO (Maybe FilePath)
     projectRootOf dir = do
@@ -500,7 +778,15 @@ runCompile OptsCompile{..} = do
         then pure (Just full)
         else if parent == full then pure Nothing else projectRootOf parent
 
-resolvedAnswer :: Expression -> Expression -> Expression -> [(Expression, b)] -> [Expression] -> [Expression] -> Expression -> IO Expression
+resolvedAnswer ::
+  Expression ->
+  Expression ->
+  Expression ->
+  [(Expression, b)] ->
+  [Expression] ->
+  [Expression] ->
+  Expression ->
+  IO Expression
 resolvedAnswer foc aim universe chain excluded included expr =
   if foc == ExRoot
     then filteredAt aim universe excluded included expr

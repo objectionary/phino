@@ -3,7 +3,14 @@
 
 module FilesSpec where
 
-import Control.Concurrent (forkIOWithUnmask, getNumCapabilities, killThread, myThreadId, setNumCapabilities, throwTo)
+import Control.Concurrent
+  ( forkIOWithUnmask
+  , getNumCapabilities
+  , killThread
+  , myThreadId
+  , setNumCapabilities
+  , throwTo
+  )
 import Control.Exception (ErrorCall (ErrorCall), SomeException, bracket, try, uninterruptibleMask_)
 import Control.Monad (forM, forM_, void, when)
 import Data.ByteString qualified as BS
@@ -77,7 +84,10 @@ spec = do
       TE.decodeUtf8 <$> BS.readFile path `shouldReturn` T.pack "{⟦ original ↦ ∅ ⟧}"
     it "leaves no temporary file when the new content fails half-way" $ withScratchDir $ \dir -> do
       BS.writeFile (dir </> "lonely.phi") BS.empty
-      void (try (overwrite (dir </> "lonely.phi") (replicate 100000 'ω' ++ error "broken tail")) :: IO (Either ErrorCall ()))
+      void
+        ( try (overwrite (dir </> "lonely.phi") (replicate 100000 'ω' ++ error "broken tail")) ::
+            IO (Either ErrorCall ())
+        )
       listDirectory dir `shouldReturn` ["lonely.phi"]
     it "answers a cut at any moment with nothing but the cut" $ withScratchDir $ \dir ->
       bracket (getNumCapabilities <* setNumCapabilities 2) setNumCapabilities $ \_ -> do
@@ -85,9 +95,16 @@ spec = do
         let spinning :: Double -> IO ()
             spinning due = getMonotonicTime >>= (`when` spinning due) . (< due)
             cutting :: Int -> IO ()
-            cutting delay = getMonotonicTime >>= spinning . (+ fromIntegral delay / 1000000) >> throwTo caller (ErrorCall "cut")
+            cutting delay =
+              getMonotonicTime >>= spinning . (+ fromIntegral delay / 1000000) >> throwTo caller (ErrorCall "cut")
         outcomes <- forM [0 .. 1999 :: Int] $ \turn ->
-          try (bracket (forkIOWithUnmask (\unmask -> unmask (cutting (turn `mod` 400)))) (uninterruptibleMask_ . killThread) (const (overwrite (dir </> "ξut.phi") (replicate 200 'ж')))) :: IO (Either SomeException ())
+          try
+            ( bracket
+                (forkIOWithUnmask (\unmask -> unmask (cutting (turn `mod` 400))))
+                (uninterruptibleMask_ . killThread)
+                (const (overwrite (dir </> "ξut.phi") (replicate 200 'ж')))
+            ) ::
+            IO (Either SomeException ())
         filter (/= "cut") [show failure | Left failure <- outcomes] `shouldBe` []
     it "writes through a symbolic link and keeps the link" $ withScratchDir $ \dir -> do
       let real = dir </> "real.phi"

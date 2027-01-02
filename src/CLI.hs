@@ -88,7 +88,10 @@ runCLI args = handle (handler config) $ do
       CmdCompile OptsCompile{_logLevel, _logLines} -> (_logLevel, _logLines)
     checkPin :: Maybe Pin -> IO ()
     checkPin Nothing = pure ()
-    checkPin (Just (PinFile file)) = ensuredFile file >>= readFile >>= checkPin . Just . PinVersion . dropWhileEnd isSpace . dropWhile isSpace
+    checkPin (Just (PinFile file)) =
+      ensuredFile file
+        >>= readFile
+        >>= checkPin . Just . PinVersion . dropWhileEnd isSpace . dropWhile isSpace
     checkPin (Just (PinVersion expected))
       | expected == actual = pure ()
       | otherwise = throwIO (VersionMismatch expected actual)

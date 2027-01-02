@@ -43,7 +43,9 @@ instance WithMargin EXPRESSION where
         wide = withMargin' (extra + lengthOf attr + 1, margin) expr
         narrow = withMargin' (extra, margin - lengthOf attr - 1) expr
         asset = if lastLineWidthAtMostFrom extra margin wide + lengthOf attr + 1 <= margin then wide else narrow
-     in if fits extra margin single then single else EX_SINGLE (PA_TAU attr arrow asset) space (withMargin' cfg formation)
+     in if fits extra margin single
+          then single
+          else EX_SINGLE (PA_TAU attr arrow asset) space (withMargin' cfg formation)
   withMargin' cfg@(extra, margin) ex@EX_APPLICATION{tab = tab@(TAB indt), ..} =
     let single = toSingleLine ex
         main = withMargin' cfg expr

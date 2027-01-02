@@ -177,7 +177,8 @@ shared (Language left) (Language right) = go (Set.singleton (0, 0)) [((0, 0), []
     edges table state = Map.findWithDefault [] state table
 
 automaton :: Pattern -> Language
-automaton pattern = Language (Map.fromListWith (flip (++)) [(from, [edge]) | (from, edge) <- snd (build pattern 0 1 2)])
+automaton pattern =
+  Language (Map.fromListWith (flip (++)) [(from, [edge]) | (from, edge) <- snd (build pattern 0 1 2)])
   where
     build :: Pattern -> Int -> Int -> Int -> (Int, [(Int, Edge)])
     build (Chars span') from to next = (next, [(from, Step span' to)])
@@ -189,7 +190,8 @@ automaton pattern = Language (Map.fromListWith (flip (++)) [(from, [edge]) | (fr
        in (last', head' ++ tail')
     build (Choice options) from to next =
       foldl
-        (\(counter, done) option -> let (counter', made) = build option from to counter in (counter', done ++ made))
+        ( \(counter, done) option -> let (counter', made) = build option from to counter in (counter', done ++ made)
+        )
         (next, [])
         options
     build (Repeat 0 (Just 0) _) from to next = (next, [(from, Free to)])
@@ -225,7 +227,12 @@ complement (Span ranges) = Span (go minBound ranges)
 
 meet :: Span -> Span -> Span
 meet (Span first) (Span second) =
-  Span [(max low low', min high high') | (low, high) <- first, (low', high') <- second, max low low' <= min high high']
+  Span
+    [ (max low low', min high high')
+    | (low, high) <- first
+    , (low', high') <- second
+    , max low low' <= min high high'
+    ]
 
 sample :: Span -> Maybe Char
 sample (Span ranges) =

@@ -27,7 +27,8 @@ withoutRho sugar = goExpr
     goExpr EX_FORMATION{..} = case goBinding binding of
       empty@BI_EMPTY{} -> EX_FORMATION lsb NO_EOL NO_TAB empty NO_EOL NO_TAB rsb
       binding'@BI_PAIR{pair = pair', bindings = BDS_EMPTY{}}
-        | sugar == SWEET && sugared pair' -> EX_SINGLE pair' NO_SPACE (EX_FORMATION lsb eol tab binding' eol' tab' rsb)
+        | sugar == SWEET && sugared pair' ->
+            EX_SINGLE pair' NO_SPACE (EX_FORMATION lsb eol tab binding' eol' tab' rsb)
       binding' -> EX_FORMATION lsb eol tab binding' eol' tab' rsb
     goExpr EX_DISPATCH{..} = EX_DISPATCH (goExpr expr) space attr
     goExpr EX_APPLICATION{..} = case goArgument argument of
@@ -136,7 +137,16 @@ instance ToSalty EXPRESSION where
   toSalty EX_DISPATCH{..} = EX_DISPATCH (toSalty expr) space attr
   toSalty formation@EX_FORMATION{binding = BI_EMPTY{}} = formation
   toSalty EX_FORMATION{..} = EX_FORMATION lsb eol tab (toSalty binding) eol' tab' rsb
-  toSalty EX_APPLICATION{argument = AA_TAU tau, ..} = EX_APPLICATION (toSalty expr) space EOL (TAB indent) (AA_TAU (toSalty tau)) EOL (TAB (indent - 1)) indent
+  toSalty EX_APPLICATION{argument = AA_TAU tau, ..} =
+    EX_APPLICATION
+      (toSalty expr)
+      space
+      EOL
+      (TAB indent)
+      (AA_TAU (toSalty tau))
+      EOL
+      (TAB (indent - 1))
+      indent
   toSalty EX_APPLICATION{argument = AA_TAUS taus, ..} =
     foldl
       toApplication
@@ -145,7 +155,15 @@ instance ToSalty EXPRESSION where
     where
       toApplication :: EXPRESSION -> PAIR -> EXPRESSION
       toApplication exp pair =
-        EX_APPLICATION exp space EOL (TAB indent) (AA_TAU (APP_BINDING (toSalty pair))) EOL (TAB (indent - 1)) indent
+        EX_APPLICATION
+          exp
+          space
+          EOL
+          (TAB indent)
+          (AA_TAU (APP_BINDING (toSalty pair)))
+          EOL
+          (TAB (indent - 1))
+          indent
       tauToPairs :: BINDING -> [PAIR]
       tauToPairs BI_PAIR{..} = pair : tausToPairs bindings
       tauToPairs BI_EMPTY{} = []
@@ -236,8 +254,14 @@ instance ToSalty BINDINGS where
 instance ToSalty PAIR where
   toSalty PA_TAU{..} = PA_TAU attr arrow (toSalty expr)
   toSalty PA_FORMATION{voids, attr, arrow, expr = EX_SINGLE{formation}} = toSalty (PA_FORMATION attr voids arrow formation)
-  toSalty PA_FORMATION{voids = voids@(_ : _), attr, arrow, expr = EX_FORMATION{lsb, tab = NO_TAB, binding = body@BI_EMPTY{tab = inside@(TAB depth)}, rsb}} =
-    toSalty (PA_FORMATION attr voids arrow (EX_FORMATION lsb EOL inside body EOL (TAB (depth - 1)) rsb))
+  toSalty
+    PA_FORMATION
+      { voids = voids@(_ : _)
+      , attr
+      , arrow
+      , expr = EX_FORMATION{lsb, tab = NO_TAB, binding = body@BI_EMPTY{tab = inside@(TAB depth)}, rsb}
+      } =
+      toSalty (PA_FORMATION attr voids arrow (EX_FORMATION lsb EOL inside body EOL (TAB (depth - 1)) rsb))
   toSalty PA_FORMATION{voids, attr, arrow, expr = EX_FORMATION{..}} =
     PA_TAU attr arrow (toSalty (EX_FORMATION lsb eol tab (joinToBinding voids binding) eol' tab' rsb))
     where

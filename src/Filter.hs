@@ -8,7 +8,9 @@ module Filter (include, include', exclude, exclude') where
 import AST
 import Control.Exception (throwIO)
 import Data.Maybe (fromMaybe)
-import Locator (LocatorException (CanNotFindObjectByLocator, CanNotHideWholeProgram, InvalidLocatorProvided))
+import Locator
+  ( LocatorException (CanNotFindObjectByLocator, CanNotHideWholeProgram, InvalidLocatorProvided)
+  )
 import Misc
 import Rewriter
 
@@ -18,13 +20,15 @@ exclude' expr fqns = foldl hidden expr <$> traverse located fqns
     located :: Expression -> IO [Attribute]
     located ExRoot = throwIO (CanNotHideWholeProgram ExRoot)
     located fqn = case fqnToAttrs fqn of
-      Just attrs@(_ : _) -> maybe (throwIO (CanNotFindObjectByLocator fqn)) (const (pure attrs)) (excludedFormation expr attrs)
+      Just attrs@(_ : _) ->
+        maybe (throwIO (CanNotFindObjectByLocator fqn)) (const (pure attrs)) (excludedFormation expr attrs)
       _ -> throwIO (InvalidLocatorProvided fqn)
     hidden :: Expression -> [Attribute] -> Expression
     hidden current attrs = fromMaybe current (excludedFormation current attrs)
     excludedFormation :: Expression -> [Attribute] -> Maybe Expression
     excludedFormation (ExFormation bindings) [at]
-      | any ((== Just at) . attributeFromBinding) bindings = Just (ExFormation [bd | bd <- bindings, attributeFromBinding bd /= Just at])
+      | any ((== Just at) . attributeFromBinding) bindings =
+          Just (ExFormation [bd | bd <- bindings, attributeFromBinding bd /= Just at])
     excludedFormation (ExFormation bindings) (at : rest) = case break (nested at) bindings of
       (before, BiTau at' form : after) -> (\form' -> ExFormation (before ++ BiTau at' form' : after)) <$> excludedFormation form rest
       _ -> Nothing
@@ -50,7 +54,9 @@ include' expr fqns
     mergeForms forms = ExFormation (foldl merged [] (concat [bs | ExFormation bs <- forms]))
     merged :: [Binding] -> Binding -> [Binding]
     merged acc bd = case break ((== attributeFromBinding bd) . attributeFromBinding) acc of
-      (before, BiTau at (ExFormation old) : after) | BiTau _ (ExFormation new) <- bd -> before ++ BiTau at (mergeForms [ExFormation old, ExFormation new]) : after
+      (before, BiTau at (ExFormation old) : after)
+        | BiTau _ (ExFormation new) <- bd ->
+            before ++ BiTau at (mergeForms [ExFormation old, ExFormation new]) : after
       (before, _ : after) -> before ++ bd : after
       _ -> acc ++ [bd]
     includedFormation :: Expression -> [Attribute] -> Maybe Expression

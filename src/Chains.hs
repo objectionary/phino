@@ -32,7 +32,11 @@ found :: Expression -> Store answer -> Maybe answer
 found term = lookup term . Map.findWithDefault [] (hashExpression term)
 
 stored :: Expression -> answer -> Store answer -> Store answer
-stored term answer = Map.insertWith (\_ old -> (term, answer) : filter ((/= term) . fst) old) (hashExpression term) [(term, answer)]
+stored term answer =
+  Map.insertWith
+    (\_ old -> (term, answer) : filter ((/= term) . fst) old)
+    (hashExpression term)
+    [(term, answer)]
 
 origins :: Chains -> Expression -> IO (Set.Set Origin)
 origins (Chains table _) term = fromMaybe Set.empty . found term <$> readIORef table
@@ -106,7 +110,13 @@ dotted chains worldly redex@(ExDispatch target@(ExFormation bds) attr) object = 
     let Code spot filled whole = fromMaybe (Code orphaned Set.empty target) known
         place = spot <> "." <> named attr
         maker = if worldly then Nothing else Just whole
-    unless worldly (define chains (ExFormation [bd | bd <- bds, attributeFromBinding bd /= Just attr]) (Code spot filled whole))
+    unless
+      worldly
+      ( define
+          chains
+          (ExFormation [bd | bd <- bds, attributeFromBinding bd /= Just attr])
+          (Code spot filled whole)
+      )
     unless (attr == AtRho || attr `Set.member` filled) $ case body of
       ExFormation _ -> do
         held <- origins chains (if woven spot then whole else redex)
@@ -115,7 +125,10 @@ dotted chains worldly redex@(ExDispatch target@(ExFormation bds) attr) object = 
       _ -> seed chains True place maker body (bare object)
   where
     orphaned :: Place
-    orphaned = "?" <> T.pack (show (hashExpression (ExFormation [BiVoid name | Just name <- map attributeFromBinding bds])))
+    orphaned =
+      "?"
+        <> T.pack
+          (show (hashExpression (ExFormation [BiVoid name | Just name <- map attributeFromBinding bds])))
     bare :: Expression -> Expression
     bare (ExApplication term (ArTau AtRho _)) = term
     bare term = term
@@ -127,7 +140,13 @@ copying chains redex@(ExApplication callee (ArTau attr _)) object@(ExFormation _
   below <- origins chains callee
   own <- code chains redex
   base <- code chains callee
-  add chains object (if maybe False fabricated base && not (Set.null below) || Set.null held && attr == AtRho then below else held)
+  add
+    chains
+    object
+    ( if maybe False fabricated base && not (Set.null below) || Set.null held && attr == AtRho
+        then below
+        else held
+    )
   forM_ (own <|> base) $ \(Code spot filled _) ->
     define chains object (Code spot (if attr == AtRho then filled else Set.insert attr filled) object)
 copying _ _ _ = pure ()
@@ -141,9 +160,22 @@ follow = follow' id const
 renamed :: (T.Text -> Maybe Expression) -> Chains -> Expression -> Expression -> Expression -> IO ()
 renamed look chains maker before after = do
   whole <- owner chains maker
-  follow' (Set.map (\(Origin _ place) -> Origin (Just whole) place)) (\_ after' -> after') look chains before after
+  follow'
+    (Set.map (\(Origin _ place) -> Origin (Just whole) place))
+    (\_ after' -> after')
+    look
+    chains
+    before
+    after
 
-follow' :: (Set.Set Origin -> Set.Set Origin) -> (Expression -> Expression -> Expression) -> (T.Text -> Maybe Expression) -> Chains -> Expression -> Expression -> IO ()
+follow' ::
+  (Set.Set Origin -> Set.Set Origin) ->
+  (Expression -> Expression -> Expression) ->
+  (T.Text -> Maybe Expression) ->
+  Chains ->
+  Expression ->
+  Expression ->
+  IO ()
 follow' change same look chains start end = do
   seen <- newIORef Set.empty
   go seen start end
@@ -184,7 +216,8 @@ follow' change same look chains start end = do
     plain seen before@(ExFormation bds) after@(ExFormation bds')
       | map attributeFromBinding bds == map attributeFromBinding bds' = do
           moved before after
-          code chains before >>= mapM_ (\(Code spot filled whole) -> define chains after (Code spot filled (same whole after)))
+          code chains before
+            >>= mapM_ (\(Code spot filled whole) -> define chains after (Code spot filled (same whole after)))
           sequence_ [go seen body body' | (BiTau attr body, BiTau _ body') <- zip bds bds', attr /= AtRho]
     plain _ _ _ = pure ()
 
@@ -207,7 +240,17 @@ rounds chains@(Chains table codes) limit stack form = do
         places | null places || isNothing (spot form) -> Nothing
         places -> mapM (listToMaybe . drop (pred (max 1 limit)) . twins) places >>= listToMaybe
       twins :: Origin -> [Expression]
-      twins (Origin maker place) = [frame | (frame, self) <- frames, spot self == spot form, or [Set.member (hashExpression above) elders | Origin (Just above) place' <- made self, place' == place, Just above /= maker]]
+      twins (Origin maker place) =
+        [ frame
+        | (frame, self) <- frames
+        , spot self == spot form
+        , or
+            [ Set.member (hashExpression above) elders
+            | Origin (Just above) place' <- made self
+            , place' == place
+            , Just above /= maker
+            ]
+        ]
         where
           elders :: Set.Set Int
           elders = Set.fromList (climb Set.empty (maybeToList maker))
@@ -215,5 +258,7 @@ rounds chains@(Chains table codes) limit stack form = do
       climb _ [] = []
       climb seen (term : rest)
         | Set.member (hashExpression term) seen = climb seen rest
-        | otherwise = hashExpression term : climb (Set.insert (hashExpression term) seen) (rest ++ [maker | Origin (Just maker) _ <- made term])
+        | otherwise =
+            hashExpression term
+              : climb (Set.insert (hashExpression term) seen) (rest ++ [maker | Origin (Just maker) _ <- made term])
   pure $! again <|> placed

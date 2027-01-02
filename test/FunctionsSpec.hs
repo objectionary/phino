@@ -42,11 +42,30 @@ spec :: Spec
 spec = describe "Functions" $ do
   describe "join" $ do
     it "contains only unique bindings after 'join'" $ do
-      let first = (Named "B1", MvBindings [BiVoid AtRho, BiDelta BtEmpty, BiTau (AtLabel "x") ExRoot, BiVoid (AtLabel "a0")])
-          second = (Named "B2", MvBindings [BiTau AtRho ExXi, BiLambda (Function "Func"), BiDelta (BtOne "00"), BiVoid (AtLabel "a1")])
-          third = (Named "B3", MvBindings [BiLambda (Function "Some"), BiTau (AtLabel "y") ExXi, BiTau (AtLabel "x") ExXi, BiVoid (AtLabel "a0")])
+      let first =
+            ( Named "B1"
+            , MvBindings [BiVoid AtRho, BiDelta BtEmpty, BiTau (AtLabel "x") ExRoot, BiVoid (AtLabel "a0")]
+            )
+          second =
+            ( Named "B2"
+            , MvBindings
+                [BiTau AtRho ExXi, BiLambda (Function "Func"), BiDelta (BtOne "00"), BiVoid (AtLabel "a1")]
+            )
+          third =
+            ( Named "B3"
+            , MvBindings
+                [ BiLambda (Function "Some")
+                , BiTau (AtLabel "y") ExXi
+                , BiTau (AtLabel "x") ExXi
+                , BiVoid (AtLabel "a0")
+                ]
+            )
           subst = Subst (Map.fromList [first, second, third])
-      TeBindings bds <- buildTerm "join" [ArgBinding (BiMeta "B1"), ArgBinding (BiMeta "B2"), ArgBinding (BiMeta "B3")] subst
+      TeBindings bds <-
+        buildTerm
+          "join"
+          [ArgBinding (BiMeta "B1"), ArgBinding (BiMeta "B2"), ArgBinding (BiMeta "B3")]
+          subst
       bds' <- uniqueBindings' bds
       logDebug (printf "Joined bindings:\n%s" (printExpression (ExFormation bds')))
       length bds' `shouldBe` 9
@@ -64,7 +83,9 @@ spec = describe "Functions" $ do
             ( Named "B2"
             , MvBindings
                 [ BiTau (AtLabel "a") ExXi
-                , BiTau (AtLabel "c") (ExFormation [BiTau (AtLabel "d") (ExDispatch (ExDispatch ExXi AtRho) (AtLabel "a"))])
+                , BiTau
+                    (AtLabel "c")
+                    (ExFormation [BiTau (AtLabel "d") (ExDispatch (ExDispatch ExXi AtRho) (AtLabel "a"))])
                 ]
             )
           subst = Subst (Map.fromList [first, second])
@@ -88,7 +109,11 @@ spec = describe "Functions" $ do
 
   describe "contextualize" $
     it "replaces xi with the given context" $ do
-      term <- buildTerm "contextualize" [ArgExpression ExXi, ArgExpression (ExFormation [BiVoid AtRho])] substEmpty
+      term <-
+        buildTerm
+          "contextualize"
+          [ArgExpression ExXi, ArgExpression (ExFormation [BiVoid AtRho])]
+          substEmpty
       expectExpression term (ExFormation [BiVoid AtRho])
 
   describe "random-tau" $
@@ -109,7 +134,16 @@ spec = describe "Functions" $ do
       term <- buildTerm "dataize" [ArgExpression (ExFormation [BiDelta (numToBts 1)])] substEmpty
       expectBytes term (numToBts 1)
     it "extracts bytes from an application of Φ.bytes" $ do
-      term <- buildTerm "dataize" [ArgExpression (ExApplication (ExDispatch ExRoot (AtLabel "bytes")) (ArTau AtPhi (ExFormation [BiDelta (numToBts 1)])))] substEmpty
+      term <-
+        buildTerm
+          "dataize"
+          [ ArgExpression
+              ( ExApplication
+                  (ExDispatch ExRoot (AtLabel "bytes"))
+                  (ArTau AtPhi (ExFormation [BiDelta (numToBts 1)]))
+              )
+          ]
+          substEmpty
       expectBytes term (numToBts 1)
 
   describe "size" $
@@ -143,7 +177,8 @@ spec = describe "Functions" $ do
         ( "concat joins the bytes of a number that is not UTF-8"
         , "concat"
         , [ArgExpression (DataString (strToBts "a")), ArgExpression (DataNumber (numToBts 0.5))]
-        , \term -> expectExpression term (DataString (BtMany ["61", "3F", "E0", "00", "00", "00", "00", "00", "00"]))
+        , \term ->
+            expectExpression term (DataString (BtMany ["61", "3F", "E0", "00", "00", "00", "00", "00", "00"]))
         )
       ,
         ( "sed replaces every occurrence with the 'g' flag"
@@ -176,7 +211,10 @@ spec = describe "Functions" $ do
       ,
         ( "sed puts the group a back reference names into the replacement"
         , "sed"
-        , [ArgExpression (DataString (strToBts "Hello, 2025")), ArgExpression (DataString (strToBts "s/([0-9]+)/\\1!/g"))]
+        ,
+          [ ArgExpression (DataString (strToBts "Hello, 2025"))
+          , ArgExpression (DataString (strToBts "s/([0-9]+)/\\1!/g"))
+          ]
         , \term -> expectExpression term (DataString (strToBts "Hello, 2025!"))
         )
       ,
@@ -188,13 +226,19 @@ spec = describe "Functions" $ do
       ,
         ( "sed puts the whole match where the replacement holds an ampersand"
         , "sed"
-        , [ArgExpression (DataString (strToBts "order 42")), ArgExpression (DataString (strToBts "s/([0-9]+)/<&>/g"))]
+        ,
+          [ ArgExpression (DataString (strToBts "order 42"))
+          , ArgExpression (DataString (strToBts "s/([0-9]+)/<&>/g"))
+          ]
         , \term -> expectExpression term (DataString (strToBts "order <42>"))
         )
       ,
         ( "sed keeps an escaped ampersand in the replacement literal"
         , "sed"
-        , [ArgExpression (DataString (strToBts "order 42")), ArgExpression (DataString (strToBts "s/([0-9]+)/<\\&>/g"))]
+        ,
+          [ ArgExpression (DataString (strToBts "order 42"))
+          , ArgExpression (DataString (strToBts "s/([0-9]+)/<\\&>/g"))
+          ]
         , \term -> expectExpression term (DataString (strToBts "order <&>"))
         )
       ,
@@ -261,11 +305,36 @@ spec = describe "Functions" $ do
 
     failureCases :: [(String, String, [ExtraArgument], String)]
     failureCases =
-      [ ("contextualize fails on the wrong number of arguments", "contextualize", [ArgExpression ExXi], "contextualize() requires exactly 2 arguments")
-      , ("random-tau fails when given arguments", "random-tau", [ArgExpression ExRoot], "random-tau() requires exactly 0 arguments")
-      , ("dataize fails on a non-data-object expression", "dataize", [ArgExpression ExRoot], "Only data objects and bytes are supported")
-      , ("dataize fails on the wrong number of arguments", "dataize", [ArgExpression ExRoot, ArgExpression ExXi], "dataize() requires exactly 1 argument")
-      , ("sed fails on fewer than two arguments", "sed", [ArgExpression (DataString (strToBts "hello"))], "sed() requires at least two arguments")
+      [
+        ( "contextualize fails on the wrong number of arguments"
+        , "contextualize"
+        , [ArgExpression ExXi]
+        , "contextualize() requires exactly 2 arguments"
+        )
+      ,
+        ( "random-tau fails when given arguments"
+        , "random-tau"
+        , [ArgExpression ExRoot]
+        , "random-tau() requires exactly 0 arguments"
+        )
+      ,
+        ( "dataize fails on a non-data-object expression"
+        , "dataize"
+        , [ArgExpression ExRoot]
+        , "Only data objects and bytes are supported"
+        )
+      ,
+        ( "dataize fails on the wrong number of arguments"
+        , "dataize"
+        , [ArgExpression ExRoot, ArgExpression ExXi]
+        , "dataize() requires exactly 1 argument"
+        )
+      ,
+        ( "sed fails on fewer than two arguments"
+        , "sed"
+        , [ArgExpression (DataString (strToBts "hello"))]
+        , "sed() requires at least two arguments"
+        )
       ,
         ( "sed fails when the pattern does not start with 's/'"
         , "sed"
@@ -302,8 +371,18 @@ spec = describe "Functions" $ do
         , [ArgExpression (DataString (strToBts "hello")), ArgExpression (DataString (strToBts "s/l/L/x"))]
         , "sed pattern must be in format s/pat/rep/[g]"
         )
-      , ("random-string fails on the wrong number of arguments", "random-string", [], "random-string() requires exactly 1")
-      , ("size fails on a non-meta binding argument", "size", [ArgBinding (BiVoid AtRho)], "size() requires exactly 1 meta binding")
+      ,
+        ( "random-string fails on the wrong number of arguments"
+        , "random-string"
+        , []
+        , "random-string() requires exactly 1"
+        )
+      ,
+        ( "size fails on a non-meta binding argument"
+        , "size"
+        , [ArgBinding (BiVoid AtRho)]
+        , "size() requires exactly 1 meta binding"
+        )
       , ("tau fails on the wrong number of arguments", "tau", [], "tau() requires exactly 1 argument")
       ,
         ( "tau fails when the string is a meta attribute"
@@ -323,9 +402,24 @@ spec = describe "Functions" $ do
         , [ArgExpression ExRoot]
         , "only 'Φ.number' or 'Φ.string' are allowed"
         )
-      , ("string fails on the wrong number of arguments", "string", [], "string() requires exactly 1 argument")
-      , ("number fails on an expression that is not a string", "number", [ArgExpression (DataNumber (numToBts 1))], "expects expression to be 'Φ.string'")
-      , ("number fails on the wrong number of arguments", "number", [], "number() requires exactly 1 argument")
+      ,
+        ( "string fails on the wrong number of arguments"
+        , "string"
+        , []
+        , "string() requires exactly 1 argument"
+        )
+      ,
+        ( "number fails on an expression that is not a string"
+        , "number"
+        , [ArgExpression (DataNumber (numToBts 1))]
+        , "expects expression to be 'Φ.string'"
+        )
+      ,
+        ( "number fails on the wrong number of arguments"
+        , "number"
+        , []
+        , "number() requires exactly 1 argument"
+        )
       ,
         ( "sum fails on a byte array that is not 8 bytes long"
         , "sum"

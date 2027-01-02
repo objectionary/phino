@@ -6,7 +6,17 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Render (Render (..), Rendering, union, displayWidth, lastLineWidthAtMost, lastLineWidthAtMostFrom, lengthAtMost, pieces, widthAtMost) where
+module Render
+  ( Render (..)
+  , Rendering
+  , union
+  , displayWidth
+  , lastLineWidthAtMost
+  , lastLineWidthAtMostFrom
+  , lengthAtMost
+  , pieces
+  , widthAtMost
+  ) where
 
 import Bytes (nonFiniteName)
 import CST
@@ -176,7 +186,12 @@ instance Render BYTES where
   rendering (BT_MANY bts) = intercalate "-" (map rendering bts)
   rendering (BT_META mt) = rendering mt
   rendering (BT_PIPED bts) = "|" <> rendering bts <> "|"
-  rendering (BT_CUT opening omitted closing) = intercalate "-" (map rendering opening) <> "-..(" <> rendering omitted <> "b)..-" <> intercalate "-" (map rendering closing)
+  rendering (BT_CUT opening omitted closing) =
+    intercalate "-" (map rendering opening)
+      <> "-..("
+      <> rendering omitted
+      <> "b)..-"
+      <> intercalate "-" (map rendering closing)
 
 instance Render EXCLAMATION where
   render EXCL = "!"
@@ -215,13 +230,24 @@ instance Render TAB where
 instance Render PAIR where
   rendering PA_TAU{..} = rendering attr <> rendering SPACE <> rendering arrow <> rendering SPACE <> rendering expr
   rendering PA_FORMATION{voids = [], attr, arrow, expr} = rendering (PA_TAU attr arrow expr)
-  rendering PA_FORMATION{..} = rendering attr <> "(" <> rendering voids <> ")" <> rendering SPACE <> rendering arrow <> rendering SPACE <> rendering expr
-  rendering PA_LAMBDA{..} = rendering LAMBDA <> rendering SPACE <> rendering DASHED_ARROW <> rendering SPACE <> rendering func
+  rendering PA_FORMATION{..} =
+    rendering attr
+      <> "("
+      <> rendering voids
+      <> ")"
+      <> rendering SPACE
+      <> rendering arrow
+      <> rendering SPACE
+      <> rendering expr
+  rendering PA_LAMBDA{..} =
+    rendering LAMBDA <> rendering SPACE <> rendering DASHED_ARROW <> rendering SPACE <> rendering func
   rendering PA_LAMBDA'{..} = "L> " <> rendering func
   rendering PA_VOID{..} = rendering attr <> rendering SPACE <> rendering arrow <> rendering SPACE <> rendering void
-  rendering PA_DELTA{..} = rendering DELTA <> rendering SPACE <> rendering DASHED_ARROW <> rendering SPACE <> rendering bytes
+  rendering PA_DELTA{..} =
+    rendering DELTA <> rendering SPACE <> rendering DASHED_ARROW <> rendering SPACE <> rendering bytes
   rendering PA_DELTA'{..} = "D> " <> rendering bytes
-  rendering PA_META_LAMBDA{..} = rendering LAMBDA <> rendering SPACE <> rendering DASHED_ARROW <> rendering SPACE <> rendering meta
+  rendering PA_META_LAMBDA{..} =
+    rendering LAMBDA <> rendering SPACE <> rendering DASHED_ARROW <> rendering SPACE <> rendering meta
   rendering PA_META_LAMBDA'{..} = "L> " <> rendering meta
   rendering PA_META_DELTA{..} = rendering DELTA <> rendering SPACE <> rendering DASHED_ARROW <> rendering SPACE <> rendering meta
   rendering PA_META_DELTA'{..} = "D> " <> rendering meta
@@ -252,16 +278,38 @@ instance Render EXPRESSION where
   rendering EX_LOCATOR{..} = rendering locator
   rendering EX_ATTR{..} = rendering attr
   rendering EX_TERMINATION{..} = rendering termination
-  rendering EX_FORMATION{..} = rendering lsb <> rendering eol <> rendering tab <> rendering binding <> rendering eol' <> rendering tab' <> rendering rsb
+  rendering EX_FORMATION{..} =
+    rendering lsb
+      <> rendering eol
+      <> rendering tab
+      <> rendering binding
+      <> rendering eol'
+      <> rendering tab'
+      <> rendering rsb
   rendering EX_DISPATCH{..} = rendering expr <> rendering space <> "." <> rendering space <> rendering attr
-  rendering EX_APPLICATION{..} = rendering expr <> rendering space <> "(" <> rendering eol <> rendering tab <> rendering argument <> rendering eol' <> rendering tab' <> ")"
+  rendering EX_APPLICATION{..} =
+    rendering expr
+      <> rendering space
+      <> "("
+      <> rendering eol
+      <> rendering tab
+      <> rendering argument
+      <> rendering eol'
+      <> rendering tab'
+      <> ")"
   rendering EX_STRING{..} = "\"" <> rendering str <> "\""
   rendering EX_NUMBER{..} = case properFraction num :: (Int, Double) of
     (whole, 0.0) | abs num < 1.0e7 && not (isNegativeZero num) -> fromString (show whole) <> ".0"
     _ -> fromString (show num)
   rendering EX_NONFINITE{..} = rendering global <> "." <> text (nonFiniteName nonfinite)
   rendering EX_META{..} = rendering meta
-  rendering EX_PHI_MEET{..} = "\\phinoMeet{" <> maybe "" (\p -> fromString p <> ":") prefix <> rendering idx <> "}{ " <> rendering expr <> " }"
+  rendering EX_PHI_MEET{..} =
+    "\\phinoMeet{"
+      <> maybe "" (\p -> fromString p <> ":") prefix
+      <> rendering idx
+      <> "}{ "
+      <> rendering expr
+      <> " }"
   rendering EX_PHI_AGAIN{..} = "\\phinoAgain{" <> maybe "" (\p -> fromString p <> ":") prefix <> rendering idx <> "}"
   rendering EX_BYTES{..} = rendering bytes
   rendering EX_SINGLE{..} = case pair of
@@ -361,10 +409,27 @@ instance Render EXTRA_ARG where
   rendering ARG_BYTES{..} = rendering bytes
 
 instance Render EXTRA where
-  rendering EXTRA{func = "contextualize", args = arg : rest, ..} = "\\phinoContextualize{ " <> rendering arg <> " }{ " <> intercalate ", " (map rendering rest) <> " }{ " <> rendering meta <> " }"
-  rendering EXTRA{func = "morph", ..} = rendering meta <> " \\coloneqq \\phinoMorph{ " <> intercalate ", " (map rendering args) <> " }{ e }{ s_1 }"
+  rendering EXTRA{func = "contextualize", args = arg : rest, ..} =
+    "\\phinoContextualize{ "
+      <> rendering arg
+      <> " }{ "
+      <> intercalate ", " (map rendering rest)
+      <> " }{ "
+      <> rendering meta
+      <> " }"
+  rendering EXTRA{func = "morph", ..} =
+    rendering meta
+      <> " \\coloneqq \\phinoMorph{ "
+      <> intercalate ", " (map rendering args)
+      <> " }{ e }{ s_1 }"
   rendering EXTRA{func = "named", args = [form], ..} = "\\phinoNamed{ " <> rendering meta <> " }{ " <> rendering form <> " }"
-  rendering EXTRA{..} = rendering meta <> " \\coloneqq " <> macro func <> "{ " <> intercalate ", " (map rendering args) <> " }"
+  rendering EXTRA{..} =
+    rendering meta
+      <> " \\coloneqq "
+      <> macro func
+      <> "{ "
+      <> intercalate ", " (map rendering args)
+      <> " }"
     where
       macro :: String -> Rendering
       macro "evaluate" = "\\phinoEvaluate"

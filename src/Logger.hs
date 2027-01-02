@@ -50,7 +50,8 @@ logMessageWith Logger{..} lvl message =
           toPrint = take lns split
           msg
             | lns == -1 = [message]
-            | length split > lns = toPrint ++ ["---| log is limited by --log-lines=" ++ show lns ++ " option |---"]
+            | length split > lns =
+                toPrint ++ ["---| log is limited by --log-lines=" ++ show lns ++ " option |---"]
             | otherwise = toPrint
        in hPutStrLn stderr ("[" ++ show lvl ++ "]: " ++ DL.intercalate "\n" msg)
     )

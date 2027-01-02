@@ -11,7 +11,10 @@ import Test.Hspec
 spec :: Spec
 spec = do
   it "starts with the production passed to the interpreter" $
-    take 2 (lines (ebnf expression)) `shouldBe` ["\\begin{ebnf}", "<Expression> := <Formation> | <Application> | <Dispatch> | <Locator> | \"\\(\\bot\\)\" \\\\"]
+    take 2 (lines (ebnf expression))
+      `shouldBe` [ "\\begin{ebnf}"
+                 , "<Expression> := <Formation> | <Application> | <Dispatch> | <Locator> | \"\\(\\bot\\)\" \\\\"
+                 ]
   it "defines every referenced production exactly once" $ do
     let names = filter (\word -> take 1 word == "<") . words
         rows = lines (ebnf expression)
@@ -23,7 +26,8 @@ spec = do
   it "omits the parser's intermediate head" $
     formatted Plain expression `shouldNotContain` "<Head>"
   it "lists the four kinds of pairs in a formation" $
-    lines (formatted Plain expression) `shouldContain` ["<Pair> := <VoidPair> | <TauPair> | <DeltaPair> | <LambdaPair>"]
+    lines (formatted Plain expression)
+      `shouldContain` ["<Pair> := <VoidPair> | <TauPair> | <DeltaPair> | <LambdaPair>"]
   it "defines the named pair shared by formations and applications" $
     lines (formatted Plain expression) `shouldContain` ["<TauPair> := <Attribute> \"↦\" <Expression>"]
   it "allows an empty binding or a comma-separated list of pairs" $
@@ -33,4 +37,21 @@ spec = do
   it "escapes underscores, dollar signs and percent signs in the LaTeX label rule" $
     ebnf expression `shouldContain` "/[a-z][a-zA-Z0-9\\_\\$@\\%"
   it "omits aliases, sugar and pattern variables" $
-    filter (`isInfixOf` ebnf expression) ["[[", "->", "D>", "L>", "\"Q\"", "\"$\"", "𝜏", "!e", "𝐵", "𝜎", "𝛿", "<Number>", "<String>", "\":\""] `shouldBe` []
+    filter
+      (`isInfixOf` ebnf expression)
+      [ "[["
+      , "->"
+      , "D>"
+      , "L>"
+      , "\"Q\""
+      , "\"$\""
+      , "𝜏"
+      , "!e"
+      , "𝐵"
+      , "𝜎"
+      , "𝛿"
+      , "<Number>"
+      , "<String>"
+      , "\":\""
+      ]
+      `shouldBe` []

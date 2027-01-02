@@ -60,7 +60,16 @@ import Sides (sides)
 import Sugar (SugarType (SWEET))
 import System.Directory (getTemporaryDirectory, removePathForcibly)
 import System.FilePath (takeExtension)
-import System.IO (Handle, IOMode (ReadMode), hClose, hGetContents, hSetEncoding, openBinaryTempFile, utf8, withFile)
+import System.IO
+  ( Handle
+  , IOMode (ReadMode)
+  , hClose
+  , hGetContents
+  , hSetEncoding
+  , openBinaryTempFile
+  , utf8
+  , withFile
+  )
 import System.Mem (disableAllocationLimit, enableAllocationLimit, setAllocationCounter)
 import Watch (watch)
 import World (barren)
@@ -82,7 +91,46 @@ documentContext expr loc = do
   minted <- newIORef 0
   named <- sides
   sentry <- watch
-  pure (ReduceContext loc loc Nothing barren 25 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Morphing [] [] [] Nothing emptyLambdas [] False Nothing build reduction evaluation dontSaveStep dontSaveEval linked)
+  pure
+    ( ReduceContext
+        loc
+        loc
+        Nothing
+        barren
+        25
+        25
+        Nothing
+        Nothing
+        (Steps 250 0)
+        Nothing
+        minted
+        named
+        Nothing
+        sentry
+        Nothing
+        1
+        Nothing
+        False
+        True
+        False
+        False
+        0
+        Morphing
+        []
+        []
+        []
+        Nothing
+        emptyLambdas
+        []
+        False
+        Nothing
+        build
+        reduction
+        evaluation
+        dontSaveStep
+        dontSaveEval
+        linked
+    )
 
 linked :: Engine
 linked = fromMaybe yaml compiled
@@ -100,7 +148,10 @@ loopingLambdas :: (FilePath -> IO a) -> IO a
 loopingLambdas = withLambdasOf "- λ: L_loop\n  𝑛: ⟦ λ ⤍ L_loop ⟧\n"
 
 frugal :: Int64 -> IO a -> IO a
-frugal megabytes = bracket_ (setAllocationCounter (megabytes * 1048576) >> enableAllocationLimit) disableAllocationLimit
+frugal megabytes =
+  bracket_
+    (setAllocationCounter (megabytes * 1048576) >> enableAllocationLimit)
+    disableAllocationLimit
 
 yielded :: Yield -> Expression
 yielded (Finished term) = term
@@ -250,7 +301,8 @@ withoutWrapper text = case lines text of
   _ -> text
   where
     told :: String -> Bool
-    told line = any (`isPrefixOf` line) ["  <written ", "  <command>", "  <world ", "  <symbolic ", "  <locator>"]
+    told line =
+      any (`isPrefixOf` line) ["  <written ", "  <command>", "  <world ", "  <symbolic ", "  <locator>"]
     withoutRunTotals :: [String] -> Maybe [String]
     withoutRunTotals rest = case reverse (takeWhile (/= "  <statistics>") rest) of
       (fps : firings : msec : kept)

@@ -46,10 +46,17 @@ spec = do
   describe "contextualize a term holding the level below it twice" $
     it "contextualizes every distinct part once, not once per place it stands" $ do
       let doubled :: Expression -> Expression
-          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "wu")) (ArTau (AtLabel "ka") inner)) (ArTau (AtLabel "zo") inner)
+          doubled inner =
+            ExApplication
+              (ExApplication (ExDispatch ExRoot (AtLabel "wu")) (ArTau (AtLabel "ka") inner))
+              (ArTau (AtLabel "zo") inner)
           around :: Expression
           around = ExFormation [BiVoid AtRho, BiTau (AtLabel "ve") ExRoot]
-      timeout 10000000 (contextualize (iterate doubled (ExDispatch ExXi (AtLabel "go")) !! 60) around >>= evaluate . hashExpression)
+      timeout
+        10000000
+        ( contextualize (iterate doubled (ExDispatch ExXi (AtLabel "go")) !! 60) around
+            >>= evaluate . hashExpression
+        )
         `shouldReturn` Just (hashExpression (iterate doubled (ExDispatch around (AtLabel "go")) !! 60))
   describe "contextualize a term no rule matches" $ do
     it "refuses a meta, since no contextualization rule matches it" $
@@ -60,7 +67,8 @@ spec = do
         `shouldThrow` (\err -> "the term: 𝑒13" `isInfixOf` show (err :: SomeException))
   describe "concluded" $ do
     it "comes to the conclusion of the one rule matching" $
-      fromRight ExXi (concluded ExRoot [("cg", Right (ExDispatch ExRoot (AtLabel "bn")))]) `shouldBe` ExDispatch ExRoot (AtLabel "bn")
+      fromRight ExXi (concluded ExRoot [("cg", Right (ExDispatch ExRoot (AtLabel "bn")))])
+        `shouldBe` ExDispatch ExRoot (AtLabel "bn")
     it "refuses a term no rule matches" $
       either show (const "") (concluded (ExMeta "e4") [])
         `shouldSatisfy` ("no contextualization rule matches the term: 𝑒4" `isInfixOf`)

@@ -5,7 +5,11 @@
 
 module ConditionSpec where
 
-import AST (Attribute (AtDelta, AtLabel, AtLambda, AtMeta), Binding (BiMeta), Expression (ExDispatch, ExMeta, ExRoot))
+import AST
+  ( Attribute (AtDelta, AtLabel, AtLambda, AtMeta)
+  , Binding (BiMeta)
+  , Expression (ExDispatch, ExMeta, ExRoot)
+  )
 import Condition
 import Control.Exception (SomeException)
 import Control.Monad (forM_)
@@ -38,8 +42,14 @@ spec = do
       , ("eq(1,-2)", Y.Eq (Y.CmpNum (Y.Literal 1)) (Y.CmpNum (Y.Literal (-2))))
       , ("eq(2,length(!B1))", Y.Eq (Y.CmpNum (Y.Literal 2)) (Y.CmpNum (Y.Length (BiMeta "B1"))))
       , ("gt(length(!B1),1)", Y.Gt (Y.CmpNum (Y.Length (BiMeta "B1"))) (Y.CmpNum (Y.Literal 1)))
-      , ("or(absolute(!e1), nf(Q.x))", Y.Or [Y.Absolute (ExMeta "e1"), Y.NF (ExDispatch ExRoot (AtLabel "x"))])
-      , ("and(matches(\"hi\", !e1),part-of(!e1, !B1))", Y.And [Y.Matches "hi" (ExMeta "e1"), Y.PartOf (ExMeta "e1") (BiMeta "B1")])
+      ,
+        ( "or(absolute(!e1), nf(Q.x))"
+        , Y.Or [Y.Absolute (ExMeta "e1"), Y.NF (ExDispatch ExRoot (AtLabel "x"))]
+        )
+      ,
+        ( "and(matches(\"hi\", !e1),part-of(!e1, !B1))"
+        , Y.And [Y.Matches "hi" (ExMeta "e1"), Y.PartOf (ExMeta "e1") (BiMeta "B1")]
+        )
       , ("not(formation(!n1))", Y.Not (Y.IsFormation (ExMeta "n1")))
       , ("in(Δ, !B1)", Y.In [AtDelta] [BiMeta "B1"])
       , ("in(λ, !B1)", Y.In [AtLambda] [BiMeta "B1"])

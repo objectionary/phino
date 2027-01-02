@@ -8,7 +8,23 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Rule (RuleContext (..), Step (..), isFormation, isNF, matchExpressionInOrder, matchRedexes, matchExpressionWithRule, matchFirst, meetCondition, normal, normalHeld, normalWith, presentIn, redex, xiFree) where
+module Rule
+  ( RuleContext (..)
+  , Step (..)
+  , isFormation
+  , isNF
+  , matchExpressionInOrder
+  , matchRedexes
+  , matchExpressionWithRule
+  , matchFirst
+  , meetCondition
+  , normal
+  , normalHeld
+  , normalWith
+  , presentIn
+  , redex
+  , xiFree
+  ) where
 
 import AST
 import Builder
@@ -20,7 +36,15 @@ import Builder
   )
 import Bytes (btsToUnescapedStr)
 import Control.Concurrent (myThreadId, throwTo)
-import Control.Exception (Exception (displayException), SomeAsyncException (..), SomeException, evaluate, fromException, throwIO, try)
+import Control.Exception
+  ( Exception (displayException)
+  , SomeAsyncException (..)
+  , SomeException
+  , evaluate
+  , fromException
+  , throwIO
+  , try
+  )
 import Control.Monad (when)
 import Data.Foldable (foldlM)
 import Data.List (intersect, nub)
@@ -109,7 +133,8 @@ _or conds subst ctx = loop Nothing conds
         Right [] -> loop raised rest
         Right mets -> pure mets
         Left err -> do
-          logDebug (printf "Condition %s raised and was treated as not met: %s" (show cond) (displayException err))
+          logDebug
+            (printf "Condition %s raised and was treated as not met: %s" (show cond) (displayException err))
           loop (Just err) rest
 
 _and :: [Y.Condition] -> Subst -> RuleContext -> IO [Subst]
@@ -123,7 +148,8 @@ _and conds subst ctx = loop Nothing conds
         Right [] -> pure []
         Right _ -> loop raised rest
         Left err -> do
-          logDebug (printf "Condition %s raised and was treated as not met: %s" (show cond) (displayException err))
+          logDebug
+            (printf "Condition %s raised and was treated as not met: %s" (show cond) (displayException err))
           loop (Just err) rest
 
 _not :: Y.Condition -> Subst -> RuleContext -> IO [Subst]
@@ -224,7 +250,13 @@ _matches pat expr subst ctx = case buildExpression expr subst of
     matched <- match (T.encodeUtf8 (T.pack pat)) (T.encodeUtf8 (T.pack (btsToUnescapedStr tgt)))
     pure [subst | matched]
   Left err -> do
-    logDebug (printf "Condition matches(%s, %s) can't be built and was treated as not met: %s" (printExpression expr) pat err)
+    logDebug
+      ( printf
+          "Condition matches(%s, %s) can't be built and was treated as not met: %s"
+          (printExpression expr)
+          pat
+          err
+      )
     pure []
 
 _partOf :: Expression -> Binding -> Subst -> RuleContext -> IO [Subst]
@@ -234,7 +266,13 @@ _partOf exp bd subst _ = case (buildExpression exp subst, buildBinding bd subst)
   (Left err, _) -> unbuilt err
   where
     unbuilt err = do
-      logDebug (printf "Condition part-of(%s, %s) can't be built and was treated as not met: %s" (printExpression exp) (printBinding bd) err)
+      logDebug
+        ( printf
+            "Condition part-of(%s, %s) can't be built and was treated as not met: %s"
+            (printExpression exp)
+            (printBinding bd)
+            err
+        )
       pure []
     partOf :: Expression -> [Binding] -> Bool
     partOf _ [] = False
@@ -277,7 +315,8 @@ attempted action = try action >>= either recovered (pure . Right)
   where
     recovered :: SomeException -> IO (Either SomeException a)
     recovered err
-      | Just (SomeAsyncException _) <- fromException err = myThreadId >>= (`throwTo` err) >> attempted action
+      | Just (SomeAsyncException _) <- fromException err =
+          myThreadId >>= (`throwTo` err) >> attempted action
       | Just (RegexExecutionException _) <- fromException err = throwIO err
       | otherwise = pure (Left err)
 
@@ -292,7 +331,8 @@ meetCondition cond (subst : rest) ctx = do
         [] -> pure next
         sbt : _ -> pure (sbt : next)
     Left err -> do
-      logDebug (printf "Condition %s raised and was treated as not met: %s" (show cond) (displayException err))
+      logDebug
+        (printf "Condition %s raised and was treated as not met: %s" (show cond) (displayException err))
       meetCondition cond rest ctx
 
 meetMaybeCondition :: Maybe Y.Condition -> [Subst] -> RuleContext -> IO [Subst]
@@ -435,7 +475,8 @@ demands ptn = map Y.Absolute absolutes ++ map Y.NF (metasWithPrefix "n" ptn ++ a
     absolutes :: [Expression]
     absolutes = metasWithPrefix "k" ptn
 
-matchExpressionBy :: MatchExpressionFunc -> [Subst] -> Expression -> Y.Rule -> RuleContext -> IO [Subst]
+matchExpressionBy ::
+  MatchExpressionFunc -> [Subst] -> Expression -> Y.Rule -> RuleContext -> IO [Subst]
 matchExpressionBy matcher seed expr rule ctx = do
   when' <- admitted matcher seed expr rule ctx
   if null when'
@@ -458,7 +499,8 @@ admitted matcher seed expr rule ctx =
       matched = combineMany seed (matcher ptn expr)
    in if null matched
         then do
-          logDebug (printf "Pattern from rule '%s' was not matched:\n%s" rule.name (printExpression' ptn logPrintConfig))
+          logDebug
+            (printf "Pattern from rule '%s' was not matched:\n%s" rule.name (printExpression' ptn logPrintConfig))
           pure []
         else do
           inNf <- foldlM (\substs cond -> meetCondition cond substs ctx) matched (demands ptn)

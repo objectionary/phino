@@ -11,7 +11,24 @@
 module AST
   ( Slot (..)
   , Locator (..)
-  , Expression (ExFormation, ExLocator, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes, BaseObject, DataString, DataNumber, DataObject)
+  , Expression
+    ( ExFormation
+    , ExLocator
+    , ExXi
+    , ExRoot
+    , ExTermination
+    , ExApplication
+    , ExDispatch
+    , ExMeta
+    , ExAny
+    , ExPhiMeet
+    , ExPhiAgain
+    , ExBytes
+    , BaseObject
+    , DataString
+    , DataNumber
+    , DataObject
+    )
   , Argument (..)
   , Pair (..)
   , Binding (BiPair, BiTau, BiVoid, BiDelta, BiLambda, BiMeta, BiAny)
@@ -86,8 +103,31 @@ data Expression
 
 data Facts = Facts !Int !Int Int !Int !Bool !Bool !Bool !Bool !Bool !Bool
 
-{-# COMPLETE ExFormation, ExLocator, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
-{-# COMPLETE ExFormation, ExXi, ExRoot, ExTermination, ExApplication, ExDispatch, ExMeta, ExAny, ExPhiMeet, ExPhiAgain, ExBytes #-}
+{-# COMPLETE
+  ExFormation
+  , ExLocator
+  , ExTermination
+  , ExApplication
+  , ExDispatch
+  , ExMeta
+  , ExAny
+  , ExPhiMeet
+  , ExPhiAgain
+  , ExBytes
+  #-}
+{-# COMPLETE
+  ExFormation
+  , ExXi
+  , ExRoot
+  , ExTermination
+  , ExApplication
+  , ExDispatch
+  , ExMeta
+  , ExAny
+  , ExPhiMeet
+  , ExPhiAgain
+  , ExBytes
+  #-}
 
 pattern ExRoot :: Expression
 pattern ExRoot = ExLocator Root
@@ -141,7 +181,18 @@ known (Dispatched facts _ _) = facts
 known term = established term
 
 established :: Expression -> Facts
-established term = Facts (layer quick id hashExpression term) (layer sturdy id hashSeal term) (layer quick (const 0) hashShape term) (tally term) (calm term) (unrepeated term) (absolute term) (concrete term) (silent term) (unbroken term)
+established term =
+  Facts
+    (layer quick id hashExpression term)
+    (layer sturdy id hashSeal term)
+    (layer quick (const 0) hashShape term)
+    (tally term)
+    (calm term)
+    (unrepeated term)
+    (absolute term)
+    (concrete term)
+    (silent term)
+    (unbroken term)
 
 instance Eq Expression where
   left == right
@@ -170,7 +221,8 @@ instance Ord Expression where
       ordered :: Expression -> Expression -> Ordering
       ordered one@(ExFormation bds) two@(ExFormation bds')
         | one == two = EQ
-        | otherwise = compare (hashExpression one) (hashExpression two) <> compare (arranged bds) (arranged bds')
+        | otherwise =
+            compare (hashExpression one) (hashExpression two) <> compare (arranged bds) (arranged bds')
       ordered (ExApplication expr arg) (ExApplication expr' arg') = compare expr expr' <> compare arg arg'
       ordered (ExDispatch expr attr) (ExDispatch expr' attr') = compare expr expr' <> compare attr attr'
       ordered (ExMeta meta) (ExMeta meta') = compare meta meta'
@@ -199,12 +251,36 @@ instance Show Expression where
     ExXi -> showString "ExXi"
     ExRoot -> showString "ExRoot"
     ExTermination -> showString "ExTermination"
-    ExApplication expr arg -> showParen (prec > 10) (showString "ExApplication " . showsPrec 11 expr . showChar ' ' . showsPrec 11 arg)
-    ExDispatch expr attr -> showParen (prec > 10) (showString "ExDispatch " . showsPrec 11 expr . showChar ' ' . showsPrec 11 attr)
+    ExApplication expr arg ->
+      showParen
+        (prec > 10)
+        (showString "ExApplication " . showsPrec 11 expr . showChar ' ' . showsPrec 11 arg)
+    ExDispatch expr attr ->
+      showParen
+        (prec > 10)
+        (showString "ExDispatch " . showsPrec 11 expr . showChar ' ' . showsPrec 11 attr)
     ExMeta meta -> showParen (prec > 10) (showString "ExMeta " . showsPrec 11 meta)
     ExAny slot -> showParen (prec > 10) (showString "ExAny " . showsPrec 11 slot)
-    ExPhiMeet prefix idx expr -> showParen (prec > 10) (showString "ExPhiMeet " . showsPrec 11 prefix . showChar ' ' . showsPrec 11 idx . showChar ' ' . showsPrec 11 expr)
-    ExPhiAgain prefix idx expr -> showParen (prec > 10) (showString "ExPhiAgain " . showsPrec 11 prefix . showChar ' ' . showsPrec 11 idx . showChar ' ' . showsPrec 11 expr)
+    ExPhiMeet prefix idx expr ->
+      showParen
+        (prec > 10)
+        ( showString "ExPhiMeet "
+            . showsPrec 11 prefix
+            . showChar ' '
+            . showsPrec 11 idx
+            . showChar ' '
+            . showsPrec 11 expr
+        )
+    ExPhiAgain prefix idx expr ->
+      showParen
+        (prec > 10)
+        ( showString "ExPhiAgain "
+            . showsPrec 11 prefix
+            . showChar ' '
+            . showsPrec 11 idx
+            . showChar ' '
+            . showsPrec 11 expr
+        )
     ExBytes bts -> showParen (prec > 10) (showString "ExBytes " . showsPrec 11 bts)
 
 data Argument
@@ -336,7 +412,10 @@ layer (Lane step close seal) symbol child = seal . goExpr offset
     hashMaybeString hash (Just chars) = hashString (step hash 1) chars
     goExpr :: Int -> Expression -> Int
     goExpr hash = \case
-      ExFormation bds -> close (step (step hash 1) (List.foldl' (\total bd -> total + seal (goBinding offset bd)) 0 bds)) (length bds)
+      ExFormation bds ->
+        close
+          (step (step hash 1) (List.foldl' (\total bd -> total + seal (goBinding offset bd)) 0 bds))
+          (length bds)
       ExXi -> step hash 2
       ExRoot -> step hash 3
       ExTermination -> step hash 4
@@ -409,12 +488,21 @@ bijection = bijection' (const Nothing)
 bijection' :: (Text -> Maybe Expression) -> Expression -> Expression -> Maybe (Map.Map Int Int)
 bijection' look one two = fst <$> fst (matching look strict () one two)
 
-placewise :: (Text -> Maybe Expression) -> (Expression -> Expression -> Bool) -> Expression -> Expression -> Maybe (Map.Map Int [(Expression, Expression)])
+placewise ::
+  (Text -> Maybe Expression) ->
+  (Expression -> Expression -> Bool) ->
+  Expression ->
+  Expression ->
+  Maybe (Map.Map Int [(Expression, Expression)])
 placewise look place one two = case matching look loose Map.empty one two of
   (Just _, swaps) -> Just swaps
   (Nothing, _) -> Nothing
   where
-    loose :: Expression -> Expression -> Map.Map Int [(Expression, Expression)] -> (Maybe Bool, Map.Map Int [(Expression, Expression)])
+    loose ::
+      Expression ->
+      Expression ->
+      Map.Map Int [(Expression, Expression)] ->
+      (Maybe Bool, Map.Map Int [(Expression, Expression)])
     loose left right swaps
       | bare left /= bare right = (Just False, swaps)
       | place left right = case lookup left (Map.findWithDefault [] (hashExpression left) swaps) of
@@ -436,7 +524,14 @@ type Pairing = (Map.Map Int Int, Map.Map Int Int, Met)
 
 data Met = Met !(Set.Set (Text, Text)) !(IntMap.IntMap [(Expression, Expression)])
 
-matching :: forall state. (Text -> Maybe Expression) -> (Expression -> Expression -> state -> (Maybe Bool, state)) -> state -> Expression -> Expression -> (Maybe (Map.Map Int Int, Map.Map Int Int), state)
+matching ::
+  forall state.
+  (Text -> Maybe Expression) ->
+  (Expression -> Expression -> state -> (Maybe Bool, state)) ->
+  state ->
+  Expression ->
+  Expression ->
+  (Maybe (Map.Map Int Int, Map.Map Int Int), state)
 matching look loose initial one two = case goExpr (Map.empty, Map.empty, Met Set.empty IntMap.empty) one two initial of
   (found, final) -> ((\(forward, backward, _) -> (forward, backward)) <$> found, final)
   where
@@ -451,7 +546,8 @@ matching look loose initial one two = case goExpr (Map.empty, Map.empty, Met Set
     faced (_, _, Met _ parts) left right = compound left && (left, right) `elem` IntMap.findWithDefault [] (hashExpression left) parts
     facing :: Pairing -> Expression -> Expression -> Pairing
     facing pairing@(forward, backward, Met names parts) left right
-      | compound left = (forward, backward, Met names (IntMap.insertWith (++) (hashExpression left) [(left, right)] parts))
+      | compound left =
+          (forward, backward, Met names (IntMap.insertWith (++) (hashExpression left) [(left, right)] parts))
       | otherwise = pairing
     goStrict :: Pairing -> Expression -> Expression -> state -> (Maybe Pairing, state)
     goStrict pairing@(forward, backward, Met names parts) (ExMeta left) (ExMeta right) kept
@@ -480,11 +576,18 @@ matching look loose initial one two = case goExpr (Map.empty, Map.empty, Met Set
     goArgument pairing (ArTau attr left) (ArTau attr' right) kept
       | attr == attr' = goExpr pairing left right kept
     goArgument pairing left right kept = (same pairing left right, kept)
-    goList :: (Pairing -> item -> item -> state -> (Maybe Pairing, state)) -> Pairing -> [item] -> [item] -> state -> (Maybe Pairing, state)
+    goList ::
+      (Pairing -> item -> item -> state -> (Maybe Pairing, state)) ->
+      Pairing ->
+      [item] ->
+      [item] ->
+      state ->
+      (Maybe Pairing, state)
     goList _ pairing [] [] kept = (Just pairing, kept)
     goList walk pairing (left : lefts) (right : rights) kept = chained (walk pairing left right kept) (\next -> goList walk next lefts rights)
     goList _ _ _ _ kept = (Nothing, kept)
-    chained :: (Maybe Pairing, state) -> (Pairing -> state -> (Maybe Pairing, state)) -> (Maybe Pairing, state)
+    chained ::
+      (Maybe Pairing, state) -> (Pairing -> state -> (Maybe Pairing, state)) -> (Maybe Pairing, state)
     chained (Just pairing, kept) next = next pairing kept
     chained (Nothing, kept) _ = (Nothing, kept)
     same :: (Eq item) => Pairing -> item -> item -> Maybe Pairing
@@ -510,7 +613,10 @@ symbols' :: (T.Text -> Maybe Expression) -> Expression -> [Int]
 symbols' look whole = case goExpr (IntMap.empty, IntSet.empty, []) whole of
   (_, _, found) -> reverse found
   where
-    goExpr :: (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) -> Expression -> (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
+    goExpr ::
+      (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) ->
+      Expression ->
+      (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
     goExpr walked@(seen, met, found) term
       | mute term = walked
       | compound term && term `elem` IntMap.findWithDefault [] digest seen = walked
@@ -519,7 +625,10 @@ symbols' look whole = case goExpr (IntMap.empty, IntSet.empty, []) whole of
       where
         digest :: Int
         digest = hashExpression term
-    nested :: (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) -> Expression -> (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
+    nested ::
+      (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) ->
+      Expression ->
+      (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
     nested walked (ExFormation bds) = List.foldl' goBinding walked bds
     nested walked (ExApplication expr arg) = goArgument (goExpr walked expr) arg
     nested walked (ExDispatch expr _) = goExpr walked expr
@@ -527,13 +636,19 @@ symbols' look whole = case goExpr (IntMap.empty, IntSet.empty, []) whole of
     nested walked (ExPhiAgain _ _ expr) = goExpr walked expr
     nested walked (ExMeta name) = maybe walked (goExpr walked) (look name)
     nested walked _ = walked
-    goBinding :: (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) -> Binding -> (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
+    goBinding ::
+      (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) ->
+      Binding ->
+      (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
     goBinding walked (BiPair (PaTau arg)) = goArgument walked arg
     goBinding walked@(seen, met, found) (BiLambda (FnSymbol idx))
       | IntSet.member idx met = walked
       | otherwise = (seen, IntSet.insert idx met, idx : found)
     goBinding walked _ = walked
-    goArgument :: (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) -> Argument -> (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
+    goArgument ::
+      (IntMap.IntMap [Expression], IntSet.IntSet, [Int]) ->
+      Argument ->
+      (IntMap.IntMap [Expression], IntSet.IntSet, [Int])
     goArgument walked (ArTau _ expr) = goExpr walked expr
 
 lifted :: Int -> Int -> Expression -> Expression

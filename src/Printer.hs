@@ -49,12 +49,21 @@ printExpression' = printExpressionWith (const id)
 printExpressionHidingRho' :: Expression -> PrintConfig -> String
 printExpressionHidingRho' = printExpressionWith withoutRho
 
-printExpressionWith :: (SugarType -> EXPRESSION -> EXPRESSION) -> Expression -> PrintConfig -> String
+printExpressionWith ::
+  (SugarType -> EXPRESSION -> EXPRESSION) -> Expression -> PrintConfig -> String
 printExpressionWith = printExpressionFrom 0
 
-printExpressionFrom :: Int -> (SugarType -> EXPRESSION -> EXPRESSION) -> Expression -> PrintConfig -> String
+printExpressionFrom ::
+  Int -> (SugarType -> EXPRESSION -> EXPRESSION) -> Expression -> PrintConfig -> String
 printExpressionFrom offset hide ex (sugar, encoding, line, margin) =
-  concatMap T.unpack $ pieces (withLinesFrom offset line margin $ withEncoding encoding $ hide sugar $ withSugarType sugar $ expressionToCST ex)
+  concatMap T.unpack $
+    pieces
+      ( withLinesFrom offset line margin $
+          withEncoding encoding $
+            hide sugar $
+              withSugarType sugar $
+                expressionToCST ex
+      )
 
 printExpression :: Expression -> String
 printExpression ex = printExpression' ex defaultPrintConfig

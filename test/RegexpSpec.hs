@@ -10,7 +10,16 @@ import Data.List (isInfixOf)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Regexp qualified as R
-import Test.Hspec (Spec, anyException, describe, it, shouldBe, shouldReturn, shouldSatisfy, shouldThrow)
+import Test.Hspec
+  ( Spec
+  , anyException
+  , describe
+  , it
+  , shouldBe
+  , shouldReturn
+  , shouldSatisfy
+  , shouldThrow
+  )
 
 utf8 :: String -> ByteString
 utf8 = TE.encodeUtf8 . T.pack
@@ -88,11 +97,17 @@ spec = do
       , ("matches non-ASCII digits with \\d", "^\\d+$", "١٢٣", True)
       , ("matches non-ASCII letters with [[:alpha:]]", "^[[:alpha:]]+$", "héllo", True)
       ]
-      (\(desc, pattern, input, expected) -> it desc $ R.match (utf8 pattern) (utf8 input) `shouldReturn` expected)
+      ( \(desc, pattern, input, expected) -> it desc $ R.match (utf8 pattern) (utf8 input) `shouldReturn` expected
+      )
 
   describe "extractGroups" $
     forM_
-      [ ("extracts groups from pattern with capturing groups", "(\\w+)@(\\w+)", "user@domain", ["user@domain", "user", "domain"])
+      [
+        ( "extracts groups from pattern with capturing groups"
+        , "(\\w+)@(\\w+)"
+        , "user@domain"
+        , ["user@domain", "user", "domain"]
+        )
       , ("returns empty list when no match", "(foo)", "bar", [])
       , ("extracts nested groups", "((a)(b))", "ab", ["ab", "ab", "a", "b"])
       , ("handles optional group that did not match", "(a)(b)?", "a", ["a", "a", ""])
