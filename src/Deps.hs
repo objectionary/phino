@@ -607,6 +607,14 @@ statement object source facts =
   (\(naming, spelling, stem) -> (T.unpack naming, fmap T.unpack spelling, fmap T.unpack stem))
     <$> (namedLookup object facts >>= lookup source)
 
+data MinutesFormat = MinutesFormat
+  { _minutesLine :: String -> String
+  , _minutesStamp :: String -> String
+  }
+
+textMinutes :: MinutesFormat
+textMinutes = MinutesFormat id (printf "  # %s")
+
 draftEval ::
   Handle ->
   IORef Protocol ->
@@ -614,7 +622,17 @@ draftEval ::
   (Expression -> IO String) ->
   Maybe Profile ->
   DraftEvalFunc
-draftEval handle cursor printed printed' profile report = do
+draftEval = draftEvalWith textMinutes
+
+draftEvalWith ::
+  MinutesFormat ->
+  Handle ->
+  IORef Protocol ->
+  (Expression -> IO String) ->
+  (Expression -> IO String) ->
+  Maybe Profile ->
+  DraftEvalFunc
+draftEvalWith format handle cursor printed printed' profile report = do
   (protocol, made) <-
     fmap (first (forgotten report) . headed)
       . written (tier report) report
@@ -622,10 +640,12 @@ draftEval handle cursor printed printed' profile report = do
       . outer (tier report)
       =<< readIORef cursor
   silent <- protocol `seq` evaluate (null made)
-  text <- L.intercalate (B.toLazyByteString ending) <$> mapM (encoded . pure . B.stringUtf8) made
+  text <-
+    L.intercalate (B.toLazyByteString ending)
+      <$> mapM (encoded . pure . B.stringUtf8 . format._minutesLine) made
   pure $ do
     writeIORef cursor protocol
-    unless silent (saved text . maybe "" (printf "  # %s") =<< timed protocol)
+    unless silent (saved text . maybe "" format._minutesStamp =<< timed protocol)
   where
     timed :: Protocol -> IO (Maybe String)
     timed protocol = case report of
@@ -1460,14 +1480,20 @@ stamped watch depth firings = do
     megabytes bytes = printf "%.1f MB" (fromIntegral bytes / 1048576 :: Double)
 
 endEval :: Handle -> IORef Protocol -> Double -> IO ()
-endEval handle cursor began = do
+endEval = endEvalWith textMinutes
+
+endEvalWith :: MinutesFormat -> Handle -> IORef Protocol -> Double -> IO ()
+endEvalWith format handle cursor began = do
   protocol <- readIORef cursor
   when protocol._begun $ do
     now <- getMonotonicTime
     let taken = milliseconds began now
-    hPutStrLn handle (printf "msec %d" taken)
-    hPutStrLn handle (printf "firings %d" protocol._fired)
-    hPutStrLn handle (printf "fps %d" (perSecond protocol._fired taken))
+    mapM_
+      (hPutStrLn handle . format._minutesLine)
+      [ printf "msec %d" taken
+      , printf "firings %d" protocol._fired
+      , printf "fps %d" (perSecond protocol._fired taken)
+      ]
 
 milliseconds :: Double -> Double -> Int
 milliseconds began now = round ((now - began) * 1000)

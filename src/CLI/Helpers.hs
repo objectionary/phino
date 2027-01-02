@@ -40,17 +40,18 @@ import Deps
   , World (World)
   , committed
   , dontDraftEval
-  , draftEval
+  , draftEvalWith
   , draftEvalXml
   , emptyNesting
   , emptyProgress
   , emptyProtocol
-  , endEval
+  , endEvalWith
   , endEvalXml
   , profiling
   , progressed
   , resited
   , saveStep
+  , textMinutes
   )
 import Encoding
 import Engine (Engine, fresh, yaml)
@@ -63,6 +64,7 @@ import LaTeX
   , defaultMeetLength
   , defaultMeetPopularity
   , expressionToLaTeX
+  , latexMinutes
   , rewrittensToLatex
   , tersely
   )
@@ -243,8 +245,12 @@ withSymbolicEval' lambdas xml text profile terse ctx action =
       cursor <- newIORef emptyProtocol
       began <- getMonotonicTime
       stamps <- if profile then Just <$> profiling else pure Nothing
-      bracket (opened file) (\protocol -> endEval protocol cursor began `finally` hClose protocol) $ \protocol ->
-        go (draftEval protocol cursor (flattened ctx) (salted ctx) stamps . displayed)
+      let format = if ctx._outputFormat == LATEX then latexMinutes else textMinutes
+      bracket
+        (opened file)
+        (\protocol -> endEvalWith format protocol cursor began `finally` hClose protocol)
+        ( \protocol -> go (draftEvalWith format protocol cursor (flattened ctx) (salted ctx) stamps . displayed)
+        )
     dialect :: Dialect
     dialect
       | ctx._outputFormat == LATEX = tersely (shaped compact) (printCtxToLatexCtx compact)

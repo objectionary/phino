@@ -47,7 +47,7 @@ jobs:
           echo "phino found at: '${e}'."
           (
             printf '\\documentclass{article}\n'
-            printf '\\usepackage{mathtools}\n'
+            printf '\\usepackage{mathtools,amssymb,stmaryrd}\n'
             printf '\\usepackage{eolang}\n'
             printf '\\newcommand\\phinoContextualize[3]{#1 #2 #3}\n'
             printf '\\newcommand\\phinoEvaluate[1]{\\mathbb{E}( #1 )}\n'
@@ -73,8 +73,11 @@ jobs:
             printf '[[ x -> [[ y -> ? ]].y ]]' | "${e}" rewrite --normalize --output=latex --sequence
             printf '[[ @ -> $.f(y -> [[ ]]), f -> [[ D> 00-, y -> ? ]] ]]' | "${e}" dataize --output=latex --sequence --quiet
             printf -- '- λ: L_ni_ma\n  dataize: {𝛿1: $.a, 𝛿2: $.b}\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_fork\n  dataize: {𝛿1: $.c}\n  morph: {𝑛1: $.l, 𝑛2: $.r}\n  join: {"on": 𝛿1, left: 𝑛1, right: 𝑛2}\n' > terse.yaml
-            printf '⟦ o-z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 0A-:Δ, b ↦ 0B-0C:Δ ⟧, app ↦ ⟦ λ ⤍ L_fork, c ↦ Φ.x, l ↦ ⟦ λ ⤍ 𝜎1 ⟧, r ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧.foo( k🌵 ↦ Φ.o-z ) ⟧' | "${e}" morph --symbolic=terse.yaml --locator=Q.app --terse --minutes=terse.tex --output=latex --quiet
+            printf '⟦ o-z ↦ ⟦⟧, x ↦ ⟦ λ ⤍ L_ni_ma, a ↦ 0A-:Δ, b ↦ 0B-0C:Δ ⟧, app ↦ ⟦ λ ⤍ L_fork, c ↦ Φ.x, l ↦ ⟦ λ ⤍ 𝜎1 ⟧, r ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧.foo( k🌵 ↦ Φ.o-z ) ⟧' > symbolic.phi
+            "${e}" morph --symbolic=terse.yaml --locator=Q.app --terse --minutes=terse.tex --output=latex --quiet < symbolic.phi
             cat terse.tex
+            "${e}" morph --symbolic=terse.yaml --locator=Q.app --minutes=minutes.tex --output=latex --abridged --profile --quiet < symbolic.phi
+            cat minutes.tex
             printf '\\end{document}\n'
           ) > article.tex
           pdflatex -shell-escape -interaction=errorstopmode -halt-on-error article

@@ -3502,6 +3502,23 @@ abridgedExamples = describe "--abridged" $ do
               []
           records <- readProtocol path
           lines records `shouldContain` ["  unanswered L_weit  # 𝔻(⟦ λ ⤍ L_weit, +4 ⟧)"]
+      it "folds a long formation in full LaTeX minutes" $
+        withTempFile "minutesXXXXXX.tex" $ \(path, stream) -> do
+          hClose stream
+          withStdin stuck $
+            runCLI
+              [ "dataize"
+              , "--locator=Q.t"
+              , "--partial"
+              , "--minutes=" ++ path
+              , "--output=latex"
+              , "--abridged=64"
+              , "--sweet"
+              , "--hide-rho"
+              , "--quiet"
+              ]
+          records <- readUtf8 path
+          records `shouldContain` "+4 \\ensuremath{\\rrbracket}"
       it "keeps a formation whole under a width it fits in" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
           hClose stream
@@ -3638,6 +3655,14 @@ symbolicAliases = describe "symbolic aliases" $ do
         "- λ: L_number_eq\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.bool( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )"
         ["--terse"]
     text `shouldBe` "𝜎3 ≔ L_number_eq(𝜎1, 𝜎2)\n"
+  it "renders the firing and its alias in full LaTeX minutes" $ do
+    (_, text, _) <-
+      recordedCall
+        "dataize"
+        world
+        "- λ: L_number_eq\n  alias: IS_EQ\n  dataize:\n    𝛿1: $.ρ\n    𝛿2: $.x\n  𝑛: Φ.bool( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )"
+        ["--output=latex"]
+    text `shouldContain` "\\ensuremath{\\mathbb{E}}(IS\\char95{}EQ):"
   it "escapes the alias as a function name in LaTeX" $ do
     (_, text, _) <-
       recordedCall
