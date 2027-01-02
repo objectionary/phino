@@ -146,6 +146,14 @@ fallback known func = case _ending <$> matched known func of
 
 spec :: Spec
 spec = do
+  entryDefinitions
+  retainedTerms
+  castTerms
+  lambdaOperations
+  symbolSupply
+
+entryDefinitions :: Spec
+entryDefinitions = do
   describe "tells what a firing reads of its formation" $ do
     let reads' :: T.Text -> [Either Int Bytes] -> IO (Maybe [(Expression, Maybe Int)])
         reads' text operands = (\known -> readings operands <$> matched known "L_fork") <$> lambdasOf text
@@ -163,420 +171,473 @@ spec = do
         `shouldReturn` Just [(path "c", Just 58), (path "a", Nothing), (path "b", Nothing)]
 
   describe "readLambdas" $ do
-    it "reads the λ function its key names" $ do
-      known <- lambdasOf (entry "L_number_plus")
-      answering known "L_number_plus" `shouldBe` Just "L_number_plus"
+    entryKeys
+    operandOrdering
+    joinOrdering
+    metaDependencies
+    operandBlocks
+    invalidEntries
 
-    it "reads one λ function for the whole family its key spells" $ do
-      known <- lambdasOf (entry "L_box_[0-9]+_number")
-      answering known "L_box_42_number" `shouldBe` Just "L_box_[0-9]+_number"
-
-    it "does not match symbolic aliases as λ names" $ do
-      known <- lambdasOf (entry "L_number_(plus|times)" <> "  alias: L_op\n")
-      answering known "L_number_plus" `shouldBe` Just "L_number_(plus|times)"
-      answering known "L_op" `shouldBe` Nothing
-
-    it "reads two keys whose families share no λ name" $ do
-      known <- lambdasOf (entry "L_[a-z]+_plus" <> entry "L_number_[0-9]+")
-      answering known "L_number_42" `shouldBe` Just "L_number_[0-9]+"
-
-    it "cannot read a λ function whose name merely starts with a key" $ do
-      known <- lambdasOf (entry "L_number_plus")
-      answering known "L_number_plus_twice" `shouldBe` Nothing
-
-    it "reads a single key that no other key is compared with, even an anchored one" $ do
-      known <- lambdasOf (entry "^L_a$")
-      answering known "L_a" `shouldBe` Just "^L_a$"
-
-    it "cannot read a λ function no entry answers" $ do
-      known <- lambdasOf (entry "L_number_plus")
-      answering known "L_bytes_not" `shouldBe` Nothing
-
-    it "reads the operands of 'dataize' in the order their metas number them" $ do
-      known <- lambdasOf "- λ: L_pair\n  dataize:\n    𝛿2: $.x\n    𝛿1: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-      map (_spelling . fst) (maybe [] _dataized (matched known "L_pair")) `shouldBe` ["𝛿1", "𝛿2"]
-
-    it "reads the operands of 'dataize' in numeric order past nine" $ do
+  describe "terminators" $
+    it "collects the terminators of every entry, each of them once" $ do
       known <-
-        lambdasOf "- λ: L_pair\n  dataize:\n    𝛿10: $.b\n    𝛿9: $.a\n    𝛿1: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-      map (_spelling . fst) (maybe [] _dataized (matched known "L_pair")) `shouldBe` ["𝛿1", "𝛿9", "𝛿10"]
+        withLambdasOf
+          "- λ: L_grün\n  terminators: [L_wurf, L_halt]\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_blau\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_rot\n  terminators: [L_halt, L_bruch]\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+          readLambdas
+      terminators known `shouldBe` ["L_wurf", "L_halt", "L_bruch"]
 
-    it "reads a meta under both the name it is spelled with and the name it binds" $ do
-      known <- lambdasOf "- λ: L_pair\n  dataize:\n    𝛿1: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-      map (_name . fst) (maybe [] _dataized (matched known "L_pair")) `shouldBe` ["d1"]
+  describe "thrown" $ do
+    it "tells a formation holding a terminator raises" $ do
+      term <- parseExpressionThrows "⟦ notiz ↦ \"schlecht\", λ ⤍ L_wurf ⟧"
+      thrown ["L_wurf"] term `shouldBe` True
 
-    it "keeps under 'dataize' only the operands reading '$'" $ do
-      known <-
-        lambdasOf "- λ: L_entry\n  morph:\n    𝑛1: $.v.φ\n  dataize:\n    𝛿1: $.n\n    𝛿2: 𝑛1\n  𝑛: ⟦ ⟧\n"
-      map (_spelling . fst) (maybe [] _dataized (matched known "L_entry")) `shouldBe` ["𝛿1"]
+    it "tells an application of a formation holding a terminator raises" $ do
+      term <- parseExpressionThrows "⟦ notiz ↦ ∅, λ ⤍ L_wurf ⟧( notiz ↦ \"schlecht\" )"
+      thrown ["L_wurf"] term `shouldBe` True
 
-    it "reads an operand of 'dataize' naming a meta as a line reading that meta" $ do
-      known <-
-        lambdasOf "- λ: L_entry\n  morph:\n    𝑛1: $.v.φ\n  dataize:\n    𝛿1: $.n\n    𝛿2: 𝑛1\n  𝑛: ⟦ ⟧\n"
-      dataizes known "L_entry" `shouldBe` [("𝛿2", "𝑛1")]
+    it "tells a formation holding another λ function does not raise" $ do
+      term <- parseExpressionThrows "⟦ notiz ↦ \"schlecht\", λ ⤍ L_fang ⟧"
+      thrown ["L_wurf"] term `shouldBe` False
 
-    it "runs a 'dataize' line after the 'stay' line binding the meta it reads" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  dataize:\n    𝛿1: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛2\n"
-      order known "L_hold" `shouldBe` ["𝑛2", "𝛿1"]
+    it "tells a dispatch off a formation holding a terminator does not raise" $ do
+      term <- parseExpressionThrows "⟦ λ ⤍ L_wurf ⟧.notiz"
+      thrown ["L_wurf"] term `shouldBe` False
+  where
+    entryKeys = do
+      it "reads the λ function its key names" $ do
+        known <- lambdasOf (entry "L_number_plus")
+        answering known "L_number_plus" `shouldBe` Just "L_number_plus"
 
-    it "runs a 'dataize' line before an 'evaluate' line no meta orders" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  dataize:\n    𝛿1: 𝑛1\n  evaluate:\n    𝑛2: 𝑛1\n  𝑛: 𝑛2\n"
-      order known "L_hold" `shouldBe` ["𝛿1", "𝑛2"]
+      it "reads one λ function for the whole family its key spells" $ do
+        known <- lambdasOf (entry "L_box_[0-9]+_number")
+        answering known "L_box_42_number" `shouldBe` Just "L_box_[0-9]+_number"
 
-    it "reads the operands of 'morph' under expression metas" $ do
-      known <- lambdasOf "- λ: L_pick\n  morph:\n    𝑛1: $.then\n    𝑛2: $.else\n  𝑛: 𝑛1\n"
-      map (_spelling . fst) (maybe [] _morphed (matched known "L_pick")) `shouldBe` ["𝑛1", "𝑛2"]
+      it "does not match symbolic aliases as λ names" $ do
+        known <- lambdasOf (entry "L_number_(plus|times)" <> "  alias: L_op\n")
+        answering known "L_number_plus" `shouldBe` Just "L_number_(plus|times)"
+        answering known "L_op" `shouldBe` Nothing
 
-    it "keeps under 'morph' only the operands reading '$'" $ do
-      known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
-      map (_spelling . fst) (maybe [] _morphed (matched known "L_hold")) `shouldBe` ["𝑛1"]
+      it "reads two keys whose families share no λ name" $ do
+        known <- lambdasOf (entry "L_[a-z]+_plus" <> entry "L_number_[0-9]+")
+        answering known "L_number_42" `shouldBe` Just "L_number_[0-9]+"
 
-    it "reads an operand of 'morph' naming a meta as a line reading that meta" $ do
-      known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
-      morphs known "L_hold" `shouldBe` [("𝑛3", "𝑛2")]
+      it "cannot read a λ function whose name merely starts with a key" $ do
+        known <- lambdasOf (entry "L_number_plus")
+        answering known "L_number_plus_twice" `shouldBe` Nothing
 
-    it "runs a 'morph' line after the 'rewrite' line binding the meta it reads" $ do
-      known <-
-        lambdasOf
-          ( "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛3: 𝑛2\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n"
-              <> truth
-              <> "  𝑛: 𝑛3\n"
-          )
-      order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
+      it "reads a single key that no other key is compared with, even an anchored one" $ do
+        known <- lambdasOf (entry "^L_a$")
+        answering known "L_a" `shouldBe` Just "^L_a$"
 
-    it "runs a 'morph' line before an 'evaluate' line no meta orders" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛4: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  evaluate:\n    𝑛3: 𝑛2\n  𝑛: 𝑛3\n"
-      order known "L_hold" `shouldBe` ["𝑛2", "𝑛4", "𝑛3"]
+      it "cannot read a λ function no entry answers" $ do
+        known <- lambdasOf (entry "L_number_plus")
+        answering known "L_bytes_not" `shouldBe` Nothing
 
-    it "reads the term an operand is reduced from" $ do
-      known <- lambdasOf "- λ: L_pair\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-      operand <- parseExpressionThrows "$.x"
-      map snd (maybe [] _dataized (matched known "L_pair")) `shouldBe` [operand]
+      it "reads the operands of 'dataize' in the order their metas number them" $ do
+        known <- lambdasOf "- λ: L_pair\n  dataize:\n    𝛿2: $.x\n    𝛿1: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+        map (_spelling . fst) (maybe [] _dataized (matched known "L_pair")) `shouldBe` ["𝛿1", "𝛿2"]
 
-    it "reads the term the firing answers with" $ do
-      known <- lambdasOf "- λ: L_pair\n  𝑛: Φ.number( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n"
-      term <- parseExpressionThrows "Φ.number( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )"
-      answers known "L_pair" `shouldBe` Just term
+      it "reads the operands of 'dataize' in numeric order past nine" $ do
+        known <-
+          lambdasOf "- λ: L_pair\n  dataize:\n    𝛿10: $.b\n    𝛿9: $.a\n    𝛿1: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+        map (_spelling . fst) (maybe [] _dataized (matched known "L_pair")) `shouldBe` ["𝛿1", "𝛿9", "𝛿10"]
 
-    it "reads a 'join' block joining on a meta 'dataize' bound" $ do
-      known <- lambdasOf joint
-      joining known "L_fork" `shouldBe` Just (Left "𝛿1")
+      it "reads a meta under both the name it is spelled with and the name it binds" $ do
+        known <- lambdasOf "- λ: L_pair\n  dataize:\n    𝛿1: $.ρ\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+        map (_name . fst) (maybe [] _dataized (matched known "L_pair")) `shouldBe` ["d1"]
 
-    it "reads a 'join' block joining on a path from '$' as one that dataizes nothing" $ do
-      known <- lambdasOf "- λ: L_join\n  join:\n    on: $.on\n    left: $.left\n    right: $.right\n"
-      path <- parseExpressionThrows "$.on"
-      joining known "L_join" `shouldBe` Just (Right path)
+      it "keeps under 'dataize' only the operands reading '$'" $ do
+        known <-
+          lambdasOf "- λ: L_entry\n  morph:\n    𝑛1: $.v.φ\n  dataize:\n    𝛿1: $.n\n    𝛿2: 𝑛1\n  𝑛: ⟦ ⟧\n"
+        map (_spelling . fst) (maybe [] _dataized (matched known "L_entry")) `shouldBe` ["𝛿1"]
 
-    it "reads the two sides of a 'join' block as terms" $ do
-      known <- lambdasOf joint
-      left <- parseExpressionThrows "$.a"
-      right <- parseExpressionThrows "$.b"
-      sides known "L_fork" `shouldBe` Just (left, right)
+      it "reads an operand of 'dataize' naming a meta as a line reading that meta" $ do
+        known <-
+          lambdasOf "- λ: L_entry\n  morph:\n    𝑛1: $.v.φ\n  dataize:\n    𝛿1: $.n\n    𝛿2: 𝑛1\n  𝑛: ⟦ ⟧\n"
+        dataizes known "L_entry" `shouldBe` [("𝛿2", "𝑛1")]
 
-    it "reads a 'join' block whose sides are metas 'morph' and 'stay' bound" $ do
-      known <-
-        lambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  stay:\n    𝑛3: 𝑛1\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛2\n"
-      left <- parseExpressionThrows "𝑛3"
-      right <- parseExpressionThrows "𝑛2"
-      sides known "L_fork" `shouldBe` Just (left, right)
+      it "runs a 'dataize' line after the 'stay' line binding the meta it reads" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  dataize:\n    𝛿1: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛2\n"
+        order known "L_hold" `shouldBe` ["𝑛2", "𝛿1"]
 
-    it "reads a 'join' block whose sides are metas 'symbolize' bound" $ do
-      known <-
-        lambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  symbolize:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
-      left <- parseExpressionThrows "𝑛3"
-      right <- parseExpressionThrows "𝑛4"
-      sides known "L_fork" `shouldBe` Just (left, right)
+      it "runs a 'dataize' line before an 'evaluate' line no meta orders" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  dataize:\n    𝛿1: 𝑛1\n  evaluate:\n    𝑛2: 𝑛1\n  𝑛: 𝑛2\n"
+        order known "L_hold" `shouldBe` ["𝛿1", "𝑛2"]
 
-    it "reads a 'join' block whose sides are metas 'defer' bound" $ do
-      known <-
-        lambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  defer:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
-      left <- parseExpressionThrows "𝑛3"
-      right <- parseExpressionThrows "𝑛4"
-      sides known "L_fork" `shouldBe` Just (left, right)
+      it "reads the operands of 'morph' under expression metas" $ do
+        known <- lambdasOf "- λ: L_pick\n  morph:\n    𝑛1: $.then\n    𝑛2: $.else\n  𝑛: 𝑛1\n"
+        map (_spelling . fst) (maybe [] _morphed (matched known "L_pick")) `shouldBe` ["𝑛1", "𝑛2"]
 
-    it "reads a 'join' block whose sides are metas 'evaluate' bound" $ do
-      known <-
-        lambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
-      left <- parseExpressionThrows "𝑛3"
-      right <- parseExpressionThrows "𝑛4"
-      sides known "L_fork" `shouldBe` Just (left, right)
+      it "keeps under 'morph' only the operands reading '$'" $ do
+        known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
+        map (_spelling . fst) (maybe [] _morphed (matched known "L_hold")) `shouldBe` ["𝑛1"]
 
-    it "runs each 'evaluate' line of a join right after the 'stay' line it reads" $ do
-      known <-
-        lambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.φ\n  morph:\n    𝑛1: $.left\n    𝑛2: $.right\n  stay:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  evaluate:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  symbolize:\n    𝑛7: 𝑛5\n    𝑛8: 𝑛6\n  defer:\n    𝑛9: 𝑛7\n    𝑛10: 𝑛8\n  join:\n    on: 𝛿1\n    left: 𝑛9\n    right: 𝑛10\n"
-      order known "L_fork" `shouldBe` ["𝑛3", "𝑛5", "𝑛4", "𝑛6", "𝑛7", "𝑛9", "𝑛8", "𝑛10"]
+      it "reads an operand of 'morph' naming a meta as a line reading that meta" $ do
+        known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
+        morphs known "L_hold" `shouldBe` [("𝑛3", "𝑛2")]
+    operandOrdering = do
+      it "runs a 'morph' line after the 'rewrite' line binding the meta it reads" $ do
+        known <-
+          lambdasOf
+            ( "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛3: 𝑛2\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n"
+                <> truth
+                <> "  𝑛: 𝑛3\n"
+            )
+        order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
 
-    it "runs each 'defer' line of a join right after the 'symbolize' line it reads" $ do
-      known <-
-        lambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  defer:\n    𝑛7: 𝑛5\n    𝑛8: 𝑛6\n  symbolize:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  stay:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛7\n    right: 𝑛8\n"
-      order known "L_fork" `shouldBe` ["𝑛3", "𝑛4", "𝑛5", "𝑛7", "𝑛6", "𝑛8"]
+      it "runs a 'morph' line before an 'evaluate' line no meta orders" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛4: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  evaluate:\n    𝑛3: 𝑛2\n  𝑛: 𝑛3\n"
+        order known "L_hold" `shouldBe` ["𝑛2", "𝑛4", "𝑛3"]
 
-    it "reads a 'join' block with one side a path and the other a meta" $ do
-      known <-
-        lambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.b\n  join:\n    on: 𝛿1\n    left: $.a\n    right: 𝑛1\n"
-      left <- parseExpressionThrows "$.a"
-      right <- parseExpressionThrows "𝑛1"
-      sides known "L_fork" `shouldBe` Just (left, right)
+      it "reads the term an operand is reduced from" $ do
+        known <- lambdasOf "- λ: L_pair\n  dataize:\n    𝛿1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+        operand <- parseExpressionThrows "$.x"
+        map snd (maybe [] _dataized (matched known "L_pair")) `shouldBe` [operand]
 
-    it "reads the λ function the 'otherwise' of a 'join' block names" $ do
-      known <- lambdasOf (joint <> "    otherwise: L_join\n")
-      fallback known "L_fork" `shouldBe` Just (fabric (Function "L_join"))
+      it "reads the term the firing answers with" $ do
+        known <- lambdasOf "- λ: L_pair\n  𝑛: Φ.number( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )\n"
+        term <- parseExpressionThrows "Φ.number( φ ↦ ⟦ λ ⤍ 𝜎 ⟧ )"
+        answers known "L_pair" `shouldBe` Just term
 
-    it "reads the names of the parts of a fabricated formation the 'otherwise' of a 'join' block gives" $ do
-      known <-
-        lambdasOf
-          (joint <> "    otherwise:\n      λ: L_join\n      on: c🌵\n      left: a🌵\n      right: b🌵\n")
-      fallback known "L_fork"
-        `shouldBe` Just (Fabric (Function "L_join") (AtLabel "c🌵") (AtLabel "a🌵") (AtLabel "b🌵"))
+      it "reads a 'join' block joining on a meta 'dataize' bound" $ do
+        known <- lambdasOf joint
+        joining known "L_fork" `shouldBe` Just (Left "𝛿1")
 
-    it
-      "keeps the default name of a part of a fabricated formation the 'otherwise' of a 'join' block does not give"
-      $ do
-        known <- lambdasOf (joint <> "    otherwise:\n      λ: L_join\n      left: a🌵\n")
+      it "reads a 'join' block joining on a path from '$' as one that dataizes nothing" $ do
+        known <- lambdasOf "- λ: L_join\n  join:\n    on: $.on\n    left: $.left\n    right: $.right\n"
+        path <- parseExpressionThrows "$.on"
+        joining known "L_join" `shouldBe` Just (Right path)
+
+      it "reads the two sides of a 'join' block as terms" $ do
+        known <- lambdasOf joint
+        left <- parseExpressionThrows "$.a"
+        right <- parseExpressionThrows "$.b"
+        sides known "L_fork" `shouldBe` Just (left, right)
+
+      it "reads a 'join' block whose sides are metas 'morph' and 'stay' bound" $ do
+        known <-
+          lambdasOf
+            "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  stay:\n    𝑛3: 𝑛1\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛2\n"
+        left <- parseExpressionThrows "𝑛3"
+        right <- parseExpressionThrows "𝑛2"
+        sides known "L_fork" `shouldBe` Just (left, right)
+
+      it "reads a 'join' block whose sides are metas 'symbolize' bound" $ do
+        known <-
+          lambdasOf
+            "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  symbolize:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
+        left <- parseExpressionThrows "𝑛3"
+        right <- parseExpressionThrows "𝑛4"
+        sides known "L_fork" `shouldBe` Just (left, right)
+
+      it "reads a 'join' block whose sides are metas 'defer' bound" $ do
+        known <-
+          lambdasOf
+            "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  defer:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
+        left <- parseExpressionThrows "𝑛3"
+        right <- parseExpressionThrows "𝑛4"
+        sides known "L_fork" `shouldBe` Just (left, right)
+
+      it "reads a 'join' block whose sides are metas 'evaluate' bound" $ do
+        known <-
+          lambdasOf
+            "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
+        left <- parseExpressionThrows "𝑛3"
+        right <- parseExpressionThrows "𝑛4"
+        sides known "L_fork" `shouldBe` Just (left, right)
+
+      it "runs each 'evaluate' line of a join right after the 'stay' line it reads" $ do
+        known <-
+          lambdasOf
+            "- λ: L_fork\n  dataize:\n    𝛿1: $.φ\n  morph:\n    𝑛1: $.left\n    𝑛2: $.right\n  stay:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  evaluate:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  symbolize:\n    𝑛7: 𝑛5\n    𝑛8: 𝑛6\n  defer:\n    𝑛9: 𝑛7\n    𝑛10: 𝑛8\n  join:\n    on: 𝛿1\n    left: 𝑛9\n    right: 𝑛10\n"
+        order known "L_fork" `shouldBe` ["𝑛3", "𝑛5", "𝑛4", "𝑛6", "𝑛7", "𝑛9", "𝑛8", "𝑛10"]
+    joinOrdering = do
+      it "runs each 'defer' line of a join right after the 'symbolize' line it reads" $ do
+        known <-
+          lambdasOf
+            "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  defer:\n    𝑛7: 𝑛5\n    𝑛8: 𝑛6\n  symbolize:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  stay:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛7\n    right: 𝑛8\n"
+        order known "L_fork" `shouldBe` ["𝑛3", "𝑛4", "𝑛5", "𝑛7", "𝑛6", "𝑛8"]
+
+      it "reads a 'join' block with one side a path and the other a meta" $ do
+        known <-
+          lambdasOf
+            "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.b\n  join:\n    on: 𝛿1\n    left: $.a\n    right: 𝑛1\n"
+        left <- parseExpressionThrows "$.a"
+        right <- parseExpressionThrows "𝑛1"
+        sides known "L_fork" `shouldBe` Just (left, right)
+
+      it "reads the λ function the 'otherwise' of a 'join' block names" $ do
+        known <- lambdasOf (joint <> "    otherwise: L_join\n")
+        fallback known "L_fork" `shouldBe` Just (fabric (Function "L_join"))
+
+      it "reads the names of the parts of a fabricated formation the 'otherwise' of a 'join' block gives" $ do
+        known <-
+          lambdasOf
+            (joint <> "    otherwise:\n      λ: L_join\n      on: c🌵\n      left: a🌵\n      right: b🌵\n")
         fallback known "L_fork"
-          `shouldBe` Just (Fabric (Function "L_join") (AtLabel "on🌵") (AtLabel "a🌵") (AtLabel "right🌵"))
+          `shouldBe` Just (Fabric (Function "L_join") (AtLabel "c🌵") (AtLabel "a🌵") (AtLabel "b🌵"))
 
-    it "reads an 'otherwise' holding only a λ as one keeping every default name" $ do
-      known <- lambdasOf (joint <> "    otherwise:\n      λ: L_join\n")
-      fallback known "L_fork" `shouldBe` Just (fabric (Function "L_join"))
+      it
+        "keeps the default name of a part of a fabricated formation the 'otherwise' of a 'join' block does not give"
+        $ do
+          known <- lambdasOf (joint <> "    otherwise:\n      λ: L_join\n      left: a🌵\n")
+          fallback known "L_fork"
+            `shouldBe` Just (Fabric (Function "L_join") (AtLabel "on🌵") (AtLabel "a🌵") (AtLabel "right🌵"))
 
-    it "reads a 'join' block with no 'otherwise' as one fabricating nothing" $ do
-      known <- lambdasOf joint
-      fallback known "L_fork" `shouldBe` Nothing
+      it "reads an 'otherwise' holding only a λ as one keeping every default name" $ do
+        known <- lambdasOf (joint <> "    otherwise:\n      λ: L_join\n")
+        fallback known "L_fork" `shouldBe` Just (fabric (Function "L_join"))
 
-    it "reads an entry with a 'join' block as one answering no term of its own" $ do
-      known <- lambdasOf joint
-      answers known "L_fork" `shouldBe` Nothing
+      it "reads a 'join' block with no 'otherwise' as one fabricating nothing" $ do
+        known <- lambdasOf joint
+        fallback known "L_fork" `shouldBe` Nothing
 
-    it "reads an entry with an '𝑛' key as one joining nowhere" $ do
-      known <- lambdasOf (entry "L_pair")
-      joining known "L_pair" `shouldBe` Nothing
+      it "reads an entry with a 'join' block as one answering no term of its own" $ do
+        known <- lambdasOf joint
+        answers known "L_fork" `shouldBe` Nothing
 
-    it "reads the lines of 'defer' with the metas they read" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  defer:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
-      defers known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
+      it "reads an entry with an '𝑛' key as one joining nowhere" $ do
+        known <- lambdasOf (entry "L_pair")
+        joining known "L_pair" `shouldBe` Nothing
 
-    it "reads the metas the lines of 'evaluate' fire" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: 𝑛3\n"
-      fired known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
+      it "reads the lines of 'defer' with the metas they read" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  defer:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
+        defers known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
 
-    it "reads an 'evaluate' line firing what the line above it fired" $ do
-      known <-
-        lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  evaluate:\n    𝑛2: 𝑛1\n    𝑛3: 𝑛2\n  𝑛: 𝑛3\n"
-      fired known "L_hold" `shouldBe` [("𝑛2", "𝑛1"), ("𝑛3", "𝑛2")]
+      it "reads the metas the lines of 'evaluate' fire" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  evaluate:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: 𝑛3\n"
+        fired known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
 
-    it "runs an 'evaluate' line before a 'defer' line no meta orders" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  defer:\n    𝑛4: 𝑛2\n  evaluate:\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
-      order known "L_hold" `shouldBe` ["𝑛3", "𝑛4"]
+      it "reads an 'evaluate' line firing what the line above it fired" $ do
+        known <-
+          lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  evaluate:\n    𝑛2: 𝑛1\n    𝑛3: 𝑛2\n  𝑛: 𝑛3\n"
+        fired known "L_hold" `shouldBe` [("𝑛2", "𝑛1"), ("𝑛3", "𝑛2")]
 
-    it "runs a line before the line of its own block reading what it made" $ do
-      known <-
-        lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  evaluate:\n    𝑛2: 𝑛3\n    𝑛3: 𝑛1\n  𝑛: 𝑛2\n"
-      order known "L_hold" `shouldBe` ["𝑛3", "𝑛2"]
+      it "runs an 'evaluate' line before a 'defer' line no meta orders" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  defer:\n    𝑛4: 𝑛2\n  evaluate:\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
+        order known "L_hold" `shouldBe` ["𝑛3", "𝑛4"]
 
-    it "runs the lines in the order of the metas they read, whatever the order of their blocks" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  evaluate:\n    𝑛3: 𝑛2\n  defer:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
-      order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
+      it "runs a line before the line of its own block reading what it made" $ do
+        known <-
+          lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  evaluate:\n    𝑛2: 𝑛3\n    𝑛3: 𝑛1\n  𝑛: 𝑛2\n"
+        order known "L_hold" `shouldBe` ["𝑛3", "𝑛2"]
+    metaDependencies = do
+      it "runs the lines in the order of the metas they read, whatever the order of their blocks" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  evaluate:\n    𝑛3: 𝑛2\n  defer:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
+        order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
 
-    it "reads an entry naming no 'evaluate' block at all" $ do
-      known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
-      fired known "L_hold" `shouldBe` []
+      it "reads an entry naming no 'evaluate' block at all" $ do
+        known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
+        fired known "L_hold" `shouldBe` []
 
-    it "reads the lines of 'stay' with the metas they read" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  stay:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
-      stays known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
+      it "reads the lines of 'stay' with the metas they read" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  stay:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
+        stays known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
 
-    it "runs a 'stay' line after the line binding the meta it reads" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  stay:\n    𝑛3: 𝑛2\n  evaluate:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
-      order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
+      it "runs a 'stay' line after the line binding the meta it reads" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  stay:\n    𝑛3: 𝑛2\n  evaluate:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
+        order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
 
-    it "runs a 'defer' line before a 'stay' line no meta orders" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  stay:\n    𝑛3: 𝑛1\n  defer:\n    𝑛4: 𝑛2\n  𝑛: 𝑛3\n"
-      order known "L_hold" `shouldBe` ["𝑛4", "𝑛3"]
+      it "runs a 'defer' line before a 'stay' line no meta orders" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  stay:\n    𝑛3: 𝑛1\n  defer:\n    𝑛4: 𝑛2\n  𝑛: 𝑛3\n"
+        order known "L_hold" `shouldBe` ["𝑛4", "𝑛3"]
 
-    it "reads an entry naming no 'stay' block at all" $ do
-      known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
-      stays known "L_hold" `shouldBe` []
+      it "reads an entry naming no 'stay' block at all" $ do
+        known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
+        stays known "L_hold" `shouldBe` []
 
-    it "reads the lines of 'symbolize' with the metas they read" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  symbolize:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
-      symbolizes known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
+      it "reads the lines of 'symbolize' with the metas they read" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  symbolize:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
+        symbolizes known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
 
-    it "runs a 'symbolize' line after the 'stay' line binding the meta it reads" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  symbolize:\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
-      order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
+      it "runs a 'symbolize' line after the 'stay' line binding the meta it reads" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  symbolize:\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
+        order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
 
-    it "runs a 'stay' line before a 'symbolize' line no meta orders" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  symbolize:\n    𝑛3: 𝑛1\n  stay:\n    𝑛4: 𝑛2\n  𝑛: 𝑛3\n"
-      order known "L_hold" `shouldBe` ["𝑛4", "𝑛3"]
+      it "runs a 'stay' line before a 'symbolize' line no meta orders" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  symbolize:\n    𝑛3: 𝑛1\n  stay:\n    𝑛4: 𝑛2\n  𝑛: 𝑛3\n"
+        order known "L_hold" `shouldBe` ["𝑛4", "𝑛3"]
 
-    it "reads an entry naming no 'symbolize' block at all" $ do
-      known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
-      symbolizes known "L_hold" `shouldBe` []
+      it "reads an entry naming no 'symbolize' block at all" $ do
+        known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
+        symbolizes known "L_hold" `shouldBe` []
 
-    it "keeps under 'undress' only the operands reading '$'" $ do
-      known <-
-        lambdasOf "- λ: L_hold\n  undress:\n    𝑛1: $.a\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
-      map (_spelling . fst) (maybe [] _undressed (matched known "L_hold")) `shouldBe` ["𝑛1"]
+      it "keeps under 'undress' only the operands reading '$'" $ do
+        known <-
+          lambdasOf "- λ: L_hold\n  undress:\n    𝑛1: $.a\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
+        map (_spelling . fst) (maybe [] _undressed (matched known "L_hold")) `shouldBe` ["𝑛1"]
 
-    it "reads the lines of 'undress' with the metas they read" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  undress:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
-      undresses known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
+      it "reads the lines of 'undress' with the metas they read" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  undress:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
+        undresses known "L_hold" `shouldBe` [("𝑛3", "𝑛1"), ("𝑛4", "𝑛2")]
 
-    it "runs a 'morph' line reading what an operand of 'undress' bound" $ do
-      known <- lambdasOf "- λ: L_hold\n  undress:\n    𝑛1: $.a\n  morph:\n    𝑛2: 𝑛1\n  𝑛: 𝑛2\n"
-      morphs known "L_hold" `shouldBe` [("𝑛2", "𝑛1")]
+      it "runs a 'morph' line reading what an operand of 'undress' bound" $ do
+        known <- lambdasOf "- λ: L_hold\n  undress:\n    𝑛1: $.a\n  morph:\n    𝑛2: 𝑛1\n  𝑛: 𝑛2\n"
+        morphs known "L_hold" `shouldBe` [("𝑛2", "𝑛1")]
 
-    it "runs an 'undress' line after the 'stay' line binding the meta it reads" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  undress:\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
-      order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
+      it "runs an 'undress' line after the 'stay' line binding the meta it reads" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  undress:\n    𝑛3: 𝑛2\n  stay:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
+        order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
+    operandBlocks = do
+      it "reads a 'join' block whose sides are metas 'undress' bound" $ do
+        known <-
+          lambdasOf
+            "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  undress:\n    𝑛1: $.a\n    𝑛2: $.b\n  join:\n    on: 𝛿1\n    left: 𝑛1\n    right: 𝑛2\n"
+        left <- parseExpressionThrows "𝑛1"
+        right <- parseExpressionThrows "𝑛2"
+        sides known "L_fork" `shouldBe` Just (left, right)
 
-    it "reads a 'join' block whose sides are metas 'undress' bound" $ do
-      known <-
-        lambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  undress:\n    𝑛1: $.a\n    𝑛2: $.b\n  join:\n    on: 𝛿1\n    left: 𝑛1\n    right: 𝑛2\n"
-      left <- parseExpressionThrows "𝑛1"
-      right <- parseExpressionThrows "𝑛2"
-      sides known "L_fork" `shouldBe` Just (left, right)
+      it "reads an entry naming no 'undress' block at all" $ do
+        known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
+        undresses known "L_hold" `shouldBe` []
 
-    it "reads an entry naming no 'undress' block at all" $ do
-      known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
-      undresses known "L_hold" `shouldBe` []
+      it "reads the lines of 'rewrite' with the metas they read and the count of their rules" $ do
+        known <-
+          lambdasOf
+            ( "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  rewrite:\n    𝑛4:\n      of: 𝑛2\n"
+                <> truth
+                <> "        - name: false-literal\n          pattern: Φ.false\n          result: Φ.bool( if ↦ ⟦ Δ ⤍ 00- ⟧ )\n    𝑛3:\n      of: 𝑛1\n"
+                <> truth
+                <> "  𝑛: 𝑛3\n"
+            )
+        rewrites known "L_hold" `shouldBe` [("𝑛3", "𝑛1", 1), ("𝑛4", "𝑛2", 2)]
 
-    it "reads the lines of 'rewrite' with the metas they read and the count of their rules" $ do
-      known <-
-        lambdasOf
-          ( "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  rewrite:\n    𝑛4:\n      of: 𝑛2\n"
-              <> truth
-              <> "        - name: false-literal\n          pattern: Φ.false\n          result: Φ.bool( if ↦ ⟦ Δ ⤍ 00- ⟧ )\n    𝑛3:\n      of: 𝑛1\n"
-              <> truth
-              <> "  𝑛: 𝑛3\n"
-          )
-      rewrites known "L_hold" `shouldBe` [("𝑛3", "𝑛1", 1), ("𝑛4", "𝑛2", 2)]
+      it "reads a line of 'rewrite' sharing its rules with another one through a YAML anchor" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  rewrite:\n    𝑛3:\n      of: 𝑛1\n      rules: &bool\n        - name: true-literal\n          pattern: Φ.true\n          result: Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ )\n    𝑛4:\n      of: 𝑛2\n      rules: *bool\n  𝑛: 𝑛3\n"
+        rewrites known "L_hold" `shouldBe` [("𝑛3", "𝑛1", 1), ("𝑛4", "𝑛2", 1)]
 
-    it "reads a line of 'rewrite' sharing its rules with another one through a YAML anchor" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  rewrite:\n    𝑛3:\n      of: 𝑛1\n      rules: &bool\n        - name: true-literal\n          pattern: Φ.true\n          result: Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ )\n    𝑛4:\n      of: 𝑛2\n      rules: *bool\n  𝑛: 𝑛3\n"
-      rewrites known "L_hold" `shouldBe` [("𝑛3", "𝑛1", 1), ("𝑛4", "𝑛2", 1)]
+      it "runs a 'rewrite' line after the 'evaluate' line binding the meta it reads" $ do
+        known <-
+          lambdasOf
+            ( "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  rewrite:\n    𝑛3:\n      of: 𝑛2\n"
+                <> truth
+                <> "  evaluate:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
+            )
+        order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
 
-    it "runs a 'rewrite' line after the 'evaluate' line binding the meta it reads" $ do
-      known <-
-        lambdasOf
-          ( "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  rewrite:\n    𝑛3:\n      of: 𝑛2\n"
-              <> truth
-              <> "  evaluate:\n    𝑛2: 𝑛1\n  𝑛: 𝑛3\n"
-          )
-      order known "L_hold" `shouldBe` ["𝑛2", "𝑛3"]
+      it "runs a 'rewrite' line before a 'symbolize' line no meta orders" $ do
+        known <-
+          lambdasOf
+            ( "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  symbolize:\n    𝑛3: 𝑛1\n  rewrite:\n    𝑛4:\n      of: 𝑛2\n"
+                <> truth
+                <> "  𝑛: 𝑛3\n"
+            )
+        order known "L_hold" `shouldBe` ["𝑛4", "𝑛3"]
 
-    it "runs a 'rewrite' line before a 'symbolize' line no meta orders" $ do
-      known <-
-        lambdasOf
-          ( "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  symbolize:\n    𝑛3: 𝑛1\n  rewrite:\n    𝑛4:\n      of: 𝑛2\n"
-              <> truth
-              <> "  𝑛: 𝑛3\n"
-          )
-      order known "L_hold" `shouldBe` ["𝑛4", "𝑛3"]
+      it "reads a 'join' block whose sides are metas 'rewrite' bound" $ do
+        known <-
+          lambdasOf
+            ( "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  rewrite:\n    𝑛3:\n      of: 𝑛1\n"
+                <> truth
+                <> "    𝑛4:\n      of: 𝑛2\n"
+                <> truth
+                <> "  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
+            )
+        left <- parseExpressionThrows "𝑛3"
+        right <- parseExpressionThrows "𝑛4"
+        sides known "L_fork" `shouldBe` Just (left, right)
 
-    it "reads a 'join' block whose sides are metas 'rewrite' bound" $ do
-      known <-
-        lambdasOf
-          ( "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  rewrite:\n    𝑛3:\n      of: 𝑛1\n"
-              <> truth
-              <> "    𝑛4:\n      of: 𝑛2\n"
-              <> truth
-              <> "  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
-          )
-      left <- parseExpressionThrows "𝑛3"
-      right <- parseExpressionThrows "𝑛4"
-      sides known "L_fork" `shouldBe` Just (left, right)
+      it "reads an entry naming no 'rewrite' block at all" $ do
+        known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
+        rewrites known "L_hold" `shouldBe` []
 
-    it "reads an entry naming no 'rewrite' block at all" $ do
-      known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
-      rewrites known "L_hold" `shouldBe` []
+      it "reads the two lines of 'cast' as one line casting the pair of metas they read" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  cast:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
+        casts known "L_hold" `shouldBe` [("𝑛3", "𝑛1", "𝑛4", "𝑛2")]
 
-    it "reads the two lines of 'cast' as one line casting the pair of metas they read" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  cast:\n    𝑛4: 𝑛2\n    𝑛3: 𝑛1\n  𝑛: 𝑛3\n"
-      casts known "L_hold" `shouldBe` [("𝑛3", "𝑛1", "𝑛4", "𝑛2")]
+      it "runs an 'evaluate' line after the 'cast' block binding the meta it reads" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  evaluate:\n    𝑛5: 𝑛4\n  cast:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: 𝑛5\n"
+        order known "L_hold" `shouldBe` ["𝑛3", "𝑛4", "𝑛5"]
+    invalidEntries = do
+      it "runs a 'cast' block after the 'defer' lines binding both metas it reads" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  cast:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  defer:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: 𝑛5\n"
+        order known "L_hold" `shouldBe` ["𝑛3", "𝑛4", "𝑛5", "𝑛6"]
 
-    it "runs an 'evaluate' line after the 'cast' block binding the meta it reads" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  evaluate:\n    𝑛5: 𝑛4\n  cast:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: 𝑛5\n"
-      order known "L_hold" `shouldBe` ["𝑛3", "𝑛4", "𝑛5"]
+      it "runs a 'symbolize' line before a 'cast' block no meta orders" $ do
+        known <-
+          lambdasOf
+            "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  cast:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  symbolize:\n    𝑛5: 𝑛1\n  𝑛: 𝑛3\n"
+        order known "L_hold" `shouldBe` ["𝑛5", "𝑛3", "𝑛4"]
 
-    it "runs a 'cast' block after the 'defer' lines binding both metas it reads" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  cast:\n    𝑛5: 𝑛3\n    𝑛6: 𝑛4\n  defer:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  𝑛: 𝑛5\n"
-      order known "L_hold" `shouldBe` ["𝑛3", "𝑛4", "𝑛5", "𝑛6"]
+      it "reads a 'join' block whose sides are metas 'cast' bound" $ do
+        known <-
+          lambdasOf
+            "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  cast:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
+        left <- parseExpressionThrows "𝑛3"
+        right <- parseExpressionThrows "𝑛4"
+        sides known "L_fork" `shouldBe` Just (left, right)
 
-    it "runs a 'symbolize' line before a 'cast' block no meta orders" $ do
-      known <-
-        lambdasOf
-          "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  cast:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  symbolize:\n    𝑛5: 𝑛1\n  𝑛: 𝑛3\n"
-      order known "L_hold" `shouldBe` ["𝑛5", "𝑛3", "𝑛4"]
+      it "reads an entry naming no 'cast' block at all" $ do
+        known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
+        casts known "L_hold" `shouldBe` []
 
-    it "reads a 'join' block whose sides are metas 'cast' bound" $ do
-      known <-
-        lambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  cast:\n    𝑛3: 𝑛1\n    𝑛4: 𝑛2\n  join:\n    on: 𝛿1\n    left: 𝑛3\n    right: 𝑛4\n"
-      left <- parseExpressionThrows "𝑛3"
-      right <- parseExpressionThrows "𝑛4"
-      sides known "L_fork" `shouldBe` Just (left, right)
+      it "reads an entry naming no 'defer' block at all" $ do
+        known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
+        defers known "L_hold" `shouldBe` []
 
-    it "reads an entry naming no 'cast' block at all" $ do
-      known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
-      casts known "L_hold" `shouldBe` []
+      it "reads an entry naming neither operand block" $ do
+        known <- lambdasOf "- λ: L_pair\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+        map (_spelling . fst) (maybe [] _dataized (matched known "L_pair")) `shouldBe` []
 
-    it "reads an entry naming no 'defer' block at all" $ do
-      known <- lambdasOf "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  𝑛: 𝑛1\n"
-      defers known "L_hold" `shouldBe` []
-
-    it "reads an entry naming neither operand block" $ do
-      known <- lambdasOf "- λ: L_pair\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-      map (_spelling . fst) (maybe [] _dataized (matched known "L_pair")) `shouldBe` []
-
-    forM_
+      forM_
+        ( entryErrors
+            ++ operandErrors
+            ++ evaluationErrors
+            ++ dataizationErrors
+            ++ morphingErrors
+            ++ deferralErrors
+            ++ undressingErrors
+            ++ symbolErrors
+            ++ rewriteErrors
+            ++ castErrors
+            ++ joinErrors
+            ++ fallbackErrors
+            ++ sideErrors
+            ++ schemaErrors
+        )
+        ( \(desc, text, reason) ->
+            it ("cannot read " ++ desc) $
+              lambdasOf text `shouldThrow` (\err -> reason `isInfixOf` show (err :: SomeException))
+        )
+    entryErrors =
       [
         ( "a file which is no list of entries" :: String
         , "λ: L_pair\n" :: T.Text
@@ -606,7 +667,9 @@ spec = do
         , "cannot be compared"
         )
       , ("a key which is no regular expression", entry "L_[pair", "is not a regular expression")
-      ,
+      ]
+    operandErrors =
+      [
         ( "an operand of 'dataize' which is no bytes meta"
         , "- λ: L_pair\n  dataize:\n    𝑛1: $.x\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
         , "is not a bytes meta"
@@ -636,7 +699,9 @@ spec = do
         , "- λ: L_pair\n  𝑛: '⟦ φ ↦ !n ⟧'\n"
         , "cannot be referenced"
         )
-      ,
+      ]
+    evaluationErrors =
+      [
         ( "an 'evaluate' line firing a meta the entry never bound"
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  evaluate:\n    𝑛3: 𝑛2\n  𝑛: 𝑛3\n"
         , "names no meta bound by 'morph' or by any line"
@@ -681,7 +746,9 @@ spec = do
         , "- λ: L_pair\n  dataize:\n    𝛿1: $.ρ\n  𝑛: 𝑛7\n"
         , "reads the meta 'n7' that no block binds"
         )
-      ,
+      ]
+    dataizationErrors =
+      [
         ( "an operand of 'dataize' reading a meta"
         , "- λ: L_pair\n  dataize:\n    𝛿1: $.x.𝜏1\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
         , "of 'dataize' of λ function 'L_pair' reads the meta 't1'"
@@ -706,7 +773,9 @@ spec = do
         , "- λ: L_hold\n  dataize:\n    𝛿1: $.a\n    𝛿2: 𝛿1\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
         , "Error in $[0].dataize.𝛿2"
         )
-      ,
+      ]
+    morphingErrors =
+      [
         ( "an operand of 'morph' reading a meta"
         , "- λ: L_pair\n  morph:\n    𝑛1: $.x.𝜏1\n  𝑛: 𝑛1\n"
         , "of 'morph' of λ function 'L_pair' reads the meta 't1'"
@@ -731,7 +800,9 @@ spec = do
         , "- λ: L_hold\n  morph:\n    𝑛1: 𝑛1\n  𝑛: 𝑛1\n"
         , "The line binding '𝑛1' of λ function 'L_hold' reads the meta it binds"
         )
-      ,
+      ]
+    deferralErrors =
+      [
         ( "a 'defer' line deferring a meta the entry never bound"
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  defer:\n    𝑛3: 𝑛2\n  𝑛: 𝑛3\n"
         , "names no meta bound by 'morph' or by any line"
@@ -756,7 +827,9 @@ spec = do
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n    𝑛2: $.b\n  defer:\n    𝑛3: 𝑛1\n    \"!n3\": 𝑛2\n  𝑛: 𝑛3\n"
         , "is bound by more than one line"
         )
-      ,
+      ]
+    undressingErrors =
+      [
         ( "an operand of 'undress' which is no expression meta"
         , "- λ: L_hold\n  undress:\n    𝛿1: $.a\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
         , "is not an expression meta"
@@ -776,7 +849,9 @@ spec = do
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  undress:\n    𝑛1: $.b\n  𝑛: 𝑛1\n"
         , "The meta '𝑛1' of λ function 'L_hold' is bound by more than one line"
         )
-      ,
+      ]
+    symbolErrors =
+      [
         ( "a 'stay' line keeping a meta the entry never bound"
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  stay:\n    𝑛3: 𝑛2\n  𝑛: 𝑛3\n"
         , "names no meta bound by 'morph' or by any line"
@@ -806,7 +881,9 @@ spec = do
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  stay:\n    𝑛2: 𝑛1\n  symbolize:\n    𝑛2: 𝑛1\n  𝑛: 𝑛2\n"
         , "The meta '𝑛2' of λ function 'L_hold' is bound by more than one line"
         )
-      ,
+      ]
+    rewriteErrors =
+      [
         ( "a 'rewrite' line reading a meta the entry never bound"
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  rewrite:\n    𝑛3:\n      of: 𝑛2\n" <> truth <> "  𝑛: 𝑛3\n"
         , "names no meta bound by 'morph' or by any line"
@@ -868,7 +945,9 @@ spec = do
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  rewrite:\n    𝑛2:\n      of: 𝑛1\n      rules:\n        - name: empty\n          pattern: Φ.true\n  𝑛: 𝑛2\n"
         , "key \"result\" not found"
         )
-      ,
+      ]
+    castErrors =
+      [
         ( "a 'cast' block holding one line"
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  cast:\n    𝑛2: 𝑛1\n  𝑛: 𝑛2\n"
         , "The 'cast' block of λ function 'L_hold' holds 1 line, while it casts one pair and takes exactly two"
@@ -908,7 +987,9 @@ spec = do
         , "- λ: L_hold\n  morph:\n    𝑛1: $.a\n  defer:\n    𝑛1: 𝑛1\n  𝑛: 𝑛1\n"
         , "The meta '𝑛1' of λ function 'L_hold' is bound by more than one line"
         )
-      ,
+      ]
+    joinErrors =
+      [
         ( "an entry with both an '𝑛' key and a 'join' block"
         , joint <> "  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
         , "The entry of λ function 'L_fork' has both an '𝑛' key and a 'join' block, while a join answers the term it joins"
@@ -958,7 +1039,9 @@ spec = do
         , joint <> "    middle: $.m\n"
         , "The key 'middle' of the 'join' block of λ function 'L_fork' is none of its keys: on, left, right, otherwise"
         )
-      ,
+      ]
+    fallbackErrors =
+      [
         ( "a 'join' block whose 'otherwise' is no λ name"
         , joint <> "    otherwise: l_join\n"
         , "The 'otherwise' of the 'join' block of λ function 'L_fork' is 'l_join', while it must name a λ function, such as 'L_join'"
@@ -1003,7 +1086,9 @@ spec = do
         , joint <> "    otherwise: [L_join]\n"
         , "The 'otherwise' of the 'join' block of λ function 'L_fork' is neither a λ name nor a mapping with the keys λ, on, left, right"
         )
-      ,
+      ]
+    sideErrors =
+      [
         ( "a 'join' block which is no mapping"
         , "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  join: [𝛿1, $.a, $.b]\n"
         , "join: parsing"
@@ -1023,7 +1108,9 @@ spec = do
         , "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  join:\n    on: 𝛿1\n    left: ⟦ λ ⤍\n    right: $.b\n"
         , "cannot be read"
         )
-      ,
+      ]
+    schemaErrors =
+      [
         ( "a 'fork' block, which is gone"
         , "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  fork:\n    on: 𝛿1\n    left: $.a\n    right: $.b\n"
         , "The key 'fork' of λ function 'L_fork' is none of the keys an entry reads"
@@ -1094,36 +1181,9 @@ spec = do
         , "defer: parsing"
         )
       ]
-      ( \(desc, text, reason) ->
-          it ("cannot read " ++ desc) $
-            lambdasOf text `shouldThrow` (\err -> reason `isInfixOf` show (err :: SomeException))
-      )
 
-  describe "terminators" $
-    it "collects the terminators of every entry, each of them once" $ do
-      known <-
-        withLambdasOf
-          "- λ: L_grün\n  terminators: [L_wurf, L_halt]\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_blau\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n- λ: L_rot\n  terminators: [L_halt, L_bruch]\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-          readLambdas
-      terminators known `shouldBe` ["L_wurf", "L_halt", "L_bruch"]
-
-  describe "thrown" $ do
-    it "tells a formation holding a terminator raises" $ do
-      term <- parseExpressionThrows "⟦ notiz ↦ \"schlecht\", λ ⤍ L_wurf ⟧"
-      thrown ["L_wurf"] term `shouldBe` True
-
-    it "tells an application of a formation holding a terminator raises" $ do
-      term <- parseExpressionThrows "⟦ notiz ↦ ∅, λ ⤍ L_wurf ⟧( notiz ↦ \"schlecht\" )"
-      thrown ["L_wurf"] term `shouldBe` True
-
-    it "tells a formation holding another λ function does not raise" $ do
-      term <- parseExpressionThrows "⟦ notiz ↦ \"schlecht\", λ ⤍ L_fang ⟧"
-      thrown ["L_wurf"] term `shouldBe` False
-
-    it "tells a dispatch off a formation holding a terminator does not raise" $ do
-      term <- parseExpressionThrows "⟦ λ ⤍ L_wurf ⟧.notiz"
-      thrown ["L_wurf"] term `shouldBe` False
-
+retainedTerms :: Spec
+retainedTerms =
   describe "stayed" $ do
     it "drops the ρ a dispatch is applied to" $ do
       term <- parseExpressionThrows "Φ.bytes( ρ ↦ ⟦ x ↦ ∅ ⟧ )"
@@ -1183,6 +1243,8 @@ spec = do
           kept = iterate doubled (ExDispatch ExRoot (AtLabel "ru")) !! 60
       timeout 10000000 (evaluate (stayed deep == kept)) `shouldReturn` Just True
 
+castTerms :: Spec
+castTerms =
   describe "cast" $ do
     it "casts a bare symbol into a copy of a decorator whose φ is a bare symbol" $ do
       bare <- parseExpressionThrows "⟦ λ ⤍ 𝜎5 ⟧"
@@ -1262,119 +1324,11 @@ spec = do
             cast bare shape `shouldBe` Nothing
       )
 
+lambdaOperations :: Spec
+lambdaOperations = do
   describe "rewritten" $ do
-    it "rewrites the term a rule matches as a whole" $ do
-      made <- rewrote [("Φ.true", "Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ )")] "Φ.true"
-      expected <- parseExpressionThrows "Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ )"
-      made `shouldBe` expected
-
-    it "rewrites a term a rule matches inside the argument of an application" $ do
-      made <- rewrote [("Φ.true", "Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ )")] "Φ.jq( ho ↦ Φ.true )"
-      expected <- parseExpressionThrows "Φ.jq( ho ↦ Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ ) )"
-      made `shouldBe` expected
-
-    it "rewrites every place a rule matches inside a formation" $ do
-      made <- rewrote [("Φ.true", "Φ.vw")] "⟦ kq ↦ Φ.true, φ ↦ ⟦ zt ↦ Φ.true ⟧ ⟧"
-      expected <- parseExpressionThrows "⟦ kq ↦ Φ.vw, φ ↦ ⟦ zt ↦ Φ.vw ⟧ ⟧"
-      made `shouldBe` expected
-
-    it "binds the metas of the pattern in the result" $ do
-      made <- rewrote [("Φ.flag( on ↦ 𝑒1 )", "Φ.bool( if ↦ 𝑒1 )")] "Φ.flag( on ↦ ⟦ λ ⤍ 𝜎6 ⟧ )"
-      expected <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ 𝜎6 ⟧ )"
-      made `shouldBe` expected
-
-    it "takes the first rule matching a term" $ do
-      made <- rewrote [("Φ.true", "Φ.yq"), ("Φ.𝜏1", "Φ.nx")] "Φ.true"
-      expected <- parseExpressionThrows "Φ.yq"
-      made `shouldBe` expected
-
-    it "tries a later rule where an earlier one does not match" $ do
-      made <- rewrote [("Φ.false", "Φ.yq"), ("Φ.true", "Φ.nx")] "Φ.true"
-      expected <- parseExpressionThrows "Φ.nx"
-      made `shouldBe` expected
-
-    it "rewrites the outermost term a rule matches and nothing inside what it made" $ do
-      made <- rewrote [("⟦ φ ↦ 𝑒1 ⟧", "𝑒1")] "⟦ φ ↦ ⟦ φ ↦ ξ.ρ.kq ⟧ ⟧"
-      expected <- parseExpressionThrows "⟦ φ ↦ ξ.ρ.kq ⟧"
-      made `shouldBe` expected
-
-    it "leaves what a rule made as it is, not normalized" $ do
-      made <- rewrote [("Φ.true", "⟦ hv ↦ ⟦⟧ ⟧.hv")] "Φ.true"
-      expected <- parseExpressionThrows "⟦ hv ↦ ⟦⟧ ⟧.hv"
-      made `shouldBe` expected
-
-    it "keeps a term no rule matches" $ do
-      term <- parseExpressionThrows "Φ.false( ev ↦ ⟦ Δ ⤍ 2E- ⟧ )"
-      made <- rewrote [("Φ.true", "Φ.vw")] "Φ.false( ev ↦ ⟦ Δ ⤍ 2E- ⟧ )"
-      made `shouldBe` term
-
-    it "hands back the very term no rule matches, so a shared term stays shared" $ do
-      term <-
-        evaluate
-          ( iterate
-              (\half -> ExFormation [BiTau (AtLabel "lo") half, BiTau (AtLabel "hi") half])
-              (ExFormation [])
-              !! 9
-          )
-      rule <-
-        (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
-          <$> parseExpressionThrows "Φ.true"
-          <*> parseExpressionThrows "Φ.vw"
-      made <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . fst
-      (==) <$> (makeStableName $! made) <*> (makeStableName $! term) `shouldReturn` True
-
-    it "walks a term holding the level below it twice, no rule matching, without walking it as a tree" $ do
-      term <-
-        evaluate
-          ( iterate
-              (\half -> ExFormation [BiTau (AtLabel "wo") half, BiTau (AtLabel "ty") half])
-              (ExDispatch ExRoot (AtLabel "uz"))
-              !! 60
-          )
-      rule <-
-        (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
-          <$> parseExpressionThrows "⟦ Δ ⤍ 02- ⟧"
-          <*> parseExpressionThrows "⟦ Δ ⤍ 03- ⟧"
-      timeout
-        10000000
-        (rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . (== term) . fst)
-        `shouldReturn` Just True
-
-    it "rewrites a term holding the level below it twice once per distinct part" $ do
-      let doubled :: Expression -> Expression
-          doubled half =
-            ExApplication
-              (ExDispatch ExRoot (AtLabel "ge"))
-              (ArTau (AtLabel "ma") (ExFormation [BiTau (AtLabel "ap") half, BiTau (AtLabel "si") half]))
-      term <- evaluate (iterate doubled (ExDispatch ExRoot (AtLabel "true")) !! 60)
-      rule <-
-        (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
-          <$> parseExpressionThrows "Φ.true"
-          <*> parseExpressionThrows "Φ.vw"
-      timeout
-        10000000
-        ( rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-            >>= evaluate . (== iterate doubled (ExDispatch ExRoot (AtLabel "vw")) !! 60) . fst
-        )
-        `shouldReturn` Just True
-
-    it "reports no trace where no rule matches" $ do
-      term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
-      rule <-
-        (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
-          <$> parseExpressionThrows "⟦ zz ↦ 𝑒1, 𝐵1 ⟧"
-          <*> parseExpressionThrows "⟦ zz ↦ 𝑒1, 𝐵1 ⟧"
-      (made, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-      (made == term, isNothing trace) `shouldBe` (True, True)
-
-    it "reports a trace where a rule builds a term equal to the one it matched" $ do
-      term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
-      rule <-
-        (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
-          <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧"
-          <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
-      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-      isJust trace `shouldBe` True
+    rewriteTraversal
+    rewriteTraces
 
   describe "rebuilt" $ do
     let whereby :: Y.Extra
@@ -1404,334 +1358,457 @@ spec = do
       built "⟦ 𝐵1, ke ↦ ⟦⟧ ⟧" [] >>= (`shouldBe` Just [])
 
   describe "retraced" $ do
-    it "moves the names of the shadow with the bottoms a blind rule swapped" $ do
-      term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
-      rule <-
-        (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
-          <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧"
-          <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
-      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-      shadow <-
-        mapM
-          ( \found ->
-              retraced
-                (RuleContext buildTerm Nothing normal False)
-                bottomed
-                found
-                term
-                (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥3"), BiTau (AtLabel "ke") (ExMeta "n·⊥7")])
-          )
-          trace
-      shadow
-        `shouldBe` Just (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥7"), BiTau (AtLabel "ke") (ExMeta "n·⊥3")])
-
-    it "leaves bare the bottoms a rule with a condition swapped" $ do
-      term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
-      rule <-
-        ( \from to -> Y.Rule "kq" Nothing Nothing from to (Just (Y.Not (Y.IsFormation (ExMeta "𝑒1")))) Nothing Nothing
-        )
-          <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧"
-          <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
-      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-      shadow <-
-        mapM
-          ( \found ->
-              retraced
-                (RuleContext buildTerm Nothing normal False)
-                bottomed
-                found
-                term
-                (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥3"), BiTau (AtLabel "ke") (ExMeta "n·⊥7")])
-          )
-          trace
-      shadow `shouldBe` Just term
-
-    it "keeps the shadow of a part beside the one a rule with a condition rewrote" $ do
-      term <- parseExpressionThrows "⟦ ux ↦ Φ.ge( ap ↦ ⊥ ), ke ↦ ⟦ Δ ⤍ 01- ⟧ ⟧"
-      rule <-
-        (\from to -> Y.Rule "kq" Nothing Nothing from to (Just (Y.Absolute from)) Nothing Nothing)
-          <$> parseExpressionThrows "⟦ Δ ⤍ 01- ⟧"
-          <*> parseExpressionThrows "⟦ Δ ⤍ 02- ⟧"
-      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-      shadow <-
-        mapM
-          ( \found ->
-              retraced
-                (RuleContext buildTerm Nothing normal False)
-                bottomed
-                found
-                term
-                ( ExFormation
-                    [ BiTau
-                        (AtLabel "ux")
-                        (ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ap") (ExMeta "n·⊥5")))
-                    , BiTau (AtLabel "ke") (ExFormation [BiDelta (BtOne "01")])
-                    ]
-                )
-          )
-          trace
-      shadow
-        `shouldBe` Just
-          ( ExFormation
-              [ BiTau
-                  (AtLabel "ux")
-                  (ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ap") (ExMeta "n·⊥5")))
-              , BiTau (AtLabel "ke") (ExFormation [BiDelta (BtOne "02")])
-              ]
-          )
-
-    forM_
-      [("with a condition", Just (Y.Not (Y.IsFormation (ExMeta "𝑒1")))), ("with no condition", Nothing)]
-      $ \(kind, condition) ->
-        it ("retraces a term holding the level below it twice once per distinct part, by a rule " ++ kind) $ do
-          let doubled :: Expression -> Expression -> Expression
-              doubled leaf =
-                (!! 60)
-                  . iterate (\half -> ExFormation [BiTau (AtLabel "lo") half, BiTau (AtLabel "hi") half])
-                  . const leaf
-          term <-
-            evaluate
-              ( doubled
-                  ( ExFormation
-                      [BiTau (AtLabel "ux") ExTermination, BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "true"))]
-                  )
-                  ExXi
-              )
-          shadow <-
-            evaluate
-              ( doubled
-                  ( ExFormation
-                      [BiTau (AtLabel "ux") (ExMeta "n·⊥4"), BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "true"))]
-                  )
-                  ExXi
-              )
-          rule <-
-            (\from to -> Y.Rule "kq" Nothing Nothing from to condition Nothing Nothing)
-              <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ Φ.true ⟧"
-              <*> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ Φ.vw ⟧"
-          (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-          timeout
-            10000000
-            ( mapM
-                (retraced (RuleContext buildTerm Nothing normal False) bottomed `flip` term `flip` shadow)
-                trace
-                >>= evaluate
-                  . ( ==
-                        Just
-                          ( doubled
-                              ( ExFormation
-                                  [BiTau (AtLabel "ux") (ExMeta "n·⊥4"), BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "vw"))]
-                              )
-                              ExXi
-                          )
-                    )
-            )
-            `shouldReturn` Just True
-
-    it "leaves bare a bottom of a copy a blind rule matched as an equal term spelled in another order" $ do
-      term <-
-        parseExpressionThrows
-          "⟦ ux ↦ Φ.fq( ap ↦ ⟦ ge ↦ ⊥, ke ↦ ⊥ ⟧ ), ke ↦ Φ.fq( ap ↦ ⟦ ke ↦ ⊥, ge ↦ ⊥ ⟧ ) ⟧"
-      rule <-
-        (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
-          <$> parseExpressionThrows "Φ.fq( ap ↦ ⟦ 𝜏1 ↦ 𝑒1, 𝐵1 ⟧ )"
-          <*> parseExpressionThrows "⟦ kz ↦ 𝑒1 ⟧"
-      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-      shadow <-
-        mapM
-          ( \found ->
-              retraced
-                (RuleContext buildTerm Nothing normal False)
-                bottomed
-                found
-                term
-                ( ExFormation
-                    [ BiTau
-                        (AtLabel "ux")
-                        ( ExApplication
-                            (ExDispatch ExRoot (AtLabel "fq"))
-                            ( ArTau
-                                (AtLabel "ap")
-                                (ExFormation [BiTau (AtLabel "ge") (ExMeta "n·⊥1"), BiTau (AtLabel "ke") (ExMeta "n·⊥2")])
-                            )
-                        )
-                    , BiTau
-                        (AtLabel "ke")
-                        ( ExApplication
-                            (ExDispatch ExRoot (AtLabel "fq"))
-                            ( ArTau
-                                (AtLabel "ap")
-                                (ExFormation [BiTau (AtLabel "ke") (ExMeta "n·⊥3"), BiTau (AtLabel "ge") (ExMeta "n·⊥4")])
-                            )
-                        )
-                    ]
-                )
-          )
-          trace
-      shadow
-        `shouldBe` Just
-          ( ExFormation
-              [ BiTau (AtLabel "ux") (ExFormation [BiTau (AtLabel "kz") (ExMeta "n·⊥1")])
-              , BiTau (AtLabel "ke") (ExFormation [BiTau (AtLabel "kz") ExTermination])
-              ]
-          )
-
-    it "retraces at once a wide formation its shadow lists in another order" $ do
-      let term =
-            ExFormation
-              [BiTau (AtLabel (T.pack ("wq" ++ show index))) ExTermination | index <- [0 .. 199 :: Int]]
-          shadow =
-            ExFormation
-              ( reverse
-                  [ BiTau (AtLabel (T.pack ("wq" ++ show index))) (ExMeta (T.pack ("n·⊥" ++ show index)))
-                  | index <- [0 .. 199 :: Int]
-                  ]
-              )
-      rule <-
-        (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
-          <$> parseExpressionThrows "⟦ 𝜏1 ↦ 𝑒1, 𝜏2 ↦ 𝑒2, 𝜏3 ↦ 𝑒3, 𝐵1 ⟧"
-          <*> parseExpressionThrows "⟦ kz ↦ 𝑒1 ⟧"
-      (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
-      timeout
-        10000000
-        ( mapM
-            (retraced (RuleContext buildTerm Nothing normal False) bottomed `flip` term `flip` shadow)
-            trace
-            >>= evaluate . (== Just (ExFormation [BiTau (AtLabel "kz") (ExMeta "n·⊥0")]))
-        )
-        `shouldReturn` Just True
+    shadowMovement
+    conditionalShadows
+    copyShadows
 
   describe "symbolized" $ do
-    it "turns the datum of a formation into a fresh symbol" $ do
-      term <- parseExpressionThrows "⟦ Δ ⤍ 4A-2C ⟧"
-      masked <- parseExpressionThrows "⟦ λ ⤍ 𝜎8 ⟧"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 7) `shouldBe` masked
-
-    it "tells the datum every fresh symbol stands for" $ do
-      term <- parseExpressionThrows "⟦ Δ ⤍ 4A-2C ⟧"
-      (\(_, known, _) -> known) (symbolized emptyLambdas (const False) term 7)
-        `shouldBe` [(8, BtMany ["4A", "2C"])]
-
-    it "counts every symbol it minted" $ do
-      term <- parseExpressionThrows "Φ.number( φ ↦ ⟦ Δ ⤍ 0E- ⟧ )"
-      (\(_, _, spent) -> spent) (symbolized emptyLambdas (const False) term 11) `shouldBe` 12
-
-    it "leaves alone the site of a formation its entry names" $ do
-      registered <- lambdasOf "- λ: L_fork\n  site: $.site🌵\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-      term <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ Δ ⤍ 01- ⟧ ⟧"
-      masked <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧"
-      (\(made, _, _) -> made) (symbolized registered (const False) term 5) `shouldBe` masked
-
-    it "leaves alone a site an application takes as an argument" $ do
-      registered <- lambdasOf "- λ: L_fork\n  site: $.site🌵\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-      term <- parseExpressionThrows "Φ.g( v🌵x ↦ ⟦ Δ ⤍ 05- ⟧, site🌵 ↦ ⟦ Δ ⤍ 0B- ⟧ )"
-      masked <- parseExpressionThrows "Φ.g( v🌵x ↦ ⟦ λ ⤍ 𝜎4 ⟧, site🌵 ↦ ⟦ Δ ⤍ 0B- ⟧ )"
-      (\(made, _, _) -> made) (symbolized registered (const False) term 3) `shouldBe` masked
-
-    it "turns an argument named as a site into a symbol where no entry names a site" $ do
-      term <- parseExpressionThrows "Φ.g( site🌵 ↦ ⟦ Δ ⤍ 0B- ⟧ )"
-      masked <- parseExpressionThrows "Φ.g( site🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧ )"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 3) `shouldBe` masked
-
-    it "turns the site into a symbol in a formation whose entry names no site" $ do
-      registered <- lambdasOf "- λ: L_fork\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-      term <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧ ⟧"
-      masked <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧"
-      (\(made, _, _) -> made) (symbolized registered (const False) term 5) `shouldBe` masked
-
-    it "leaves a term holding no datum as it is" $ do
-      term <-
-        parseExpressionThrows "⟦ φ ↦ Φ.wert( φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ).zahl, λ ⤍ L_kern, tief ↦ ξ.ρ.q( am ↦ ξ.w ) ⟧"
-      symbolized emptyLambdas (const False) term 5 `shouldBe` (term, [], 5)
-
-    it "keeps the bindings beside the datum it turned into a symbol" $ do
-      term <-
-        parseExpressionThrows
-          "Φ.paar( φ ↦ ⟦ λ ⤍ L_kern, eins ↦ ξ.w.r, zwei ↦ ⟦ Δ ⤍ 7B- ⟧, drei ↦ Φ.k( z ↦ ξ.w ) ⟧ )"
-      masked <-
-        parseExpressionThrows
-          "Φ.paar( φ ↦ ⟦ λ ⤍ L_kern, eins ↦ ξ.w.r, zwei ↦ ⟦ λ ⤍ 𝜎4 ⟧, drei ↦ Φ.k( z ↦ ξ.w ) ⟧ )"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 3) `shouldBe` masked
-
-    it "walks the φ an application binds down to the datum" $ do
-      term <- parseExpressionThrows "Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ Δ ⤍ 3F-F0-00-00-00-00-00-00 ⟧ ) )"
-      masked <- parseExpressionThrows "Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ) )"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 2) `shouldBe` masked
-
-    it "walks the head of an application binding no φ" $ do
-      term <- parseExpressionThrows "Φ.bytes( φ ↦ ⟦ Δ ⤍ 61- ⟧ )( ρ ↦ ⟦ w ↦ ∅ ⟧ )"
-      masked <- parseExpressionThrows "Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎20 ⟧ )( ρ ↦ ⟦ w ↦ ∅ ⟧ )"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 19) `shouldBe` masked
-
-    it "walks the φ of a formation down to the datum" $ do
-      term <- parseExpressionThrows "⟦ φ ↦ ⟦ φ ↦ ⟦ Δ ⤍ 07- ⟧ ⟧ ⟧"
-      masked <- parseExpressionThrows "⟦ φ ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ⟧ ⟧"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 4) `shouldBe` masked
-
-    it "keeps the datum the φ a formation declares itself holds" $ do
-      term <- parseExpressionThrows "⟦ φ ↦ Φ.plus( a ↦ ξ.i, b ↦ ⟦ Δ ⤍ 01- ⟧ ), i ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (== term) term 6) `shouldBe` term
-
-    it "keeps the datum the ρ of a formation holding no λ binds" $ do
-      term <- parseExpressionThrows "⟦ ρ ↦ ⟦ Δ ⤍ 02- ⟧, q ↦ ∅ ⟧"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 9) `shouldBe` term
-
-    it "keeps the datum a method of a formation holding no λ binds" $ do
-      term <- parseExpressionThrows "⟦ φ ↦ ⟦⟧, neg ↦ ⟦ Δ ⤍ BF-F0-00-00-00-00-00-00 ⟧ ⟧"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 9) `shouldBe` term
-
-    it "mints no symbol for a constant the method of a number holds" $ do
-      term <-
-        parseExpressionThrows
-          "⟦ φ ↦ Φ.bytes( φ ↦ ⟦ Δ ⤍ 40-45-00-00-00-00-00-00 ⟧ ), abs ↦ ⟦ φ ↦ ξ.ρ.lt( x ↦ Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ Δ ⤍ 00-00-00-00-00-00-00-00 ⟧ ) ) ) ⟧ ⟧"
-      (\(_, known, _) -> known) (symbolized emptyLambdas (const False) term 603)
-        `shouldBe` [(604, BtMany ["40", "45", "00", "00", "00", "00", "00", "00"])]
-
-    it "turns the datum the ρ of an atom binds into a fresh symbol" $ do
-      term <- parseExpressionThrows "⟦ λ ⤍ L_bytes_size, ρ ↦ ⟦ Δ ⤍ 2B-07 ⟧ ⟧"
-      masked <- parseExpressionThrows "⟦ λ ⤍ L_bytes_size, ρ ↦ ⟦ λ ⤍ 𝜎32 ⟧ ⟧"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 31) `shouldBe` masked
-
-    it "turns the datum an attribute of an atom binds into a fresh symbol" $ do
-      term <-
-        parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ Δ ⤍ FF- ⟧ ⟧ )"
-      masked <-
-        parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎58 ⟧ ⟧ )"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 57) `shouldBe` masked
-
-    it "turns the datum a named argument other than φ holds into a fresh symbol" $ do
-      term <- parseExpressionThrows "Φ.f( q ↦ ⟦ Δ ⤍ 1D- ⟧ )"
-      masked <- parseExpressionThrows "Φ.f( q ↦ ⟦ λ ⤍ 𝜎4 ⟧ )"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 3) `shouldBe` masked
-
-    it "turns the datum an argument holds into a fresh symbol" $ do
-      term <- parseExpressionThrows "Φ.vk( ry ↦ ⟦ Δ ⤍ 5B- ⟧ )"
-      masked <- parseExpressionThrows "Φ.vk( ry ↦ ⟦ λ ⤍ 𝜎14 ⟧ )"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 13) `shouldBe` masked
-
-    it "walks the target of a dispatch down to the datum" $ do
-      term <- parseExpressionThrows "⟦ Δ ⤍ 6E- ⟧.kx"
-      masked <- parseExpressionThrows "⟦ λ ⤍ 𝜎8 ⟧.kx"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 7) `shouldBe` masked
-
-    it "walks a formation bound to an argument down to the datum it holds in φ" $ do
-      term <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, φ ↦ ⟦ Δ ⤍ FF- ⟧ ⟧ )"
-      masked <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, φ ↦ ⟦ λ ⤍ 𝜎147 ⟧ ⟧ )"
-      (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 146) `shouldBe` masked
-
-    it "mints the symbols in the order the term spells its data" $ do
-      term <- parseExpressionThrows "Φ.ws( φ ↦ ⟦ Δ ⤍ 3C- ⟧ )( tz ↦ ⟦ Δ ⤍ 9D- ⟧ )"
-      (\(_, known, _) -> known) (symbolized emptyLambdas (const False) term 5)
-        `shouldBe` [(6, BtOne "3C"), (7, BtOne "9D")]
-
-    it "mints nothing for a term holding no datum" $ do
-      term <- parseExpressionThrows "Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) )"
-      (\(_, _, spent) -> spent) (symbolized emptyLambdas (const False) term 6) `shouldBe` 6
+    datumSymbols
+    constantMethods
 
   describe "emptyLambdas" $
     it "cannot read a λ function without the file naming one" $
       answering emptyLambdas "L_number_plus" `shouldBe` Nothing
+  where
+    rewriteTraversal = do
+      it "rewrites the term a rule matches as a whole" $ do
+        made <- rewrote [("Φ.true", "Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ )")] "Φ.true"
+        expected <- parseExpressionThrows "Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ )"
+        made `shouldBe` expected
 
+      it "rewrites a term a rule matches inside the argument of an application" $ do
+        made <- rewrote [("Φ.true", "Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ )")] "Φ.jq( ho ↦ Φ.true )"
+        expected <- parseExpressionThrows "Φ.jq( ho ↦ Φ.bool( if ↦ ⟦ Δ ⤍ 01- ⟧ ) )"
+        made `shouldBe` expected
+
+      it "rewrites every place a rule matches inside a formation" $ do
+        made <- rewrote [("Φ.true", "Φ.vw")] "⟦ kq ↦ Φ.true, φ ↦ ⟦ zt ↦ Φ.true ⟧ ⟧"
+        expected <- parseExpressionThrows "⟦ kq ↦ Φ.vw, φ ↦ ⟦ zt ↦ Φ.vw ⟧ ⟧"
+        made `shouldBe` expected
+
+      it "binds the metas of the pattern in the result" $ do
+        made <- rewrote [("Φ.flag( on ↦ 𝑒1 )", "Φ.bool( if ↦ 𝑒1 )")] "Φ.flag( on ↦ ⟦ λ ⤍ 𝜎6 ⟧ )"
+        expected <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ 𝜎6 ⟧ )"
+        made `shouldBe` expected
+
+      it "takes the first rule matching a term" $ do
+        made <- rewrote [("Φ.true", "Φ.yq"), ("Φ.𝜏1", "Φ.nx")] "Φ.true"
+        expected <- parseExpressionThrows "Φ.yq"
+        made `shouldBe` expected
+
+      it "tries a later rule where an earlier one does not match" $ do
+        made <- rewrote [("Φ.false", "Φ.yq"), ("Φ.true", "Φ.nx")] "Φ.true"
+        expected <- parseExpressionThrows "Φ.nx"
+        made `shouldBe` expected
+
+      it "rewrites the outermost term a rule matches and nothing inside what it made" $ do
+        made <- rewrote [("⟦ φ ↦ 𝑒1 ⟧", "𝑒1")] "⟦ φ ↦ ⟦ φ ↦ ξ.ρ.kq ⟧ ⟧"
+        expected <- parseExpressionThrows "⟦ φ ↦ ξ.ρ.kq ⟧"
+        made `shouldBe` expected
+
+      it "leaves what a rule made as it is, not normalized" $ do
+        made <- rewrote [("Φ.true", "⟦ hv ↦ ⟦⟧ ⟧.hv")] "Φ.true"
+        expected <- parseExpressionThrows "⟦ hv ↦ ⟦⟧ ⟧.hv"
+        made `shouldBe` expected
+
+      it "keeps a term no rule matches" $ do
+        term <- parseExpressionThrows "Φ.false( ev ↦ ⟦ Δ ⤍ 2E- ⟧ )"
+        made <- rewrote [("Φ.true", "Φ.vw")] "Φ.false( ev ↦ ⟦ Δ ⤍ 2E- ⟧ )"
+        made `shouldBe` term
+
+      it "hands back the very term no rule matches, so a shared term stays shared" $ do
+        term <-
+          evaluate
+            ( iterate
+                (\half -> ExFormation [BiTau (AtLabel "lo") half, BiTau (AtLabel "hi") half])
+                (ExFormation [])
+                !! 9
+            )
+        rule <-
+          (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
+            <$> parseExpressionThrows "Φ.true"
+            <*> parseExpressionThrows "Φ.vw"
+        made <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . fst
+        (==) <$> (makeStableName $! made) <*> (makeStableName $! term) `shouldReturn` True
+
+      it "walks a term holding the level below it twice, no rule matching, without walking it as a tree" $ do
+        term <-
+          evaluate
+            ( iterate
+                (\half -> ExFormation [BiTau (AtLabel "wo") half, BiTau (AtLabel "ty") half])
+                (ExDispatch ExRoot (AtLabel "uz"))
+                !! 60
+            )
+        rule <-
+          (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
+            <$> parseExpressionThrows "⟦ Δ ⤍ 02- ⟧"
+            <*> parseExpressionThrows "⟦ Δ ⤍ 03- ⟧"
+        timeout
+          10000000
+          (rewritten (RuleContext buildTerm Nothing normal False) [rule] term >>= evaluate . (== term) . fst)
+          `shouldReturn` Just True
+    rewriteTraces = do
+      it "rewrites a term holding the level below it twice once per distinct part" $ do
+        let doubled :: Expression -> Expression
+            doubled half =
+              ExApplication
+                (ExDispatch ExRoot (AtLabel "ge"))
+                (ArTau (AtLabel "ma") (ExFormation [BiTau (AtLabel "ap") half, BiTau (AtLabel "si") half]))
+        term <- evaluate (iterate doubled (ExDispatch ExRoot (AtLabel "true")) !! 60)
+        rule <-
+          (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
+            <$> parseExpressionThrows "Φ.true"
+            <*> parseExpressionThrows "Φ.vw"
+        timeout
+          10000000
+          ( rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+              >>= evaluate . (== iterate doubled (ExDispatch ExRoot (AtLabel "vw")) !! 60) . fst
+          )
+          `shouldReturn` Just True
+
+      it "reports no trace where no rule matches" $ do
+        term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
+        rule <-
+          (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
+            <$> parseExpressionThrows "⟦ zz ↦ 𝑒1, 𝐵1 ⟧"
+            <*> parseExpressionThrows "⟦ zz ↦ 𝑒1, 𝐵1 ⟧"
+        (made, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+        (made == term, isNothing trace) `shouldBe` (True, True)
+
+      it "reports a trace where a rule builds a term equal to the one it matched" $ do
+        term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
+        rule <-
+          (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
+            <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧"
+            <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
+        (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+        isJust trace `shouldBe` True
+    shadowMovement = do
+      it "moves the names of the shadow with the bottoms a blind rule swapped" $ do
+        term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
+        rule <-
+          (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
+            <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧"
+            <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
+        (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+        shadow <-
+          mapM
+            ( \found ->
+                retraced
+                  (RuleContext buildTerm Nothing normal False)
+                  bottomed
+                  found
+                  term
+                  (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥3"), BiTau (AtLabel "ke") (ExMeta "n·⊥7")])
+            )
+            trace
+        shadow
+          `shouldBe` Just (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥7"), BiTau (AtLabel "ke") (ExMeta "n·⊥3")])
+
+      it "leaves bare the bottoms a rule with a condition swapped" $ do
+        term <- parseExpressionThrows "⟦ ux ↦ ⊥, ke ↦ ⊥ ⟧"
+        rule <-
+          ( \from to -> Y.Rule "kq" Nothing Nothing from to (Just (Y.Not (Y.IsFormation (ExMeta "𝑒1")))) Nothing Nothing
+          )
+            <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ 𝑒2, 𝐵1 ⟧"
+            <*> parseExpressionThrows "⟦ ux ↦ 𝑒2, ke ↦ 𝑒1, 𝐵1 ⟧"
+        (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+        shadow <-
+          mapM
+            ( \found ->
+                retraced
+                  (RuleContext buildTerm Nothing normal False)
+                  bottomed
+                  found
+                  term
+                  (ExFormation [BiTau (AtLabel "ux") (ExMeta "n·⊥3"), BiTau (AtLabel "ke") (ExMeta "n·⊥7")])
+            )
+            trace
+        shadow `shouldBe` Just term
+
+      it "keeps the shadow of a part beside the one a rule with a condition rewrote" $ do
+        term <- parseExpressionThrows "⟦ ux ↦ Φ.ge( ap ↦ ⊥ ), ke ↦ ⟦ Δ ⤍ 01- ⟧ ⟧"
+        rule <-
+          (\from to -> Y.Rule "kq" Nothing Nothing from to (Just (Y.Absolute from)) Nothing Nothing)
+            <$> parseExpressionThrows "⟦ Δ ⤍ 01- ⟧"
+            <*> parseExpressionThrows "⟦ Δ ⤍ 02- ⟧"
+        (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+        shadow <-
+          mapM
+            ( \found ->
+                retraced
+                  (RuleContext buildTerm Nothing normal False)
+                  bottomed
+                  found
+                  term
+                  ( ExFormation
+                      [ BiTau
+                          (AtLabel "ux")
+                          (ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ap") (ExMeta "n·⊥5")))
+                      , BiTau (AtLabel "ke") (ExFormation [BiDelta (BtOne "01")])
+                      ]
+                  )
+            )
+            trace
+        shadow
+          `shouldBe` Just
+            ( ExFormation
+                [ BiTau
+                    (AtLabel "ux")
+                    (ExApplication (ExDispatch ExRoot (AtLabel "ge")) (ArTau (AtLabel "ap") (ExMeta "n·⊥5")))
+                , BiTau (AtLabel "ke") (ExFormation [BiDelta (BtOne "02")])
+                ]
+            )
+    conditionalShadows =
+      forM_
+        [("with a condition", Just (Y.Not (Y.IsFormation (ExMeta "𝑒1")))), ("with no condition", Nothing)]
+        $ \(kind, condition) ->
+          it ("retraces a term holding the level below it twice once per distinct part, by a rule " ++ kind) $ do
+            let doubled :: Expression -> Expression -> Expression
+                doubled leaf =
+                  (!! 60)
+                    . iterate (\half -> ExFormation [BiTau (AtLabel "lo") half, BiTau (AtLabel "hi") half])
+                    . const leaf
+            term <-
+              evaluate
+                ( doubled
+                    ( ExFormation
+                        [BiTau (AtLabel "ux") ExTermination, BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "true"))]
+                    )
+                    ExXi
+                )
+            shadow <-
+              evaluate
+                ( doubled
+                    ( ExFormation
+                        [BiTau (AtLabel "ux") (ExMeta "n·⊥4"), BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "true"))]
+                    )
+                    ExXi
+                )
+            rule <-
+              (\from to -> Y.Rule "kq" Nothing Nothing from to condition Nothing Nothing)
+                <$> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ Φ.true ⟧"
+                <*> parseExpressionThrows "⟦ ux ↦ 𝑒1, ke ↦ Φ.vw ⟧"
+            (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+            timeout
+              10000000
+              ( mapM
+                  (retraced (RuleContext buildTerm Nothing normal False) bottomed `flip` term `flip` shadow)
+                  trace
+                  >>= evaluate
+                    . ( ==
+                          Just
+                            ( doubled
+                                ( ExFormation
+                                    [BiTau (AtLabel "ux") (ExMeta "n·⊥4"), BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "vw"))]
+                                )
+                                ExXi
+                            )
+                      )
+              )
+              `shouldReturn` Just True
+    copyShadows = do
+      it "leaves bare a bottom of a copy a blind rule matched as an equal term spelled in another order" $ do
+        term <-
+          parseExpressionThrows
+            "⟦ ux ↦ Φ.fq( ap ↦ ⟦ ge ↦ ⊥, ke ↦ ⊥ ⟧ ), ke ↦ Φ.fq( ap ↦ ⟦ ke ↦ ⊥, ge ↦ ⊥ ⟧ ) ⟧"
+        rule <-
+          (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
+            <$> parseExpressionThrows "Φ.fq( ap ↦ ⟦ 𝜏1 ↦ 𝑒1, 𝐵1 ⟧ )"
+            <*> parseExpressionThrows "⟦ kz ↦ 𝑒1 ⟧"
+        (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+        shadow <-
+          mapM
+            ( \found ->
+                retraced
+                  (RuleContext buildTerm Nothing normal False)
+                  bottomed
+                  found
+                  term
+                  ( ExFormation
+                      [ BiTau
+                          (AtLabel "ux")
+                          ( ExApplication
+                              (ExDispatch ExRoot (AtLabel "fq"))
+                              ( ArTau
+                                  (AtLabel "ap")
+                                  (ExFormation [BiTau (AtLabel "ge") (ExMeta "n·⊥1"), BiTau (AtLabel "ke") (ExMeta "n·⊥2")])
+                              )
+                          )
+                      , BiTau
+                          (AtLabel "ke")
+                          ( ExApplication
+                              (ExDispatch ExRoot (AtLabel "fq"))
+                              ( ArTau
+                                  (AtLabel "ap")
+                                  (ExFormation [BiTau (AtLabel "ke") (ExMeta "n·⊥3"), BiTau (AtLabel "ge") (ExMeta "n·⊥4")])
+                              )
+                          )
+                      ]
+                  )
+            )
+            trace
+        shadow
+          `shouldBe` Just
+            ( ExFormation
+                [ BiTau (AtLabel "ux") (ExFormation [BiTau (AtLabel "kz") (ExMeta "n·⊥1")])
+                , BiTau (AtLabel "ke") (ExFormation [BiTau (AtLabel "kz") ExTermination])
+                ]
+            )
+
+      it "retraces at once a wide formation its shadow lists in another order" $ do
+        let term =
+              ExFormation
+                [BiTau (AtLabel (T.pack ("wq" ++ show index))) ExTermination | index <- [0 .. 199 :: Int]]
+            shadow =
+              ExFormation
+                ( reverse
+                    [ BiTau (AtLabel (T.pack ("wq" ++ show index))) (ExMeta (T.pack ("n·⊥" ++ show index)))
+                    | index <- [0 .. 199 :: Int]
+                    ]
+                )
+        rule <-
+          (\from to -> Y.Rule "kq" Nothing Nothing from to Nothing Nothing Nothing)
+            <$> parseExpressionThrows "⟦ 𝜏1 ↦ 𝑒1, 𝜏2 ↦ 𝑒2, 𝜏3 ↦ 𝑒3, 𝐵1 ⟧"
+            <*> parseExpressionThrows "⟦ kz ↦ 𝑒1 ⟧"
+        (_, trace) <- rewritten (RuleContext buildTerm Nothing normal False) [rule] term
+        timeout
+          10000000
+          ( mapM
+              (retraced (RuleContext buildTerm Nothing normal False) bottomed `flip` term `flip` shadow)
+              trace
+              >>= evaluate . (== Just (ExFormation [BiTau (AtLabel "kz") (ExMeta "n·⊥0")]))
+          )
+          `shouldReturn` Just True
+    datumSymbols = do
+      it "turns the datum of a formation into a fresh symbol" $ do
+        term <- parseExpressionThrows "⟦ Δ ⤍ 4A-2C ⟧"
+        masked <- parseExpressionThrows "⟦ λ ⤍ 𝜎8 ⟧"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 7) `shouldBe` masked
+
+      it "tells the datum every fresh symbol stands for" $ do
+        term <- parseExpressionThrows "⟦ Δ ⤍ 4A-2C ⟧"
+        (\(_, known, _) -> known) (symbolized emptyLambdas (const False) term 7)
+          `shouldBe` [(8, BtMany ["4A", "2C"])]
+
+      it "counts every symbol it minted" $ do
+        term <- parseExpressionThrows "Φ.number( φ ↦ ⟦ Δ ⤍ 0E- ⟧ )"
+        (\(_, _, spent) -> spent) (symbolized emptyLambdas (const False) term 11) `shouldBe` 12
+
+      it "leaves alone the site of a formation its entry names" $ do
+        registered <- lambdasOf "- λ: L_fork\n  site: $.site🌵\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+        term <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ Δ ⤍ 01- ⟧ ⟧"
+        masked <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧, on🌵 ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧"
+        (\(made, _, _) -> made) (symbolized registered (const False) term 5) `shouldBe` masked
+
+      it "leaves alone a site an application takes as an argument" $ do
+        registered <- lambdasOf "- λ: L_fork\n  site: $.site🌵\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+        term <- parseExpressionThrows "Φ.g( v🌵x ↦ ⟦ Δ ⤍ 05- ⟧, site🌵 ↦ ⟦ Δ ⤍ 0B- ⟧ )"
+        masked <- parseExpressionThrows "Φ.g( v🌵x ↦ ⟦ λ ⤍ 𝜎4 ⟧, site🌵 ↦ ⟦ Δ ⤍ 0B- ⟧ )"
+        (\(made, _, _) -> made) (symbolized registered (const False) term 3) `shouldBe` masked
+
+      it "turns an argument named as a site into a symbol where no entry names a site" $ do
+        term <- parseExpressionThrows "Φ.g( site🌵 ↦ ⟦ Δ ⤍ 0B- ⟧ )"
+        masked <- parseExpressionThrows "Φ.g( site🌵 ↦ ⟦ λ ⤍ 𝜎4 ⟧ )"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 3) `shouldBe` masked
+
+      it "turns the site into a symbol in a formation whose entry names no site" $ do
+        registered <- lambdasOf "- λ: L_fork\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+        term <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ Δ ⤍ 3A-91 ⟧ ⟧"
+        masked <- parseExpressionThrows "⟦ λ ⤍ L_fork, site🌵 ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧"
+        (\(made, _, _) -> made) (symbolized registered (const False) term 5) `shouldBe` masked
+
+      it "leaves a term holding no datum as it is" $ do
+        term <-
+          parseExpressionThrows "⟦ φ ↦ Φ.wert( φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ).zahl, λ ⤍ L_kern, tief ↦ ξ.ρ.q( am ↦ ξ.w ) ⟧"
+        symbolized emptyLambdas (const False) term 5 `shouldBe` (term, [], 5)
+
+      it "keeps the bindings beside the datum it turned into a symbol" $ do
+        term <-
+          parseExpressionThrows
+            "Φ.paar( φ ↦ ⟦ λ ⤍ L_kern, eins ↦ ξ.w.r, zwei ↦ ⟦ Δ ⤍ 7B- ⟧, drei ↦ Φ.k( z ↦ ξ.w ) ⟧ )"
+        masked <-
+          parseExpressionThrows
+            "Φ.paar( φ ↦ ⟦ λ ⤍ L_kern, eins ↦ ξ.w.r, zwei ↦ ⟦ λ ⤍ 𝜎4 ⟧, drei ↦ Φ.k( z ↦ ξ.w ) ⟧ )"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 3) `shouldBe` masked
+
+      it "walks the φ an application binds down to the datum" $ do
+        term <- parseExpressionThrows "Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ Δ ⤍ 3F-F0-00-00-00-00-00-00 ⟧ ) )"
+        masked <- parseExpressionThrows "Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎3 ⟧ ) )"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 2) `shouldBe` masked
+
+      it "walks the head of an application binding no φ" $ do
+        term <- parseExpressionThrows "Φ.bytes( φ ↦ ⟦ Δ ⤍ 61- ⟧ )( ρ ↦ ⟦ w ↦ ∅ ⟧ )"
+        masked <- parseExpressionThrows "Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎20 ⟧ )( ρ ↦ ⟦ w ↦ ∅ ⟧ )"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 19) `shouldBe` masked
+
+      it "walks the φ of a formation down to the datum" $ do
+        term <- parseExpressionThrows "⟦ φ ↦ ⟦ φ ↦ ⟦ Δ ⤍ 07- ⟧ ⟧ ⟧"
+        masked <- parseExpressionThrows "⟦ φ ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎5 ⟧ ⟧ ⟧"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 4) `shouldBe` masked
+
+      it "keeps the datum the φ a formation declares itself holds" $ do
+        term <- parseExpressionThrows "⟦ φ ↦ Φ.plus( a ↦ ξ.i, b ↦ ⟦ Δ ⤍ 01- ⟧ ), i ↦ ⟦ λ ⤍ 𝜎2 ⟧ ⟧"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (== term) term 6) `shouldBe` term
+
+      it "keeps the datum the ρ of a formation holding no λ binds" $ do
+        term <- parseExpressionThrows "⟦ ρ ↦ ⟦ Δ ⤍ 02- ⟧, q ↦ ∅ ⟧"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 9) `shouldBe` term
+
+      it "keeps the datum a method of a formation holding no λ binds" $ do
+        term <- parseExpressionThrows "⟦ φ ↦ ⟦⟧, neg ↦ ⟦ Δ ⤍ BF-F0-00-00-00-00-00-00 ⟧ ⟧"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 9) `shouldBe` term
+    constantMethods = do
+      it "mints no symbol for a constant the method of a number holds" $ do
+        term <-
+          parseExpressionThrows
+            "⟦ φ ↦ Φ.bytes( φ ↦ ⟦ Δ ⤍ 40-45-00-00-00-00-00-00 ⟧ ), abs ↦ ⟦ φ ↦ ξ.ρ.lt( x ↦ Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ Δ ⤍ 00-00-00-00-00-00-00-00 ⟧ ) ) ) ⟧ ⟧"
+        (\(_, known, _) -> known) (symbolized emptyLambdas (const False) term 603)
+          `shouldBe` [(604, BtMany ["40", "45", "00", "00", "00", "00", "00", "00"])]
+
+      it "turns the datum the ρ of an atom binds into a fresh symbol" $ do
+        term <- parseExpressionThrows "⟦ λ ⤍ L_bytes_size, ρ ↦ ⟦ Δ ⤍ 2B-07 ⟧ ⟧"
+        masked <- parseExpressionThrows "⟦ λ ⤍ L_bytes_size, ρ ↦ ⟦ λ ⤍ 𝜎32 ⟧ ⟧"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 31) `shouldBe` masked
+
+      it "turns the datum an attribute of an atom binds into a fresh symbol" $ do
+        term <-
+          parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ Δ ⤍ FF- ⟧ ⟧ )"
+        masked <-
+          parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, left ↦ ∅, right ↦ ∅, on🌵 ↦ ⟦ λ ⤍ 𝜎58 ⟧ ⟧ )"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 57) `shouldBe` masked
+
+      it "turns the datum a named argument other than φ holds into a fresh symbol" $ do
+        term <- parseExpressionThrows "Φ.f( q ↦ ⟦ Δ ⤍ 1D- ⟧ )"
+        masked <- parseExpressionThrows "Φ.f( q ↦ ⟦ λ ⤍ 𝜎4 ⟧ )"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 3) `shouldBe` masked
+
+      it "turns the datum an argument holds into a fresh symbol" $ do
+        term <- parseExpressionThrows "Φ.vk( ry ↦ ⟦ Δ ⤍ 5B- ⟧ )"
+        masked <- parseExpressionThrows "Φ.vk( ry ↦ ⟦ λ ⤍ 𝜎14 ⟧ )"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 13) `shouldBe` masked
+
+      it "walks the target of a dispatch down to the datum" $ do
+        term <- parseExpressionThrows "⟦ Δ ⤍ 6E- ⟧.kx"
+        masked <- parseExpressionThrows "⟦ λ ⤍ 𝜎8 ⟧.kx"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 7) `shouldBe` masked
+
+      it "walks a formation bound to an argument down to the datum it holds in φ" $ do
+        term <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, φ ↦ ⟦ Δ ⤍ FF- ⟧ ⟧ )"
+        masked <- parseExpressionThrows "Φ.bool( if ↦ ⟦ λ ⤍ L_fork, φ ↦ ⟦ λ ⤍ 𝜎147 ⟧ ⟧ )"
+        (\(made, _, _) -> made) (symbolized emptyLambdas (const False) term 146) `shouldBe` masked
+
+      it "mints the symbols in the order the term spells its data" $ do
+        term <- parseExpressionThrows "Φ.ws( φ ↦ ⟦ Δ ⤍ 3C- ⟧ )( tz ↦ ⟦ Δ ⤍ 9D- ⟧ )"
+        (\(_, known, _) -> known) (symbolized emptyLambdas (const False) term 5)
+          `shouldBe` [(6, BtOne "3C"), (7, BtOne "9D")]
+
+      it "mints nothing for a term holding no datum" $ do
+        term <- parseExpressionThrows "Φ.number( φ ↦ Φ.bytes( φ ↦ ⟦ λ ⤍ 𝜎2 ⟧ ) )"
+        (\(_, _, spent) -> spent) (symbolized emptyLambdas (const False) term 6) `shouldBe` 6
+
+symbolSupply :: Spec
+symbolSupply = do
   describe "minted" $ do
     let reserve answer start = do
           (bindings, next) <- supply start >>= minted answer

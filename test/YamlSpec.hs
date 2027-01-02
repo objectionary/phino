@@ -73,6 +73,16 @@ quoted word = "'" ++ word ++ "'"
 
 spec :: Spec
 spec = do
+  ruleKeys
+  literalMetas
+  invalidContent
+  metaBindings
+  normalFormConditions
+  invalidArguments
+  numericConditions
+
+ruleKeys :: Spec
+ruleKeys = do
   describe "rejects unknown keys of inference rules" $ do
     it "rejects a misspelled condition key in a morphing rule" $
       failsWith
@@ -143,6 +153,8 @@ spec = do
         (show :: Rule -> String)
         (decodeYaml' (written quoted))
 
+literalMetas :: Spec
+literalMetas = do
   it "reads a bare ASCII meta in a rule file as the meta it spells" $ do
     let written :: (String -> String) -> String
         written spelled =
@@ -180,6 +192,8 @@ spec = do
               )
       )
 
+invalidContent :: Spec
+invalidContent = do
   describe "rejects malformed rule content" $ do
     let primYaml = "name: prim\nlabel: prim\nmatch: ⟦𝐵⟧\nuniverse: 𝑒\nconclusion: ⟦𝐵⟧"
         endYaml = "name: end\nlabel: end\nmatch: ⊥\nuniverse: 𝑒\nconclusion: '--'"
@@ -256,6 +270,8 @@ spec = do
     )
       `shouldSatisfy` failsWith "whose 'meta' is not a meta"
 
+metaBindings :: Spec
+metaBindings = do
   describe "rejects a meta that nothing binds" $
     forM_
       [
@@ -308,6 +324,32 @@ spec = do
         inferring :: String -> String
         inferring field = "name: foo\nmatch: '⟦ 𝜏1 ↦ 𝑒1 ⟧'\n" ++ field
     forM_
+      (rewritingSlots rewriting ++ inferenceSlots inferring)
+      (\(desc, rejected) -> it ("rejects an anonymous meta " ++ desc) (rejected `shouldBe` True))
+
+  describe "keeps effective labels unique across rule sets" $
+    it "across morphing, dataization and contextualization rules" $ do
+      let labels :: [String]
+          labels =
+            map (\MorphRule{name, label} -> fromMaybe name label) morphingRules
+              ++ map (\DataizeRule{name, label} -> fromMaybe name label) dataizationRules
+              ++ map (\ContextualizeRule{name, label} -> fromMaybe name label) contextualizationRules
+      (labels \\ nub labels) `shouldBe` []
+
+  describe "keeps one rule per file in every rule directory" $ do
+    let named :: FilePath -> IO [String]
+        named dir = map takeBaseName . sort . filter ((== ".yaml") . takeExtension) <$> allPathsIn dir
+    morphed <- runIO (named "resources/morphing")
+    dataized <- runIO (named "resources/dataization")
+    contextualized <- runIO (named "resources/contextualization")
+    it "names one morphing file after every morphing rule" $
+      morphed `shouldBe` map (\MorphRule{name} -> name) morphingRules
+    it "names one dataization file after every dataization rule" $
+      dataized `shouldBe` map (\DataizeRule{name} -> name) dataizationRules
+    it "names one contextualization file after every contextualization rule" $
+      contextualized `shouldBe` map (\ContextualizeRule{name} -> name) contextualizationRules
+  where
+    rewritingSlots rewriting =
       [
         ( "in 'result' of a rewriting rule"
         , failsWith
@@ -345,7 +387,9 @@ spec = do
             "anonymous meta '!e' cannot be referenced in 'when' of rule 'foo'"
             (decodeYaml' (rewriting "result: '⟦ ⟧'\nwhen:\n  nf: '𝑒'") :: Either Yaml.ParseException Rule)
         )
-      ,
+      ]
+    inferenceSlots inferring =
+      [
         ( "in 'conclusion' of a morphing rule"
         , failsWith
             "anonymous meta '!n' cannot be referenced in 'conclusion' of rule 'foo'"
@@ -406,30 +450,9 @@ spec = do
             (decodeYaml' (inferring "c-match: 𝑘1\nc-result: '𝑘'") :: Either Yaml.ParseException ContextualizeRule)
         )
       ]
-      (\(desc, rejected) -> it ("rejects an anonymous meta " ++ desc) (rejected `shouldBe` True))
 
-  describe "keeps effective labels unique across rule sets" $
-    it "across morphing, dataization and contextualization rules" $ do
-      let labels :: [String]
-          labels =
-            map (\MorphRule{name, label} -> fromMaybe name label) morphingRules
-              ++ map (\DataizeRule{name, label} -> fromMaybe name label) dataizationRules
-              ++ map (\ContextualizeRule{name, label} -> fromMaybe name label) contextualizationRules
-      (labels \\ nub labels) `shouldBe` []
-
-  describe "keeps one rule per file in every rule directory" $ do
-    let named :: FilePath -> IO [String]
-        named dir = map takeBaseName . sort . filter ((== ".yaml") . takeExtension) <$> allPathsIn dir
-    morphed <- runIO (named "resources/morphing")
-    dataized <- runIO (named "resources/dataization")
-    contextualized <- runIO (named "resources/contextualization")
-    it "names one morphing file after every morphing rule" $
-      morphed `shouldBe` map (\MorphRule{name} -> name) morphingRules
-    it "names one dataization file after every dataization rule" $
-      dataized `shouldBe` map (\DataizeRule{name} -> name) dataizationRules
-    it "names one contextualization file after every contextualization rule" $
-      contextualized `shouldBe` map (\ContextualizeRule{name} -> name) contextualizationRules
-
+normalFormConditions :: Spec
+normalFormConditions = do
   describe "reserves 𝑛-family metas for normal forms" $
     it "no contextualize premise in a morphing or dataization rule binds an 𝑛-reserved meta" $ do
       let expressionValued :: Operation -> Bool
@@ -494,6 +517,8 @@ spec = do
             ((decodeYaml' yaml :: Either Yaml.ParseException Condition) `shouldSatisfy` failsWith message)
       )
 
+invalidArguments :: Spec
+invalidArguments = do
   describe "tells why an argument of a condition does not parse" $
     forM_
       [ ("bytes missing a dash in 'eq'", "eq: ['𝑒1', '⟦ Δ ⤍ 01 ⟧']", "expecting '-'")
@@ -570,6 +595,8 @@ spec = do
     it "fails on a bare boolean" $
       (decodeYaml' "true" :: Either Yaml.ParseException Number) `shouldSatisfy` isLeft
 
+numericConditions :: Spec
+numericConditions = do
   describe "parses a literal number" $
     it "accepts a whole number" $
       (decodeYaml' "5" :: Either Yaml.ParseException Number) `shouldSatisfy` (not . isLeft)

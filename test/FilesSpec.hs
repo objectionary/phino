@@ -56,6 +56,11 @@ withScratchDir =
 
 spec :: Spec
 spec = do
+  fileWrites
+  pathDiscovery
+
+fileWrites :: Spec
+fileWrites = do
   describe "ensuredFile" $ do
     it "returns the path of an existing file" $
       withScratchDir $ \dir -> do
@@ -126,6 +131,8 @@ spec = do
         then pendingWith "Windows derives the executable permission from the file extension"
         else executable <$> getPermissions path `shouldReturn` True
 
+pathDiscovery :: Spec
+pathDiscovery = do
   describe "allPathsIn" $ do
     it "collects every leaf file path recursively" $ withScratchDir $ \dir -> do
       let nested = dir </> "a" </> "b"

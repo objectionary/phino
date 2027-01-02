@@ -38,12 +38,14 @@ import Engine (Engine (..))
 import Forks
   ( Fabric
   , Refusal (Unnamed, Unripe)
+  , Search (Search)
   , Side (Lefthand, Righthand)
   , asked
   , bared
   , forked
   , joined'
   , pending
+  , unsearched
   )
 import Lambdas
   ( Ending (..)
@@ -854,32 +856,42 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
             given record@EvExceeded{} = resited ctx._site (ExMeta name) record
             given record@EvOversized{} = resited ctx._site (ExMeta name) record
             given record = record
-    leading :: ReduceContext -> IO ((Expression -> Bool) -> Expression -> IO [Expression])
+    leading :: ReduceContext -> IO ((Expression -> Bool) -> Expression -> IO Search)
     leading ctx = sought <$> newIORef Map.empty
       where
         sought ::
-          IORef (Map Expression [Expression]) -> (Expression -> Bool) -> Expression -> IO [Expression]
+          IORef (Map Expression [Expression]) -> (Expression -> Bool) -> Expression -> IO Search
         sought known wanted start = do
           rest <- newIORef ctx._steps._limit
           kept <- newIORef =<< readIORef known
-          round rest kept Map.empty
+          missing <- newIORef False
+          round rest kept missing Map.empty
           where
             round ::
-              IORef Int -> IORef (Map Expression [Expression]) -> Map Expression [Expression] -> IO [Expression]
-            round rest kept before = do
+              IORef Int ->
+              IORef (Map Expression [Expression]) ->
+              IORef Bool ->
+              Map Expression [Expression] ->
+              IO Search
+            round rest kept missing before = do
               current <- newIORef Map.empty
               rings <- newIORef Set.empty
               guesses <- newIORef 0
               found <- walk current rings guesses
               left <- readIORef rest
               if left < 0
-                then pure found
+                then pure (Search False found)
                 else do
                   after <- readIORef current
                   heads <- readIORef rings
                   if all (unchanged after) heads
-                    then found <$ (writeIORef known . Map.union after =<< readIORef kept)
-                    else awaited ctx (round rest kept after)
+                    then do
+                      stable <- readIORef kept
+                      let complete = Set.null heads
+                      uncertain <- readIORef missing
+                      unless uncertain (writeIORef known (if complete then Map.union after stable else stable))
+                      pure (Search (complete && not uncertain) found)
+                    else awaited ctx (round rest kept missing after)
               where
                 unchanged :: Map Expression [Expression] -> Expression -> Bool
                 unchanged after term = Set.fromList (previous term) == Set.fromList (Map.findWithDefault [] term after)
@@ -923,7 +935,10 @@ symbol func form whole self univ state caller = case matched caller._symbolic fu
                     goParts seen name@(ExMeta _) = Sides.opened ctx._sides name >>= goTerm seen
                     goParts seen (ExDispatch (ExFormation bds) attr) = affordable seen >>= bool (pure []) (goAttribute seen attr bds)
                     goParts seen (ExDispatch base attr) = goTerm seen base >>= every (goTerm seen . (`ExDispatch` attr))
-                    goParts seen (ExApplication base (ArTau attr body)) = concatMap (filled attr body) <$> goTerm seen base
+                    goParts seen (ExApplication base (ArTau attr body)) = do
+                      forms <- goTerm seen base
+                      when (any (isJust . unsearched attr) forms) (writeIORef missing True)
+                      pure (concatMap (filled attr body) forms)
                     goParts _ _ = pure []
                     goAttribute :: Set Expression -> Attribute -> [Binding] -> IO [Expression]
                     goAttribute seen attr bds

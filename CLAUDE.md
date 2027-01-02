@@ -629,9 +629,13 @@ without knowing it may answer ⊥, so the run writes `starved` and stops, as
 started from, as `starved 17  # 𝕄(𝑛·1·1.p)`. So an object with an endless φ
 stops a join where the other side leaves void what that φ may bind. Only behind
 a name `barren` marked, whose normalization failed, does the walk give up in
-silence, or an argument nobody reads would stop the run (#2752). A side reading
-it stops at a limit when taken alone, but the join does not always: where
-neither side showed a void, a call of that attribute is ⊥ before anything fires.
+silence, or an argument nobody reads would stop the run (#2752). A fork
+retains the voids the search found and marks its λ binding when the search
+encountered a cycle or exhausted its steps behind a barren name (#2809).
+Applying a known void or reading a sibling still works. If the caller supplies
+an undeclared argument to the marked branch, the run stops and records
+`incomplete q  # void search for argument n` in the minutes and
+`<incomplete fork="q" argument="n"/>` in the XML protocol.
 A name `shelved` marked, since the rounds of a join ran out, may well have a
 normal form, so there the walk writes `starved` as anywhere else. A walk whose
 steps ran out keeps nothing of the terms it was still inside, so another

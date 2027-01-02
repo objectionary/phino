@@ -20,6 +20,24 @@ import Test.Hspec.QuickCheck (prop)
 
 spec :: Spec
 spec = do
+  attributeInstances
+  byteAndBindingInstances
+  expressionInstances
+  structuralEquality
+  deepExpressions
+  expressionHashes
+  shapeAndData
+  dataPatterns
+  bindingAttributes
+  freeXi
+  termProperties
+  equalityAndRendering
+  liftingAndShuffling
+  renaming
+  placewiseMatching
+
+attributeInstances :: Spec
+attributeInstances = do
   describe "Attribute Show instance renders AtLabel" $
     forM_
       [ ("simple label", AtLabel "x", "x")
@@ -84,6 +102,8 @@ spec = do
           isLabel _ = False
        in first `shouldSatisfy` isLabel
 
+byteAndBindingInstances :: Spec
+byteAndBindingInstances = do
   describe "Bytes Eq instance compares same constructors" $
     forM_
       [ ("empty equals empty", BtEmpty, BtEmpty, True)
@@ -159,6 +179,8 @@ spec = do
           isTau _ = False
        in first `shouldSatisfy` isTau
 
+expressionInstances :: Spec
+expressionInstances = do
   describe "Expression Eq instance compares same constructors" $
     forM_
       [ ("formation equals", ExFormation [], ExFormation [], True)
@@ -236,6 +258,8 @@ spec = do
               (ArTau (AtLabel "ko") ExRoot)
       timeout 10000000 (evaluate (left == right)) `shouldReturn` Just True
 
+structuralEquality :: Spec
+structuralEquality =
   describe "Expression Eq instance against a walk over both terms" $ do
     let walked :: Expression -> Expression -> Bool
         walked one two = case (one, two) of
@@ -299,6 +323,8 @@ spec = do
       ]
       (\(desc, one, two) -> it desc ((one == two) `shouldBe` False))
 
+deepExpressions :: Spec
+deepExpressions = do
   describe "Expression Eq instance over two long chains built apart" $
     it "tells them equal many times without walking them every time" $ do
       let chain :: [Binding] -> Expression
@@ -347,6 +373,8 @@ spec = do
           it desc $ countNodes expr `shouldBe` expected
       )
 
+expressionHashes :: Spec
+expressionHashes = do
   describe "hashExpression" $ do
     it
       "hashes every Expression/Binding/Bytes/Attribute/Argument/Function constructor without collisions"
@@ -418,6 +446,8 @@ spec = do
       alike (ExDispatch (application [3]) (AtLabel "a")) (ExDispatch (application [3]) (AtLabel "b"))
         `shouldBe` False
 
+shapeAndData :: Spec
+shapeAndData = do
   describe "hashShape" $ do
     it "does not tell apart two terms that differ by symbols alone" $
       hashShape (ExFormation [BiTau (AtLabel "n") (ExFormation [BiLambda (FnSymbol 3)])])
@@ -459,6 +489,8 @@ spec = do
           (ExDispatch ExRoot (AtLabel "bytes"))
           (ArTau AtPhi (ExFormation [BiDelta (BtOne "48")]))
 
+dataPatterns :: Spec
+dataPatterns =
   describe "DataObject/DataString/DataNumber pattern" $ do
     it "constructs the phi-named, unwrapped form" $
       DataString (BtOne "48")
@@ -551,6 +583,8 @@ spec = do
              in matched `shouldBe` Nothing
       )
 
+bindingAttributes :: Spec
+bindingAttributes = do
   describe "attributeFromBinding" $
     forM_
       [ ("BiTau yields its attribute", BiTau AtRho ExRoot, Just AtRho)
@@ -600,6 +634,8 @@ spec = do
     it "does not take a formation holding a binding meta for inert" $
       inert (ExFormation [BiVoid (AtLabel "ro"), BiMeta "B4"]) `shouldBe` False
 
+freeXi :: Spec
+freeXi =
   describe "xiFree" $ do
     let walked :: Expression -> Bool
         walked = \case
@@ -646,6 +682,8 @@ spec = do
           deep = iterate doubled (ExDispatch (ExMeta "n·4") (AtLabel "ri")) !! 60
       timeout 10000000 (evaluate (xiFree deep)) `shouldReturn` Just True
 
+termProperties :: Spec
+termProperties = do
   describe "ground" $ do
     let walked :: Expression -> Bool
         walked = \case
@@ -722,6 +760,8 @@ spec = do
          in [facts (relocated term bd) | bd <- bds]
               `shouldBe` [facts (ExFormation (spelled (relocated term bd))) | bd <- bds]
 
+equalityAndRendering :: Spec
+equalityAndRendering = do
   describe "repeated" $ do
     it "finds the attribute the bindings carry for the second time" $
       repeated [BiVoid (AtLabel "wz"), BiDelta (BtOne "0C"), BiTau (AtLabel "zw") ExXi, BiDelta BtEmpty]
@@ -784,6 +824,8 @@ spec = do
         (ExApplication (ExDispatch ExXi (AtLabel "yb")) (ArTau (AtLabel "kl") (ExFormation [BiVoid AtRho])))
         `shouldBe` "ExApplication (ExDispatch ExXi yb) (ArTau kl (ExFormation [BiVoid ρ]))"
 
+liftingAndShuffling :: Spec
+liftingAndShuffling = do
   describe "lifted" $ do
     it "raises every symbol above the floor by the offset" $
       symbols
@@ -858,6 +900,9 @@ spec = do
       alike one two `shouldBe` True
     prop "pairs its symbols with those of the term as the term pairs them with itself" $ \(Shuffled (one, two)) ->
       bijection one two `shouldBe` bijection one one
+
+renaming :: Spec
+renaming = do
   describe "mute" $
     forM_
       [ ("a path", ExDispatch ExRoot (AtLabel "oz"), True)
@@ -920,6 +965,9 @@ spec = do
             ]
         )
         `shouldBe` Nothing
+
+placewiseMatching :: Spec
+placewiseMatching =
   describe "placewise" $ do
     it "pairs the places of two terms holding a part twice per level at once" $ do
       let doubled :: Expression -> Expression

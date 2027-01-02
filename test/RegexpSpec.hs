@@ -26,6 +26,12 @@ utf8 = TE.encodeUtf8 . T.pack
 
 spec :: Spec
 spec = do
+  patternMatching
+  captureGroups
+  replacements
+
+patternMatching :: Spec
+patternMatching = do
   describe "execution limits" $ do
     it "rejects a deeply recursive match with a normal error" $
       R.match (utf8 "^(a|b)*$") (utf8 (replicate 9000 'a'))
@@ -100,6 +106,8 @@ spec = do
       ( \(desc, pattern, input, expected) -> it desc $ R.match (utf8 pattern) (utf8 input) `shouldReturn` expected
       )
 
+captureGroups :: Spec
+captureGroups = do
   describe "extractGroups" $
     forM_
       [
@@ -165,6 +173,8 @@ spec = do
           it desc $ R.substituteGroups (utf8 template) (map utf8 groups) `shouldBe` utf8 expected
       )
 
+replacements :: Spec
+replacements = do
   describe "replaceFirst" $
     forM_
       [ ("replaces first occurrence", "cat", "dog", "cat and cat", "dog and cat")

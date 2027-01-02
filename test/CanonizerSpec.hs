@@ -13,6 +13,11 @@ import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec
 spec = do
+  expressionNames
+  canonicalNames
+
+expressionNames :: Spec
+expressionNames =
   describe "canonizeExpr" $ do
     let nestedInput :: Expression
         nestedInput =
@@ -95,6 +100,8 @@ spec = do
       ]
       (\(desc, input, expected) -> it desc (canonizeExpr input `shouldBe` expected))
 
+canonicalNames :: Spec
+canonicalNames =
   describe "canonize" $ do
     it "returns an empty list for an empty input" $
       canonize [] `shouldBe` []

@@ -75,6 +75,18 @@ data ConditionPack = ConditionPack
 
 spec :: Spec
 spec = do
+  disjunctions
+  conjunctions
+  normalForms
+  sharedNormalForms
+  extensionPatterns
+  contextMatches
+  redexes
+  inertTerms
+  invalidConditions
+
+disjunctions :: Spec
+disjunctions = do
   describe "check conditions" $ do
     let resources = "test-resources/condition-packs"
     packs <- runIO (allPathsIn resources)
@@ -134,6 +146,8 @@ spec = do
     it "stays not met under 'not' when an item raises" $
       buildE1 (Yaml.Not (Yaml.Or [raising, unmatched])) `shouldReturn` []
 
+conjunctions :: Spec
+conjunctions = do
   describe "an 'and' condition does not depend on the order of its items" $ do
     let ctx = RuleContext buildTerm Nothing (_normal linked) False
         rule :: Yaml.Condition -> Yaml.Rule
@@ -203,6 +217,8 @@ spec = do
       putMVar gate True
       timeout 10000000 (evaluate answer) `shouldReturn` Just [substEmpty]
 
+normalForms :: Spec
+normalForms = do
   describe "isNF determines normal form" $ do
     let ctx = RuleContext buildTerm Nothing (_normal linked) False
     forM_
@@ -278,6 +294,8 @@ spec = do
       it ("by " ++ name) $
         timeout 10000000 (evaluate (test (chain 40))) `shouldReturn` Just False
 
+sharedNormalForms :: Spec
+sharedNormalForms =
   describe "tells a normal form of a term holding the level below it twice in little memory" $ do
     let doubled :: Expression -> Expression
         doubled inner =
@@ -297,6 +315,8 @@ spec = do
       it ("by " ++ name) $
         timeout 10000000 (frugal 100 (evaluate (test deep))) `shouldReturn` Just True
 
+extensionPatterns :: Spec
+extensionPatterns =
   describe "matchExpressionWithRule via a 'where' extension or a φ-marker meta" $ do
     let joinRule :: Yaml.Rule
         joinRule =
@@ -379,6 +399,8 @@ spec = do
             else matched `shouldBe` []
       )
 
+contextMatches :: Spec
+contextMatches = do
   describe "matchExpressionWithRule names a formation in the universe of its context" $ do
     let namingRule :: Yaml.Rule
         namingRule =
@@ -417,6 +439,9 @@ spec = do
       normalHeld (const True) (ExAny (Slot "n" 7)) `shouldBe` False
     it "asks the test about a term that is no meta" $
       normalHeld (== ExDispatch ExXi (AtLabel "wv")) (ExDispatch ExXi (AtLabel "wv")) `shouldBe` True
+
+redexes :: Spec
+redexes =
   describe "redex" $ do
     it "takes every normalization rule for a redex" $
       all redex Yaml.normalizationRules `shouldBe` True
@@ -460,6 +485,8 @@ spec = do
         )
         `shouldBe` False
 
+inertTerms :: Spec
+inertTerms =
   describe "normalization rules over inert terms" $ do
     let samples :: [String]
         samples =
@@ -524,6 +551,8 @@ spec = do
               ]
         found `shouldBe` []
 
+invalidConditions :: Spec
+invalidConditions =
   describe "a condition that cannot be built" $
     after_ (setLogConfig ERROR 25) $ do
       let context :: RuleContext

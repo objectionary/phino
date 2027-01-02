@@ -29,27 +29,53 @@ import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn)
 spec :: Spec
 spec =
   describe "saveTerse" $ do
-    let dispatch :: Expression -> Expression
-        dispatch term = ExDispatch term (AtLabel "дно")
-        called :: Expression -> Expression
-        called = ExApplication (ExDispatch ExRoot (AtLabel "щука")) . ArTau (AtLabel "ёж")
-        header :: Expression -> Evaluation
-        header =
-          EvHeader
-            ( Header
-                "0.0.183"
-                Nothing
-                (utcToZonedTime utc (posixSecondsToUTCTime 0))
-                ["morph"]
-                (World Nothing 1 1 1 1)
-                Nothing
-            )
-            ExRoot
-        passed :: T.Text -> Expression -> Expression -> Expression
-        passed name value term = ExApplication term (ArTau (AtLabel name) value)
-        five :: Bytes
-        five = BtMany ["40", "14", "00", "00", "00", "00", "00", "00"]
     forM_
+      ( firingEvents
+          ++ formationAndSymbolEvents
+          ++ openingEvents
+      )
+      ( \(desc, records, expected) ->
+          it desc $
+            (snd <$> recordedTerse (forM_ records)) `shouldReturn` expected
+      )
+    it "walks every distinct part once in a term holding the level below it twice" $ do
+      cursor <- newIORef emptyTerse
+      let deep :: Expression
+          deep =
+            iterate
+              (\inner -> ExFormation [BiTau AtRho inner, BiTau (AtLabel "x") inner])
+              (dispatch (standing 5))
+              !! 60
+          dialect :: Dialect
+          dialect = Dialect "" "" "" (\_ _ -> pure "") (\_ origin -> pure (show (sum (length . symbols <$> origin))))
+      done <- timeout 10000000 $
+        withTemp "phino-terse-.txt" BS.empty $ \path ->
+          withFile path WriteMode $ \handle -> do
+            committed (draftTerse handle cursor dialect) (EvFed 2 77 deep)
+            endTerse handle cursor dialect
+      done `shouldBe` Just ()
+  where
+    dispatch :: Expression -> Expression
+    dispatch term = ExDispatch term (AtLabel "дно")
+    called :: Expression -> Expression
+    called = ExApplication (ExDispatch ExRoot (AtLabel "щука")) . ArTau (AtLabel "ёж")
+    header :: Expression -> Evaluation
+    header =
+      EvHeader
+        ( Header
+            "0.0.183"
+            Nothing
+            (utcToZonedTime utc (posixSecondsToUTCTime 0))
+            ["morph"]
+            (World Nothing 1 1 1 1)
+            Nothing
+        )
+        ExRoot
+    passed :: T.Text -> Expression -> Expression -> Expression
+    passed name value term = ExApplication term (ArTau (AtLabel name) value)
+    five :: Bytes
+    five = BtMany ["40", "14", "00", "00", "00", "00", "00", "00"]
+    firingEvents =
       [
         ( "names the λ function that minted a symbol after its operands"
         , [EvFiring 1 "L_ф" Morphing ExRoot, EvMinted 2 91 [Left 37, Right five]]
@@ -86,7 +112,9 @@ spec =
         , [EvDeferred 2 77 Morphing ExRoot (Just (called (standing 5))) ExRoot]
         , "𝜎2 ≔ deferred Φ.щука(ёж ↦ 𝜎1)\n"
         )
-      ,
+      ]
+    formationAndSymbolEvents =
+      [
         ( "writes a formation with nothing between its brackets and its bindings"
         ,
           [ EvFed
@@ -134,7 +162,9 @@ spec =
         , [EvSymbolized 2 20 five, EvRenamed 2 (Just ExRoot) ExRoot (Just ExRoot) [(20, 4)]]
         , "𝜎1 ≔ 5.0\n"
         )
-      ,
+      ]
+    openingEvents =
+      [
         ( "opens with the call under its attributes and numbers its arguments first"
         ,
           [ header (dispatch (passed "n" (standing 5) (called (standing 8))))
@@ -175,23 +205,3 @@ spec =
         )
       , ("writes nothing for a cut that made no symbol", [EvLooped 2 Morphing ExRoot ExRoot Nothing], "")
       ]
-      ( \(desc, records, expected) ->
-          it desc $
-            (snd <$> recordedTerse (forM_ records)) `shouldReturn` expected
-      )
-    it "walks every distinct part once in a term holding the level below it twice" $ do
-      cursor <- newIORef emptyTerse
-      let deep :: Expression
-          deep =
-            iterate
-              (\inner -> ExFormation [BiTau AtRho inner, BiTau (AtLabel "x") inner])
-              (dispatch (standing 5))
-              !! 60
-          dialect :: Dialect
-          dialect = Dialect "" "" "" (\_ _ -> pure "") (\_ origin -> pure (show (sum (length . symbols <$> origin))))
-      done <- timeout 10000000 $
-        withTemp "phino-terse-.txt" BS.empty $ \path ->
-          withFile path WriteMode $ \handle -> do
-            committed (draftTerse handle cursor dialect) (EvFed 2 77 deep)
-            endTerse handle cursor dialect
-      done `shouldBe` Just ()

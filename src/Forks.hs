@@ -5,7 +5,20 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Forks (Fabric (..), Refusal (..), Side (..), asked, bared, fabric, forked, joined, joined', pending) where
+module Forks
+  ( Fabric (..)
+  , Refusal (..)
+  , Search (..)
+  , Side (..)
+  , asked
+  , bared
+  , fabric
+  , forked
+  , joined
+  , joined'
+  , pending
+  , unsearched
+  ) where
 
 import AST
   ( Argument (..)
@@ -65,6 +78,8 @@ data Fabric = Fabric
   }
   deriving (Eq, Show)
 
+data Search = Search {complete :: Bool, formations :: [Expression]}
+
 data Side = Lefthand | Righthand
   deriving (Eq, Show)
 
@@ -116,12 +131,9 @@ joined' worth left right spent =
               , joining'{_joints = IntMap.insertWith (++) (keyed one two) [((one, two), term)] (_joints joining')}
               )
           )
-            <$> goNames (named one) (named two) one two joining
+            <$> goNames (worthOf worth one) (worthOf worth two) one two joining
     keyed :: Expression -> Expression -> Int
     keyed one two = hashExpression one * 1099511628211 + hashExpression two
-    named :: Expression -> Maybe Worth
-    named (ExMeta name) = worth name
-    named _ = Nothing
     goNames ::
       Maybe Worth ->
       Maybe Worth ->
@@ -136,10 +148,6 @@ joined' worth left right spent =
       | otherwise =
           within
             (uncurry (kept one (opened before one)) <$> goExpr (opened before one) (opened after two) joining)
-    kept :: Expression -> Expression -> Expression -> Joining -> (Expression, Joining)
-    kept name body term joining
-      | term == body = (name, joining)
-      | otherwise = (term, joining{_revealed = term : _revealed joining})
     opened :: Maybe Worth -> Expression -> Expression
     opened (Just (Known term)) _ = term
     opened _ term = term
@@ -157,8 +165,8 @@ joined' worth left right spent =
       | prefix == prefix' && idx == idx' =
           within (first (ExPhiAgain prefix idx) <$> goExpr one two joining)
     goParts ExTermination ExTermination joining = Right (ExTermination, joining)
-    goParts ExTermination two joining = faced (,) two joining
-    goParts one ExTermination joining = faced (flip (,)) one joining
+    goParts ExTermination two joining = faced worth (,) two joining
+    goParts one ExTermination joining = faced worth (flip (,)) one joining
     goParts one two joining = same one two joining
     goBinding :: Binding -> Binding -> Joining -> Either [Attribute] (Binding, Joining)
     goBinding (BiTau attr one) (BiTau attr' two) joining
@@ -191,63 +199,78 @@ joined' worth left right spent =
     same one two joining
       | one == two = Right (one, joining)
       | otherwise = Left []
-    faced ::
-      (Int -> Int -> (Int, Int)) -> Expression -> Joining -> Either [Attribute] (Expression, Joining)
-    faced pair side joining
-      | hidden
-      , waiting@(_ : _) <- snd veils =
-          Right (side, joining{_waiting = Set.union (Set.fromList waiting) (_waiting joining)})
-      | hidden, not (fst veils) = Left []
-      | otherwise = Right (evalState ((,) <$> goFaced side <*> gets fst) (joining', IntMap.empty))
-      where
-        hidden :: Bool
-        hidden = null (symbols side)
-        veils :: (Bool, [T.Text])
-        veils = veiled worth side
-        (termination, joining') =
-          maybe
-            ( succ (_spent joining)
-            , joining{_spent = succ (_spent joining), _bottom = Just (succ (_spent joining))}
-            )
-            (,joining)
-            (_bottom joining)
-        goFaced :: Expression -> State Facing Expression
-        goFaced expr =
-          gets (lookup expr . IntMap.findWithDefault [] (hashExpression expr) . snd)
-            >>= maybe
-              ( goFacedParts expr >>= \term -> term <$ modify' (second (IntMap.insertWith (++) (hashExpression expr) [(expr, term)]))
-              )
-              pure
-        goFacedParts :: Expression -> State Facing Expression
-        goFacedParts (ExFormation bds) = ExFormation <$> mapM goFacedBinding bds
-        goFacedParts (ExApplication expr arg) = ExApplication <$> goFaced expr <*> goFacedArgument arg
-        goFacedParts (ExDispatch expr attr) = (`ExDispatch` attr) <$> goFaced expr
-        goFacedParts (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goFaced expr
-        goFacedParts (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goFaced expr
-        goFacedParts name@(ExMeta _)
-          | hidden
-          , Just (Known term) <- named name =
-              goFaced term >>= \made -> state (\(current, memo) -> second (,memo) (kept name term made current))
-        goFacedParts expr = pure expr
-        goFacedBinding :: Binding -> State Facing Binding
-        goFacedBinding (BiTau attr expr) = BiTau attr <$> goFaced expr
-        goFacedBinding (BiLambda (FnSymbol idx)) =
-          BiLambda . FnSymbol
-            <$> state (\(current, memo) -> (,memo) <$> picked (pair termination idx) current)
-        goFacedBinding bd = pure bd
-        goFacedArgument :: Argument -> State Facing Argument
-        goFacedArgument (ArTau attr expr) = ArTau attr <$> goFaced expr
-    picked :: (Int, Int) -> Joining -> (Int, Joining)
-    picked pair joining = case Map.lookup pair (_names joining) of
-      Just name -> (name, joining)
-      Nothing ->
+
+worthOf :: (T.Text -> Maybe Worth) -> Expression -> Maybe Worth
+worthOf worth (ExMeta name) = worth name
+worthOf _ _ = Nothing
+
+kept :: Expression -> Expression -> Expression -> Joining -> (Expression, Joining)
+kept name body term joining
+  | term == body = (name, joining)
+  | otherwise = (term, joining{_revealed = term : _revealed joining})
+
+faced ::
+  (T.Text -> Maybe Worth) ->
+  (Int -> Int -> (Int, Int)) ->
+  Expression ->
+  Joining ->
+  Either [Attribute] (Expression, Joining)
+faced worth pair side joining
+  | hidden
+  , waiting@(_ : _) <- snd veils =
+      Right (side, joining{_waiting = Set.union (Set.fromList waiting) (_waiting joining)})
+  | hidden, not (fst veils) = Left []
+  | otherwise = Right (evalState ((,) <$> goFaced side <*> gets fst) (joining', IntMap.empty))
+  where
+    hidden :: Bool
+    hidden = null (symbols side)
+    veils :: (Bool, [T.Text])
+    veils = veiled worth side
+    (termination, joining') =
+      maybe
         ( succ (_spent joining)
-        , joining
-            { _spent = succ (_spent joining)
-            , _names = Map.insert pair (succ (_spent joining)) (_names joining)
-            , _made = (succ (_spent joining), pair) : _made joining
-            }
+        , joining{_spent = succ (_spent joining), _bottom = Just (succ (_spent joining))}
         )
+        (,joining)
+        (_bottom joining)
+    goFaced :: Expression -> State Facing Expression
+    goFaced expr =
+      gets (lookup expr . IntMap.findWithDefault [] (hashExpression expr) . snd)
+        >>= maybe
+          ( goFacedParts expr >>= \term -> term <$ modify' (second (IntMap.insertWith (++) (hashExpression expr) [(expr, term)]))
+          )
+          pure
+    goFacedParts :: Expression -> State Facing Expression
+    goFacedParts (ExFormation bds) = ExFormation <$> mapM goFacedBinding bds
+    goFacedParts (ExApplication expr arg) = ExApplication <$> goFaced expr <*> goFacedArgument arg
+    goFacedParts (ExDispatch expr attr) = (`ExDispatch` attr) <$> goFaced expr
+    goFacedParts (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goFaced expr
+    goFacedParts (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goFaced expr
+    goFacedParts name@(ExMeta _)
+      | hidden
+      , Just (Known term) <- worthOf worth name =
+          goFaced term >>= \made -> state (\(current, memo) -> second (,memo) (kept name term made current))
+    goFacedParts expr = pure expr
+    goFacedBinding :: Binding -> State Facing Binding
+    goFacedBinding (BiTau attr expr) = BiTau attr <$> goFaced expr
+    goFacedBinding (BiLambda (FnSymbol idx)) =
+      BiLambda . FnSymbol
+        <$> state (\(current, memo) -> (,memo) <$> picked (pair termination idx) current)
+    goFacedBinding bd = pure bd
+    goFacedArgument :: Argument -> State Facing Argument
+    goFacedArgument (ArTau attr expr) = ArTau attr <$> goFaced expr
+
+picked :: (Int, Int) -> Joining -> (Int, Joining)
+picked pair joining = case Map.lookup pair (_names joining) of
+  Just name -> (name, joining)
+  Nothing ->
+    ( succ (_spent joining)
+    , joining
+        { _spent = succ (_spent joining)
+        , _names = Map.insert pair (succ (_spent joining)) (_names joining)
+        , _made = (succ (_spent joining), pair) : _made joining
+        }
+    )
 
 veiled :: (T.Text -> Maybe Worth) -> Expression -> (Bool, [T.Text])
 veiled worth whole = go [whole] IntMap.empty (False, [])
@@ -280,6 +303,12 @@ bared left right
 
 fabric :: Function -> Fabric
 fabric func = Fabric func (AtLabel "on🌵") (AtLabel "left🌵") (AtLabel "right🌵")
+
+unsearched :: Attribute -> Expression -> Maybe Attribute
+unsearched attr (ExFormation bds)
+  | attr /= AtRho && all ((/= Just attr) . attributeFromBinding) bds =
+      listToMaybe [branch | BiIncomplete branch _ <- bds]
+unsearched _ _ = Nothing
 
 pending :: [Binding] -> Bool
 pending bds =
@@ -342,7 +371,7 @@ isLambda _ = False
 forked ::
   forall monad.
   (Monad monad) =>
-  ((Expression -> Bool) -> Expression -> monad [Expression]) ->
+  ((Expression -> Bool) -> Expression -> monad Search) ->
   Fabric ->
   Maybe Binding ->
   Either Int Bytes ->
@@ -382,21 +411,24 @@ forked leading (Fabric func onward lefty righty) site condition (leftName, left)
         goAttributes made ((attr, mine, theirs) : rest) = do
           ones <- inside left one attr mine
           twos <- inside right two attr theirs
-          disputed [attr] ones twos >>= maybe (goAttributes (branch attr ones twos : made) rest) (pure . Left)
-        branch :: Attribute -> [Expression] -> [Expression] -> Binding
+          disputed [attr] (formations ones) (formations twos)
+            >>= maybe (goAttributes (branch attr ones twos : made) rest) (pure . Left)
+        branch :: Attribute -> Search -> Search -> Binding
         branch attr ones twos =
           BiTau
             attr
             ( ExFormation
-                ( [BiVoid AtRho, BiLambda func]
+                ( [BiVoid AtRho, if certain ones && certain twos then BiLambda func else BiIncomplete attr func]
                     ++ map BiVoid inner
                     ++ [bd | siting `notElem` map Just inner, bd <- maybeToList site]
-                    ++ [weighing, ask lefty ones, ask righty twos]
+                    ++ [weighing, ask lefty (formations ones), ask righty (formations twos)]
                 )
             )
           where
+            certain :: Search -> Bool
+            certain (Search finished forms) = finished && null [() | ExFormation bds <- forms, BiIncomplete _ _ <- bds]
             inner :: [Attribute]
-            inner = held (ones ++ twos)
+            inner = held (formations ones ++ formations twos)
             ask :: Attribute -> [Expression] -> Binding
             ask name forms =
               BiTau
@@ -410,11 +442,11 @@ forked leading (Fabric func onward lefty righty) site condition (leftName, left)
     rooted :: Expression -> Bool
     rooted (ExDispatch term _) = rooted term
     rooted term = term == ExRoot
-    inside :: Expression -> [Binding] -> Attribute -> Maybe Expression -> monad [Expression]
-    inside whole _ _ (Just (ExFormation bds)) = pure [ExFormation (map (anchored whole) bds)]
+    inside :: Expression -> [Binding] -> Attribute -> Maybe Expression -> monad Search
+    inside whole _ _ (Just (ExFormation bds)) = pure (Search True [ExFormation (map (anchored whole) bds)])
     inside whole bds attr body
       | isJust body || Map.member AtPhi (bodies bds) = leading (const True) (ExDispatch whole attr)
-      | otherwise = pure []
+      | otherwise = pure (Search True [])
     anchored :: Expression -> Binding -> Binding
     anchored whole (BiVoid AtRho) = BiTau AtRho whole
     anchored _ bd = bd
@@ -438,8 +470,8 @@ forked leading (Fabric func onward lefty righty) site condition (leftName, left)
     attached attr seen (term@(ExFormation bds) : rest)
       | term `Set.member` seen || attr `elem` vacant bds = attached attr seen rest
       | attr `Map.member` bodies bds = pure True
-      | any isLambda bds = mapM (leading (const True)) (asked bds) >>= further . concat
-      | Map.member AtPhi (bodies bds) = leading telling (ExDispatch term AtPhi) >>= further
+      | any isLambda bds = mapM (leading (const True)) (asked bds) >>= further . concatMap formations
+      | Map.member AtPhi (bodies bds) = leading telling (ExDispatch term AtPhi) >>= further . formations
       | otherwise = further []
       where
         further :: [Expression] -> monad Bool

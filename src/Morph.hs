@@ -160,6 +160,7 @@ import Deps
   , sized
   )
 import Engine (Engine (..), attached, dispatch, ready)
+import Forks (unsearched)
 import GHC.Clock (getMonotonicTime)
 import qualified Inference as In
 import Lambdas
@@ -177,7 +178,7 @@ import Lambdas
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty, subterms)
 import Must (Must (..))
-import Printer (printExpression)
+import Printer (printAttribute, printExpression)
 import Random (shuffle)
 import Rewriter (RewriteContext (RewriteContext), Rewritten, reduce)
 import Rule (RuleContext (RuleContext), Step (..))
@@ -441,6 +442,7 @@ data ReduceException
   | Stuck T.Text
   | StuckAt T.Text (NonEmpty Rewritten) State
   | OutOfStepsAt Budget (NonEmpty Rewritten) State
+  | Incomplete Attribute Attribute
   | Diverged T.Text
   | Looping Expression
   | LoopingAt Expression (NonEmpty Rewritten) State
@@ -469,6 +471,11 @@ instance Show ReduceException where
   show (OutOfStepsAt budget _ _) = show (OutOfSteps budget)
   show (Stuck func) = printf "No entry of --symbolic answers the λ function '%s'" (T.unpack func)
   show (StuckAt func _ _) = show (Stuck func)
+  show (Incomplete branch attr) =
+    printf
+      "The void search for fork attribute %s was incomplete when applying argument %s"
+      (printAttribute branch)
+      (printAttribute attr)
   show (Diverged func) = printf "The λ function '%s' could not join its two sides" (T.unpack func)
   show (Looping term) = printf "Reduction entered a formation it is already inside: %s" (printExpression term)
   show (LoopingAt term _ _) = show (Looping term)
@@ -1008,7 +1015,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
           , Just abstract <- [bijection' look before key]
           , Just swaps <- [placewise look (\left right -> place kept left || place spots right) first form]
           , not (staticCollision look firing swaps)
-          , Just pairing <- [widened look kin swaps abstract]
+          , Just pairing <- [widened ctx._symbolic look kin swaps abstract]
           , let changed = [(idx, other) | (idx, other) <- Map.toList pairing, idx /= other]
           , not (spells look ctx._world [first, form] (map fst changed))
           , let added =
@@ -1048,7 +1055,7 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
     staticCollision :: (T.Text -> Maybe Expression) -> Firing -> Store Expression -> Bool
     staticCollision look firing swaps =
       any
-        (held' (children look) look (independent ctx._symbolic firing))
+        (held' (kinChildren look) look (independent ctx._symbolic firing))
         [left | (left, right) <- concat (Map.elems swaps), left /= right, not (bare left)]
       where
         bare :: Expression -> Bool
@@ -1061,94 +1068,102 @@ kindred ctx@ReduceContext{_memo = Just (Memo _ ledger _ _ (Kin places likes prod
     dataOperands (Firing _ operands _ _) = rights operands
     same :: Map.Map Int Bytes -> Int -> Int -> Bool
     same spelt idx other = idx == other || any (`elem` Map.lookup other spelt) (Map.lookup idx spelt)
-    sources ::
-      (T.Text -> Maybe Expression) -> Map.Map Int Firing -> Ledger -> Map.Map Int Coin -> Int -> [Int]
-    sources look minters (Ledger answers spelt) coins idx = foldMap joint (Map.lookup idx coins) ++ foldMap inner (Map.lookup idx minters)
-      where
-        joint :: Coin -> [Int]
-        joint (Joint condition weight (left, right) bottom raised) =
-          left
-            : right
-            : maybeToList bottom
-            ++ lefts [weight]
-            ++ concatMap (symbols' look) (condition : maybeToList raised)
-        joint coin = concatMap (symbols' look) (definition coin)
-        inner :: Firing -> [Int]
-        inner firing = touched look firing (snd <$> lookup firing (Map.findWithDefault [] (plain spelt firing) answers))
-    touched :: (T.Text -> Maybe Expression) -> Firing -> Maybe Answer -> [Int]
-    touched look (Firing _ operands normals bindings) answer =
-      lefts operands
-        ++ concatMap (symbols' look) (normals ++ maybeToList bindings)
-        ++ foldMap (answered look) answer
-    reached :: (Int -> [Int]) -> Map.Map Int Int -> [Int] -> Set.Set Int
-    reached source pairing = List.foldl' go Set.empty
-      where
-        go :: Set.Set Int -> Int -> Set.Set Int
-        go seen idx
-          | Set.member idx seen = seen
-          | Map.member idx pairing = Set.insert idx seen
-          | otherwise = List.foldl' go (Set.insert idx seen) (source idx)
     place :: Spots -> Expression -> Bool
     place _ (ExFormation [BiLambda (FnSymbol _)]) = True
     place spots term = isJust (spotted spots term)
-    widened ::
-      (T.Text -> Maybe Expression) ->
-      Kindred ->
-      Store Expression ->
-      Map.Map Int Int ->
-      Maybe (Map.Map Int Int)
-    widened look kin swaps pairing =
-      List.foldl'
-        joined
-        (Just pairing)
-        [ pair
-        | pair@(left, _) <- concat (Map.elems swaps)
-        , held' (children look) look (learned look kin) left
-        ]
-      where
-        joined :: Maybe (Map.Map Int Int) -> (Expression, Expression) -> Maybe (Map.Map Int Int)
-        joined known (left, right) = known >>= \sofar -> united sofar =<< bijection' look left right
-    children :: (T.Text -> Maybe Expression) -> Expression -> [Expression]
-    children look (ExMeta name) = maybeToList (look name)
-    children _ term = subterms term
-    united :: Map.Map Int Int -> Map.Map Int Int -> Maybe (Map.Map Int Int)
-    united one two =
-      whole
-        <$ guard
-          ( and (Map.elems (Map.intersectionWith (==) one two))
-              && Set.size (Set.fromList (Map.elems whole)) == Map.size whole
-          )
-      where
-        whole :: Map.Map Int Int
-        whole = Map.union one two
-    learned :: (T.Text -> Maybe Expression) -> Kindred -> [Expression]
-    learned look (Kindred before first (Firing func operands _ _) _ _) = maybe [first] (concatMap known . readings operands) (matched ctx._symbolic func)
-      where
-        known :: (Expression, Maybe Int) -> [Expression]
-        known (ExDispatch ExXi attr, Just idx) | Just body <- bound attr before, symbolic body == Just idx, Just _ <- closed attr = []
-        known (path, _)
-          | xiFree path = []
-          | otherwise = [fromMaybe first (closed =<< headed path)]
-        headed :: Expression -> Maybe Attribute
-        headed (ExDispatch ExXi attr) = Just attr
-        headed (ExDispatch inner _) = headed inner
-        headed _ = Nothing
-        closed :: Attribute -> Maybe Expression
-        closed attr = mfilter (\body -> xiFree body && not (unowned body)) (bound attr first)
-        bound :: Attribute -> Expression -> Maybe Expression
-        bound attr (ExFormation bds) = listToMaybe [body | BiTau attr' body <- bds, attr' == attr]
-        bound attr (ExMeta name) = look name >>= bound attr
-        bound _ _ = Nothing
-        symbolic :: Expression -> Maybe Int
-        symbolic (ExFormation [BiLambda (FnSymbol idx)]) = Just idx
-        symbolic (ExMeta name) = look name >>= symbolic
-        symbolic _ = Nothing
-        unowned :: Expression -> Bool
-        unowned (ExFormation bds) = BiVoid AtRho `elem` bds
-        unowned (ExApplication inner _) = unowned inner
-        unowned (ExMeta name) = maybe True unowned (look name)
-        unowned _ = False
 kindred _ _ = pure (Left Nothing)
+
+sources ::
+  (T.Text -> Maybe Expression) -> Map.Map Int Firing -> Ledger -> Map.Map Int Coin -> Int -> [Int]
+sources look minters (Ledger answers spelt) coins idx = foldMap joint (Map.lookup idx coins) ++ foldMap inner (Map.lookup idx minters)
+  where
+    joint :: Coin -> [Int]
+    joint (Joint condition weight (left, right) bottom raised) =
+      left
+        : right
+        : maybeToList bottom
+        ++ lefts [weight]
+        ++ concatMap (symbols' look) (condition : maybeToList raised)
+    joint coin = concatMap (symbols' look) (definition coin)
+    inner :: Firing -> [Int]
+    inner firing = touched look firing (snd <$> lookup firing (Map.findWithDefault [] (plain spelt firing) answers))
+
+touched :: (T.Text -> Maybe Expression) -> Firing -> Maybe Answer -> [Int]
+touched look (Firing _ operands normals bindings) answer =
+  lefts operands
+    ++ concatMap (symbols' look) (normals ++ maybeToList bindings)
+    ++ foldMap (answered look) answer
+
+reached :: (Int -> [Int]) -> Map.Map Int Int -> [Int] -> Set.Set Int
+reached source pairing = List.foldl' go Set.empty
+  where
+    go :: Set.Set Int -> Int -> Set.Set Int
+    go seen idx
+      | Set.member idx seen = seen
+      | Map.member idx pairing = Set.insert idx seen
+      | otherwise = List.foldl' go (Set.insert idx seen) (source idx)
+
+kinChildren :: (T.Text -> Maybe Expression) -> Expression -> [Expression]
+kinChildren look (ExMeta name) = maybeToList (look name)
+kinChildren _ term = subterms term
+
+widened ::
+  Lambdas ->
+  (T.Text -> Maybe Expression) ->
+  Kindred ->
+  Store Expression ->
+  Map.Map Int Int ->
+  Maybe (Map.Map Int Int)
+widened lambdas look kin swaps pairing =
+  List.foldl'
+    joined
+    (Just pairing)
+    [ pair
+    | pair@(left, _) <- concat (Map.elems swaps)
+    , held' (kinChildren look) look (learned lambdas look kin) left
+    ]
+  where
+    joined :: Maybe (Map.Map Int Int) -> (Expression, Expression) -> Maybe (Map.Map Int Int)
+    joined known (left, right) = known >>= \sofar -> united sofar =<< bijection' look left right
+
+united :: Map.Map Int Int -> Map.Map Int Int -> Maybe (Map.Map Int Int)
+united one two =
+  whole
+    <$ guard
+      ( and (Map.elems (Map.intersectionWith (==) one two))
+          && Set.size (Set.fromList (Map.elems whole)) == Map.size whole
+      )
+  where
+    whole :: Map.Map Int Int
+    whole = Map.union one two
+
+learned :: Lambdas -> (T.Text -> Maybe Expression) -> Kindred -> [Expression]
+learned lambdas look (Kindred before first (Firing func operands _ _) _ _) = maybe [first] (concatMap known . readings operands) (matched lambdas func)
+  where
+    known :: (Expression, Maybe Int) -> [Expression]
+    known (ExDispatch ExXi attr, Just idx) | Just body <- bound attr before, symbolic body == Just idx, Just _ <- closed attr = []
+    known (path, _)
+      | xiFree path = []
+      | otherwise = [fromMaybe first (closed =<< headed path)]
+    headed :: Expression -> Maybe Attribute
+    headed (ExDispatch ExXi attr) = Just attr
+    headed (ExDispatch inner _) = headed inner
+    headed _ = Nothing
+    closed :: Attribute -> Maybe Expression
+    closed attr = mfilter (\body -> xiFree body && not (unowned body)) (bound attr first)
+    bound :: Attribute -> Expression -> Maybe Expression
+    bound attr (ExFormation bds) = listToMaybe [body | BiTau attr' body <- bds, attr' == attr]
+    bound attr (ExMeta name) = look name >>= bound attr
+    bound _ _ = Nothing
+    symbolic :: Expression -> Maybe Int
+    symbolic (ExFormation [BiLambda (FnSymbol idx)]) = Just idx
+    symbolic (ExMeta name) = look name >>= symbolic
+    symbolic _ = Nothing
+    unowned :: Expression -> Bool
+    unowned (ExFormation bds) = BiVoid AtRho `elem` bds
+    unowned (ExApplication inner _) = unowned inner
+    unowned (ExMeta name) = maybe True unowned (look name)
+    unowned _ = False
 
 followed :: ReduceContext -> Expression -> Kindred -> Expression -> IO ()
 followed ctx form (Kindred _ _ _ answer _) after = do
@@ -2395,7 +2410,7 @@ inherited ctx (Just before) (Just after) answer answer' =
     unless (all bottomless made) $ do
       agreedCache <- newIORef Map.empty
       laidCache <- newIORef Map.empty
-      (same, named') <- agreed agreedCache empties before after
+      (same, named') <- agreeingVoids ctx agreedCache empties before after
       if same && named'
         then forM_ (zip (phrased answer) (phrased answer')) (uncurry (spread laidCache empties))
         else flip (effacing ctx) made =<< unfolded ctx [after]
@@ -2407,92 +2422,23 @@ inherited ctx (Just before) (Just after) answer answer' =
       Expression ->
       IO ()
     spread cache empties old new = laid cache empties old new >>= mapM_ (uncurry (holding ctx empties)) . holders
-    cached ::
-      IORef (Map.Map Int [((Expression, Expression), result)]) ->
-      Expression ->
-      Expression ->
-      IO result ->
-      IO result
-    cached cache one two work = do
-      known <- readIORef cache
-      case lookup (one, two) (Map.findWithDefault [] digest known) of
-        Just made -> pure made
-        Nothing -> do
-          made <- work
-          made <$ modifyIORef' cache (Map.insertWith (++) digest [((one, two), made)])
-      where
-        digest :: Int
-        digest = hashExpression one * 31 + hashExpression two
-    shadowOf :: Voids -> Expression -> IO Expression
-    shadowOf empties term = fromMaybe term <$> revived empties (nameIn ctx._universe) term
-    bodies :: Expression -> [(Attribute, Expression)]
-    bodies (ExFormation shape) = [(attr, body) | BiTau attr body <- shape]
-    bodies _ = []
-    argument :: Expression -> Maybe Expression
-    argument (ExApplication _ (ArTau _ body)) = Just body
-    argument _ = Nothing
-    combine :: [(Bool, Bool)] -> (Bool, Bool)
-    combine pairs = (all fst pairs, any snd pairs)
-    agreed ::
-      IORef (Map.Map Int [((Expression, Expression), (Bool, Bool))]) ->
-      Voids ->
-      Expression ->
-      Expression ->
-      IO (Bool, Bool)
-    agreed cache empties one two = cached cache one two $ case (one, two) of
-      (ExFormation bds, ExFormation bds')
-        | length bds == length bds' -> do
-            first <- shadowOf empties one
-            second <- shadowOf empties two
-            combine <$> mapM (binding (bodies first) (bodies second)) (zip bds bds')
-      (ExApplication inner (ArTau attr body), ExApplication inner' (ArTau attr' body'))
-        | attr == attr' -> do
-            first <- shadowOf empties one
-            second <- shadowOf empties two
-            combine
-              <$> sequence [agreed cache empties inner inner', placed (argument first) (argument second) body body']
-      (ExDispatch inner attr, ExDispatch inner' attr')
-        | attr == attr' -> agreed cache empties inner inner'
-      (ExPhiMeet _ _ inner, ExPhiMeet _ _ inner') -> agreed cache empties inner inner'
-      (ExPhiAgain _ _ inner, ExPhiAgain _ _ inner') -> agreed cache empties inner inner'
-      (ExMeta _, ExMeta _)
-        | unfilled one || unfilled two ->
-            pure (one == two && namedBottom one, one == two && namedBottom one)
-        | otherwise -> do
-            side <- opened ctx._sides one
-            side' <- opened ctx._sides two
-            if side == one || side' == two then pure (True, False) else agreed cache empties side side'
-      _ -> pure (one == two && one /= ExTermination, False)
-      where
-        binding ::
-          [(Attribute, Expression)] -> [(Attribute, Expression)] -> (Binding, Binding) -> IO (Bool, Bool)
-        binding first second (BiTau attr body, BiTau attr' body')
-          | attr == attr' = placed (lookup attr first) (lookup attr second) body body'
-        binding _ _ (BiLambda _, BiLambda _) = pure (True, False)
-        binding _ _ (left, right) = pure (left == right, False)
-        placed :: Maybe Expression -> Maybe Expression -> Expression -> Expression -> IO (Bool, Bool)
-        placed first second body body'
-          | body == ExTermination || body' == ExTermination =
-              let same = body == body' && first == second && maybe False namedBottom first
-               in pure (same, same)
-          | otherwise = agreed cache empties body body'
     laid ::
       IORef (Map.Map Int [((Expression, Expression), Expression)]) ->
       Voids ->
       Expression ->
       Expression ->
       IO Expression
-    laid cache empties old new = cached cache old new $ case (old, new) of
+    laid cache empties old new = cachedPair cache old new $ case (old, new) of
       (ExFormation bds, ExFormation bds')
         | length bds == length bds' -> do
-            shadow <- shadowOf empties old
-            ExFormation <$> mapM (binding (bodies shadow)) (zip bds bds')
+            shadow <- voidShadow ctx empties old
+            ExFormation <$> mapM (binding (tauBodies shadow)) (zip bds bds')
       (ExApplication inner (ArTau attr body), ExApplication inner' (ArTau attr' body'))
         | attr == attr' -> do
-            shadow <- shadowOf empties old
+            shadow <- voidShadow ctx empties old
             ExApplication
               <$> laid cache empties inner inner'
-              <*> (ArTau attr <$> placed (argument shadow) body body')
+              <*> (ArTau attr <$> placed (appliedArgument shadow) body body')
       (ExDispatch inner attr, ExDispatch inner' attr')
         | attr == attr' -> (`ExDispatch` attr) <$> laid cache empties inner inner'
       (ExPhiMeet _ _ inner, ExPhiMeet prefix idx inner') -> ExPhiMeet prefix idx <$> laid cache empties inner inner'
@@ -2513,6 +2459,86 @@ inherited ctx (Just before) (Just after) answer answer' =
               pure (maybe ExTermination (\name -> if namedBottom name then name else ExTermination) shadow)
         placed _ body body' = laid cache empties body body'
 inherited ctx _ after _ answer' = join (effacing ctx <$> unfolded ctx (maybeToList after) <*> unfolded ctx (phrased answer'))
+
+agreeingVoids ::
+  ReduceContext ->
+  IORef (Map.Map Int [((Expression, Expression), (Bool, Bool))]) ->
+  Voids ->
+  Expression ->
+  Expression ->
+  IO (Bool, Bool)
+agreeingVoids ctx cache empties one two = cachedPair cache one two $ case (one, two) of
+  (ExFormation bds, ExFormation bds')
+    | length bds == length bds' -> do
+        first <- voidShadow ctx empties one
+        second <- voidShadow ctx empties two
+        combine <$> mapM (binding (tauBodies first) (tauBodies second)) (zip bds bds')
+  (ExApplication inner (ArTau attr body), ExApplication inner' (ArTau attr' body'))
+    | attr == attr' -> do
+        first <- voidShadow ctx empties one
+        second <- voidShadow ctx empties two
+        combine
+          <$> sequence
+            [ agreeingVoids ctx cache empties inner inner'
+            , placed (appliedArgument first) (appliedArgument second) body body'
+            ]
+  (ExDispatch inner attr, ExDispatch inner' attr')
+    | attr == attr' -> agreeingVoids ctx cache empties inner inner'
+  (ExPhiMeet _ _ inner, ExPhiMeet _ _ inner') -> agreeingVoids ctx cache empties inner inner'
+  (ExPhiAgain _ _ inner, ExPhiAgain _ _ inner') -> agreeingVoids ctx cache empties inner inner'
+  (ExMeta _, ExMeta _)
+    | unfilled one || unfilled two ->
+        pure (one == two && namedBottom one, one == two && namedBottom one)
+    | otherwise -> do
+        side <- opened ctx._sides one
+        side' <- opened ctx._sides two
+        if side == one || side' == two
+          then pure (True, False)
+          else agreeingVoids ctx cache empties side side'
+  _ -> pure (one == two && one /= ExTermination, False)
+  where
+    combine :: [(Bool, Bool)] -> (Bool, Bool)
+    combine pairs = (all fst pairs, any snd pairs)
+    binding ::
+      [(Attribute, Expression)] -> [(Attribute, Expression)] -> (Binding, Binding) -> IO (Bool, Bool)
+    binding first second (BiTau attr body, BiTau attr' body')
+      | attr == attr' = placed (lookup attr first) (lookup attr second) body body'
+    binding _ _ (BiLambda _, BiLambda _) = pure (True, False)
+    binding _ _ (left, right) = pure (left == right, False)
+    placed :: Maybe Expression -> Maybe Expression -> Expression -> Expression -> IO (Bool, Bool)
+    placed first second body body'
+      | body == ExTermination || body' == ExTermination =
+          let same = body == body' && first == second && maybe False namedBottom first
+           in pure (same, same)
+      | otherwise = agreeingVoids ctx cache empties body body'
+
+cachedPair ::
+  IORef (Map.Map Int [((Expression, Expression), result)]) ->
+  Expression ->
+  Expression ->
+  IO result ->
+  IO result
+cachedPair cache one two work = do
+  known <- readIORef cache
+  case lookup (one, two) (Map.findWithDefault [] digest known) of
+    Just made -> pure made
+    Nothing -> do
+      made <- work
+      made <$ modifyIORef' cache (Map.insertWith (++) digest [((one, two), made)])
+  where
+    digest :: Int
+    digest = hashExpression one * 31 + hashExpression two
+
+voidShadow :: ReduceContext -> Voids -> Expression -> IO Expression
+voidShadow ctx empties term = fromMaybe term <$> revived empties (nameIn ctx._universe) term
+
+tauBodies :: Expression -> [(Attribute, Expression)]
+tauBodies (ExFormation shape) = [(attr, body) | BiTau attr body <- shape]
+tauBodies _ = []
+
+appliedArgument :: Expression -> Maybe Expression
+appliedArgument (ExApplication _ (ArTau _ body)) = Just body
+appliedArgument _ = Nothing
 
 merging :: ReduceContext -> [Expression] -> Expression -> IO ()
 merging ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
@@ -2811,6 +2837,12 @@ continuing ctx@ReduceContext{..} morphs = go
       reached <- step._applied rule term
       forM reached $ \result@(made', pairs) -> do
         let project local marks' gates shade = (shadows local marks')._following gates shade step rule term result
+            queue action = writeIORef pending (when (step._name == "miss") (mapM_ (uncurry incomplete) pairs) >> action)
+            incomplete (ExApplication target (ArTau attr _)) ExTermination
+              | Just branch <- unsearched attr target = do
+                  _saveEval (EvIncomplete _nesting branch attr)
+                  throwIO (Incomplete branch attr)
+            incomplete _ _ = pure ()
         named' <-
           if _engine._cheats
             then do
@@ -2828,14 +2860,14 @@ continuing ctx@ReduceContext{..} morphs = go
             let record event = modifyIORef' events (event :)
                 local = ctx{_sides = private, _facts = Just (Facts a b c d e trial), _saveEval = record}
             after <- project local table' doors' shadow'
-            writeIORef pending $ do
+            queue $ do
               commit
               publish
               readIORef doors' >>= writeIORef doors
               readIORef shadow' >>= writeIORef shadow
               readIORef events >>= mapM_ _saveEval . reverse
             pure (after, pairs)
-          _ -> (named', pairs) <$ writeIORef pending (void (project ctx table doors shadow))
+          _ -> (named', pairs) <$ queue (void (project ctx table doors shadow))
     go ::
       IORef (Store Expression) ->
       IORef (Store Expression) ->

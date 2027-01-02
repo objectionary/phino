@@ -207,6 +207,17 @@ matches doc path = not (null (evaluate doc (xpath path)))
 
 spec :: Spec
 spec = do
+  parsedPrograms
+  atomAttributes
+  atomOutput
+  byteDocuments
+  basedObjectsAndErrors
+  documentStructure
+  invalidDocuments
+  testNames
+
+parsedPrograms :: Spec
+parsedPrograms = do
   describe "XMIR parsing packs" $ do
     let resources = "test-resources/xmir-parsing-packs"
     packs <- runIO (allPathsIn resources)
@@ -242,6 +253,8 @@ spec = do
           back `shouldBe` expr
       )
 
+atomAttributes :: Spec
+atomAttributes = do
   describe "derived λ function name" $ do
     it "spells itself in the alphabet the parser accepts" $ do
       doc <-
@@ -317,6 +330,8 @@ spec = do
           (renameAtoms [("L_alloc", "Fn1")] (XmirContext True True False (const "") atoms))
       printXMIR result `shouldContain` "<o base=\"∅\" name=\"size\" type=\"Φ.number\"/>"
 
+atomOutput :: Spec
+atomOutput = do
   describe "atom result types in XMIR" $ do
     let atom :: String
         atom =
@@ -389,6 +404,8 @@ spec = do
               )
       )
 
+byteDocuments :: Spec
+byteDocuments = do
   describe "XMIR round-trip" $
     forM_
       [
@@ -448,6 +465,8 @@ spec = do
         expr <- parseXMIRThrows ("<object><o name=\"a\"> \n  " ++ datum ++ "\n </o></object>") >>= xmirToPhi
         parseExpressionThrows (printExpression expr) `shouldReturn` expected
 
+basedObjectsAndErrors :: Spec
+basedObjectsAndErrors = do
   describe "XMIR based objects" $ do
     forM_
       [
@@ -497,6 +516,25 @@ spec = do
 
   describe "XMIR exception messages" $
     forM_
+      (unsupportedTerms ++ invalidObjectStructure)
+      ( \(desc, action, messages) -> it desc $ do
+          result <- action
+          case result of
+            Left err -> mapM_ (displayException err `shouldContain`) messages
+            Right () -> expectationFailure "expected an exception"
+      )
+
+  describe "xmirTime" $ do
+    it "keeps every nanosecond of the time" $
+      xmirTime (posixSecondsToUTCTime 1790000000.123456789) `shouldBe` "2026-09-21T14:13:20.123456789Z"
+    it "never carries the fraction past nine digits" $
+      xmirTime (posixSecondsToUTCTime 1790000000.99999995) `shouldBe` "2026-09-21T14:13:20.999999950Z"
+
+  describe "escapeXML" $
+    it "escapes an apostrophe alongside the other reserved characters" $
+      escapeXML "it's a & <b> \"quote\"" `shouldBe` "it&apos;s a &amp; &lt;b&gt; &quot;quote&quot;"
+  where
+    unsupportedTerms =
       [
         ( "explains an unsupported top-level expression"
         , do
@@ -539,7 +577,9 @@ spec = do
             try (void (expressionToXMIR expr defaultXmirContext)) :: IO (Either SomeException ())
         , ["XMIR does not support such expression", "Φ.f.𝜏1"]
         )
-      ,
+      ]
+    invalidObjectStructure =
+      [
         ( "names the attribute that is empty"
         , try (void (parseXMIRThrows "<object><o name=\"a\" base=\"\"/></object>" >>= xmirToPhi)) ::
             IO (Either SomeException ())
@@ -590,23 +630,9 @@ spec = do
         , ["Couldn't traverse though given XMIR", "XMIR:"]
         )
       ]
-      ( \(desc, action, messages) -> it desc $ do
-          result <- action
-          case result of
-            Left err -> mapM_ (displayException err `shouldContain`) messages
-            Right () -> expectationFailure "expected an exception"
-      )
 
-  describe "xmirTime" $ do
-    it "keeps every nanosecond of the time" $
-      xmirTime (posixSecondsToUTCTime 1790000000.123456789) `shouldBe` "2026-09-21T14:13:20.123456789Z"
-    it "never carries the fraction past nine digits" $
-      xmirTime (posixSecondsToUTCTime 1790000000.99999995) `shouldBe` "2026-09-21T14:13:20.999999950Z"
-
-  describe "escapeXML" $
-    it "escapes an apostrophe alongside the other reserved characters" $
-      escapeXML "it's a & <b> \"quote\"" `shouldBe` "it&apos;s a &amp; &lt;b&gt; &quot;quote&quot;"
-
+documentStructure :: Spec
+documentStructure = do
   describe "XMIR document structure" $ do
     it "produces an empty prologue and epilogue" $ do
       expr <- parseExpressionThrows "[[ x -> 5 ]]"
@@ -659,6 +685,8 @@ spec = do
       expected <- xmirToPhi joined
       actual `shouldBe` expected
 
+invalidDocuments :: Spec
+invalidDocuments = do
   describe "XMIR printing edge cases" $ do
     it "wraps a chained dispatch on a formation literal with a @base attribute" $ do
       expr <- parseExpressionThrows "[[ x -> [[ y -> 5 ]].plus.minus ]]"
@@ -733,6 +761,8 @@ spec = do
       (parseXMIRThrows ("<object><o name=\"" ++ name ++ "\" base=\"∅\"/></object>") >>= xmirToPhi)
         `shouldThrow` anyException
 
+testNames :: Spec
+testNames =
   describe "XMIR name of a test" $ do
     it "rejects a formation with a leading plus" $
       (parseXMIRThrows "<object><o name=\"app\"><o name=\"+works\"/></o></object>" >>= xmirToPhi)
