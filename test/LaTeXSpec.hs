@@ -320,14 +320,27 @@ spec = do
         ]
         `shouldContain` "\\randomTau{"
 
-    it "escapes the name of the rule it refers to" $ do
-      step1 <- parseExpressionThrows "[[ x -> Q.y ]]"
-      step2 <- parseExpressionThrows "[[ x -> Q.z ]]"
-      latex <-
-        rewrittensToLatex
-          ([(step1, Nothing), (step2, Just (Normalization, "my_rule%1"))], False)
-          defaultLatexContext
-      latex `shouldContain` "\\nameref{r:my\\char95{}rule\\char37{}1}"
+    forM_
+      [ ("my_rule%1", "--hex-6d-79-5f-72-75-6c-65-25-31")
+      , ("my rule x", "--hex-6d-79-20-72-75-6c-65-20-78")
+      , ("a.b", "--hex-61-2e-62")
+      , ("a?", "--hex-61-3f")
+      , ("a,b", "--hex-61-2c-62")
+      , ("a(1)", "--hex-61-28-31-29")
+      , ("a-b:a/b+c", "a-b:a/b+c")
+      , ("café", "--hex-63-61-66-e9")
+      , ("a_", "--hex-61-5f")
+      , ("--hex-61-5f", "--hex-2d-2d-68-65-78-2d-36-31-2d-35-66")
+      ]
+      ( \(name, key) -> it ("writes an expandable reference key for " ++ name) $ do
+          step1 <- parseExpressionThrows "[[ x -> Q.y ]]"
+          step2 <- parseExpressionThrows "[[ x -> Q.z ]]"
+          latex <-
+            rewrittensToLatex
+              ([(step1, Nothing), (step2, Just (Normalization, name))], False)
+              defaultLatexContext
+          latex `shouldContain` ("\\nameref{r:" ++ key ++ "}")
+      )
 
     it "escapes the name of the rule it explains" $ do
       ptn <- parseExpressionThrows "Q.x"
