@@ -694,6 +694,53 @@ spec = do
           (yielded -> morphed, _, _) <- morph expr emptyState ctx
           sides morphed `shouldSatisfy` (\found -> length found == 2 && all named' found)
 
+      describe "a fork whose void search was incomplete" $ do
+        let at field = do
+              pack <-
+                Decode.decodeFileThrow
+                  "test-resources/evaluate-packs/reports-an-incomplete-void-search-for-a-fork-argument.yaml"
+              program <- parseExpressionThrows' MONOFORM (input pack)
+              loc <- parseExpressionThrows' MONOFORM ("Φ." ++ field)
+              table <- withLambdasOf (T.pack (symbolic pack)) readLambdas
+              ctx <- contextOf pack program loc table (const (pure ()))
+              started program ctx
+              (yielded -> answer, _, _) <- morph program emptyState ctx
+              pure answer
+            symbolicResult (ExFormation [BiLambda (FnSymbol _)]) = True
+            symbolicResult _ = False
+        it "dispatches through the branch without supplying an argument" $
+          at "dispatch" >>= (`shouldSatisfy` symbolicResult)
+        it "reads a sibling without forcing the uncertain branch" $
+          at "sibling" `shouldReturn` ExFormation [BiLambda (FnSymbol 7)]
+        it "accepts a void found on one side while the other side loops" $
+          at "supplied" `shouldReturn` ExFormation [BiLambda (FnSymbol 9)]
+        it "answers bottom for an undeclared argument on a fully searched branch" $
+          at "absent" `shouldReturn` ExTermination
+        it "reports the missing argument on a copy with a known void already filled" $
+          at "copied"
+            `shouldThrow` ( \err ->
+                              "fork attribute partly was incomplete when applying argument m"
+                                `isInfixOf` show (err :: SomeException)
+                          )
+
+      it "reports an argument when the void search crossed an application to an uncertain fork" $ do
+        pack <-
+          Decode.decodeFileThrow
+            "test-resources/evaluate-packs/reports-an-incomplete-void-search-for-a-fork-argument.yaml"
+        ExFormation bindings <-
+          parseExpressionThrows'
+            MONOFORM
+            "⟦ a ↦ ⟦ q ↦ Φ.seed( lost ↦ ⟦⟧ ) ⟧, b ↦ ⟦ q ↦ ⟦⟧ ⟧, pick ↦ ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.a, right ↦ Φ.b ⟧, app ↦ Φ.pick.q( n ↦ ⟦⟧ ) ⟧"
+        let seed = ExFormation [BiIncomplete (AtLabel "earlier") (Function "L_fork")]
+            program = ExFormation (BiTau (AtLabel "seed") seed : bindings)
+        table <- withLambdasOf (T.pack (symbolic pack)) readLambdas
+        ctx <- contextOf pack program (ExDispatch ExRoot (AtLabel "app")) table (const (pure ()))
+        started program ctx
+        morph program emptyState ctx
+          `shouldThrow` ( \err ->
+                            "fork attribute q was incomplete when applying argument n" `isInfixOf` show (err :: SomeException)
+                        )
+
       it "starves when a fork revisits a dispatch cut short under a barren name" $ do
         ctx <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
         let left = AtLabel "left🌵"

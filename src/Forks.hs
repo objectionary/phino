@@ -5,7 +5,20 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Forks (Fabric (..), Refusal (..), Side (..), asked, bared, fabric, forked, joined, joined', pending) where
+module Forks
+  ( Fabric (..)
+  , Refusal (..)
+  , Search (..)
+  , Side (..)
+  , asked
+  , bared
+  , fabric
+  , forked
+  , joined
+  , joined'
+  , pending
+  , unsearched
+  ) where
 
 import AST
   ( Argument (..)
@@ -64,6 +77,8 @@ data Fabric = Fabric
   , _rightward :: Attribute
   }
   deriving (Eq, Show)
+
+data Search = Search {complete :: Bool, formations :: [Expression]}
 
 data Side = Lefthand | Righthand
   deriving (Eq, Show)
@@ -289,6 +304,12 @@ bared left right
 fabric :: Function -> Fabric
 fabric func = Fabric func (AtLabel "on🌵") (AtLabel "left🌵") (AtLabel "right🌵")
 
+unsearched :: Attribute -> Expression -> Maybe Attribute
+unsearched attr (ExFormation bds)
+  | attr /= AtRho && all ((/= Just attr) . attributeFromBinding) bds =
+      listToMaybe [branch | BiIncomplete branch _ <- bds]
+unsearched _ _ = Nothing
+
 pending :: [Binding] -> Bool
 pending bds =
   any (/= AtRho) [attr | BiVoid attr <- bds]
@@ -350,7 +371,7 @@ isLambda _ = False
 forked ::
   forall monad.
   (Monad monad) =>
-  ((Expression -> Bool) -> Expression -> monad [Expression]) ->
+  ((Expression -> Bool) -> Expression -> monad Search) ->
   Fabric ->
   Maybe Binding ->
   Either Int Bytes ->
@@ -390,21 +411,24 @@ forked leading (Fabric func onward lefty righty) site condition (leftName, left)
         goAttributes made ((attr, mine, theirs) : rest) = do
           ones <- inside left one attr mine
           twos <- inside right two attr theirs
-          disputed [attr] ones twos >>= maybe (goAttributes (branch attr ones twos : made) rest) (pure . Left)
-        branch :: Attribute -> [Expression] -> [Expression] -> Binding
+          disputed [attr] (formations ones) (formations twos)
+            >>= maybe (goAttributes (branch attr ones twos : made) rest) (pure . Left)
+        branch :: Attribute -> Search -> Search -> Binding
         branch attr ones twos =
           BiTau
             attr
             ( ExFormation
-                ( [BiVoid AtRho, BiLambda func]
+                ( [BiVoid AtRho, if certain ones && certain twos then BiLambda func else BiIncomplete attr func]
                     ++ map BiVoid inner
                     ++ [bd | siting `notElem` map Just inner, bd <- maybeToList site]
-                    ++ [weighing, ask lefty ones, ask righty twos]
+                    ++ [weighing, ask lefty (formations ones), ask righty (formations twos)]
                 )
             )
           where
+            certain :: Search -> Bool
+            certain (Search finished forms) = finished && null [() | ExFormation bds <- forms, BiIncomplete _ _ <- bds]
             inner :: [Attribute]
-            inner = held (ones ++ twos)
+            inner = held (formations ones ++ formations twos)
             ask :: Attribute -> [Expression] -> Binding
             ask name forms =
               BiTau
@@ -418,11 +442,11 @@ forked leading (Fabric func onward lefty righty) site condition (leftName, left)
     rooted :: Expression -> Bool
     rooted (ExDispatch term _) = rooted term
     rooted term = term == ExRoot
-    inside :: Expression -> [Binding] -> Attribute -> Maybe Expression -> monad [Expression]
-    inside whole _ _ (Just (ExFormation bds)) = pure [ExFormation (map (anchored whole) bds)]
+    inside :: Expression -> [Binding] -> Attribute -> Maybe Expression -> monad Search
+    inside whole _ _ (Just (ExFormation bds)) = pure (Search True [ExFormation (map (anchored whole) bds)])
     inside whole bds attr body
       | isJust body || Map.member AtPhi (bodies bds) = leading (const True) (ExDispatch whole attr)
-      | otherwise = pure []
+      | otherwise = pure (Search True [])
     anchored :: Expression -> Binding -> Binding
     anchored whole (BiVoid AtRho) = BiTau AtRho whole
     anchored _ bd = bd
@@ -446,8 +470,8 @@ forked leading (Fabric func onward lefty righty) site condition (leftName, left)
     attached attr seen (term@(ExFormation bds) : rest)
       | term `Set.member` seen || attr `elem` vacant bds = attached attr seen rest
       | attr `Map.member` bodies bds = pure True
-      | any isLambda bds = mapM (leading (const True)) (asked bds) >>= further . concat
-      | Map.member AtPhi (bodies bds) = leading telling (ExDispatch term AtPhi) >>= further
+      | any isLambda bds = mapM (leading (const True)) (asked bds) >>= further . concatMap formations
+      | Map.member AtPhi (bodies bds) = leading telling (ExDispatch term AtPhi) >>= further . formations
       | otherwise = further []
       where
         further :: [Expression] -> monad Bool

@@ -477,6 +477,7 @@ instance ToCST Pair PAIR where
   toCST (PaTau arg) ctx = toCST arg ctx
   toCST (PaVoid attr) ctx = PA_VOID (toCST attr ctx) ARROW EMPTY
   toCST (PaDelta bts) ctx = PA_DELTA (toCST bts ctx)
+  toCST (PaIncomplete _ func) ctx = toCST (PaLambda func) ctx
   toCST (PaLambda (Function name)) _ = PA_LAMBDA name
   toCST (PaLambda (FnMeta mt)) _ = PA_META_LAMBDA (META NO_EXCL F (metaTail mt))
   toCST (PaLambda (FnAny _)) _ = PA_META_LAMBDA (anyMeta F)

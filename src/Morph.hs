@@ -160,6 +160,7 @@ import Deps
   , sized
   )
 import Engine (Engine (..), attached, dispatch, ready)
+import Forks (unsearched)
 import GHC.Clock (getMonotonicTime)
 import qualified Inference as In
 import Lambdas
@@ -177,7 +178,7 @@ import Lambdas
 import Locator (locatedExpression, withLocatedExpression)
 import Matcher (substEmpty, subterms)
 import Must (Must (..))
-import Printer (printExpression)
+import Printer (printAttribute, printExpression)
 import Random (shuffle)
 import Rewriter (RewriteContext (RewriteContext), Rewritten, reduce)
 import Rule (RuleContext (RuleContext), Step (..))
@@ -441,6 +442,7 @@ data ReduceException
   | Stuck T.Text
   | StuckAt T.Text (NonEmpty Rewritten) State
   | OutOfStepsAt Budget (NonEmpty Rewritten) State
+  | Incomplete Attribute Attribute
   | Diverged T.Text
   | Looping Expression
   | LoopingAt Expression (NonEmpty Rewritten) State
@@ -469,6 +471,11 @@ instance Show ReduceException where
   show (OutOfStepsAt budget _ _) = show (OutOfSteps budget)
   show (Stuck func) = printf "No entry of --symbolic answers the λ function '%s'" (T.unpack func)
   show (StuckAt func _ _) = show (Stuck func)
+  show (Incomplete branch attr) =
+    printf
+      "The void search for fork attribute %s was incomplete when applying argument %s"
+      (printAttribute branch)
+      (printAttribute attr)
   show (Diverged func) = printf "The λ function '%s' could not join its two sides" (T.unpack func)
   show (Looping term) = printf "Reduction entered a formation it is already inside: %s" (printExpression term)
   show (LoopingAt term _ _) = show (Looping term)
@@ -2830,6 +2837,12 @@ continuing ctx@ReduceContext{..} morphs = go
       reached <- step._applied rule term
       forM reached $ \result@(made', pairs) -> do
         let project local marks' gates shade = (shadows local marks')._following gates shade step rule term result
+            queue action = writeIORef pending (when (step._name == "miss") (mapM_ (uncurry incomplete) pairs) >> action)
+            incomplete (ExApplication target (ArTau attr _)) ExTermination
+              | Just branch <- unsearched attr target = do
+                  _saveEval (EvIncomplete _nesting branch attr)
+                  throwIO (Incomplete branch attr)
+            incomplete _ _ = pure ()
         named' <-
           if _engine._cheats
             then do
@@ -2847,14 +2860,14 @@ continuing ctx@ReduceContext{..} morphs = go
             let record event = modifyIORef' events (event :)
                 local = ctx{_sides = private, _facts = Just (Facts a b c d e trial), _saveEval = record}
             after <- project local table' doors' shadow'
-            writeIORef pending $ do
+            queue $ do
               commit
               publish
               readIORef doors' >>= writeIORef doors
               readIORef shadow' >>= writeIORef shadow
               readIORef events >>= mapM_ _saveEval . reverse
             pure (after, pairs)
-          _ -> (named', pairs) <$ writeIORef pending (void (project ctx table doors shadow))
+          _ -> (named', pairs) <$ queue (void (project ctx table doors shadow))
     go ::
       IORef (Store Expression) ->
       IORef (Store Expression) ->

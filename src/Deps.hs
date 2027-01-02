@@ -205,6 +205,7 @@ data Evaluation
       (Maybe Expression)
   | EvAssumed Int (Expression, Expression) (Expression, Expression)
   | EvDiverged Int (Expression, Expression) (Expression, Expression) [Attribute] Refusal
+  | EvIncomplete Int Attribute Attribute
   | EvUnripe Int (Expression, Expression) (Expression, Expression) Side [Attribute]
   | EvFabricated
       Int
@@ -303,6 +304,7 @@ tier (EvJoined depth _ _ _ _ _ _) = depth
 tier (EvGuarded depth _ _ _ _ _) = depth
 tier (EvAssumed depth _ _) = depth
 tier (EvDiverged depth _ _ _ _) = depth
+tier (EvIncomplete depth _ _) = depth
 tier (EvUnripe depth _ _ _ _) = depth
 tier (EvFabricated depth _ _ _ _) = depth
 tier (EvTaken depth _) = depth
@@ -763,6 +765,15 @@ draftEval handle cursor printed printed' profile report = do
       EvGuarded _ condition left right side raised -> writeGuarded condition left right side raised
       EvAssumed _ symbol kept -> writeAssumed symbol kept
       EvDiverged _ left right path refusal -> writeDiverged left right path refusal
+      EvIncomplete _ branch attr ->
+        pure
+          ( protocol
+          , Just
+              ( indented
+                  at
+                  (printf "incomplete %s  # void search for argument %s" (printAttribute branch) (printAttribute attr))
+              )
+          )
       EvUnripe _ left right side path -> writeUnripe left right side path
       EvFabricated _ left right names term -> writeFabricated left right names term
       EvTaken _ term -> writeTaken term
@@ -1570,6 +1581,17 @@ draftEvalXml handle cursor printed report = do
       EvGuarded depth condition left right side raised -> emitGuarded depth condition left right side raised
       EvAssumed depth symbol kept -> emitAssumed depth symbol kept
       EvDiverged depth left right path refusal -> emitDiverged depth left right path refusal
+      EvIncomplete _ branch attr ->
+        placed
+          at
+          nesting
+          ( pure
+              ( printf
+                  "<incomplete fork=\"%s\" argument=\"%s\"/>"
+                  (escapeXML (printAttribute branch))
+                  (escapeXML (printAttribute attr))
+              )
+          )
       EvUnripe depth left right _ path -> emitUnripe depth left right path
       EvFabricated depth left right names term -> emitFabricated depth left right names term
       EvTaken depth term -> placed at nesting (concluded "answered" "" depth term)

@@ -10,7 +10,16 @@ import Control.Exception (evaluate)
 import Data.Either (isRight)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Forks (Fabric (..), Refusal (..), Side (..), fabric, forked, joined, joined')
+import Forks
+  ( Fabric (..)
+  , Refusal (..)
+  , Search (Search)
+  , Side (..)
+  , fabric
+  , forked
+  , joined
+  , joined'
+  )
 import Parser (parseExpressionThrows)
 import Sides (Worth (..))
 import System.Timeout (timeout)
@@ -270,8 +279,8 @@ fabricatedForks =
         (twice left')
         (twice right')
     leading ::
-      (Text -> Maybe Expression) -> [Binding] -> (Expression -> Bool) -> Expression -> IO [Expression]
-    leading known world wanted term = pure (go 9 [] term >>= chained)
+      (Text -> Maybe Expression) -> [Binding] -> (Expression -> Bool) -> Expression -> IO Search
+    leading known world wanted term = pure (Search True (go 9 [] term >>= chained))
       where
         chained :: Expression -> [Expression]
         chained form
@@ -549,12 +558,14 @@ fabricatedForks =
       it "tells about a void one side of a fork leaves and the other one binds" $
         forked
           ( \_ term ->
-              pure
-                [ form
-                | term
-                    == ExDispatch (ExFormation [BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "qo"))]) (AtLabel "ke")
-                , form <- [ExFormation [BiVoid (AtLabel "zu")], ExFormation [BiTau (AtLabel "zu") ExRoot]]
-                ]
+              pure $
+                Search
+                  True
+                  [ form
+                  | term
+                      == ExDispatch (ExFormation [BiTau (AtLabel "ke") (ExDispatch ExRoot (AtLabel "qo"))]) (AtLabel "ke")
+                  , form <- [ExFormation [BiVoid (AtLabel "zu")], ExFormation [BiTau (AtLabel "zu") ExRoot]]
+                  ]
           )
           (fabric (Function "L_gy"))
           Nothing

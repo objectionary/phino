@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
+# SPDX-License-Identifier: MIT
+---
+# yamllint disable rule:line-length
+acyclic: true
+symbolic: |
+  - λ: L_pick
+    dataize:
+      𝛿1: $.on
+    join:
+      'on': 𝛿1
+      left: $.left
+      right: $.right
+      otherwise: L_fork
+  - λ: L_fork
+    dataize:
+      𝛿1: $.on🌵
+    join:
+      'on': 𝛿1
+      left: $.left🌵
+      right: $.right🌵
+      otherwise: L_fork
+location: 'Q.app'
+input: |
+  ⟦
+    x ↦ ⟦ φ ↦ Φ.x ⟧,
+    one ↦ ⟦ q ↦ Φ.x.f, other ↦ Φ.done, partly ↦ Φ.x.f, closed ↦ Φ.a ⟧,
+    two ↦ ⟦ q ↦ Φ.x.g, other ↦ Φ.done, partly ↦ Φ.open, closed ↦ Φ.b ⟧,
+    done ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎7 ⟧ ⟧,
+    a ↦ ⟦⟧, b ↦ ⟦⟧, open ↦ ⟦ n ↦ ∅, e ↦ ξ.n ⟧,
+    pick ↦ ⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎1 ⟧, left ↦ Φ.one, right ↦ Φ.two ⟧,
+    app ↦ Φ.pick.q( n ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎9 ⟧ ⟧ ).e.φ,
+    dispatch ↦ Φ.pick.q.e.φ,
+    sibling ↦ Φ.pick.other.φ,
+    supplied ↦ Φ.pick.partly( n ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎9 ⟧ ⟧ ).e.φ,
+    copied ↦ Φ.pick.partly( n ↦ ⟦⟧, m ↦ ⟦⟧ ).e,
+    absent ↦ Φ.pick.closed( n ↦ ⟦⟧ )
+  ⟧
+fails: "The void search for fork attribute q was incomplete when applying argument n"
+protocol: |
+  𝕄(Φ.app):
+    remembered 𝑛·0·1 ≡ Φ.pick  # ⟦ λ ⤍ L_pick, on ↦ 𝜎1:λ, left ↦ Φ.one, right ↦ Φ.two ⟧
+    𝔼(L_pick):
+      𝔻(ξ.on):
+        𝛿·1·1 ≔ 𝔻(𝜎1:λ)
+      𝛿1·1 ≔ 𝛿·1·1  # 𝔻(ξ.on)
+      𝕄(ξ.left):
+        normalized 𝑛·1·1 ≔ ⟦ q ↦ Φ.x.f, other ↦ Φ.done, partly ↦ Φ.x.f, closed ↦ Φ.a ⟧  # Φ.one
+        morphed 𝑛·1·2 ≔ 𝑛·1·1
+      𝕄(ξ.right):
+        normalized 𝑛·1·3 ≔ ⟦ q ↦ Φ.x.g, other ↦ Φ.done, partly ↦ Φ.open, closed ↦ Φ.b ⟧  # Φ.two
+        morphed 𝑛·1·4 ≔ 𝑛·1·3
+      shared 𝑛·1 ≔ ⟦ q ↦ Φ.x.f, other ↦ Φ.done, partly ↦ Φ.x.f, closed ↦ Φ.a ⟧
+      shared 𝑛·2 ≔ ⟦ q ↦ Φ.x.g, other ↦ Φ.done, partly ↦ Φ.open, closed ↦ Φ.b ⟧
+      fabricated 𝑛·1·5 ≔ 𝑛·1·2 and 𝑛·1·4  # ⟦ left🌵 ↦ 𝑛·1·2, right🌵 ↦ 𝑛·1·4, q ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.q, right🌵 ↦ ρ.right🌵.q ⟧, other ↦ Φ.done, partly(n) ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.partly( n ↦ n ), right🌵 ↦ ρ.right🌵.partly( n ↦ n ) ⟧, closed ↦ ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.closed, right🌵 ↦ ρ.right🌵.closed ⟧ ⟧
+      remembered 𝑛·1·5 ≡ 𝑛·0·1
+      memoized 𝑛·0·1 ⇛ 𝑛·1·5
+      evaluated 𝑛·1·6 ≔ 𝑛·1·5  # 𝑛·0·1
+    remembered 𝑛·0·2 ≡ 𝑛·1·6.q  # ⟦ λ ⤍ L_fork, on🌵 ↦ 𝜎1:λ, left🌵 ↦ ρ.left🌵.q, right🌵 ↦ ρ.right🌵.q ⟧
+    incomplete q  # void search for argument n
