@@ -67,7 +67,11 @@ spec = do
       , ("rejects a maximum-only range with a bound above maxBound Int", "..18446744073709551617", Nothing)
       , ("rejects a minimum-only range with a bound above maxBound Int", "18446744073709551617..", Nothing)
       , ("rejects a range with a maximum above maxBound Int", "1..18446744073709551617", Nothing)
-      , ("parses a range ending at maxBound Int", "1..9223372036854775807", Just (MtRange (Just 1) (Just 9223372036854775807)))
+      ,
+        ( "parses a range ending at maxBound Int"
+        , "1..9223372036854775807"
+        , Just (MtRange (Just 1) (Just 9223372036854775807))
+        )
       ]
       (\(desc, input, expected) -> it desc ((readMaybe input :: Maybe Must) `shouldBe` expected))
 
@@ -77,8 +81,18 @@ spec = do
       , ("equal MtExact values are equal", MtExact 5, MtExact 5, True)
       , ("different MtExact values are not equal", MtExact 5, MtExact 10, False)
       , ("equal MtRange values are equal", MtRange (Just 1) (Just 5), MtRange (Just 1) (Just 5), True)
-      , ("MtRange values with different minimums are not equal", MtRange (Just 1) (Just 5), MtRange (Just 2) (Just 5), False)
-      , ("MtRange values with different maximums are not equal", MtRange (Just 1) (Just 5), MtRange (Just 1) (Just 6), False)
+      ,
+        ( "MtRange values with different minimums are not equal"
+        , MtRange (Just 1) (Just 5)
+        , MtRange (Just 2) (Just 5)
+        , False
+        )
+      ,
+        ( "MtRange values with different maximums are not equal"
+        , MtRange (Just 1) (Just 5)
+        , MtRange (Just 1) (Just 6)
+        , False
+        )
       , ("MtDisabled is not equal to MtExact", MtDisabled, MtExact 0, False)
       , ("MtExact is not equal to MtRange", MtExact 5, MtRange (Just 5) (Just 5), False)
       ]
@@ -120,7 +134,12 @@ spec = do
       , ("MtRange below the maximum does not exceed", MtRange (Just 0) (Just 10), 5, False)
       , ("MtRange above the maximum exceeds", MtRange (Just 0) (Just 10), 11, True)
       , ("a maximum-less MtRange never exceeds for zero", MtRange (Just 0) Nothing, 0, False)
-      , ("a maximum-less MtRange never exceeds for a large positive value", MtRange (Just 0) Nothing, 999999, False)
+      ,
+        ( "a maximum-less MtRange never exceeds for a large positive value"
+        , MtRange (Just 0) Nothing
+        , 999999
+        , False
+        )
       ]
       (\(desc, must, value, expected) -> it desc (exceedsUpperBound must value `shouldBe` expected))
 
@@ -132,10 +151,22 @@ spec = do
       , ("a minimum-only range is valid", MtRange (Just 5) Nothing, Nothing)
       , ("a maximum-only range is valid", MtRange Nothing (Just 10), Nothing)
       , ("an unbounded range is valid", MtRange Nothing Nothing, Nothing)
-      , ("an inverted range is rejected", MtRange (Just 10) (Just 5), Just "--must range invalid: minimum (10) is greater than maximum (5)")
+      ,
+        ( "an inverted range is rejected"
+        , MtRange (Just 10) (Just 5)
+        , Just "--must range invalid: minimum (10) is greater than maximum (5)"
+        )
       , ("a zero MtExact is rejected", MtExact 0, Just "--must exact value must be positive")
       , ("a negative MtExact is rejected", MtExact (-3), Just "--must exact value must be positive")
-      , ("a negative minimum is rejected", MtRange (Just (-1)) (Just 5), Just "--must minimum must be non-negative")
-      , ("a negative maximum is rejected", MtRange (Just 0) (Just (-1)), Just "--must maximum must be non-negative")
+      ,
+        ( "a negative minimum is rejected"
+        , MtRange (Just (-1)) (Just 5)
+        , Just "--must minimum must be non-negative"
+        )
+      ,
+        ( "a negative maximum is rejected"
+        , MtRange (Just 0) (Just (-1))
+        , Just "--must maximum must be non-negative"
+        )
       ]
       (\(desc, must, expected) -> it desc (validateMust must `shouldBe` expected))

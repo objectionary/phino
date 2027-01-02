@@ -49,7 +49,9 @@ spec = do
     it "takes a copy an atom answered with every round for one more round" $ do
       chains <- chained
       let atom :: Int -> Expression
-          atom index = ExFormation [BiTau (AtLabel "n") (ExFormation [BiLambda (FnSymbol index)]), BiLambda (Function "L_zu")]
+          atom index =
+            ExFormation
+              [BiTau (AtLabel "n") (ExFormation [BiLambda (FnSymbol index)]), BiLambda (Function "L_zu")]
           answers :: Int -> IO ()
           answers index = planted chains "L_zu" (atom index) (atom (succ index)) (atom (succ index))
       mapM_ answers [4, 5, 6]
@@ -57,7 +59,9 @@ spec = do
     it "takes a copy a neighbour made at the same place for no round" $ do
       chains <- chained
       let atom :: Int -> Expression
-          atom index = ExFormation [BiTau (AtLabel "k") (ExFormation [BiLambda (FnSymbol index)]), BiLambda (Function "L_yo")]
+          atom index =
+            ExFormation
+              [BiTau (AtLabel "k") (ExFormation [BiLambda (FnSymbol index)]), BiLambda (Function "L_yo")]
           answers :: Int -> Int -> IO ()
           answers maker index = planted chains "L_yo" (atom maker) (atom index) (atom index)
       mapM_ (uncurry answers) [(11, 12), (11, 13), (12, 14), (13, 15)]
@@ -79,7 +83,10 @@ spec = do
           third :: Expression
           third = ExDispatch ExRoot (AtLabel "xo")
           pair :: Expression -> Expression -> Expression
-          pair left right = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "nu")) (ArTau (AtLabel "le") (body left))) (ArTau (AtLabel "ri") (body right))
+          pair left right =
+            ExApplication
+              (ExApplication (ExDispatch ExRoot (AtLabel "nu")) (ArTau (AtLabel "le") (body left)))
+              (ArTau (AtLabel "ri") (body right))
           code :: Binding
           code = BiTau AtPhi (pair (ExDispatch ExXi (AtLabel "ka")) (ExDispatch ExXi (AtLabel "ka")))
           called' :: Expression -> Expression
@@ -99,7 +106,10 @@ spec = do
   describe "dotted" $
     it "walks a value holding the level below it twice as a graph and not as a tree" $ do
       let doubled :: Expression -> Expression
-          doubled inner = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "ny")) (ArTau (AtLabel "lo") inner)) (ArTau (AtLabel "re") inner)
+          doubled inner =
+            ExApplication
+              (ExApplication (ExDispatch ExRoot (AtLabel "ny")) (ArTau (AtLabel "lo") inner))
+              (ArTau (AtLabel "re") inner)
           spent :: Int -> IO Int64
           spent depth = do
             chains <- chained
@@ -132,7 +142,10 @@ spec = do
     body :: Expression -> Expression
     body = ExApplication (ExDispatch ExRoot (AtLabel "mu")) . argument
     call :: Expression -> Expression
-    call = ExApplication (ExFormation [BiVoid (AtLabel "ka"), BiTau AtPhi (body (ExDispatch ExXi (AtLabel "ka")))]) . argument
+    call =
+      ExApplication
+        (ExFormation [BiVoid (AtLabel "ka"), BiTau AtPhi (body (ExDispatch ExXi (AtLabel "ka")))])
+        . argument
     copy :: Expression -> Expression
     copy arg = ExFormation [BiTau (AtLabel "ka") arg, BiTau AtPhi (body (ExDispatch ExXi (AtLabel "ka")))]
     called :: Chains -> Int -> IO (NonEmpty Expression)

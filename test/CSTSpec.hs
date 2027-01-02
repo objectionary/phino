@@ -52,7 +52,11 @@ spec = do
                 LSB
                 EOL
                 (TAB 1)
-                (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW (EX_DISPATCH (EX_GLOBAL Φ) NO_SPACE (AT_LABEL "y"))) (BDS_EMPTY (TAB 1)) (TAB 1))
+                ( BI_PAIR
+                    (PA_TAU (AT_LABEL "x") ARROW (EX_DISPATCH (EX_GLOBAL Φ) NO_SPACE (AT_LABEL "y")))
+                    (BDS_EMPTY (TAB 1))
+                    (TAB 1)
+                )
                 EOL
                 (TAB 0)
                 RSB
@@ -95,7 +99,10 @@ spec = do
       , ("number(again(bytes)(data))", app number (bt (app (again bts) (bt form))))
       , ("again(number)(again(bytes)(data))", app (again number) (bt (app (again bts) (bt form))))
       , ("number(bytes(again(data)))", app number (bt (app bts (bt (again form)))))
-      , ("again(number)(again(bytes)(again(data)))", app (again number) (bt (app (again bts) (bt (again form)))))
+      ,
+        ( "again(number)(again(bytes)(again(data)))"
+        , app (again number) (bt (app (again bts) (bt (again form))))
+        )
       ]
       (\(desc, ex) -> it desc (toCST ex (0, EOL) `shouldSatisfy` isCSTNumber))
 
@@ -156,20 +163,40 @@ spec = do
           LSB
           EOL
           (TAB 3)
-          (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW (EX_GLOBAL Φ)) (BDS_PAIR EOL (TAB 3) (PA_VOID (AT_LABEL "y") ARROW EMPTY) (BDS_EMPTY (TAB 3))) (TAB 3))
+          ( BI_PAIR
+              (PA_TAU (AT_LABEL "x") ARROW (EX_GLOBAL Φ))
+              (BDS_PAIR EOL (TAB 3) (PA_VOID (AT_LABEL "y") ARROW EMPTY) (BDS_EMPTY (TAB 3)))
+              (TAB 3)
+          )
           EOL
           (TAB 2)
           RSB
 
   describe "sweetNumber" $
     forM_
-      [ ("is true for a finite integral value", BtMany ["40", "45", "00", "00", "00", "00", "00", "00"], True)
-      , ("is true for a finite fractional value", BtMany ["BF", "D0", "00", "00", "00", "00", "00", "00"], True)
+      [
+        ( "is true for a finite integral value"
+        , BtMany ["40", "45", "00", "00", "00", "00", "00", "00"]
+        , True
+        )
+      ,
+        ( "is true for a finite fractional value"
+        , BtMany ["BF", "D0", "00", "00", "00", "00", "00", "00"]
+        , True
+        )
       , ("is true for NaN", BtMany ["7F", "F8", "00", "00", "00", "00", "00", "00"], True)
       , ("is true for positive infinity", BtMany ["7F", "F0", "00", "00", "00", "00", "00", "00"], True)
       , ("is true for negative infinity", BtMany ["FF", "F0", "00", "00", "00", "00", "00", "00"], True)
-      , ("is false for a NaN carrying a payload", BtMany ["7F", "F8", "00", "00", "00", "00", "00", "01"], False)
-      , ("is false for the negative quiet NaN", BtMany ["FF", "F8", "00", "00", "00", "00", "00", "00"], False)
+      ,
+        ( "is false for a NaN carrying a payload"
+        , BtMany ["7F", "F8", "00", "00", "00", "00", "00", "01"]
+        , False
+        )
+      ,
+        ( "is false for the negative quiet NaN"
+        , BtMany ["FF", "F8", "00", "00", "00", "00", "00", "00"]
+        , False
+        )
       , ("is false for fewer than eight bytes", BtOne "21", False)
       , ("is false for empty bytes", BtEmpty, False)
       ]
@@ -221,8 +248,16 @@ spec = do
   describe "expressionToCST on the non-finite doubles" $
     forM_
       [ ("NaN becomes Φ.nan", BtMany ["7F", "F8", "00", "00", "00", "00", "00", "00"], NfNan)
-      , ("positive infinity becomes Φ.pinf", BtMany ["7F", "F0", "00", "00", "00", "00", "00", "00"], NfPinf)
-      , ("negative infinity becomes Φ.ninf", BtMany ["FF", "F0", "00", "00", "00", "00", "00", "00"], NfNinf)
+      ,
+        ( "positive infinity becomes Φ.pinf"
+        , BtMany ["7F", "F0", "00", "00", "00", "00", "00", "00"]
+        , NfPinf
+        )
+      ,
+        ( "negative infinity becomes Φ.ninf"
+        , BtMany ["FF", "F0", "00", "00", "00", "00", "00", "00"]
+        , NfNinf
+        )
       ]
       ( \(desc, bts, value) ->
           it desc (expressionToCST (DataNumber bts) `shouldBe` EX_NONFINITE Φ value (TAB 0) [])
@@ -305,7 +340,11 @@ spec = do
     let voidYBinding :: BINDING
         voidYBinding = BI_PAIR (PA_VOID (AT_LABEL "y") ARROW EMPTY) (BDS_EMPTY (TAB 0)) (TAB 0)
     forM_
-      [ ("In", Y.In [AtLabel "x"] [BiVoid (AtLabel "y")], CO_BELONGS (AT_LABEL "x") IN (ST_BINDING voidYBinding))
+      [
+        ( "In"
+        , Y.In [AtLabel "x"] [BiVoid (AtLabel "y")]
+        , CO_BELONGS (AT_LABEL "x") IN (ST_BINDING voidYBinding)
+        )
       ,
         ( "Not (In ...) flips the belonging"
         , Y.Not (Y.In [AtLabel "x"] [BiVoid (AtLabel "y")])
@@ -333,7 +372,11 @@ spec = do
         )
       , ("Absolute", Y.Absolute ExXi, CO_ABSOLUTE (EX_XI XI) IN)
       , ("Not (Absolute ...) flips membership", Y.Not (Y.Absolute ExXi), CO_ABSOLUTE (EX_XI XI) NOT_IN)
-      , ("Disjoint", Y.Disjoint [AtLabel "a"] [BiVoid (AtLabel "y")], CO_DISJOINT [AT_LABEL "a"] [voidYBinding])
+      ,
+        ( "Disjoint"
+        , Y.Disjoint [AtLabel "a"] [BiVoid (AtLabel "y")]
+        , CO_DISJOINT [AT_LABEL "a"] [voidYBinding]
+        )
       ,
         ( "In over many attributes becomes a subset"
         , Y.In [AtLabel "a", AtLabel "x"] [BiVoid (AtLabel "y")]
@@ -345,7 +388,11 @@ spec = do
         , CO_SUBSET [AT_LABEL "x"] NOT_IN [voidYBinding, voidYBinding]
         )
       , ("And on an empty list collapses to CO_EMPTY", Y.And [], CO_EMPTY)
-      , ("And on a non-empty list wraps every condition", Y.And [Y.NF ExXi], CO_LOGIC [CO_NF (EX_XI XI)] AND)
+      ,
+        ( "And on a non-empty list wraps every condition"
+        , Y.And [Y.NF ExXi]
+        , CO_LOGIC [CO_NF (EX_XI XI)] AND
+        )
       , ("Or on an empty list collapses to CO_EMPTY", Y.Or [], CO_EMPTY)
       , ("Or on a non-empty list wraps every condition", Y.Or [Y.NF ExXi], CO_LOGIC [CO_NF (EX_XI XI)] OR)
       , ("NF", Y.NF ExXi, CO_NF (EX_XI XI))
@@ -383,7 +430,11 @@ spec = do
     it
       "converts the meta and every kind of argument"
       ( extraToCST
-          (Y.Extra (Y.ArgAttribute (AtLabel "m")) "g" [Y.ArgExpression ExXi, Y.ArgBinding (BiVoid (AtLabel "y")), Y.ArgBytes (BtOne "1F")])
+          ( Y.Extra
+              (Y.ArgAttribute (AtLabel "m"))
+              "g"
+              [Y.ArgExpression ExXi, Y.ArgBinding (BiVoid (AtLabel "y")), Y.ArgBytes (BtOne "1F")]
+          )
           `shouldBe` EXTRA
             (ARG_ATTR (AT_LABEL "m"))
             "g"

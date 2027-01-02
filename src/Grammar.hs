@@ -81,7 +81,23 @@ instance Grammar Parser where
         (script, word) <- written
         when
           (script /= first)
-          ( registerParseError (FancyError offset (Set.singleton (ErrorFail (printf "The %s symbol \"%s\" at %s mixes with the %s \"%s\" at %s, while --monoform is set" (named script) word (place pos) (named first) spelling (place at)))))
+          ( registerParseError
+              ( FancyError
+                  offset
+                  ( Set.singleton
+                      ( ErrorFail
+                          ( printf
+                              "The %s symbol \"%s\" at %s mixes with the %s \"%s\" at %s, while --monoform is set"
+                              (named script)
+                              word
+                              (place pos)
+                              (named first)
+                              spelling
+                              (place at)
+                          )
+                      )
+                  )
+              )
               >> put Free
           )
         return word

@@ -28,7 +28,11 @@ compile pat = do
   pure (Regex first continuation)
   where
     compileWith option = do
-      compiled <- R.compile R.compUTF8 option (B.pack "(*UCP)(*LIMIT_MATCH=1000000)(*LIMIT_RECURSION=256)" `B.append` pat)
+      compiled <-
+        R.compile
+          R.compUTF8
+          option
+          (B.pack "(*UCP)(*LIMIT_MATCH=1000000)(*LIMIT_RECURSION=256)" `B.append` pat)
       case compiled of
         Left (_, err) -> throwIO (userError ("Regex compilation failed: " ++ err))
         Right regex -> pure regex
@@ -77,7 +81,8 @@ substituteGroups rep groups = B.concat (go (B.unpack rep))
     go ('\\' : '\\' : rest) = B.singleton '\\' : go rest
     go ('\\' : '&' : rest) = B.singleton '&' : go rest
     go ('\\' : digit : rest)
-      | isDigit digit = fromMaybe (B.pack ['\\', digit]) (safeIndex (toInteger (digitToInt digit)) groups) : go rest
+      | isDigit digit =
+          fromMaybe (B.pack ['\\', digit]) (safeIndex (toInteger (digitToInt digit)) groups) : go rest
     go ('&' : rest) = fromMaybe (B.singleton '&') (safeIndex 0 groups) : go rest
     go (c : rest) = B.singleton c : go rest
     safeIndex :: Integer -> [B.ByteString] -> Maybe B.ByteString
@@ -111,7 +116,10 @@ replaceAll (Regex first _) rep input = go 0 B.empty
           let len = end - off
               before = B.take (off - cursor) (B.drop cursor input)
               rest = B.drop end input
-              groups = [if start < 0 then B.empty else B.take (finish - start) (B.drop start input) | (start, finish) <- offsets]
+              groups =
+                [ if start < 0 then B.empty else B.take (finish - start) (B.drop start input)
+                | (start, finish) <- offsets
+                ]
               replacement = substituteGroups rep groups
           if len == 0
             then

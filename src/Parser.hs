@@ -98,7 +98,16 @@ ascii letter = lexeme (try (pure <$> char letter <* notFollowedBy (satisfy named
     lambdaOf = whiteSpace >> char ':' >> whiteSpace >> oneOf ['L', 'λ']
 
 metaSuffix :: Parser String
-metaSuffix = lexeme (many (choice [try (char '-' <* notFollowedBy (char '>')), oneOf ('_' : ['0' .. '9'] ++ ['a' .. 'z'] ++ ['A' .. 'Z'])] <?> "meta suffix"))
+metaSuffix =
+  lexeme
+    ( many
+        ( choice
+            [ try (char '-' <* notFollowedBy (char '>'))
+            , oneOf ('_' : ['0' .. '9'] ++ ['a' .. 'z'] ++ ['A' .. 'Z'])
+            ]
+            <?> "meta suffix"
+        )
+    )
 
 metaVar :: Char -> String -> Parser (Either Slot T.Text)
 metaVar ch uni = do
@@ -119,8 +128,14 @@ sigma = metaVar 'S' "𝜎" >>= either (pure . FnFresh) numbered
     numbered :: T.Text -> Parser Function
     numbered named = case T.unpack (T.drop 1 named) of
       digits@(first : _)
-        | all isDigit digits && first /= '0' && (read digits :: Integer) <= toInteger (maxBound :: Int) -> pure (FnSymbol (read digits))
-      _ -> fail (printf "the symbol '%s' is not numbered by a positive integer without leading zeros that fits into Int" (T.unpack named))
+        | all isDigit digits && first /= '0' && (read digits :: Integer) <= toInteger (maxBound :: Int) ->
+            pure (FnSymbol (read digits))
+      _ ->
+        fail
+          ( printf
+              "the symbol '%s' is not numbered by a positive integer without leading zeros that fits into Int"
+              (T.unpack named)
+          )
 
 byte :: Grammar g => g String
 byte = lexical Lexical.byte
@@ -156,7 +171,12 @@ number = do
       whole <- some digitChar
       fraction <- option "" (try (char '.' >> some digitChar))
       power <- option 0 (try (oneOf ['e', 'E'] >> L.signed (pure ()) L.decimal))
-      pure (scaled (read (whole ++ fraction)) (power - toInteger (length fraction)) (toInteger (length (whole ++ fraction))))
+      pure
+        ( scaled
+            (read (whole ++ fraction))
+            (power - toInteger (length fraction))
+            (toInteger (length (whole ++ fraction)))
+        )
     scaled :: Integer -> Integer -> Integer -> Double
     scaled coefficient power digits
       | coefficient == 0 = 0
@@ -261,7 +281,12 @@ tauValue = arrow *> expression <|> exclude Sugar inline
     opening _ _ = fail "Inline voids open a formation, so nothing but a formation may follow their arrow"
 
 lambdaName :: Grammar g => g Function
-lambdaName = choice [Function . T.pack <$> function, exclude Meta (try (either FnAny FnMeta <$> metaVar 'F' "𝑓")), exclude Meta sigma]
+lambdaName =
+  choice
+    [ Function . T.pack <$> function
+    , exclude Meta (try (either FnAny FnMeta <$> metaVar 'F' "𝑓"))
+    , exclude Meta sigma
+    ]
 
 colon :: Parser String
 colon = symbol ":"
@@ -313,7 +338,9 @@ void' =
     ]
 
 attribute :: Grammar g => g Attribute
-attribute = rule "Attribute" $ expect "attribute" (void' <|> exclude Meta (either AtAny AtMeta <$> metaVar 't' "𝜏"))
+attribute =
+  rule "Attribute" $
+    expect "attribute" (void' <|> exclude Meta (either AtAny AtMeta <$> metaVar 't' "𝜏"))
 
 argument :: Grammar g => g Argument
 argument = action named *> tauPair
@@ -321,7 +348,11 @@ argument = action named *> tauPair
     named :: Parser ()
     named = do
       valid <- option False (True <$ lookAhead (try (attribute >> arrow)))
-      unless valid (fail "An argument is given by the name of the attribute it goes to, as in 'f( x ↦ … )', since a positional one, 'α0 ↦ …' or 'f( … )', is not supported")
+      unless
+        valid
+        ( fail
+            "An argument is given by the name of the attribute it goes to, as in 'f( x ↦ … )', since a positional one, 'α0 ↦ …' or 'f( … )', is not supported"
+        )
 
 validatedBindings :: [Binding] -> Parser [Binding]
 validatedBindings bds = case uniqueBindings bds of
@@ -330,7 +361,10 @@ validatedBindings bds = case uniqueBindings bds of
 
 reportDuplicates :: [(Int, Binding)] -> Parser [Binding]
 reportDuplicates bs = do
-  either (parseError . FancyError (repeating [] bs) . Set.singleton . ErrorFail) (const (pure ())) (uniqueBindings (map snd bs))
+  either
+    (parseError . FancyError (repeating [] bs) . Set.singleton . ErrorFail)
+    (const (pure ()))
+    (uniqueBindings (map snd bs))
   return (map snd bs)
   where
     repeating :: [Attribute] -> [(Int, Binding)] -> Int
@@ -369,7 +403,9 @@ expression =
 
 operations :: Grammar g => [Branch g Expression]
 operations =
-  [ Postfix (rule "Application") (apply <$ symbol "(" <*> argument <*> A.many (exclude Sugar (symbol "," *> argument)) <* symbol ")")
+  [ Postfix
+      (rule "Application")
+      (apply <$ symbol "(" <*> argument <*> A.many (exclude Sugar (symbol "," *> argument)) <* symbol ")")
   , Postfix (rule "Dispatch") (flip ExDispatch <$ dot <*> attribute)
   , Postfix id (exclude Sugar (wrap <$ colon <*> attribute))
   ]

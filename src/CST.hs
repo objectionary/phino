@@ -162,9 +162,19 @@ data EXPRESSION
   = EX_LOCATOR {locator :: LOCATOR}
   | EX_ATTR {attr :: ATTRIBUTE}
   | EX_TERMINATION {termination :: TERMINATION}
-  | EX_FORMATION {lsb :: LSB, eol :: EOL, tab :: TAB, binding :: BINDING, eol' :: EOL, tab' :: TAB, rsb :: RSB}
+  | EX_FORMATION
+      {lsb :: LSB, eol :: EOL, tab :: TAB, binding :: BINDING, eol' :: EOL, tab' :: TAB, rsb :: RSB}
   | EX_DISPATCH {expr :: EXPRESSION, space :: SPACE, attr :: ATTRIBUTE}
-  | EX_APPLICATION {expr :: EXPRESSION, space :: SPACE, eol :: EOL, tab :: TAB, argument :: APP_ARGUMENT, eol' :: EOL, tab' :: TAB, indent :: Int}
+  | EX_APPLICATION
+      { expr :: EXPRESSION
+      , space :: SPACE
+      , eol :: EOL
+      , tab :: TAB
+      , argument :: APP_ARGUMENT
+      , eol' :: EOL
+      , tab' :: TAB
+      , indent :: Int
+      }
   | EX_STRING {str :: String, tab :: TAB, rhos :: [Argument]}
   | EX_NUMBER {num :: Double, tab :: TAB, rhos :: [Argument]}
   | EX_NONFINITE {global :: GLOBAL, nonfinite :: NonFinite, tab :: TAB, rhos :: [Argument]}

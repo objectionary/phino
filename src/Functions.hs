@@ -169,7 +169,11 @@ _sed args subst = do
       Nothing -> (acc, B.empty, False)
       Just (h, rest)
         | h == '\\' -> case B.uncons rest of
-            Just (h', rest') -> nextUntilSlash rest' ((if escape && not (referring h') then acc else B.snoc acc '\\') `B.append` B.singleton h') escape
+            Just (h', rest') ->
+              nextUntilSlash
+                rest'
+                ((if escape && not (referring h') then acc else B.snoc acc '\\') `B.append` B.singleton h')
+                escape
             Nothing -> (if escape then acc else B.snoc acc '\\', B.empty, False)
         | h == '/' -> (acc, rest, True)
         | otherwise -> nextUntilSlash rest (B.snoc acc h) escape
@@ -229,7 +233,11 @@ _string [Y.ArgExpression expr] subst = do
 _string [Y.ArgAttribute attr] subst = do
   attr' <- buildAttributeThrows attr subst
   pure (TeExpression (DataString (strToBts (printAttribute attr'))))
-_string _ _ = throwIO (userError "Function string() requires exactly 1 argument as attribute or data expression (Φ.number or Φ.string)")
+_string _ _ =
+  throwIO
+    ( userError
+        "Function string() requires exactly 1 argument as attribute or data expression (Φ.number or Φ.string)"
+    )
 
 _number :: BuildTermMethod
 _number [Y.ArgExpression expr] subst = do
@@ -238,7 +246,11 @@ _number [Y.ArgExpression expr] subst = do
     DataString bts -> do
       num <- parseNumberThrows (btsToUnescapedStr bts)
       pure (TeExpression num)
-    _ -> throwIO (userError (printf "Function number() expects expression to be 'Φ.string', but got:\n%s" (printExpression expr')))
+    _ ->
+      throwIO
+        ( userError
+            (printf "Function number() expects expression to be 'Φ.string', but got:\n%s" (printExpression expr'))
+        )
 _number _ _ = throwIO (userError "Function number() requires exactly 1 argument as 'Φ.string'")
 
 _sum :: BuildTermMethod

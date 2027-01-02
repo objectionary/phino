@@ -24,7 +24,18 @@ import Deps (Duration (..), Judgment (..), State, dontSaveEval, dontSaveStep)
 import Engine (Engine (_normal))
 import Evaluate (evaluation)
 import Files (allPathsIn)
-import Fixtures (building, defaultReduceContext, documentContext, fixtureLambdas, linked, loopingLambdas, overdue, primitives, recorded, withLambdas)
+import Fixtures
+  ( building
+  , defaultReduceContext
+  , documentContext
+  , fixtureLambdas
+  , linked
+  , loopingLambdas
+  , overdue
+  , primitives
+  , recorded
+  , withLambdas
+  )
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import Grown (reversed)
@@ -41,7 +52,16 @@ import Watch (watch)
 import World (barren)
 import Yaml qualified
 
-test :: (Eq a, Show a) => ((Expression, NonEmpty Rewritten) -> Expression -> State -> ReduceContext -> IO ((a, [Rewritten]), State)) -> [(String, Expression, Expression, a)] -> Spec
+test ::
+  (Eq a, Show a) =>
+  ( (Expression, NonEmpty Rewritten) ->
+    Expression ->
+    State ->
+    ReduceContext ->
+    IO ((a, [Rewritten]), State)
+  ) ->
+  [(String, Expression, Expression, a)] ->
+  Spec
 test func useCases =
   forM_ useCases $ \(desc, input, expr, output) ->
     it desc $ do
@@ -62,7 +82,8 @@ data DataizePack = DataizePack
 testDataize :: (Expression -> Expression) -> Lambdas -> FilePath -> Expectation
 testDataize turn known pth = do
   DataizePack{..} <- Decode.decodeFileThrow pth
-  expr <- turn <$> parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
+  expr <-
+    turn <$> parseExpressionThrows' MONOFORM (if model == Just True then primitives input else input)
   loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
   base <- documentContext expr loc
   deadline <- timed ((\cap -> Duration (show cap) (fromIntegral cap)) <$> seconds)
@@ -94,18 +115,24 @@ spec = do
 
   describe "dataize' fails when no dataization rule matches the term" $
     it "throws instead of treating the unmatched meta as ⊥" $
-      (dataize' (ExMeta "unbound", (ExRoot, Nothing) :| []) ExRoot emptyState =<< defaultReduceContext ExRoot)
+      ( dataize' (ExMeta "unbound", (ExRoot, Nothing) :| []) ExRoot emptyState
+          =<< defaultReduceContext ExRoot
+      )
         `shouldThrow` (\e -> "no dataization rule matched" `isInfixOf` show (e :: SomeException))
 
   describe "dataization 'norm' is disjoint from the specific clauses" $ do
     ctx <- runIO (defaultReduceContext ExRoot)
     let rctx = RuleContext (execBuildTerm ExRoot ctx) Nothing (_normal linked) False
         dataizeRule :: String -> Yaml.DataizeRule
-        dataizeRule nm = fromMaybe (error ("no dataization rule named " ++ nm)) (find (\r -> r.name == nm) Yaml.dataizationRules)
+        dataizeRule nm =
+          fromMaybe
+            (error ("no dataization rule named " ++ nm))
+            (find (\r -> r.name == nm) Yaml.dataizationRules)
         asRule :: Yaml.DataizeRule -> Yaml.Rule
         asRule r = Yaml.Rule r.name Nothing Nothing r.match ExRoot r.when Nothing Nothing
     it "does not fire on a formation" $ do
-      subst <- matchFirst [substEmpty] (ExFormation [BiDelta (BtOne "00")]) (asRule (dataizeRule "norm")) rctx
+      subst <-
+        matchFirst [substEmpty] (ExFormation [BiDelta (BtOne "00")]) (asRule (dataizeRule "norm")) rctx
       subst `shouldBe` Nothing
     it "does not fire on the termination ⊥" $ do
       subst <- matchFirst [substEmpty] ExTermination (asRule (dataizeRule "norm")) rctx
@@ -117,7 +144,12 @@ spec = do
       ["delta", "fire"]
       ( \name ->
           it ("leaves '" ++ name ++ "' off a formation holding both Δ and λ") $ do
-            subst <- matchFirst [substEmpty] (ExFormation [BiDelta (BtOne "01"), BiLambda (Function "Foo")]) (asRule (dataizeRule name)) rctx
+            subst <-
+              matchFirst
+                [substEmpty]
+                (ExFormation [BiDelta (BtOne "01"), BiLambda (Function "Foo")])
+                (asRule (dataizeRule name))
+                rctx
             subst `shouldBe` Nothing
       )
 
@@ -125,7 +157,13 @@ spec = do
     let resources = "test-resources/dataization-packs"
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testDataize id known pth))
-    forM_ packs (\pth -> it (makeRelative resources pth ++ " with the bindings of every formation reversed") (testDataize reversed known pth))
+    forM_
+      packs
+      ( \pth ->
+          it
+            (makeRelative resources pth ++ " with the bindings of every formation reversed")
+            (testDataize reversed known pth)
+      )
 
   describe "dataize'" $
     test
@@ -174,7 +212,10 @@ spec = do
     failsOn "throws on a data-less formation, which dataizes ⊥" (ExFormation [])
     failsOn
       "throws on a void slot fed a non-absolute argument instead of looping forever"
-      (ExApplication (ExFormation [BiVoid (AtLabel "x")]) (ArTau (AtLabel "x") (ExDispatch ExXi (AtLabel "foo"))))
+      ( ExApplication
+          (ExFormation [BiVoid (AtLabel "x")])
+          (ArTau (AtLabel "x") (ExDispatch ExXi (AtLabel "foo")))
+      )
 
   describe "stops a dataization that never reaches bytes" $ do
     it "fails on the step limit instead of morphing forever" $
@@ -183,7 +224,48 @@ spec = do
         minted <- newIORef 0
         named <- sides
         sentry <- watch
-        dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+        dataize
+          expr
+          emptyState
+          ( ReduceContext
+              ExRoot
+              ExRoot
+              Nothing
+              barren
+              25
+              25
+              Nothing
+              Nothing
+              (Steps 40 0)
+              Nothing
+              minted
+              named
+              Nothing
+              sentry
+              Nothing
+              1
+              Nothing
+              False
+              True
+              False
+              False
+              0
+              Dataization
+              []
+              []
+              []
+              Nothing
+              endless
+              []
+              False
+              Nothing
+              (building linked)
+              reduction
+              evaluation
+              dontSaveStep
+              dontSaveEval
+              linked
+          )
           `shouldThrow` (\e -> "--max-steps=40" `isInfixOf` show (e :: SomeException))
 
     it "parks the step limit as a residual with --partial" $
@@ -192,7 +274,49 @@ spec = do
         minted <- newIORef 0
         named <- sides
         sentry <- watch
-        (outcome, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 25 Nothing Nothing (Steps 40 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True True False 0 Dataization [] [] [] Nothing endless [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+        (outcome, _, _) <-
+          dataize
+            expr
+            emptyState
+            ( ReduceContext
+                ExRoot
+                ExRoot
+                Nothing
+                barren
+                25
+                25
+                Nothing
+                Nothing
+                (Steps 40 0)
+                Nothing
+                minted
+                named
+                Nothing
+                sentry
+                Nothing
+                1
+                Nothing
+                False
+                True
+                True
+                False
+                0
+                Dataization
+                []
+                []
+                []
+                Nothing
+                endless
+                []
+                False
+                Nothing
+                (building linked)
+                reduction
+                evaluation
+                dontSaveStep
+                dontSaveEval
+                linked
+            )
         case outcome of
           Residual _ -> pure ()
           Dataized bts -> expectationFailure ("expected a residual, dataized to " ++ show bts)
@@ -202,7 +326,12 @@ spec = do
       expr <- parseExpressionThrows "[[ @ -> [[ D> 9C- ]] ]]"
       due <- (+ 0.2) <$> getMonotonicTime
       ctx <- defaultReduceContext ExRoot
-      (outcome, _, _) <- dataize expr emptyState ctx{_deadline = Just (Deadline (Duration "41" 41) due), _steps = Steps 0 0, _partial = True} <* threadDelay 500000
+      (outcome, _, _) <-
+        dataize
+          expr
+          emptyState
+          ctx{_deadline = Just (Deadline (Duration "41" 41) due), _steps = Steps 0 0, _partial = True}
+          <* threadDelay 500000
       outcome `shouldBe` Residual expr
     it "leaves a partial dataization as a residual once the deadline has passed" $ do
       expr <- parseExpressionThrows "[[ @ -> [[ D> 7E- ]] ]]"
@@ -216,7 +345,10 @@ spec = do
     it "fails on it without the flag, naming the λ function" $ do
       expr <- parseExpressionThrows (primitives "2.times(x -> 3).nope")
       (dataize expr emptyState . withLambdas known =<< defaultReduceContext ExRoot)
-        `shouldThrow` (\e -> "No entry of --symbolic answers the λ function 'L_number_nope'" `isInfixOf` show (e :: SomeException))
+        `shouldThrow` ( \e ->
+                          "No entry of --symbolic answers the λ function 'L_number_nope'"
+                            `isInfixOf` show (e :: SomeException)
+                      )
     it "leaves the application of the unanswered λ function in place" $ do
       ((outcome, _), _) <- partially known "2.times(x -> 3).nope"
       case outcome of
@@ -290,23 +422,28 @@ spec = do
     it "leaves an unanswered λ function dataized directly as the whole residue" $ do
       ((outcome, chain), protocol) <- partially known "[[ L> Sym_arg_0 ]]"
       outcome `shouldBe` Residual placeholder
-      protocol `shouldBe` "  𝔻(Φ):\n    boxed 𝑛·0·1 ≔ Φ.φ\n    normalized 𝑛·0·2 ≔ Sym_arg_0:λ  # Φ.φ\n    unanswered Sym_arg_0  # 𝔻(Sym_arg_0:λ)\n"
+      protocol
+        `shouldBe` "  𝔻(Φ):\n    boxed 𝑛·0·1 ≔ Φ.φ\n    normalized 𝑛·0·2 ≔ Sym_arg_0:λ  # Φ.φ\n    unanswered Sym_arg_0  # 𝔻(Sym_arg_0:λ)\n"
       map fst chain `shouldEndWith` [placeholder]
     it "closes a dataization with the datum the delta rule found" $ do
       (_, protocol) <- partially known "[[ @ -> [[ D> 01-02 ]] ]]"
-      protocol `shouldBe` "  𝔻(Φ):\n    boxed 𝑛·0·1 ≔ Φ.φ\n    normalized 𝑛·0·2 ≔ 01-02:Δ:φ  # Φ.φ\n    boxed 𝑛·0·3 ≔ 𝑛·0·2.φ\n    normalized 𝑛·0·4 ≔ 01-02:Δ  # 𝑛·0·3\n    𝛿·0·1 ≔ 01-02\n"
+      protocol
+        `shouldBe` "  𝔻(Φ):\n    boxed 𝑛·0·1 ≔ Φ.φ\n    normalized 𝑛·0·2 ≔ 01-02:Δ:φ  # Φ.φ\n    boxed 𝑛·0·3 ≔ 𝑛·0·2.φ\n    normalized 𝑛·0·4 ≔ 01-02:Δ  # 𝑛·0·3\n    𝛿·0·1 ≔ 01-02\n"
     it "continues the block of a dataization the box rule enters again at the same site" $ do
       (_, protocol) <- partially known "[[ @ -> [[ @ -> [[ D> 0A- ]] ]] ]]"
-      protocol `shouldBe` "  𝔻(Φ):\n    boxed 𝑛·0·1 ≔ Φ.φ\n    normalized 𝑛·0·2 ≔ 0A-:Δ:φ:φ  # Φ.φ\n    boxed 𝑛·0·3 ≔ 𝑛·0·2.φ\n    normalized 𝑛·0·4 ≔ 0A-:Δ:φ  # 𝑛·0·3\n    boxed 𝑛·0·5 ≔ 𝑛·0·4.φ\n    normalized 𝑛·0·6 ≔ 0A-:Δ  # 𝑛·0·5\n    𝛿·0·1 ≔ 0A-\n"
+      protocol
+        `shouldBe` "  𝔻(Φ):\n    boxed 𝑛·0·1 ≔ Φ.φ\n    normalized 𝑛·0·2 ≔ 0A-:Δ:φ:φ  # Φ.φ\n    boxed 𝑛·0·3 ≔ 𝑛·0·2.φ\n    normalized 𝑛·0·4 ≔ 0A-:Δ:φ  # 𝑛·0·3\n    boxed 𝑛·0·5 ≔ 𝑛·0·4.φ\n    normalized 𝑛·0·6 ≔ 0A-:Δ  # 𝑛·0·5\n    𝛿·0·1 ≔ 0A-\n"
     it "writes the two morphings of one dataization as two blocks" $ do
       (_, protocol) <- partially known "73.25"
       length (filter (isPrefixOf "    𝕄(") (lines protocol)) `shouldBe` 2
     it "writes every box step of a dataization into the protocol" $ do
       (_, protocol) <- partially known "73.25"
-      filter (isInfixOf "boxed") (lines protocol) `shouldBe` ["    boxed 𝑛·0·1 ≔ Φ.φ", "    boxed 𝑛·0·7 ≔ 𝑛·0·6.φ", "    boxed 𝑛·0·13 ≔ 𝑛·0·12.φ"]
+      filter (isInfixOf "boxed") (lines protocol)
+        `shouldBe` ["    boxed 𝑛·0·1 ≔ Φ.φ", "    boxed 𝑛·0·7 ≔ 𝑛·0·6.φ", "    boxed 𝑛·0·13 ≔ 𝑛·0·12.φ"]
     it "names the morphing that follows a box step by the meta the box step bound" $ do
       (_, protocol) <- partially known "73.25"
-      lines protocol `shouldContain` ["    boxed 𝑛·0·1 ≔ Φ.φ", "    normalized 𝑛·0·2 ≔ 73.25  # Φ.φ", "    𝕄(𝑛·0·1):"]
+      lines protocol
+        `shouldContain` ["    boxed 𝑛·0·1 ≔ Φ.φ", "    normalized 𝑛·0·2 ≔ 73.25  # Φ.φ", "    𝕄(𝑛·0·1):"]
     it "still reaches the manufactured datum when nothing is stuck" $ do
       ((outcome, _), _) <- partially known "2.times(x -> 3)"
       outcome `shouldBe` Dataized (BtMany ["40", "45", "00", "00", "00", "00", "00", "00"])
@@ -321,19 +458,96 @@ spec = do
       outcome `shouldBe` Residual ExTermination
     it "writes the terminator ⊥ the object reduces to into the protocol" $ do
       (_, protocol) <- partially known "⊥"
-      protocol `shouldBe` "  𝔻(Φ):\n    boxed 𝑛·0·1 ≔ Φ.φ\n    normalized 𝑛·0·2 ≔ ⊥  # Φ.φ\n  unanswered ⊥  # 𝔻(⊥)\n"
+      protocol
+        `shouldBe` "  𝔻(Φ):\n    boxed 𝑛·0·1 ≔ Φ.φ\n    normalized 𝑛·0·2 ≔ ⊥  # Φ.φ\n  unanswered ⊥  # 𝔻(⊥)\n"
 
   describe "ReduceContext's --max-depth/--max-cycles reach into the normalization it splices in" $ do
     let wrapped = "[[ @ -> [[ D> 00- ]] ]]"
     forM_
       [
         ( "--max-cycles"
-        , \minted named sentry -> ReduceContext ExRoot ExRoot Nothing barren 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing True True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
+        , \minted named sentry ->
+            ReduceContext
+              ExRoot
+              ExRoot
+              Nothing
+              barren
+              25
+              0
+              Nothing
+              Nothing
+              (Steps 250 0)
+              Nothing
+              minted
+              named
+              Nothing
+              sentry
+              Nothing
+              1
+              Nothing
+              True
+              True
+              False
+              False
+              0
+              Dataization
+              []
+              []
+              []
+              Nothing
+              emptyLambdas
+              []
+              False
+              Nothing
+              (building linked)
+              reduction
+              evaluation
+              dontSaveStep
+              dontSaveEval
+              linked
         , "--max-cycles=0"
         )
       ,
         ( "--max-depth"
-        , \minted named sentry -> ReduceContext ExRoot ExRoot Nothing barren 0 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing True True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked
+        , \minted named sentry ->
+            ReduceContext
+              ExRoot
+              ExRoot
+              Nothing
+              barren
+              0
+              25
+              Nothing
+              Nothing
+              (Steps 250 0)
+              Nothing
+              minted
+              named
+              Nothing
+              sentry
+              Nothing
+              1
+              Nothing
+              True
+              True
+              False
+              False
+              0
+              Dataization
+              []
+              []
+              []
+              Nothing
+              emptyLambdas
+              []
+              False
+              Nothing
+              (building linked)
+              reduction
+              evaluation
+              dontSaveStep
+              dontSaveEval
+              linked
         , "--max-depth=0"
         )
       ]
@@ -348,14 +562,97 @@ spec = do
       minted <- newIORef 0
       named <- sides
       sentry <- watch
-      (value, _, _) <- dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 1 25 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+      (value, _, _) <-
+        dataize
+          expr
+          emptyState
+          ( ReduceContext
+              ExRoot
+              ExRoot
+              Nothing
+              barren
+              1
+              25
+              Nothing
+              Nothing
+              (Steps 250 0)
+              Nothing
+              minted
+              named
+              Nothing
+              sentry
+              Nothing
+              1
+              Nothing
+              False
+              True
+              False
+              False
+              0
+              Dataization
+              []
+              []
+              []
+              Nothing
+              emptyLambdas
+              []
+              False
+              Nothing
+              (building linked)
+              reduction
+              evaluation
+              dontSaveStep
+              dontSaveEval
+              linked
+          )
       value `shouldBe` Dataized (BtOne "00")
     it "throws once --max-cycles is exhausted even without --depth-sensitive" $ do
       expr <- parseExpressionThrows wrapped
       minted <- newIORef 0
       named <- sides
       sentry <- watch
-      dataize expr emptyState (ReduceContext ExRoot ExRoot Nothing barren 25 0 Nothing Nothing (Steps 250 0) Nothing minted named Nothing sentry Nothing 1 Nothing False True False False 0 Dataization [] [] [] Nothing emptyLambdas [] False Nothing (building linked) reduction evaluation dontSaveStep dontSaveEval linked)
+      dataize
+        expr
+        emptyState
+        ( ReduceContext
+            ExRoot
+            ExRoot
+            Nothing
+            barren
+            25
+            0
+            Nothing
+            Nothing
+            (Steps 250 0)
+            Nothing
+            minted
+            named
+            Nothing
+            sentry
+            Nothing
+            1
+            Nothing
+            False
+            True
+            False
+            False
+            0
+            Dataization
+            []
+            []
+            []
+            Nothing
+            emptyLambdas
+            []
+            False
+            Nothing
+            (building linked)
+            reduction
+            evaluation
+            dontSaveStep
+            dontSaveEval
+            linked
+        )
         `shouldThrow` (\e -> "--max-cycles=0" `isInfixOf` show (e :: SomeException))
 
   describe "labels every step with a defined rule or operation" $ do
@@ -378,7 +675,9 @@ spec = do
       let orphans = nub [label | (_, Just (_, label)) <- chain, label `notElem` allowed, label /= "symbol"]
       unless
         (null orphans)
-        (expectationFailure ("Dataization emitted step labels with no defining rule or operation: " ++ show orphans))
+        ( expectationFailure
+            ("Dataization emitted step labels with no defining rule or operation: " ++ show orphans)
+        )
     it "takes the step of a firing by evaluation" $ do
       expr <- parseExpressionThrows (primitives "5.plus(x -> 6)")
       loc <- parseExpressionThrows "Q"
@@ -430,7 +729,9 @@ spec = do
       labels <- labelsOf "Q.foo.bar" "[[ foo -> [[ bar -> [[ @ -> Q.x ]] ]], x -> [[ D> 42- ]] ]]"
       labels `shouldBe` ["box", "dot", "ma", "skip", "mf", "delta"]
     it "takes every step of 5.plus(x -> 6) by the judgment of its rule" $ do
-      expr <- parseExpressionThrows "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], @ -> 5.plus(x -> 6) ]]"
+      expr <-
+        parseExpressionThrows
+          "[[ bytes ↦ ⟦ φ ↦ ∅ ⟧, number(φ) -> [[ plus(^, x) -> [[ L> L_number_plus ]] ]], @ -> 5.plus(x -> 6) ]]"
       (_, chain, _) <- dataize expr emptyState . withLambdas known =<< defaultReduceContext ExRoot
       [judgment | (_, Just (judgment, _)) <- chain]
         `shouldBe` [ Dataization

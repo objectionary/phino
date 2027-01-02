@@ -22,7 +22,16 @@ abridged cut width = goExpr
     goExpr EX_DISPATCH{..} = EX_DISPATCH (goExpr expr) space attr
     goExpr app@EX_APPLICATION{..}
       | short app = EX_APPLICATION (goExpr expr) space eol tab (goArgument argument) eol' tab' indent
-      | otherwise = EX_APPLICATION (goExpr expr) space eol tab (AA_TAU (APP_BINDING (PA_FOLDED (counted argument)))) eol' tab' indent
+      | otherwise =
+          EX_APPLICATION
+            (goExpr expr)
+            space
+            eol
+            tab
+            (AA_TAU (APP_BINDING (PA_FOLDED (counted argument))))
+            eol'
+            tab'
+            indent
     goExpr EX_PHI_MEET{..} = EX_PHI_MEET prefix idx (goExpr expr)
     goExpr EX_PHI_AGAIN{..} = EX_PHI_AGAIN prefix idx (goExpr expr)
     goExpr EX_BYTES{..} = EX_BYTES (goBytes bytes)

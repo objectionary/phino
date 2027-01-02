@@ -9,7 +9,27 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Rewriter (Seen, cheated, cheating, direct, directed, every, fast, interpreted, interpreted', reduce, rewrite, RewriteContext (..), RewriteException, Rewritten, Rewrittens, Rewrittens', seenInsert, seenMember, stepHeaders) where
+module Rewriter
+  ( Seen
+  , cheated
+  , cheating
+  , direct
+  , directed
+  , every
+  , fast
+  , interpreted
+  , interpreted'
+  , reduce
+  , rewrite
+  , RewriteContext (..)
+  , RewriteException
+  , Rewritten
+  , Rewrittens
+  , Rewrittens'
+  , seenInsert
+  , seenMember
+  , stepHeaders
+  ) where
 
 import AST
 import Builder
@@ -112,17 +132,27 @@ instance Show RewriteException where
       rul
       expr
 
-buildAndReplace' :: Bool -> (Expression -> Expression) -> ToReplace -> ReplaceExpressionFunc -> IO (Expression, [(Expression, Expression)])
+buildAndReplace' ::
+  Bool ->
+  (Expression -> Expression) ->
+  ToReplace ->
+  ReplaceExpressionFunc ->
+  IO (Expression, [(Expression, Expression)])
 buildAndReplace' cheat placed (expr, ptn, res, substs) func = do
   ptns <- buildExpressionsThrows ptn substs
   repls <- map (cheated cheat) <$> buildExpressionsThrows res substs
   pure (func (expr, ptns, map const repls), zip (map placed ptns) repls)
 
-tryBuildAndReplaceFast :: Bool -> (Expression -> Expression) -> ToReplace -> IO (Expression, [(Expression, Expression)])
+tryBuildAndReplaceFast ::
+  Bool -> (Expression -> Expression) -> ToReplace -> IO (Expression, [(Expression, Expression)])
 tryBuildAndReplaceFast cheat placed state@(expr, ptn@(ExFormation (_ : pbds)), res@(ExFormation (_ : rbds)), substs)
   | fast ptn res = do
       logDebug "Applying fast replacing since 'pattern' and 'result' are suitable for this..."
-      buildAndReplace' cheat id (expr, ExFormation (init pbds), ExFormation (init rbds), substs) replaceExpressionFast
+      buildAndReplace'
+        cheat
+        id
+        (expr, ExFormation (init pbds), ExFormation (init rbds), substs)
+        replaceExpressionFast
   | otherwise = do
       logDebug "Applying regular replacing..."
       buildAndReplace' cheat placed state replaceExpression
@@ -191,20 +221,34 @@ interpreted' order rule = Step rule.name applied
       Unordered ->
         R.matchRedexes expr rule ctx >>= \case
           [] -> pure Nothing
-          matched -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceEverywhere
+          matched ->
+            Just
+              <$> buildAndReplace'
+                ctx._cheat
+                (placed expr)
+                (expr, rule.pattern, rule.result, matched)
+                replaceEverywhere
       Ordered ->
         R.matchExpressionInOrder order expr rule ctx >>= \case
           [] -> pure Nothing
           matched
-            | isNothing rule.when && isNothing rule.having -> Just <$> tryBuildAndReplaceFast ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched)
-            | otherwise -> Just <$> buildAndReplace' ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched) replaceExpression
+            | isNothing rule.when && isNothing rule.having ->
+                Just <$> tryBuildAndReplaceFast ctx._cheat (placed expr) (expr, rule.pattern, rule.result, matched)
+            | otherwise ->
+                Just
+                  <$> buildAndReplace'
+                    ctx._cheat
+                    (placed expr)
+                    (expr, rule.pattern, rule.result, matched)
+                    replaceExpression
     placed :: Expression -> Expression -> Expression
     placed whole built = fromMaybe built (spot (R.redex rule) built whole)
 
 direct :: String -> Bool -> (Maybe Expression -> Expression -> [Expression]) -> Step
 direct name redex rewritten = directed name redex (const rewritten)
 
-directed :: String -> Bool -> ((Expression -> Bool) -> Maybe Expression -> Expression -> [Expression]) -> Step
+directed ::
+  String -> Bool -> ((Expression -> Bool) -> Maybe Expression -> Expression -> [Expression]) -> Step
 directed name redex rewritten = Step name applied
   where
     applied :: RuleContext -> Expression -> IO (Maybe (Expression, [(Expression, Expression)]))
@@ -231,7 +275,12 @@ rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) judgmen
       let ruleName = _name rule
        in if _count - 1 == _maxDepth
             then do
-              logDebug (printf "Max amount of rewriting cycles (%d) for rule '%s' has been reached, rewriting is stopped" _maxDepth ruleName)
+              logDebug
+                ( printf
+                    "Max amount of rewriting cycles (%d) for rule '%s' has been reached, rewriting is stopped"
+                    _maxDepth
+                    ruleName
+                )
               if _depthSensitive
                 then do
                   exhausted <- applicable expression [rule] ctx
@@ -244,7 +293,8 @@ rewrite' (rewrittens, located, unique, stop, found) ((idx, rule) : rest) judgmen
               _applied rule (RuleContext _buildTerm _universe _normal False) expression >>= \case
                 Nothing -> do
                   logDebug (printf "Rule '%s' does not match, rewriting is stopped" ruleName)
-                  if _breakpoint == Just ruleName && ruleName `notElem` [fired | (_, Just (_, fired)) <- NE.toList _rewrittens]
+                  if _breakpoint == Just ruleName
+                    && ruleName `notElem` [fired | (_, Just (_, fired)) <- NE.toList _rewrittens]
                     then do
                       logDebug (printf "Rule '%s' is a breakpoint, dropping down all the previous rewritings..." ruleName)
                       pure (_rewrittens, expression, _unique, True, _found)
@@ -299,7 +349,8 @@ applicable expression (rule : rest) ctx@RewriteContext{..} = do
     raised err
       | _depthSensitive = throwIO err
       | otherwise = do
-          logDebug (printf "Rule '%s' raised and was treated as not applicable: %s" (_name rule) (displayException err))
+          logDebug
+            (printf "Rule '%s' raised and was treated as not applicable: %s" (_name rule) (displayException err))
           pure False
 
 rewrite :: Expression -> [Step] -> RewriteContext -> IO Rewrittens
@@ -308,15 +359,28 @@ rewrite = reduce []
 reduce :: [Step] -> Expression -> [Step] -> RewriteContext -> IO Rewrittens
 reduce morphs expr rules ctx@RewriteContext{..} = do
   located <- locatedExpression _locator expr
-  (rewrittens, exceeded) <- _rewrite ((expr, Nothing) :| [], located, seenInsert (hashExpression located) located Map.empty, False, Nothing) 0
+  (rewrittens, exceeded) <-
+    _rewrite
+      ( (expr, Nothing) :| []
+      , located
+      , seenInsert (hashExpression located) located Map.empty
+      , False
+      , Nothing
+      )
+      0
   pure (NE.reverse rewrittens, exceeded)
   where
     _rewrite :: RewriteState -> Int -> IO Rewrittens
     _rewrite state@(rewrittens@((current, _) :| _), expression, _, _, _) count
-      | not (inRange _must count) && count > 0 && exceedsUpperBound _must count = throwIO (MustStopBefore _must count)
+      | not (inRange _must count) && count > 0 && exceedsUpperBound _must count =
+          throwIO (MustStopBefore _must count)
       | count == _maxCycles && not (inRange _must count) = throwIO (MustBeGoing _must count)
       | count == _maxCycles = do
-          logDebug (printf "Max amount of rewriting cycles for all rules (%d) has been reached, rewriting is stopped" _maxCycles)
+          logDebug
+            ( printf
+                "Max amount of rewriting cycles for all rules (%d) has been reached, rewriting is stopped"
+                _maxCycles
+            )
           applies <- applicable expression (rules ++ morphs) ctx
           if _depthSensitive && applies
             then throwIO (StoppedOnLimit "max-cycles" _maxCycles)

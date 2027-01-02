@@ -30,7 +30,17 @@ import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Text as T
 import qualified Data.Text.IO as T
-import Deps (DraftEvalFunc, Evaluation (..), Named, dispatched, namedInsert, namedLookup, standing, substituted, tier)
+import Deps
+  ( DraftEvalFunc
+  , Evaluation (..)
+  , Named
+  , dispatched
+  , namedInsert
+  , namedLookup
+  , standing
+  , substituted
+  , tier
+  )
 import System.IO (Handle, hPutStr)
 import Text.Printf (printf)
 
@@ -74,7 +84,10 @@ draftTerse handle cursor dialect report = do
     written (EvHeader _ _ target) terse = maybe (pure terse) (declared terse) (invoked target)
     written (EvFiring depth key _ _) terse = pure terse{_firing = (depth, key) : terse._firing}
     written (EvShared _ name term) terse = pure terse{_sharing = namedInsert name term terse._sharing}
-    written (EvMinted _ symbol operands) terse = introduced terse (symbol, Drawn (maybe "" snd (listToMaybe terse._firing)) (map (either standing datum) operands))
+    written (EvMinted _ symbol operands) terse =
+      introduced
+        terse
+        (symbol, Drawn (maybe "" snd (listToMaybe terse._firing)) (map (either standing datum) operands))
     written (EvSymbolized _ symbol bytes) terse = introduced terse (symbol, Same (datum bytes))
     written (EvJoined _ _ weight symbol (left, right) bottom _) terse = introduced terse (symbol, Chosen (either standing datum weight) (side left) (side right))
       where
@@ -86,7 +99,15 @@ draftTerse handle cursor dialect report = do
     written (EvDeferred _ symbol _ copy call _) terse = introduced terse (symbol, Postponed (fromMaybe copy call))
     written (EvFed _ symbol term) terse = introduced terse (symbol, Same term)
     written (EvOpaqued _ symbol term) terse = introduced terse (symbol, Same term)
-    written (EvRenamed _ _ _ _ pairs) terse = foldlM introduced terse [(new, substituted (`namedLookup` renaming) <$> origin) | (old, new) <- sortOn fst pairs, new > old, Just origin <- [IntMap.lookup old terse._origins]]
+    written (EvRenamed _ _ _ _ pairs) terse =
+      foldlM
+        introduced
+        terse
+        [ (new, substituted (`namedLookup` renaming) <$> origin)
+        | (old, new) <- sortOn fst pairs
+        , new > old
+        , Just origin <- [IntMap.lookup old terse._origins]
+        ]
       where
         renaming :: Named Expression
         renaming = foldr (\(old, new) -> namedInsert (standing old) (standing new)) Map.empty pairs
@@ -101,7 +122,12 @@ draftTerse handle cursor dialect report = do
         numbers :: IntMap.IntMap Int
         numbers = numbered terse._numbers mentioned
     appended :: Terse -> String -> IO Terse
-    appended terse line = pure terse{_begun = True, _drafted = line : (if terse._begun then dialect._separator else dialect._prologue) : terse._drafted}
+    appended terse line =
+      pure
+        terse
+          { _begun = True
+          , _drafted = line : (if terse._begun then dialect._separator else dialect._prologue) : terse._drafted
+          }
     numbered :: IntMap.IntMap Int -> [Int] -> IntMap.IntMap Int
     numbered = foldl (\known idx -> IntMap.insertWith (\_ old -> old) idx (IntMap.size known + 1) known)
     numeral :: IntMap.IntMap Int -> Int -> Expression
@@ -112,7 +138,10 @@ draftTerse handle cursor dialect report = do
     introduced terse (symbol, origin)
       | IntMap.member symbol terse._origins = pure terse
       | otherwise = do
-          line <- dialect._lined (numeral numbers symbol) (substituted (`namedLookup` numerals numbers mentioned) <$> settled)
+          line <-
+            dialect._lined
+              (numeral numbers symbol)
+              (substituted (`namedLookup` numerals numbers mentioned) <$> settled)
           appended terse{_numbers = numbers, _origins = IntMap.insert symbol origin terse._origins} line
       where
         settled :: Origin Expression
@@ -128,7 +157,13 @@ endTerse handle cursor dialect = do
   when terse._begun (hPutStr handle dialect._epilogue)
 
 plainly :: (Expression -> IO String) -> Dialect
-plainly printed = Dialect "" "\n" "\n" (\name operands -> printf "%s(%s):" (T.unpack name) . intercalate ", " <$> traverse printed operands) (\symbol origin -> printf "%s ≔ %s" <$> printed symbol <*> (told <$> traverse printed origin))
+plainly printed =
+  Dialect
+    ""
+    "\n"
+    "\n"
+    (\name operands -> printf "%s(%s):" (T.unpack name) . intercalate ", " <$> traverse printed operands)
+    (\symbol origin -> printf "%s ≔ %s" <$> printed symbol <*> (told <$> traverse printed origin))
   where
     told :: Origin String -> String
     told (Drawn key []) = T.unpack key

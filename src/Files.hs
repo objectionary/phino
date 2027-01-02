@@ -9,7 +9,17 @@ module Files (FsException (..), ensuredFile, allPathsIn, overwrite) where
 
 import Control.Exception (Exception, IOException, catch, mask, onException, throwIO)
 import Control.Monad (forM, when)
-import System.Directory (canonicalizePath, copyPermissions, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, pathIsSymbolicLink, removeFile, renameFile)
+import System.Directory
+  ( canonicalizePath
+  , copyPermissions
+  , createDirectoryIfMissing
+  , doesDirectoryExist
+  , doesFileExist
+  , listDirectory
+  , pathIsSymbolicLink
+  , removeFile
+  , renameFile
+  )
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.IO (Handle, hClose, hPutStr, hSetEncoding, openTempFileWithDefaultPermissions, utf8)
 import Text.Printf (printf)

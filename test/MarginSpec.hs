@@ -106,14 +106,31 @@ spec = do
       let leaf = EX_GLOBAL Φ
           nested = iterate nest leaf !! 10000
           nest :: EXPRESSION -> EXPRESSION
-          nest inner = EX_FORMATION LSB EOL (TAB 1) (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW inner) (BDS_EMPTY NO_TAB) NO_TAB) EOL (TAB 0) RSB
+          nest inner =
+            EX_FORMATION
+              LSB
+              EOL
+              (TAB 1)
+              (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW inner) (BDS_EMPTY NO_TAB) NO_TAB)
+              EOL
+              (TAB 0)
+              RSB
       result <- timeout 5000000 (evaluate (T.count "⟦" (render (withMargin 80 nested))))
       result `shouldBe` Just 10000
     it "lays out nested callees without rendering their preceding lines again" $ do
       let leaf = EX_GLOBAL Φ
           nested = iterate call leaf !! 10000
           call :: EXPRESSION -> EXPRESSION
-          call inner = EX_APPLICATION inner NO_SPACE EOL (TAB 1) (AA_TAUS (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leaf) (BDS_EMPTY NO_TAB) NO_TAB)) EOL (TAB 0) 1
+          call inner =
+            EX_APPLICATION
+              inner
+              NO_SPACE
+              EOL
+              (TAB 1)
+              (AA_TAUS (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW leaf) (BDS_EMPTY NO_TAB) NO_TAB))
+              EOL
+              (TAB 0)
+              1
       result <- timeout 5000000 (evaluate (T.count "(" (render (withMargin 80 nested))))
       result `shouldBe` Just 10000
 
@@ -141,7 +158,8 @@ spec = do
         , "⟦\n  x ↦ Φ,\n  y ↦ ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n⟧"
         )
       ]
-      (\(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected))
+      ( \(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected)
+      )
 
   describe "withMargin leaves data primitives untouched" $ do
     it "a number literal is never wrapped" $
@@ -184,7 +202,8 @@ spec = do
         , "Φ.x(\n  y ↦ ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n)"
         )
       ]
-      (\(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected))
+      ( \(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected)
+      )
 
   describe "withMargin on several application arguments" $
     forM_
@@ -196,7 +215,10 @@ spec = do
       ]
       ( \(margin, expected) ->
           it ("margin " ++ show margin) $
-            let ex = ExApplication (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "a") ExRoot)) (ArTau (AtLabel "bq") bigFormation)
+            let ex =
+                  ExApplication
+                    (ExApplication (ExDispatch ExRoot (AtLabel "x")) (ArTau (AtLabel "a") ExRoot))
+                    (ArTau (AtLabel "bq") bigFormation)
              in render (withMargin margin (expressionToCST ex)) `shouldBe` expected
       )
 
@@ -207,7 +229,9 @@ spec = do
             NO_SPACE
             EOL
             (TAB 1)
-            (AA_TAU (APP_BINDING (PA_TAU (AT_LABEL "aVeryLongAttributeNameThatWontFitOnOneLine") ARROW (EX_GLOBAL Φ))))
+            ( AA_TAU
+                (APP_BINDING (PA_TAU (AT_LABEL "aVeryLongAttributeNameThatWontFitOnOneLine") ARROW (EX_GLOBAL Φ)))
+            )
             EOL
             (TAB 0)
             1
@@ -225,7 +249,8 @@ spec = do
         , "⟦\n  aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n  ρ ↦ Φ\n⟧.z"
         )
       ]
-      (\(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected))
+      ( \(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected)
+      )
 
   describe "withMargin on a one-binding formation" $
     forM_
@@ -242,7 +267,8 @@ spec = do
         , "Φ.x(\n  y ↦ ⟦\n    aVeryLongAttributeNameThatWontFitOnOneLine ↦ Φ,\n    ρ ↦ Φ\n  ⟧\n):x"
         )
       ]
-      (\(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected))
+      ( \(desc, margin, expression, expected) -> it desc (render (withMargin margin (expressionToCST expression)) `shouldBe` expected)
+      )
 
   describe "withMargin on EX_PHI_MEET" $ do
     it "produces the same result whether the margin is 1 or 1000" $
@@ -321,20 +347,32 @@ spec = do
     commaFormation :: Expression
     commaFormation =
       ExFormation
-        [ BiTau (AtLabel "a") (ExApplication (ExDispatch ExRoot (AtLabel "f")) (ArTau (AtLabel "x") (ExDispatch ExRoot (AtLabel "xxxxxxxxxxx"))))
+        [ BiTau
+            (AtLabel "a")
+            ( ExApplication
+                (ExDispatch ExRoot (AtLabel "f"))
+                (ArTau (AtLabel "x") (ExDispatch ExRoot (AtLabel "xxxxxxxxxxx")))
+            )
         , BiTau (AtLabel "b") ExTermination
         ]
 
     dispatchedHead :: Expression
     dispatchedHead =
       ExDispatch
-        (ExApplication (ExDispatch ExRoot (AtLabel "fff")) (ArTau (AtLabel "aaaaa") (ExDispatch ExRoot (AtLabel "ccccc"))))
+        ( ExApplication
+            (ExDispatch ExRoot (AtLabel "fff"))
+            (ArTau (AtLabel "aaaaa") (ExDispatch ExRoot (AtLabel "ccccc")))
+        )
         (AtLabel "dddddd")
 
     chained :: Expression
     chained =
       foldl
-        (\acc i -> ExApplication acc (ArTau (AtLabel (T.pack (printf "a%d" i))) (ExDispatch ExRoot (AtLabel (T.pack (printf "v%d" i))))))
+        ( \acc i ->
+            ExApplication
+              acc
+              (ArTau (AtLabel (T.pack (printf "a%d" i))) (ExDispatch ExRoot (AtLabel (T.pack (printf "v%d" i)))))
+        )
         (ExDispatch ExRoot (AtLabel "f"))
         [0 .. 6 :: Int]
 

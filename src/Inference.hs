@@ -4,7 +4,17 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Inference (Conclusion (..), Inference, Premises (..), Way (..), dataizationOf, dataizationSpine, direct, morphingOf, morphingSpine) where
+module Inference
+  ( Conclusion (..)
+  , Inference
+  , Premises (..)
+  , Way (..)
+  , dataizationOf
+  , dataizationSpine
+  , direct
+  , morphingOf
+  , morphingSpine
+  ) where
 
 import AST
 import Builder (buildBytesThrows, buildExpressionThrows)
@@ -43,7 +53,10 @@ morphingSpine rule = case producer rule.nresult rule.premises of
   Nothing -> Right (rule.premises, Answered step rule.nresult)
   Just concl@(Y.Premise _ (Y.OpMorph arg universe)) -> case producer arg rule.premises of
     Just normal@(Y.Premise _ (Y.OpNormalize inner)) ->
-      Right (rule.premises `excluding` [concl, normal], Onward ((if inner == rule.ematch then Named else Normalized) step) inner universe)
+      Right
+        ( rule.premises `excluding` [concl, normal]
+        , Onward ((if inner == rule.ematch then Named else Normalized) step) inner universe
+        )
     _ -> Right (rule.premises `excluding` [concl], Onward (Taken step) arg universe)
   Just _ -> Left "it concludes with no 'morph' premise"
   where
@@ -86,12 +99,28 @@ label (Y.OpContextualize _ _) = (Contextualization, "contextualize")
 label (Y.OpDataize _ _) = (Dataization, "dataize")
 
 morphingOf :: Y.MorphRule -> Inference Expression
-morphingOf rule = interpreted buildExpressionThrows (Y.Rule rule.name Nothing Nothing rule.match ExRoot rule.when Nothing Nothing) rule.ematch (morphingSpine rule)
+morphingOf rule =
+  interpreted
+    buildExpressionThrows
+    (Y.Rule rule.name Nothing Nothing rule.match ExRoot rule.when Nothing Nothing)
+    rule.ematch
+    (morphingSpine rule)
 
 dataizationOf :: Y.DataizeRule -> Inference Bytes
-dataizationOf rule = interpreted buildBytesThrows (Y.Rule rule.name Nothing Nothing rule.match ExRoot rule.when Nothing Nothing) rule.ematch (dataizationSpine rule)
+dataizationOf rule =
+  interpreted
+    buildBytesThrows
+    (Y.Rule rule.name Nothing Nothing rule.match ExRoot rule.when Nothing Nothing)
+    rule.ematch
+    (dataizationSpine rule)
 
-interpreted :: forall value. (value -> Subst -> IO value) -> Y.Rule -> Expression -> Either String ([Y.Premise], Conclusion value) -> Inference value
+interpreted ::
+  forall value.
+  (value -> Subst -> IO value) ->
+  Y.Rule ->
+  Expression ->
+  Either String ([Y.Premise], Conclusion value) ->
+  Inference value
 interpreted build rule ematch spine ctx term univ = do
   matched <- matchFirst (matchExpression' ematch univ) term rule ctx
   case (matched, spine) of
@@ -106,17 +135,36 @@ interpreted build rule ematch spine ctx term univ = do
         world <- buildExpressionThrows universe subst
         morphed <- buildExpressionThrows expr subst
         pure (Morphs morphed world next)
-      Y.OpEvaluate expr universe -> Evaluates <$> buildExpressionThrows expr subst <*> buildExpressionThrows universe subst <*> pure next
-      Y.OpContextualize expr context -> Contextualizes <$> buildExpressionThrows expr subst <*> buildExpressionThrows context subst <*> pure next
-      _ -> refuse (printf "its premise '%s' runs beside the spine, which only a 'morph', an 'evaluate' or a 'contextualize' can" (T.unpack premise.result))
+      Y.OpEvaluate expr universe ->
+        Evaluates
+          <$> buildExpressionThrows expr subst
+          <*> buildExpressionThrows universe subst
+          <*> pure next
+      Y.OpContextualize expr context ->
+        Contextualizes
+          <$> buildExpressionThrows expr subst
+          <*> buildExpressionThrows context subst
+          <*> pure next
+      _ ->
+        refuse
+          ( printf
+              "its premise '%s' runs beside the spine, which only a 'morph', an 'evaluate' or a 'contextualize' can"
+              (T.unpack premise.result)
+          )
       where
         next :: Expression -> IO (Premises value)
         next answer = case combine (substSingle premise.result (MvExpression answer)) subst of
           Just subst' -> premised rest conclusion subst'
-          Nothing -> throwIO (userError (printf "premise meta '%s' clashes with an existing binding" (T.unpack premise.result)))
+          Nothing ->
+            throwIO
+              (userError (printf "premise meta '%s' clashes with an existing binding" (T.unpack premise.result)))
     concluded :: Conclusion value -> Subst -> IO (Conclusion value)
     concluded (Answered step value) subst = Answered step <$> build value subst
-    concluded (Onward (Staged stage) expr world) subst = Onward . Staged <$> buildExpressionThrows stage subst <*> buildExpressionThrows expr subst <*> buildExpressionThrows world subst
+    concluded (Onward (Staged stage) expr world) subst =
+      Onward . Staged
+        <$> buildExpressionThrows stage subst
+        <*> buildExpressionThrows expr subst
+        <*> buildExpressionThrows world subst
     concluded (Onward way expr world) subst = Onward way <$> buildExpressionThrows expr subst <*> buildExpressionThrows world subst
     refuse :: String -> IO a
     refuse reason = throwIO (userError (printf "The rule '%s' cannot be run, since %s" rule.name reason))

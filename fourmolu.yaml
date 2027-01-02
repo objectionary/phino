@@ -3,7 +3,7 @@
 ---
 # Indentation
 indentation: 2
-column-limit: none
+column-limit: 100
 function-arrows: trailing
 comma-style: leading
 import-export-style: leading

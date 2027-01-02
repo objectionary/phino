@@ -86,7 +86,8 @@ spec = do
 
   describe "toASCII on APP_BINDING" $
     it "recurses into the pair" $
-      toASCII (APP_BINDING (PA_TAU (AT_PHI PHI) ARROW leafExpr)) `shouldBe` APP_BINDING (PA_TAU (AT_PHI AT) ARROW' leafExprASCII)
+      toASCII (APP_BINDING (PA_TAU (AT_PHI PHI) ARROW leafExpr))
+        `shouldBe` APP_BINDING (PA_TAU (AT_PHI AT) ARROW' leafExprASCII)
 
   describe "toASCII on BINDING" $
     forM_
@@ -168,7 +169,11 @@ spec = do
 
   describe "toASCII on BYTES" $
     forM_
-      [ ("BT_META forces the head to D''", toASCII (BT_META (META NO_EXCL D "ψ")), BT_META (META EXCL D'' "ψ"))
+      [
+        ( "BT_META forces the head to D''"
+        , toASCII (BT_META (META NO_EXCL D "ψ"))
+        , BT_META (META EXCL D'' "ψ")
+        )
       , ("leaves BT_MANY untouched", toASCII (BT_MANY ["00", "FF"]), BT_MANY ["00", "FF"])
       , ("leaves BT_EMPTY untouched", toASCII BT_EMPTY, BT_EMPTY)
       ]
@@ -178,7 +183,11 @@ spec = do
     forM_
       [ ("AT_PHI becomes AT", toASCII (AT_PHI PHI), AT_PHI AT)
       , ("AT_RHO becomes CARET", toASCII (AT_RHO RHO), AT_RHO CARET)
-      , ("AT_META forces the head to A", toASCII (AT_META (META NO_EXCL TAU "abc")), AT_META (META EXCL A "abc"))
+      ,
+        ( "AT_META forces the head to A"
+        , toASCII (AT_META (META NO_EXCL TAU "abc"))
+        , AT_META (META EXCL A "abc")
+        )
       , ("leaves AT_LABEL untouched", toASCII (AT_LABEL "x"), AT_LABEL "x")
       , ("leaves AT_LAMBDA untouched", toASCII (AT_LAMBDA LAMBDA), AT_LAMBDA LAMBDA)
       , ("leaves AT_DELTA untouched", toASCII (AT_DELTA DELTA), AT_DELTA DELTA)
@@ -232,7 +241,11 @@ spec = do
         , CO_COMPARE (CMP_ATTR (AT_PHI AT)) EQUAL (CMP_EXPR leafExprASCII)
         )
       , ("recurses through CO_MATCHES", toASCII (CO_MATCHES "abc" leafExpr), CO_MATCHES "abc" leafExprASCII)
-      , ("recurses through CO_PART_OF", toASCII (CO_PART_OF leafExpr biPair), CO_PART_OF leafExprASCII biPairASCII)
+      ,
+        ( "recurses through CO_PART_OF"
+        , toASCII (CO_PART_OF leafExpr biPair)
+        , CO_PART_OF leafExprASCII biPairASCII
+        )
       ,
         ( "maps toASCII over CO_DISJOINT"
         , toASCII (CO_DISJOINT [AT_PHI PHI] [biPair])

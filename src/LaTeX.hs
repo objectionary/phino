@@ -69,7 +69,22 @@ data LatexContext = LatexContext
   }
 
 defaultLatexContext :: LatexContext
-defaultLatexContext = LatexContext SWEET SINGLELINE defaultMargin False False False defaultMeetPopularity defaultMeetLength ExRoot Nothing Nothing Nothing False False
+defaultLatexContext =
+  LatexContext
+    SWEET
+    SINGLELINE
+    defaultMargin
+    False
+    False
+    False
+    defaultMeetPopularity
+    defaultMeetLength
+    ExRoot
+    Nothing
+    Nothing
+    Nothing
+    False
+    False
 
 defaultMeetPopularity :: Int
 defaultMeetPopularity = 50
@@ -125,8 +140,14 @@ meetInExpressions exprs LatexContext{..} = go exprs 1
                 (_ : substs) ->
                   let met' = map (filter (== expr)) met
                       withMeet = replaceExpression (first, [expr], [ExPhiMeet _meetPrefix idx])
-                      withAgain = replaceExpression (withMeet, map (const expr) substs, map (const (ExPhiAgain _meetPrefix idx)) substs)
-                      rest' = zipWith (\other exprs' -> replaceExpression (other, exprs', map (const (ExPhiAgain _meetPrefix idx)) exprs')) rest met'
+                      withAgain =
+                        replaceExpression
+                          (withMeet, map (const expr) substs, map (const (ExPhiAgain _meetPrefix idx)) substs)
+                      rest' =
+                        zipWith
+                          (\other exprs' -> replaceExpression (other, exprs', map (const (ExPhiAgain _meetPrefix idx)) exprs'))
+                          rest
+                          met'
                       found = filter (not . null) met'
                    in if length met' > 1 && toDouble (length found) / toDouble (length met') >= popularity
                         then go (withAgain : rest') (idx + 1)
@@ -136,8 +157,12 @@ meetInExpressions exprs LatexContext{..} = go exprs 1
     popularity :: Double
     popularity = toDouble _meetPopularity / 100.0
 
-renderToLatex :: (ToSalty a, ToASCII a, ToSingleLine a, ToLaTeX a, WithMargin a, Render a) => a -> LatexContext -> String
-renderToLatex renderable LatexContext{..} = concatMap T.unpack $ pieces (toLaTeX $ withLines _line _margin $ withEncoding ASCII $ withSugarType _sugar renderable)
+renderToLatex ::
+  (ToSalty a, ToASCII a, ToSingleLine a, ToLaTeX a, WithMargin a, Render a) =>
+  a -> LatexContext -> String
+renderToLatex renderable LatexContext{..} =
+  concatMap T.unpack $
+    pieces (toLaTeX $ withLines _line _margin $ withEncoding ASCII $ withSugarType _sugar renderable)
 
 phiquation :: LatexContext -> String
 phiquation LatexContext{_nonumber = True} = "phiquation*"
@@ -220,7 +245,10 @@ rewrittensToLatex (rewrittens, exceeded) ctx@LatexContext{_focus = ExRoot} =
   pure
     ( concat
         [ preamble ctx
-        , body (stepComments rewrittens ctx) (canonizedRewrittens (compressedRewrittens rewrittens ctx) ctx) (\tabs expr -> renderToLatex (shown ctx (expressionToCSTFrom tabs expr)) ctx)
+        , body
+            (stepComments rewrittens ctx)
+            (canonizedRewrittens (compressedRewrittens rewrittens ctx) ctx)
+            (\tabs expr -> renderToLatex (shown ctx (expressionToCSTFrom tabs expr)) ctx)
         , ending exceeded (last (arrows (map snd rewrittens))) ctx
         ]
     )
@@ -230,7 +258,10 @@ rewrittensToLatex (rewrittens, exceeded) ctx@LatexContext{..} = do
   pure
     ( concat
         [ preamble ctx
-        , body (stepComments rewrittens ctx) (canonizedRewrittens (zip (compressedExpressions focused ctx) rules) ctx) (\tabs expr -> renderToLatex (shown ctx (expressionToCSTFrom tabs expr)) ctx)
+        , body
+            (stepComments rewrittens ctx)
+            (canonizedRewrittens (zip (compressedExpressions focused ctx) rules) ctx)
+            (\tabs expr -> renderToLatex (shown ctx (expressionToCSTFrom tabs expr)) ctx)
         , ending exceeded (last (arrows (map snd rewrittens))) ctx
         ]
     )
@@ -251,10 +282,15 @@ expressionToLaTeX ex ctx =
 tersely :: (SugarType -> EXPRESSION -> EXPRESSION) -> LatexContext -> Dialect
 tersely shape ctx =
   Dialect
-    (printf "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{%s}\n\\begin{split}\n  " environment)
+    ( printf
+        "\\providecommand\\phinoLooped[1]{\\text{looped }#1}\n\\providecommand\\phinoDeferred[1]{\\text{deferred }#1}\n\\begin{%s}\n\\begin{split}\n  "
+        environment
+    )
     " \\\\\n  "
     (printf "\n\\end{split}\n\\end{%s}\n" environment)
-    (\name operands -> pure (printf "\\MoveEqLeft[1] %s(%s)\\colon" (typed name) (intercalate ", " (map operand operands))))
+    ( \name operands ->
+        pure (printf "\\MoveEqLeft[1] %s(%s)\\colon" (typed name) (intercalate ", " (map operand operands)))
+    )
     (\symbol origin -> pure (printf "%s &\\coloneqq %s" (operand symbol) (told (operand <$> origin))))
   where
     environment :: String
@@ -279,7 +315,13 @@ tersely shape ctx =
       where
         digits :: String
         digits = printExpression' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
-    operand term = printf "\\text{\\phiq{%s}}" (renderToLatex (shape SWEET (withSugarType SWEET (expressionToCST term))) ctx{_sugar = SWEET, _line = SINGLELINE})
+    operand term =
+      printf
+        "\\text{\\phiq{%s}}"
+        ( renderToLatex
+            (shape SWEET (withSugarType SWEET (expressionToCST term)))
+            ctx{_sugar = SWEET, _line = SINGLELINE}
+        )
 
 piped :: T.Text -> T.Text
 piped str = "|" <> T.concatMap unicode str <> "|"
@@ -306,7 +348,8 @@ instance ToLaTeX EXPRESSION where
   toLaTeX EX_SINGLE{..} = EX_SINGLE (toLaTeX pair) SPACE (toLaTeX formation)
   toLaTeX EX_STRING{..}
     | plain str = EX_STRING (T.unpack (toLaTeX (T.pack str))) tab rhos
-    | otherwise = EX_ATTR (AT_LABEL (T.pack ("|\\char34{}" ++ concatMap protected str ++ "\\char34{}|")))
+    | otherwise =
+        EX_ATTR (AT_LABEL (T.pack ("|\\char34{}" ++ concatMap protected str ++ "\\char34{}|")))
   toLaTeX num@EX_NUMBER{} = EX_ATTR (toLaTeX (AT_LABEL (render num)))
   toLaTeX expr = expr
 
@@ -480,7 +523,13 @@ explainMorphRule rule =
     rule.label
     rule.when
     premises
-    (phinoMorph (renderExpr rule.match) (renderExpr rule.ematch) (conclusionStateName final 1) (conclusionStateName final final) (renderExpr rule.nresult))
+    ( phinoMorph
+        (renderExpr rule.match)
+        (renderExpr rule.ematch)
+        (conclusionStateName final 1)
+        (conclusionStateName final final)
+        (renderExpr rule.nresult)
+    )
   where
     (premises, final) = premisesToLatex rule.premises
 
@@ -492,7 +541,13 @@ explainDataizeRule rule =
     rule.label
     rule.when
     premises
-    (phinoDataize (renderExpr rule.match) (renderExpr rule.ematch) (conclusionStateName final 1) (conclusionStateName final final) (renderBytes rule.dresult))
+    ( phinoDataize
+        (renderExpr rule.match)
+        (renderExpr rule.ematch)
+        (conclusionStateName final 1)
+        (conclusionStateName final final)
+        (renderBytes rule.dresult)
+    )
   where
     (premises, final) = premisesToLatex rule.premises
 
@@ -526,11 +581,38 @@ premisesToLatex = go 1
 
 premiseToLatex :: Int -> Y.Premise -> (String, Int)
 premiseToLatex index premise = case premise.operation of
-  Y.OpMorph arg universe -> (phinoMorph (renderExpr arg) (renderExpr universe) (stateName index) (stateName (index + 1)) (renderExpr (ExMeta premise.result)), index + 1)
-  Y.OpDataize arg universe -> (phinoDataize (renderExpr arg) (renderExpr universe) (stateName index) (stateName (index + 1)) (renderBytes (BtMeta premise.result)), index + 1)
+  Y.OpMorph arg universe ->
+    ( phinoMorph
+        (renderExpr arg)
+        (renderExpr universe)
+        (stateName index)
+        (stateName (index + 1))
+        (renderExpr (ExMeta premise.result))
+    , index + 1
+    )
+  Y.OpDataize arg universe ->
+    ( phinoDataize
+        (renderExpr arg)
+        (renderExpr universe)
+        (stateName index)
+        (stateName (index + 1))
+        (renderBytes (BtMeta premise.result))
+    , index + 1
+    )
   Y.OpNormalize arg -> (phinoNormalize (renderExpr arg) (renderExpr (ExMeta premise.result)), index)
-  Y.OpEvaluate arg evalUniverse -> (phinoEvaluate (renderExpr arg) (renderExpr evalUniverse) (stateName index) (stateName (index + 1)) (renderExpr (ExMeta premise.result)), index + 1)
-  Y.OpContextualize arg context -> (phinoContextualize (renderExpr arg) (renderExpr context) (renderExpr (ExMeta premise.result)), index)
+  Y.OpEvaluate arg evalUniverse ->
+    ( phinoEvaluate
+        (renderExpr arg)
+        (renderExpr evalUniverse)
+        (stateName index)
+        (stateName (index + 1))
+        (renderExpr (ExMeta premise.result))
+    , index + 1
+    )
+  Y.OpContextualize arg context ->
+    ( phinoContextualize (renderExpr arg) (renderExpr context) (renderExpr (ExMeta premise.result))
+    , index
+    )
 
 inference :: String -> String -> Maybe String -> Maybe Y.Condition -> [String] -> String -> String
 inference env name label cond premises conclusion =
@@ -550,7 +632,15 @@ renderExpr expr = renderToLatex (expressionToCST expr) defaultLatexContext
 renderBytes :: Bytes -> String
 renderBytes bytes = T.unpack (render (toLaTeX (toCST' bytes :: BYTES)))
 
-trrule :: String -> Maybe String -> String -> String -> String -> Maybe Y.Condition -> Maybe [Y.Extra] -> String
+trrule ::
+  String ->
+  Maybe String ->
+  String ->
+  String ->
+  String ->
+  Maybe Y.Condition ->
+  Maybe [Y.Extra] ->
+  String
 trrule macro label name lhs rhs cond extras =
   intercalate
     "\n  "

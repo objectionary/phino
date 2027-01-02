@@ -65,7 +65,8 @@ spec = do
   describe "nonFiniteBts and btsToNonFinite round trip" $
     forM_
       nonFinites
-      (\value -> it (T.unpack (nonFiniteName value)) (btsToNonFinite (nonFiniteBts value) `shouldBe` Just value))
+      ( \value -> it (T.unpack (nonFiniteName value)) (btsToNonFinite (nonFiniteBts value) `shouldBe` Just value)
+      )
 
   describe "btsToNonFinite tells the named patterns from every other one" $
     forM_
@@ -299,7 +300,11 @@ spec = do
         , btsShift (-8) (BtMany ["01", "02", "03"])
         , BtMany ["02", "03", "00"]
         )
-      , ("large negative shift empties out", btsShift (-2147483648) (BtMany ["BF", "F0"]), BtMany ["00", "00"])
+      ,
+        ( "large negative shift empties out"
+        , btsShift (-2147483648) (BtMany ["BF", "F0"])
+        , BtMany ["00", "00"]
+        )
       ,
         ( "minimum Int shift empties out"
         , btsShift (minBound :: Int) (BtMany ["BF", "F0"])

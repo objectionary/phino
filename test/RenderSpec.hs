@@ -47,7 +47,16 @@ spec = do
               lines' -> displayWidth (last lines')
          in lastLineWidthAtMost limit node == min (limit + 1) expected
     it "stops at a newline without rendering the preceding subtrees" $
-      let node = EX_APPLICATION (error "callee rendered") NO_SPACE EOL (TAB 1) (error "argument rendered") EOL (TAB 0) 1
+      let node =
+            EX_APPLICATION
+              (error "callee rendered")
+              NO_SPACE
+              EOL
+              (TAB 1)
+              (error "argument rendered")
+              EOL
+              (TAB 0)
+              1
        in lastLineWidthAtMost 80 node `shouldBe` 1
     it "stops at the width limit without rendering the preceding subtree" $
       let node = EX_DISPATCH (error "callee rendered") NO_SPACE (AT_LABEL (T.replicate 100 "x"))
@@ -147,7 +156,11 @@ spec = do
   describe "render PAIR" $
     forM_
       [ ("PA_TAU", PA_TAU (AT_LABEL "x") ARROW xiExpr, "x ↦ ξ")
-      , ("PA_FORMATION with no voids delegates to PA_TAU", PA_FORMATION (AT_LABEL "f") [] ARROW xiExpr, "f ↦ ξ")
+      ,
+        ( "PA_FORMATION with no voids delegates to PA_TAU"
+        , PA_FORMATION (AT_LABEL "f") [] ARROW xiExpr
+        , "f ↦ ξ"
+        )
       ,
         ( "PA_FORMATION with voids"
         , PA_FORMATION (AT_LABEL "f") [AT_LABEL "p", AT_LABEL "q"] ARROW xiExpr
@@ -246,7 +259,8 @@ spec = do
       \value -> render (EX_NUMBER value (TAB 0) []) `shouldBe` T.pack (show value)
     prop "for a whole number on either side of ten million" $
       forAll (chooseInt (-20000000, 20000000)) $ \whole ->
-        render (EX_NUMBER (fromIntegral whole) (TAB 0) []) `shouldBe` T.pack (show (fromIntegral whole :: Double))
+        render (EX_NUMBER (fromIntegral whole) (TAB 0) [])
+          `shouldBe` T.pack (show (fromIntegral whole :: Double))
 
   describe "render [ATTRIBUTE]" $
     it "joins with comma space" (render [AT_LABEL "a", AT_LABEL "b"] `shouldBe` "a, b")
@@ -336,7 +350,11 @@ spec = do
       , ("CO_MATCHES", CO_MATCHES "^a+$" xiExpr, "matches\\lparen ^a+$, ξ \\rparen")
       , ("CO_PART_OF", CO_PART_OF xiExpr (bindingXi "y"), "part-of\\lparen ξ, y ↦ ξ \\rparen")
       , ("CO_FORMATION", CO_FORMATION xiExpr, "\\phinoIsFormation{ ξ }")
-      , ("CO_DISJOINT single group", CO_DISJOINT [AT_LABEL "a"] [bindingXi "x"], "[ a ] \\cap x ↦ ξ = \\emptyset")
+      ,
+        ( "CO_DISJOINT single group"
+        , CO_DISJOINT [AT_LABEL "a"] [bindingXi "x"]
+        , "[ a ] \\cap x ↦ ξ = \\emptyset"
+        )
       ,
         ( "CO_DISJOINT multiple groups"
         , CO_DISJOINT [AT_LABEL "a", AT_LABEL "b"] [bindingXi "x", bindingXi "y"]
@@ -347,7 +365,11 @@ spec = do
         , CO_SUBSET [AT_LABEL "a", AT_LABEL "b"] IN [bindingXi "x", bindingXi "y"]
         , "[ a \\char44{} b ] \\subseteq \\lparen x ↦ ξ \\cup y ↦ ξ \\rparen"
         )
-      , ("CO_SUBSET negated", CO_SUBSET [AT_LABEL "a", AT_LABEL "b"] NOT_IN [bindingXi "x"], "[ a \\char44{} b ] \\not\\subseteq x ↦ ξ")
+      ,
+        ( "CO_SUBSET negated"
+        , CO_SUBSET [AT_LABEL "a", AT_LABEL "b"] NOT_IN [bindingXi "x"]
+        , "[ a \\char44{} b ] \\not\\subseteq x ↦ ξ"
+        )
       ,
         ( "CO_SUBSET of one attribute prints membership"
         , CO_SUBSET [AT_LABEL "q"] IN [bindingXi "k", bindingXi "w"]

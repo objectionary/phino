@@ -20,7 +20,30 @@ import Deps (Evaluation (..), Judgment (..), State (..), resited)
 import Engine (Engine (..))
 import qualified Inference as In
 import Locator (locatedExpression)
-import Morph (Morphed, ReduceContext (..), ReduceException (..), ReductionFunc, carried, deeper, inferred, insideUniverse, leadsTo, lending, onward, opening, overseen, parked, parking, primed, salvaged, severing, starting, supervised, universed, vetted)
+import Morph
+  ( Morphed
+  , ReduceContext (..)
+  , ReduceException (..)
+  , ReductionFunc
+  , carried
+  , deeper
+  , inferred
+  , insideUniverse
+  , leadsTo
+  , lending
+  , onward
+  , opening
+  , overseen
+  , parked
+  , parking
+  , primed
+  , salvaged
+  , severing
+  , starting
+  , supervised
+  , universed
+  , vetted
+  )
 import Rewriter (Rewritten)
 
 type Dataized = (Bytes, [Rewritten])
@@ -33,7 +56,9 @@ data Outcome
   deriving stock (Eq, Show)
 
 dataize :: Expression -> State -> ReduceContext -> IO (Outcome, [Rewritten], State)
-dataize universe state ctx = try (supervised ctx (reduced universe state ctx)) >>= either residual (\((bytes, seq), state') -> pure (Dataized bytes, reverse seq, state'))
+dataize universe state ctx =
+  try (supervised ctx (reduced universe state ctx))
+    >>= either residual (\((bytes, seq), state') -> pure (Dataized bytes, reverse seq, state'))
   where
     residual :: ReduceException -> IO (Outcome, [Rewritten], State)
     residual failure = do
@@ -52,7 +77,9 @@ reduced universe state ctx = do
     dead = "⊥"
     stranded :: ReduceException -> IO (Dataized, State)
     stranded (Undataizable term seq state') | ctx._partial = do
-      unless (dead `elem` ctx._parked) (parking ctx seq state' (ctx._saveEval (EvStuck ctx._nesting dead Dataization term)))
+      unless
+        (dead `elem` ctx._parked)
+        (parking ctx seq state' (ctx._saveEval (EvStuck ctx._nesting dead Dataization term)))
       throwIO (StuckAt dead seq state')
     stranded failure = throwIO failure
 
@@ -60,7 +87,9 @@ dataize' :: Dataizable -> Expression -> State -> ReduceContext -> IO (Dataized, 
 dataize' (given, seq) univ held caller = do
   let (state, aware) = carried held caller
   start <- parking caller seq state (primed given caller)
-  (expr, entered) <- severing start univ state =<< parking aware seq state (universed univ aware{_judgment = Dataization})
+  (expr, entered) <-
+    severing start univ state
+      =<< parking aware seq state (universed univ aware{_judgment = Dataization})
   ctx <- opening Dataization =<< deeper entered
   parking ctx seq state $ case unknown expr of
     Just idx -> manufactured idx state ctx
@@ -95,7 +124,10 @@ dataize' (given, seq) univ held caller = do
 reduction :: ReductionFunc
 reduction univ ctx expr state = do
   (universe, aiming, _) <- insideUniverse expr univ =<< lending expr ctx
-  try (overseen aiming (reduced universe state aiming)) >>= either (fmap ((Nothing,) . snd) . parked universe state aiming) (\((bytes, _), state') -> pure (Just bytes, state'))
+  try (overseen aiming (reduced universe state aiming))
+    >>= either
+      (fmap ((Nothing,) . snd) . parked universe state aiming)
+      (\((bytes, _), state') -> pure (Just bytes, state'))
 
 datum :: Bytes
 datum = BtMany ["40", "45", "00", "00", "00", "00", "00", "00"]

@@ -46,7 +46,10 @@ mergeBindings xs ys = unmarked <$> anchored xs ys
     anchored (x : more) rest = case break (same x) rest of
       (before, y : after) -> do
         let later = attributesFromBindings' more
-            (pending, ahead) = (filter ((`elem` later) . attributeFromBinding) before, filter ((`notElem` later) . attributeFromBinding) before)
+            (pending, ahead) =
+              ( filter ((`elem` later) . attributeFromBinding) before
+              , filter ((`notElem` later) . attributeFromBinding) before
+              )
         united <- mergeBinding x y
         (ahead <>) . (united :) <$> anchored more (pending <> after)
       (_, []) -> (x :) <$> anchored more rest

@@ -64,7 +64,8 @@ validateNoOverlap showOpt shown hideOpt hidden =
     inside (Just inner) (Just outer) = length outer < length inner && outer `isPrefixOf` inner
     inside _ _ = False
 
-validateLatexOptions :: IOFormat -> [(Bool, String)] -> [(Maybe String, String)] -> [(Maybe Int, String)] -> IO ()
+validateLatexOptions ::
+  IOFormat -> [(Bool, String)] -> [(Maybe String, String)] -> [(Maybe Int, String)] -> IO ()
 validateLatexOptions LATEX _ strings _ = forM_ strings validateLatexString
   where
     validateLatexString (Just value, "label") =
@@ -92,10 +93,13 @@ validateMust' must = for_ (validateMust must) invalidCLIArguments
 validateXmirOptions :: IOFormat -> [(Bool, String)] -> String -> IO ()
 validateXmirOptions XMIR _ focus = do
   parsed <- parseExpressionThrows focus
-  when (parsed /= ExRoot) (invalidCLIArguments "Only --focus=Q is allowed to be used with --output=xmir")
+  when
+    (parsed /= ExRoot)
+    (invalidCLIArguments "Only --focus=Q is allowed to be used with --output=xmir")
 validateXmirOptions _ bools _ =
   let (bools', opts) = unzip bools
-   in validateBoolOpts (zip bools' (map (printf "The --%s option can be used only with --output=xmir") opts))
+   in validateBoolOpts
+        (zip bools' (map (printf "The --%s option can be used only with --output=xmir") opts))
 
 validateXmirTopLevel :: IOFormat -> Expression -> IO ()
 validateXmirTopLevel XMIR (ExFormation (_ : _)) = pure ()

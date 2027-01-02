@@ -17,13 +17,20 @@ spec = do
     parseMaybe (free count) (T.pack "one++*") `shouldBe` Just 6
   it "defines each operation with the recursive rule as its receiver" $
     lines (formatted Plain count)
-      `shouldBe` ["<Count> := \"one\" | <Increment> | <Double>", "<Increment> := <Count> \"+\"", "<Double> := <Count> \"*\""]
+      `shouldBe` [ "<Count> := \"one\" | <Increment> | <Double>"
+                 , "<Increment> := <Count> \"+\""
+                 , "<Double> := <Count> \"*\""
+                 ]
   it "changes both nested syntax and its single recursive production with the binding operator" $
-    map interpret ["=", ":"] `shouldBe` [(True, False, [production "="]), (False, True, [production ":"])]
+    map interpret ["=", ":"]
+      `shouldBe` [(True, False, [production "="]), (False, True, [production ":"])]
   where
     interpret op =
       let accepts = isJust . parseMaybe (free (formation op)) . T.pack
-       in (accepts "[x=[]]", accepts "[x:[]]", filter (\line -> take 1 line == "<") (lines (ebnf (formation op))))
+       in ( accepts "[x=[]]"
+          , accepts "[x:[]]"
+          , filter (\line -> take 1 line == "<") (lines (ebnf (formation op)))
+          )
     production op = "<Formation> := \"[\" [ \"x\" \"" ++ op ++ "\" <Formation> ] \"]\" \\\\"
 
 count :: Grammar g => g Int

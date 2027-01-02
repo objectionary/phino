@@ -3,7 +3,12 @@
 
 module Main where
 
-import AST (Attribute (AtLabel), Binding (BiTau), Expression (ExDispatch, ExFormation, ExRoot), hashExpression)
+import AST
+  ( Attribute (AtLabel)
+  , Binding (BiTau)
+  , Expression (ExDispatch, ExFormation, ExRoot)
+  , hashExpression
+  )
 import CLI.Helpers (started)
 import Compiled (compiled)
 import Control.Exception (evaluate)
@@ -13,7 +18,13 @@ import qualified Data.List.NonEmpty as NE
 import Data.String (fromString)
 import Data.Time.Clock
 import Dataize (Outcome (Dataized, Residual), dataize, reduction)
-import Deps (BuildTermFunc, Judgment (Dataization, Morphing), dontSaveEval, dontSaveMade, dontSaveStep)
+import Deps
+  ( BuildTermFunc
+  , Judgment (Dataization, Morphing)
+  , dontSaveEval
+  , dontSaveMade
+  , dontSaveStep
+  )
 import Encoding (Encoding (UNICODE))
 import Engine (Engine (_matching, _normal), builder, stepOf, yaml)
 import Evaluate (evaluation)
@@ -21,7 +32,17 @@ import Lambdas (Lambdas, readLambdas)
 import Lining (LineFormat (MULTILINE, SINGLELINE))
 import Margin (defaultMargin)
 import Merge (merge)
-import Morph (Facts, Memo, ReduceContext (..), Steps (Steps), Yield (..), emptyState, factual, memoized, morph)
+import Morph
+  ( Facts
+  , Memo
+  , ReduceContext (..)
+  , Steps (Steps)
+  , Yield (..)
+  , emptyState
+  , factual
+  , memoized
+  , morph
+  )
 import Must (Must (MtDisabled))
 import Parser (parseExpressionThrows)
 import Printer (printExpression')
@@ -62,7 +83,18 @@ rewriteCtx engine build =
     dontSaveStep
     dontSaveMade
 
-symbolicCtx :: Engine -> BuildTermFunc -> Int -> Maybe Memo -> Maybe Facts -> IORef Int -> Sides -> Watch -> Lambdas -> Expression -> ReduceContext
+symbolicCtx ::
+  Engine ->
+  BuildTermFunc ->
+  Int ->
+  Maybe Memo ->
+  Maybe Facts ->
+  IORef Int ->
+  Sides ->
+  Watch ->
+  Lambdas ->
+  Expression ->
+  ReduceContext
 symbolicCtx engine build loops memo facts minted named sentry lambdas locator =
   ReduceContext
     locator
@@ -161,7 +193,16 @@ main = do
   counters <- readLambdas "benchmark/accum.yaml"
   runBench "parse/phi" (parseExpressionThrows src)
   runBench "parse/xmir" (parseXMIRThrows xsrc >>= xmirToPhi)
-  mapM_ (\(label, engine) -> runBench (normalizing label) (builder engine nested >>= \build -> hashExpression . fst . NE.last . fst <$> rewrite nested (map (stepOf engine) normalizationRules) (rewriteCtx engine build))) engines
+  mapM_
+    ( \(label, engine) ->
+        runBench
+          (normalizing label)
+          ( builder engine nested >>= \build ->
+              hashExpression . fst . NE.last . fst
+                <$> rewrite nested (map (stepOf engine) normalizationRules) (rewriteCtx engine build)
+          )
+    )
+    engines
   runBench
     "print/sweet/multiline"
     (evaluate (length (printExpression' expr (SWEET, UNICODE, MULTILINE, defaultMargin))))
@@ -187,7 +228,11 @@ main = do
     normalizing "symbolic" = "rewrite/normalize"
     normalizing label = printf "rewrite/%s/normalize" label
     nested :: Expression
-    nested = iterate (`ExDispatch` AtLabel (fromString "x")) (iterate (\inner -> ExFormation [BiTau (AtLabel (fromString "x")) inner]) (ExFormation []) !! depth) !! depth
+    nested =
+      iterate
+        (`ExDispatch` AtLabel (fromString "x"))
+        (iterate (\inner -> ExFormation [BiTau (AtLabel (fromString "x")) inner]) (ExFormation []) !! depth)
+        !! depth
     depth :: Int
     depth = 200
     rounds :: [Int]
@@ -233,7 +278,8 @@ main = do
     dataized :: Engine -> Int -> Expression -> Lambdas -> Expression -> IO Int
     dataized engine loops universe lambdas locator = do
       ctx <- prepared engine loops universe lambdas locator
-      (outcome, _, _) <- dataize universe emptyState ctx{_judgment = Dataization, _opened = Just (1, Dataization, locator)}
+      (outcome, _, _) <-
+        dataize universe emptyState ctx{_judgment = Dataization, _opened = Just (1, Dataization, locator)}
       pure
         ( case outcome of
             Dataized bts -> length (show bts)
