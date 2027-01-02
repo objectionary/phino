@@ -193,7 +193,7 @@ spec = do
       ]
       (\(desc, expr, expected) -> it desc $ isNF expr ctx `shouldBe` expected)
 
-  describe "normalWith" $ do
+  describe "normalWith" $
     it "does not rebuild a formation before asking whether a rule matches" $ do
       term <- parseExpressionThrows "⟦ qt ↦ Φ.vw ⟧"
       normalWith (identical term) term `shouldBe` False
@@ -310,10 +310,10 @@ spec = do
             Nothing
         world :: Expression
         world = ExFormation [BiTau (AtLabel "qwj") (ExFormation [BiDelta (BtOne "7C")]), BiVoid AtRho]
-    it "writes Φ for the whole program the context stands in" $ do
+    it "writes Φ for the whole program the context stands in" $
       (mapM (buildExpressionThrows (ExMeta "e2")) =<< matchExpressionWithRule world namingRule (RuleContext buildTerm (Just world) (_normal linked) False))
         `shouldReturn` [ExRoot]
-    it "writes the formation itself where the context knows no universe" $ do
+    it "writes the formation itself where the context knows no universe" $
       (mapM (buildExpressionThrows (ExMeta "e2")) =<< matchExpressionWithRule world namingRule (RuleContext buildTerm Nothing (_normal linked) False))
         `shouldReturn` [world]
 
@@ -377,7 +377,7 @@ spec = do
       found <- concat <$> sequence [matches part rule | part <- map fst (sites False (const [()]) (christened term)), inert part, rule <- Yaml.normalizationRules]
       found `shouldBe` []
 
-  describe "a condition that cannot be built" $ do
+  describe "a condition that cannot be built" $
     after_ (setLogConfig ERROR 25) $ do
       let context :: RuleContext
           context = RuleContext buildTerm Nothing (_normal linked) False

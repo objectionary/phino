@@ -973,7 +973,7 @@ spec = do
           ms = attrValue "ms" output
       revision `shouldSatisfy` (\sha -> length sha == 7 && all (`elem` "0123456789abcdef") sha)
       revision `shouldNotBe` "1234567"
-      ms `shouldSatisfy` (all isDigit)
+      ms `shouldSatisfy` all isDigit
 
     it "rewrites as LaTeX" $
       withStdin "[[ x-o -> Q.z(y -> 5), q9 -> T, w -> $, ^ -> Q, @ -> 1, y -> \"H$@^M\", L> Fu_nc ]]" $
@@ -5124,7 +5124,7 @@ spec = do
                 withLambdasOf entries $ \file ->
                   withStdin world $
                     testCLISucceeded ["morph", "--partial", "--locator=Q.app", "--symbolic=" ++ file, "--minutes=" ++ text, "--protocol=" ++ xml] [answer]
-                (,) <$> (lines <$> readProtocol text) <*> (lines <$> readProtocol xml)
+                (,) . lines <$> readProtocol text <*> (lines <$> readProtocol xml)
       it "names the fresh symbol a 'defer' line bound where a 'cast' line read that meta, in the minutes and in the protocol" $ do
         (minutes, protocol) <- recorded pairing program "⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧"
         minutes `shouldContain` ["    deferred 𝜎2 ≔ Φ.same( i ↦ ⟦ λ ⤍ 𝜎1 ⟧ )  # 𝕄(𝑛1.φ)", "    cast 𝑛4·1 ≔ ⟦ φ ↦ ⟦ λ ⤍ 𝜎2 ⟧, k ↦ ⟦⟧ ⟧  # ⟦ λ ⤍ 𝜎2 ⟧ up to 𝑛2·1"]

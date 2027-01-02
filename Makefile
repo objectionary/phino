@@ -39,7 +39,7 @@ compiled:
 
 .SILENT:
 hlint:
-	hlint src app test
+	hlint src app test benchmark compiled/stub
 
 .SILENT:
 fourmolu:

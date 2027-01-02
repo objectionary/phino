@@ -43,7 +43,7 @@ match pattern input = do
     Right (Just _) -> pure True
 
 extractGroups :: Regex -> B.ByteString -> IO [B.ByteString]
-extractGroups (Regex regex _) input = extractGroupsWith regex input
+extractGroups (Regex regex _) = extractGroupsWith regex
 
 extractGroupsWith :: R.Regex -> B.ByteString -> IO [B.ByteString]
 extractGroupsWith regex input = do
