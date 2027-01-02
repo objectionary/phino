@@ -40,110 +40,8 @@ newtype Pack = Pack {input :: String}
 spec :: Spec
 spec =
   describe "compiled" $ do
-    it "runs the rules phino carries" $
-      fresh linked `shouldBe` True
-    it "normalizes the term of every rewriter pack into the chain the rules of YAML make" $ do
-      terms <-
-        allPathsIn "test-resources/rewriter-packs"
-          >>= mapM (Yaml.decodeFileThrow >=> parseExpressionThrows' MONOFORM . input)
-      filterM (\expr -> (/=) <$> chain linked Nothing expr <*> chain yaml Nothing expr) terms
-        `shouldReturn` []
-    it "normalizes random terms into the chains the rules of YAML make" $
-      filterM
-        (\seed -> (/=) <$> chain linked Nothing (term False seed) <*> chain yaml Nothing (term False seed))
-        [1 .. 400]
-        `shouldReturn` []
-    it "normalizes random terms standing in a world into the chains the rules of YAML make" $
-      filterM
-        ( \seed ->
-            (/=)
-              <$> chain linked (Just (term False seed)) (term False seed)
-              <*> chain yaml (Just (term False seed)) (term False seed)
-        )
-        [401 .. 800]
-        `shouldReturn` []
-    it "normalizes random terms holding metas into the chains the rules of YAML make" $
-      filterM
-        (\seed -> (/=) <$> chain linked Nothing (term True seed) <*> chain yaml Nothing (term True seed))
-        [801 .. 1200]
-        `shouldReturn` []
-    it "contextualizes every distinct part of a term holding the level below it twice once" $ do
-      let doubled :: Expression -> Expression
-          doubled inner =
-            ExApplication
-              (ExApplication (ExDispatch ExRoot (AtLabel "jy")) (ArTau (AtLabel "mo") inner))
-              (ArTau (AtLabel "qe") inner)
-          around :: Expression
-          around = ExFormation [BiVoid AtRho, BiTau (AtLabel "ub") ExXi]
-      timeout
-        10000000
-        ( _contextualize linked (iterate doubled (ExDispatch ExXi (AtLabel "zi")) !! 60) around
-            >>= evaluate . hashExpression
-        )
-        `shouldReturn` Just (hashExpression (iterate doubled (ExDispatch around (AtLabel "zi")) !! 60))
-    it "names every built-in rule matching somewhere in a random term" $
-      filterM
-        ( \seed ->
-            not . (`Set.isSubsetOf` _matching linked Nothing (term False seed)) <$> matched (term False seed)
-        )
-        [1 .. 3000]
-        `shouldReturn` []
-    it "names every built-in rule matching somewhere in a random term holding names" $
-      filterM
-        ( \seed ->
-            not . (`Set.isSubsetOf` _matching linked Nothing (named (term False seed)))
-              <$> exhaustive (named (term False seed))
-        )
-        [1 .. 3000]
-        `shouldReturn` []
-    it "tells a normal form of a term holding names the way the rules of YAML do" $
-      filter
-        (\seed -> _normal linked (named (term False seed)) /= _normal yaml (named (term False seed)))
-        [1 .. 3000]
-        `shouldBe` []
-    it "normalizes random terms holding names into the chains the rules of YAML make" $
-      filterM
-        ( \seed ->
-            (/=)
-              <$> chain linked Nothing (named (term False seed))
-              <*> chain yaml Nothing (named (term False seed))
-        )
-        [1201 .. 1600]
-        `shouldReturn` []
-    it "tells a normal form the way the rules of YAML do" $
-      filter (\seed -> _normal linked (term False seed) /= _normal yaml (term False seed)) [1 .. 3000]
-        `shouldBe` []
-    it "tells a normal form of a term holding metas the way the rules of YAML do" $
-      filter (\seed -> _normal linked (term True seed) /= _normal yaml (term True seed)) [3001 .. 6000]
-        `shouldBe` []
-    it "tells a normal form the way a test asking every meta the whole test again does" $
-      filter
-        (\seed -> any (\metas -> _normal linked (term metas seed) /= nested (term metas seed)) [False, True])
-        [1 .. 3000]
-        `shouldBe` []
-    it "contextualizes random terms the way the rules of YAML do, failures included" $
-      filterM
-        ( \seed ->
-            (/=)
-              <$> contextualized linked (term True seed) (term False (seed + 1))
-              <*> contextualized yaml (term True seed) (term False (seed + 1))
-        )
-        [1 .. 3000]
-        `shouldReturn` []
-    it "morphs an object of random programs into the chains the rules of YAML make, failures included" $
-      withLambdasOf "- λ: L_q\n  𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧\n" $ \path -> do
-        lambdas <- readLambdas path
-        filterM
-          (\seed -> (/=) <$> morphed lambdas linked (program seed) <*> morphed lambdas yaml (program seed))
-          [1 .. 400]
-          `shouldReturn` []
-    it "dataizes an object of random programs into the chains the rules of YAML make, failures included" $
-      withLambdasOf "- λ: L_q\n  𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧\n" $ \path -> do
-        lambdas <- readLambdas path
-        filterM
-          (\seed -> (/=) <$> dataized lambdas linked (program seed) <*> dataized lambdas yaml (program seed))
-          [1 .. 400]
-          `shouldReturn` []
+    rewritingParity
+    inferenceParity
   where
     chain :: Engine -> Maybe Expression -> Expression -> IO (Either String String)
     chain engine universe expr = do
@@ -282,3 +180,109 @@ spec =
     attribute gen =
       let (pick, gen') = randomR (0, 3 :: Int) gen
        in ([AtLabel "x", AtLabel "y", AtRho, AtPhi] !! pick, gen')
+    rewritingParity = do
+      it "runs the rules phino carries" $
+        fresh linked `shouldBe` True
+      it "normalizes the term of every rewriter pack into the chain the rules of YAML make" $ do
+        terms <-
+          allPathsIn "test-resources/rewriter-packs"
+            >>= mapM (Yaml.decodeFileThrow >=> parseExpressionThrows' MONOFORM . input)
+        filterM (\expr -> (/=) <$> chain linked Nothing expr <*> chain yaml Nothing expr) terms
+          `shouldReturn` []
+      it "normalizes random terms into the chains the rules of YAML make" $
+        filterM
+          (\seed -> (/=) <$> chain linked Nothing (term False seed) <*> chain yaml Nothing (term False seed))
+          [1 .. 400]
+          `shouldReturn` []
+      it "normalizes random terms standing in a world into the chains the rules of YAML make" $
+        filterM
+          ( \seed ->
+              (/=)
+                <$> chain linked (Just (term False seed)) (term False seed)
+                <*> chain yaml (Just (term False seed)) (term False seed)
+          )
+          [401 .. 800]
+          `shouldReturn` []
+      it "normalizes random terms holding metas into the chains the rules of YAML make" $
+        filterM
+          (\seed -> (/=) <$> chain linked Nothing (term True seed) <*> chain yaml Nothing (term True seed))
+          [801 .. 1200]
+          `shouldReturn` []
+      it "contextualizes every distinct part of a term holding the level below it twice once" $ do
+        let doubled :: Expression -> Expression
+            doubled inner =
+              ExApplication
+                (ExApplication (ExDispatch ExRoot (AtLabel "jy")) (ArTau (AtLabel "mo") inner))
+                (ArTau (AtLabel "qe") inner)
+            around :: Expression
+            around = ExFormation [BiVoid AtRho, BiTau (AtLabel "ub") ExXi]
+        timeout
+          10000000
+          ( _contextualize linked (iterate doubled (ExDispatch ExXi (AtLabel "zi")) !! 60) around
+              >>= evaluate . hashExpression
+          )
+          `shouldReturn` Just (hashExpression (iterate doubled (ExDispatch around (AtLabel "zi")) !! 60))
+      it "names every built-in rule matching somewhere in a random term" $
+        filterM
+          ( \seed ->
+              not . (`Set.isSubsetOf` _matching linked Nothing (term False seed)) <$> matched (term False seed)
+          )
+          [1 .. 3000]
+          `shouldReturn` []
+      it "names every built-in rule matching somewhere in a random term holding names" $
+        filterM
+          ( \seed ->
+              not . (`Set.isSubsetOf` _matching linked Nothing (named (term False seed)))
+                <$> exhaustive (named (term False seed))
+          )
+          [1 .. 3000]
+          `shouldReturn` []
+      it "tells a normal form of a term holding names the way the rules of YAML do" $
+        filter
+          (\seed -> _normal linked (named (term False seed)) /= _normal yaml (named (term False seed)))
+          [1 .. 3000]
+          `shouldBe` []
+    inferenceParity = do
+      it "normalizes random terms holding names into the chains the rules of YAML make" $
+        filterM
+          ( \seed ->
+              (/=)
+                <$> chain linked Nothing (named (term False seed))
+                <*> chain yaml Nothing (named (term False seed))
+          )
+          [1201 .. 1600]
+          `shouldReturn` []
+      it "tells a normal form the way the rules of YAML do" $
+        filter (\seed -> _normal linked (term False seed) /= _normal yaml (term False seed)) [1 .. 3000]
+          `shouldBe` []
+      it "tells a normal form of a term holding metas the way the rules of YAML do" $
+        filter (\seed -> _normal linked (term True seed) /= _normal yaml (term True seed)) [3001 .. 6000]
+          `shouldBe` []
+      it "tells a normal form the way a test asking every meta the whole test again does" $
+        filter
+          (\seed -> any (\metas -> _normal linked (term metas seed) /= nested (term metas seed)) [False, True])
+          [1 .. 3000]
+          `shouldBe` []
+      it "contextualizes random terms the way the rules of YAML do, failures included" $
+        filterM
+          ( \seed ->
+              (/=)
+                <$> contextualized linked (term True seed) (term False (seed + 1))
+                <*> contextualized yaml (term True seed) (term False (seed + 1))
+          )
+          [1 .. 3000]
+          `shouldReturn` []
+      it "morphs an object of random programs into the chains the rules of YAML make, failures included" $
+        withLambdasOf "- λ: L_q\n  𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧\n" $ \path -> do
+          lambdas <- readLambdas path
+          filterM
+            (\seed -> (/=) <$> morphed lambdas linked (program seed) <*> morphed lambdas yaml (program seed))
+            [1 .. 400]
+            `shouldReturn` []
+      it "dataizes an object of random programs into the chains the rules of YAML make, failures included" $
+        withLambdasOf "- λ: L_q\n  𝑛: ⟦ φ ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧\n" $ \path -> do
+          lambdas <- readLambdas path
+          filterM
+            (\seed -> (/=) <$> dataized lambdas linked (program seed) <*> dataized lambdas yaml (program seed))
+            [1 .. 400]
+            `shouldReturn` []

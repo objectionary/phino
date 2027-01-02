@@ -100,6 +100,18 @@ noSpaces = filter (not . isSpace)
 
 spec :: Spec
 spec = do
+  resourceLimits
+  cycleBoundaries
+  rewriteJudgments
+  locatorRewrites
+  repeatedTerms
+  rewritePacks
+  ruleSelection
+  directRules
+  fastRules
+
+resourceLimits :: Spec
+resourceLimits =
   describe "--max-cycles and --max-depth limits" $
     forM_
       [
@@ -190,6 +202,8 @@ spec = do
               result `shouldSatisfy` predicate
       )
 
+cycleBoundaries :: Spec
+cycleBoundaries = do
   describe "--max-cycles at the boundary, with rules that keep applying" $ do
     let steps =
           [ direct "te" False (\_ expr -> [ExXi | ExTermination <- [expr]])
@@ -248,6 +262,8 @@ spec = do
         expectationFailure
           ("The remaining rule was not probed exactly once after a raise (count " ++ show count ++ ")")
 
+rewriteJudgments :: Spec
+rewriteJudgments = do
   describe "--must once --max-cycles stops the run" $
     forM_
       [
@@ -317,122 +333,129 @@ spec = do
       nub [judgment | (_, Just (judgment, _)) <- NE.toList rewrittens] `shouldBe` [Normalization]
 
   describe "tells what an application made" $ do
-    it "tells the application a step turned into an object, beside the object" $ do
-      made <- newIORef []
-      _ <-
-        rewrite
-          (ExApplication (ExFormation [BiVoid (AtLabel "ж")]) (ArTau (AtLabel "ж") (ExFormation [])))
-          (map (stepOf linked) normalizationRules)
-          ( RewriteContext
-              ExRoot
-              25
-              25
-              False
-              Nothing
-              (building linked)
-              (_normal linked)
-              (_matching linked)
-              MtDisabled
-              Nothing
-              dontSaveStep
-              (\redex copy -> modifyIORef' made ((redex, copy) :))
-          )
-      readIORef made
-        `shouldReturn` [
-                         ( ExApplication (ExFormation [BiVoid (AtLabel "ж")]) (ArTau (AtLabel "ж") (ExFormation []))
-                         , ExFormation [BiTau (AtLabel "ж") (ExFormation [])]
-                         )
-                       ]
-    it "tells an application a step left the object it was" $ do
-      made <- newIORef []
-      _ <-
-        rewrite
-          ( ExApplication
-              (ExFormation [BiTau AtRho (ExFormation []), BiTau (AtLabel "ъ") (ExFormation [])])
-              (ArTau AtRho (ExFormation [BiVoid (AtLabel "ц")]))
-          )
-          (map (stepOf linked) normalizationRules)
-          ( RewriteContext
-              ExRoot
-              25
-              25
-              False
-              Nothing
-              (building linked)
-              (_normal linked)
-              (_matching linked)
-              MtDisabled
-              Nothing
-              dontSaveStep
-              (\redex copy -> modifyIORef' made ((redex, copy) :))
-          )
-      readIORef made
-        `shouldReturn` [
-                         ( ExApplication
-                             (ExFormation [BiTau AtRho (ExFormation []), BiTau (AtLabel "ъ") (ExFormation [])])
-                             (ArTau AtRho (ExFormation [BiVoid (AtLabel "ц")]))
-                         , ExFormation [BiTau AtRho (ExFormation []), BiTau (AtLabel "ъ") (ExFormation [])]
-                         )
-                       ]
-    it "tells the ρ a dispatch fills, beside the object it made" $ do
-      made <- newIORef []
-      _ <-
-        rewrite
-          ( ExApplication
-              (ExFormation [BiVoid AtRho, BiVoid (AtLabel "щ")])
-              (ArTau AtRho (ExFormation [BiTau (AtLabel "ё") (ExFormation [])]))
-          )
-          (map (stepOf linked) normalizationRules)
-          ( RewriteContext
-              ExRoot
-              25
-              25
-              False
-              Nothing
-              (building linked)
-              (_normal linked)
-              (_matching linked)
-              MtDisabled
-              Nothing
-              dontSaveStep
-              (\redex copy -> modifyIORef' made ((redex, copy) :))
-          )
-      readIORef made
-        `shouldReturn` [
-                         ( ExApplication
-                             (ExFormation [BiVoid AtRho, BiVoid (AtLabel "щ")])
-                             (ArTau AtRho (ExFormation [BiTau (AtLabel "ё") (ExFormation [])]))
-                         , ExFormation [BiTau AtRho (ExFormation [BiTau (AtLabel "ё") (ExFormation [])]), BiVoid (AtLabel "щ")]
-                         )
-                       ]
-    it "tells the dispatch a step took into an object" $ do
-      made <- newIORef []
-      _ <-
-        reduce
-          [dispatch linked]
-          (ExDispatch (ExFormation [BiTau (AtLabel "ыж") (ExFormation [BiVoid (AtLabel "ю")])]) (AtLabel "ыж"))
-          (map (stepOf linked) normalizationRules)
-          ( RewriteContext
-              ExRoot
-              25
-              25
-              False
-              Nothing
-              (building linked)
-              (_normal linked)
-              (_matching linked)
-              MtDisabled
-              Nothing
-              dontSaveStep
-              (\redex copy -> modifyIORef' made ((redex, copy) :))
-          )
-      readIORef made
-        >>= ( `shouldSatisfy`
-                elem
-                  (ExDispatch (ExFormation [BiTau (AtLabel "ыж") (ExFormation [BiVoid (AtLabel "ю")])]) (AtLabel "ыж"))
-                  . map fst
+    applicationResults
+    dispatchResults
+  where
+    applicationResults = do
+      it "tells the application a step turned into an object, beside the object" $ do
+        made <- newIORef []
+        _ <-
+          rewrite
+            (ExApplication (ExFormation [BiVoid (AtLabel "ж")]) (ArTau (AtLabel "ж") (ExFormation [])))
+            (map (stepOf linked) normalizationRules)
+            ( RewriteContext
+                ExRoot
+                25
+                25
+                False
+                Nothing
+                (building linked)
+                (_normal linked)
+                (_matching linked)
+                MtDisabled
+                Nothing
+                dontSaveStep
+                (\redex copy -> modifyIORef' made ((redex, copy) :))
             )
+        readIORef made
+          `shouldReturn` [
+                           ( ExApplication (ExFormation [BiVoid (AtLabel "ж")]) (ArTau (AtLabel "ж") (ExFormation []))
+                           , ExFormation [BiTau (AtLabel "ж") (ExFormation [])]
+                           )
+                         ]
+      it "tells an application a step left the object it was" $ do
+        made <- newIORef []
+        _ <-
+          rewrite
+            ( ExApplication
+                (ExFormation [BiTau AtRho (ExFormation []), BiTau (AtLabel "ъ") (ExFormation [])])
+                (ArTau AtRho (ExFormation [BiVoid (AtLabel "ц")]))
+            )
+            (map (stepOf linked) normalizationRules)
+            ( RewriteContext
+                ExRoot
+                25
+                25
+                False
+                Nothing
+                (building linked)
+                (_normal linked)
+                (_matching linked)
+                MtDisabled
+                Nothing
+                dontSaveStep
+                (\redex copy -> modifyIORef' made ((redex, copy) :))
+            )
+        readIORef made
+          `shouldReturn` [
+                           ( ExApplication
+                               (ExFormation [BiTau AtRho (ExFormation []), BiTau (AtLabel "ъ") (ExFormation [])])
+                               (ArTau AtRho (ExFormation [BiVoid (AtLabel "ц")]))
+                           , ExFormation [BiTau AtRho (ExFormation []), BiTau (AtLabel "ъ") (ExFormation [])]
+                           )
+                         ]
+    dispatchResults = do
+      it "tells the ρ a dispatch fills, beside the object it made" $ do
+        made <- newIORef []
+        _ <-
+          rewrite
+            ( ExApplication
+                (ExFormation [BiVoid AtRho, BiVoid (AtLabel "щ")])
+                (ArTau AtRho (ExFormation [BiTau (AtLabel "ё") (ExFormation [])]))
+            )
+            (map (stepOf linked) normalizationRules)
+            ( RewriteContext
+                ExRoot
+                25
+                25
+                False
+                Nothing
+                (building linked)
+                (_normal linked)
+                (_matching linked)
+                MtDisabled
+                Nothing
+                dontSaveStep
+                (\redex copy -> modifyIORef' made ((redex, copy) :))
+            )
+        readIORef made
+          `shouldReturn` [
+                           ( ExApplication
+                               (ExFormation [BiVoid AtRho, BiVoid (AtLabel "щ")])
+                               (ArTau AtRho (ExFormation [BiTau (AtLabel "ё") (ExFormation [])]))
+                           , ExFormation [BiTau AtRho (ExFormation [BiTau (AtLabel "ё") (ExFormation [])]), BiVoid (AtLabel "щ")]
+                           )
+                         ]
+      it "tells the dispatch a step took into an object" $ do
+        made <- newIORef []
+        _ <-
+          reduce
+            [dispatch linked]
+            (ExDispatch (ExFormation [BiTau (AtLabel "ыж") (ExFormation [BiVoid (AtLabel "ю")])]) (AtLabel "ыж"))
+            (map (stepOf linked) normalizationRules)
+            ( RewriteContext
+                ExRoot
+                25
+                25
+                False
+                Nothing
+                (building linked)
+                (_normal linked)
+                (_matching linked)
+                MtDisabled
+                Nothing
+                dontSaveStep
+                (\redex copy -> modifyIORef' made ((redex, copy) :))
+            )
+        readIORef made
+          >>= ( `shouldSatisfy`
+                  elem
+                    (ExDispatch (ExFormation [BiTau (AtLabel "ыж") (ExFormation [BiVoid (AtLabel "ю")])]) (AtLabel "ыж"))
+                    . map fst
+              )
 
+locatorRewrites :: Spec
+locatorRewrites =
   describe "rewrites by a locator" $ do
     it "rewrites the located part step after step" $ do
       expr <- parseExpressionThrows "⟦ t ↦ ⊥.a.b, u ↦ ⊥.c ⟧"
@@ -478,6 +501,8 @@ spec = do
         )
         `shouldThrow` (\exc -> "Can't find object by locator" `isInfixOf` show (exc :: SomeException))
 
+repeatedTerms :: Spec
+repeatedTerms =
   describe "catches a loop that comes back to the term the run started from" $ do
     let steps =
           [ direct
@@ -520,6 +545,8 @@ spec = do
         (context 1 (ExDispatch ExRoot (AtLabel "x")) steps)
         `shouldThrow` looping
 
+rewritePacks :: Spec
+rewritePacks =
   describe "rewrite packs" $ do
     let resources = "test-resources/rewriter-packs"
         basicStep "dot" = pure (dispatch linked)
@@ -581,6 +608,9 @@ spec = do
                       ++ printExpression rewritten
                   )
       )
+
+ruleSelection :: Spec
+ruleSelection = do
   describe "asks which steps match" $ do
     it "does not try a step the matching does not name" $
       ( fst . NE.last . fst
@@ -651,6 +681,9 @@ spec = do
         )
         <$> _applied (interpreted' Unordered copy) (RuleContext buildTerm Nothing (const True) False) term
         `shouldReturn` Just [[Just (AtLabel "ka"), Just (AtLabel "wo"), Just (AtLabel "ux")]]
+
+directRules :: Spec
+directRules =
   describe "direct" $ do
     it "rewrites every place the function matches at" $
       fmap fst
@@ -679,6 +712,9 @@ spec = do
           (RuleContext buildTerm (Just ExTermination) (const True) False)
           ExXi
         `shouldReturn` Just ExTermination
+
+fastRules :: Spec
+fastRules = do
   describe "cheating" $ do
     it "drops the ρ a rule applies to a term that already ends with one" $ do
       term <- parseExpressionThrows "⟦ a ↦ Φ( ρ ↦ ⟦⟧ ), b ↦ ⟦⟧ ⟧.a"

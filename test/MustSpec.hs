@@ -10,6 +10,12 @@ import Text.Read (readMaybe)
 
 spec :: Spec
 spec = do
+  textInstances
+  countBounds
+  validation
+
+textInstances :: Spec
+textInstances = do
   describe "Show instance" $
     forM_
       [ ("displays a disabled must as zero", MtDisabled, "0")
@@ -75,6 +81,8 @@ spec = do
       ]
       (\(desc, input, expected) -> it desc ((readMaybe input :: Maybe Must) `shouldBe` expected))
 
+countBounds :: Spec
+countBounds = do
   describe "Eq instance" $
     forM_
       [ ("MtDisabled equals itself", MtDisabled, MtDisabled, True)
@@ -143,6 +151,8 @@ spec = do
       ]
       (\(desc, must, value, expected) -> it desc (exceedsUpperBound must value `shouldBe` expected))
 
+validation :: Spec
+validation =
   describe "validateMust" $
     forM_
       [ ("MtDisabled is always valid", MtDisabled, Nothing)

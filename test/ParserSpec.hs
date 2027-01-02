@@ -65,6 +65,22 @@ renderFailure action = do
 
 spec :: Spec
 spec = do
+  expressions
+  syntaxErrors
+  typoPacks
+  bindingSyntax
+  attributeSyntax
+  numberSyntax
+  throwingParsers
+  compoundSyntax
+  metaSyntax
+  parserDiagnostics
+  formationSugar
+  inlineVoids
+  monoform
+
+expressions :: Spec
+expressions = do
   describe "parse test labels and signed numbers" $
     test
       parseExpression
@@ -78,6 +94,68 @@ spec = do
   describe "parse expression" $
     test
       parseExpression
+      (locatorAndApplicationCases ++ metaAndAtomCases ++ parameterCases ++ nestedArgumentCases)
+
+  describe "just parses" $
+    forM_
+      [ "[[x -> $, y -> ?]]"
+      , "[[x() -> [[]] ]]"
+      , "Q.x.^.@.!t1"
+      , "[[x -> y.z]]"
+      , "[[x -> ^, y -> @, z -> !t]]"
+      , "Q.x(u -> a.b.c, v -> Q.a(w -> b), z -> [[]])"
+      , "Q.x(a -> y, b -> [[]].z, c -> Q.y(d -> ^, e -> @))"
+      , "[[x -> 5.plus(x -> 5), y -> \"hello\", z -> 42.5]]"
+      , "[[\n  x -> \"Hi\",\n  y -> 42\n]]"
+      , "[[x -> -42, y -> +34]]"
+      , "⟦x ↦ Φ.org.eolang(z ↦ ξ.f, φ ↦ ρ, t ↦ φ, first ↦ ⟦ λ ⤍ Function_name, Δ ⤍ 42- ⟧)⟧"
+      , "[[x -> 1.00e+3, y -> 2.32e-4]]"
+      , "[[ x -> \"\\u0001\\u0001\"]]"
+      , "[[ x -> \"\\uD835\\uDF11\"]]"
+      , "[[ x ↦ \"This plugin has \\x01\\x01\" ]]"
+      , "[[ !tfoo -> !e1Some, !t-BAR -> !e_123someW, !Bhi123 ]]"
+      , "[[ !B ]](𝜏 -> !e)"
+      , "[[ 𝜏 -> !e, 𝐵 ]]"
+      , "Q(x -> [[]])"
+      , "$(x -> [[]])"
+      , "[[ a -> [[ x -> ∅ ]], b -> $(x -> [[ ]]) ]]"
+      , "[[ a -> Q(^ -> [[ ]]) ]]"
+      ]
+      (\expr -> it expr (parseExpression expr `shouldSatisfy` isRight))
+
+  describe "prohibits" $
+    test
+      parseExpression
+      ( map
+          (\input -> (input, Nothing))
+          [ "Q.x()"
+          , "[[x(^, @, y) -> [[q -> QQ]] ]]"
+          , "Q * !t1 * !t2"
+          , "Q.x(x -> ?)"
+          , "Q.x(L> Func)"
+          , "Q.x(D> --)"
+          , "Q.x(~1 -> ?)"
+          , "Q.x(L> !F)"
+          , "Q.x(D> !b)"
+          , "[[α0 -> Q.x]]"
+          , "[[x(α1) -> [[]] ]]"
+          , "[[y(!e) -> [[]] ]]"
+          , "[[z(w) -> Q.x]]"
+          , "Q.x(y(α1) -> [[]])"
+          , "Q.x(1, 2, !B)"
+          , "Q.x.α0"
+          , "Q.x(~1 -> Q.y, x -> 5, !B1)"
+          , "Q.x(𝐵1, 𝜏1 -> $, x -> 𝑒)"
+          , "[[ x -> \"\\uD800\"]]"
+          , "[[ x -> \"\\uDFFF\"]]"
+          , "[[ x -> \"\\uD835\\u0041\"]]"
+          , "[[ x -> 1, x -> 2 ]]"
+          , "⟦ k ↦ ⟦ λ ⤍ Foo, λ ⤍ Bar ⟧ ⟧"
+          , "⟦ k ↦ ⟦ Δ ⤍ 42-, Δ ⤍ 55- ⟧ ⟧"
+          ]
+      )
+  where
+    locatorAndApplicationCases =
       [
         ( "Φ.f(x ↦ ξ).y"
         , Just
@@ -118,7 +196,9 @@ spec = do
                 (ArTau (AtLabel "y") ExRoot)
             )
         )
-      , ("[[!B1, !B2]]", Just (ExFormation [BiMeta "B1", BiMeta "B2"]))
+      ]
+    metaAndAtomCases =
+      [ ("[[!B1, !B2]]", Just (ExFormation [BiMeta "B1", BiMeta "B2"]))
       , ("[[!B2, !t2 -> $]]", Just (ExFormation [BiMeta "B2", BiTau (AtMeta "t2") ExXi]))
       , ("!e1", Just (ExMeta "e1"))
       , ("!k1", Just (ExMeta "k1"))
@@ -135,7 +215,9 @@ spec = do
       , ("[[D> !d1]]", Just (ExFormation [BiDelta (BtMeta "d1")]))
       , ("[[L> Function]]", Just (ExFormation [BiLambda (Function "Function")]))
       , ("[[L> !F3]]", Just (ExFormation [BiLambda (FnMeta "F3")]))
-      , ("[[x() -> [[]] ]]", Just (ExFormation [BiTau (AtLabel "x") (ExFormation [])]))
+      ]
+    parameterCases =
+      [ ("[[x() -> [[]] ]]", Just (ExFormation [BiTau (AtLabel "x") (ExFormation [])]))
       ,
         ( "[[y(^,@,z) -> [[q -> Q.a]] ]]"
         , Just
@@ -174,7 +256,9 @@ spec = do
                 ]
             )
         )
-      ,
+      ]
+    nestedArgumentCases =
+      [
         ( "Q.x(a -> y, b -> [[]].z, c -> Q.y(d -> ^, e -> @))"
         , Just
             ( ExApplication
@@ -235,65 +319,8 @@ spec = do
         )
       ]
 
-  describe "just parses" $
-    forM_
-      [ "[[x -> $, y -> ?]]"
-      , "[[x() -> [[]] ]]"
-      , "Q.x.^.@.!t1"
-      , "[[x -> y.z]]"
-      , "[[x -> ^, y -> @, z -> !t]]"
-      , "Q.x(u -> a.b.c, v -> Q.a(w -> b), z -> [[]])"
-      , "Q.x(a -> y, b -> [[]].z, c -> Q.y(d -> ^, e -> @))"
-      , "[[x -> 5.plus(x -> 5), y -> \"hello\", z -> 42.5]]"
-      , "[[\n  x -> \"Hi\",\n  y -> 42\n]]"
-      , "[[x -> -42, y -> +34]]"
-      , "⟦x ↦ Φ.org.eolang(z ↦ ξ.f, φ ↦ ρ, t ↦ φ, first ↦ ⟦ λ ⤍ Function_name, Δ ⤍ 42- ⟧)⟧"
-      , "[[x -> 1.00e+3, y -> 2.32e-4]]"
-      , "[[ x -> \"\\u0001\\u0001\"]]"
-      , "[[ x -> \"\\uD835\\uDF11\"]]"
-      , "[[ x ↦ \"This plugin has \\x01\\x01\" ]]"
-      , "[[ !tfoo -> !e1Some, !t-BAR -> !e_123someW, !Bhi123 ]]"
-      , "[[ !B ]](𝜏 -> !e)"
-      , "[[ 𝜏 -> !e, 𝐵 ]]"
-      , "Q(x -> [[]])"
-      , "$(x -> [[]])"
-      , "[[ a -> [[ x -> ∅ ]], b -> $(x -> [[ ]]) ]]"
-      , "[[ a -> Q(^ -> [[ ]]) ]]"
-      ]
-      (\expr -> it expr (parseExpression expr `shouldSatisfy` isRight))
-
-  describe "prohibits" $
-    test
-      parseExpression
-      ( map
-          (\input -> (input, Nothing))
-          [ "Q.x()"
-          , "[[x(^, @, y) -> [[q -> QQ]] ]]"
-          , "Q * !t1 * !t2"
-          , "Q.x(x -> ?)"
-          , "Q.x(L> Func)"
-          , "Q.x(D> --)"
-          , "Q.x(~1 -> ?)"
-          , "Q.x(L> !F)"
-          , "Q.x(D> !b)"
-          , "[[α0 -> Q.x]]"
-          , "[[x(α1) -> [[]] ]]"
-          , "[[y(!e) -> [[]] ]]"
-          , "[[z(w) -> Q.x]]"
-          , "Q.x(y(α1) -> [[]])"
-          , "Q.x(1, 2, !B)"
-          , "Q.x.α0"
-          , "Q.x(~1 -> Q.y, x -> 5, !B1)"
-          , "Q.x(𝐵1, 𝜏1 -> $, x -> 𝑒)"
-          , "[[ x -> \"\\uD800\"]]"
-          , "[[ x -> \"\\uDFFF\"]]"
-          , "[[ x -> \"\\uD835\\u0041\"]]"
-          , "[[ x -> 1, x -> 2 ]]"
-          , "⟦ k ↦ ⟦ λ ⤍ Foo, λ ⤍ Bar ⟧ ⟧"
-          , "⟦ k ↦ ⟦ Δ ⤍ 42-, Δ ⤍ 55- ⟧ ⟧"
-          ]
-      )
-
+syntaxErrors :: Spec
+syntaxErrors = do
   describe "points at the typo instead of the beginning of the binding" $
     fails
       parseExpression
@@ -369,6 +396,8 @@ spec = do
           it (takeBaseName pack) (parseExpression content `shouldSatisfy` isRight)
       )
 
+typoPacks :: Spec
+typoPacks = do
   describe "process typo packs" $ do
     packs <- runIO (allPathsIn "test-resources/phi-typos-packs")
     forM_
@@ -404,6 +433,8 @@ spec = do
     parseExpression "⟦ target ↦ ξ ⟧(target ↦ ξ)"
       `shouldBe` Right (ExApplication (ExFormation [BiPair (PaTau pair)]) pair)
 
+bindingSyntax :: Spec
+bindingSyntax =
   describe "parse binding" $
     test
       parseBinding
@@ -455,6 +486,8 @@ spec = do
       , ("D>", Nothing)
       ]
 
+attributeSyntax :: Spec
+attributeSyntax = do
   describe "parse attribute" $
     test
       parseAttribute
@@ -533,6 +566,8 @@ spec = do
   it "rejects a control character in an attribute name" $
     parseAttribute "a\NULb" `shouldSatisfy` isLeft
 
+numberSyntax :: Spec
+numberSyntax = do
   describe "an arrow ends a meta variable" $
     forM_
       [ ("[[ !t1->$ ]]", "[[ !t1 -> $ ]]")
@@ -603,6 +638,8 @@ spec = do
       , ("$.nan", Just (ExDispatch ExXi (AtLabel "nan")))
       ]
 
+throwingParsers :: Spec
+throwingParsers = do
   describe "parseExpressionThrows" $
     forM_
       [ ("returns expression on valid input 'T'", "T", Just ExTermination)
@@ -680,6 +717,8 @@ spec = do
       , ("ξ.φ", Just (ExDispatch ExXi AtPhi))
       ]
 
+compoundSyntax :: Spec
+compoundSyntax = do
   describe "parse labels with special characters" $
     test
       parseExpression
@@ -747,6 +786,8 @@ spec = do
         )
       ]
 
+metaSyntax :: Spec
+metaSyntax = do
   describe "parse meta expressions" $
     test
       parseExpression
@@ -801,6 +842,8 @@ spec = do
       , ("𝑘1.x", Just (ExDispatch (ExMeta "k1") (AtLabel "x")))
       ]
 
+parserDiagnostics :: Spec
+parserDiagnostics = do
   describe "ParserException Show instance" $
     forM_
       [
@@ -880,6 +923,8 @@ spec = do
       , ("[[ x -> \"\\uDFFF\"]]", "Unexpected low surrogate:")
       ]
 
+formationSugar :: Spec
+formationSugar = do
   describe "parse the one-binding formation sugar" $
     forM_
       [ ("FF-AA:Δ", "⟦ Δ ⤍ FF-AA ⟧")
@@ -958,6 +1003,8 @@ spec = do
           ]
       )
 
+inlineVoids :: Spec
+inlineVoids = do
   describe "rejects inline voids in an argument of an application (#2258)" $
     test
       parseExpression
@@ -1019,6 +1066,8 @@ spec = do
       , ("⟦ y ↦ ξ, x -> ξ ⟧", "expression:1:12:")
       ]
 
+monoform :: Spec
+monoform = do
   describe "accepts a program spelled in one script under monoform" $
     test
       (parseExpression' MONOFORM)
