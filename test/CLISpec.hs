@@ -4011,24 +4011,24 @@ protocolExamples = describe "--protocol" $ do
           withStdin chained $
             testCLISucceeded ["dataize", symbolic, "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"] []
           records <- readProtocol path
-          expected <- readUtf8 "test-resources/cli/protocol/chained.txt"
-          lines records `shouldBe` lines expected
+          expected <- Yaml.decodeFileThrow "test-resources/cli/protocol/chained-minutes.yaml"
+          lines records `shouldBe` expected
       it "numbers the firings of different entries apart" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
           hClose stream
           withStdin mixed $
             testCLISucceeded ["dataize", symbolic, "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"] []
           records <- readProtocol path
-          expected <- readUtf8 "test-resources/cli/protocol/mixed.txt"
-          lines records `shouldBe` lines expected
+          expected <- Yaml.decodeFileThrow "test-resources/cli/protocol/mixed-minutes.yaml"
+          lines records `shouldBe` expected
       it "nests the firing an operand of another firing brought down" $
         withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
           hClose stream
           withStdin nested $
             testCLISucceeded ["dataize", symbolic, "--minutes=" ++ path, "--quiet", "--sweet", "--hide-rho"] []
           records <- readProtocol path
-          expected <- readUtf8 "test-resources/cli/protocol/nested.txt"
-          lines records `shouldBe` lines expected
+          expected <- Yaml.decodeFileThrow "test-resources/cli/protocol/nested-minutes.yaml"
+          lines records `shouldBe` expected
       it "writes a stuck firing to the XML protocol" $
         withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
           hClose stream
@@ -4474,8 +4474,8 @@ protocolExamples = describe "--protocol" $ do
               withStdin chained $
                 testCLISucceeded ["dataize", symbolic, "--protocol=" ++ path, "--quiet", "--sweet", "--hide-rho"] []
               records <- readProtocol path
-              expected <- readUtf8 "test-resources/cli/protocol/chained.xml"
-              lines records `shouldBe` lines expected
+              expected <- Yaml.decodeFileThrow "test-resources/cli/protocol/chained-protocol.yaml"
+              lines records `shouldBe` expected
           it "writes a firing whose two sides do not join as diverged, naming both sides" $
             withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
               hClose stream
@@ -4649,8 +4649,8 @@ protocolExamples = describe "--protocol" $ do
               withStdin nested $
                 testCLISucceeded ["dataize", symbolic, "--protocol=" ++ path, "--quiet", "--sweet", "--hide-rho"] []
               records <- readProtocol path
-              expected <- readUtf8 "test-resources/cli/protocol/nested.xml"
-              lines records `shouldBe` lines expected
+              expected <- Yaml.decodeFileThrow "test-resources/cli/protocol/nested-protocol.yaml"
+              lines records `shouldBe` expected
         xmlUnansweredFunction :: Spec
         xmlUnansweredFunction = it "records a λ function no entry answers as a childless element" $
           withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
