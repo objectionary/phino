@@ -37,6 +37,20 @@ import Yaml (ExtraArgument (..))
 
 spec :: Spec
 spec = do
+  primitiveOutput
+  voidFormations
+  dataOutput
+  compressedOutput
+  defaultLayout
+  hiddenRho
+  nodeOutput
+  substitutions
+  substitutionMargins
+  nestedRho
+  formationSugar
+
+primitiveOutput :: Spec
+primitiveOutput = do
   describe "printExpression with ASCII singleline renders primitives" $
     forM_
       [ ("ξ renders as $", ExXi, "$")
@@ -86,6 +100,8 @@ spec = do
       (SWEET, ASCII, SINGLELINE, defaultMargin)
       `shouldContain` "a50000"
 
+voidFormations :: Spec
+voidFormations = do
   describe "a nested formation of only voids" $ do
     let expr =
           ExFormation
@@ -160,6 +176,8 @@ spec = do
               `shouldBe` Right expr
       )
 
+dataOutput :: Spec
+dataOutput = do
   describe "printExpression writes data with meta bytes in full instead of crashing" $
     forM_
       [ ("a number, sweet", DataNumber (BtMeta "d1"), SWEET)
@@ -231,6 +249,8 @@ spec = do
             parseExpression printed `shouldBe` Right expr
       )
 
+compressedOutput :: Spec
+compressedOutput = do
   describe "printExpression keeps a string with a non-UTF-8 datum in byte form" $
     forM_
       [ ("a lone 0xFE", BtOne "FE")
@@ -310,6 +330,8 @@ spec = do
           printed = printExpression' expr (SWEET, UNICODE, MULTILINE, 30)
       printed `shouldContain` "\\phinoMeet{5}{ ⟦ alpha ↦ Φ, beta ↦ Φ, gamma ↦ Φ ⟧ }"
 
+defaultLayout :: Spec
+defaultLayout = do
   describe "printExpression with default config" $
     forM_
       [ ("empty formation", ExFormation [], "⟦⟧")
@@ -341,6 +363,8 @@ spec = do
           it desc (printExpression' expr (SALTY, UNICODE, SINGLELINE, defaultMargin) `shouldBe` expected)
       )
 
+hiddenRho :: Spec
+hiddenRho = do
   describe "printExpressionHidingRho strips every rho binding for --hide-rho" $ do
     let issueExpr =
           ExFormation
@@ -416,6 +440,8 @@ spec = do
           it desc (printAttribute attr `shouldBe` expected)
       )
 
+nodeOutput :: Spec
+nodeOutput = do
   describe "printBinding renders as a one-binding formation" $
     forM_
       [ ("tau binding", BiTau (AtLabel "x") ExRoot, "Φ:x")
@@ -450,6 +476,8 @@ spec = do
           it desc (printExtraArg arg `shouldContain` expected)
       )
 
+substitutions :: Spec
+substitutions =
   describe "printSubsts and printSubsts' render substitutions" $
     forM_
       [
@@ -514,6 +542,8 @@ spec = do
           it desc (printSubsts' substs config `shouldBe` expected)
       )
 
+substitutionMargins :: Spec
+substitutionMargins =
   describe "a substitution printed at the margin" $ do
     let value =
           ExApplication
@@ -579,6 +609,8 @@ spec = do
       unless (actual == "bnd >> ⟦\n  a ↦ Φ.b,\n  c ↦ Φ.d\n⟧") $
         expectationFailure ("The bindings did not wrap after the prefix, got " ++ show actual)
 
+nestedRho :: Spec
+nestedRho = do
   describe "printExpressionHidingRho strips rho at every nesting depth" $
     it "three nested formations, each with its own rho" $ do
       let deep =
@@ -650,6 +682,8 @@ spec = do
             parseExpression (printExpression' expr (sugar, encoding, line, 20)) `shouldBe` Right expr
       )
 
+formationSugar :: Spec
+formationSugar =
   describe "printExpression' writes the one-binding sugar in the sweet syntax only" $
     forM_
       [ ("⟦ x ↦ ξ.a ⟧", SWEET, UNICODE, "a:x")

@@ -33,6 +33,12 @@ import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec
 spec = do
+  postponedSides
+  sideValues
+  visibleSides
+
+postponedSides :: Spec
+postponedSides = do
   describe "postponed" $ do
     it "keeps the term waiting under the name it gives" $ do
       store <- sides
@@ -83,6 +89,9 @@ spec = do
       name <- postponed store (ExDispatch ExXi (AtLabel "юг"))
       ripe store name (ExFormation [BiVoid (AtLabel "ñe")])
       redubbed store name (ExFormation [BiVoid (AtLabel "ñe")]) >>= (`shouldBe` name)
+
+sideValues :: Spec
+sideValues = do
   describe "worths" $ do
     let worth :: (Expression -> Bool) -> (Sides -> IO Expression) -> IO (Maybe Worth)
         worth normal naming = do
@@ -153,6 +162,9 @@ spec = do
           (ExFormation [BiTau (AtLabel "оó") name])
       found
         `shouldBe` ExFormation [BiTau (AtLabel "оó") (ExDispatch (ExDispatch ExXi (AtLabel "цк")) (AtLabel "ß"))]
+
+visibleSides :: Spec
+visibleSides = do
   describe "spelled" $
     it "walks every distinct term once in a term holding the level below it twice" $ do
       let doubled :: Expression -> Expression

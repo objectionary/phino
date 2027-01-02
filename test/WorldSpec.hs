@@ -19,113 +19,7 @@ spec :: Spec
 spec = do
   describe "tells whether the world spells a symbol in an object a term leads to" $
     forM_
-      [ ("finds the symbol of the object a path names", "⟦ klon ↦ 𝜎7:λ ⟧", "Φ.klon", True)
-      , ("finds no symbol of an object no path names", "⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦⟧ ⟧", "Φ.dub", False)
-      ,
-        ( "finds no symbol the term spells beside a path to another object"
-        , "⟦ main ↦ 𝜎7:λ, klon ↦ 𝜎3:λ ⟧"
-        , "⟦ x ↦ 𝜎7:λ, y ↦ Φ.klon ⟧"
-        , False
-        )
-      ,
-        ( "finds a symbol behind a path of another object"
-        , "⟦ klon ↦ ⟦ φ ↦ Φ.dub ⟧, dub ↦ ⟦ φ ↦ 𝜎7:λ ⟧ ⟧"
-        , "⟦ x ↦ Φ.klon ⟧"
-        , True
-        )
-      ,
-        ( "finds a symbol in an argument of a call the world makes"
-        , "⟦ klon ↦ Φ.dub( φ ↦ 𝜎7:λ ), dub ↦ ⟦ φ ↦ ∅ ⟧ ⟧"
-        , "Φ.klon.φ"
-        , True
-        )
-      ,
-        ( "finds no symbol of a sibling of the object a path names"
-        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦⟧ ⟧ ⟧"
-        , "Φ.haj.dub"
-        , False
-        )
-      ,
-        ( "finds the symbol of a sibling the object reads"
-        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ξ.klon ⟧ ⟧"
-        , "Φ.haj.dub"
-        , True
-        )
-      ,
-        ( "finds the symbol of a sibling the object reads through its parent"
-        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦ φ ↦ ξ.ρ.klon ⟧ ⟧ ⟧"
-        , "Φ.haj.dub"
-        , True
-        )
-      ,
-        ( "finds the symbol of a sibling the object hands over with its parent"
-        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦ φ ↦ Φ.jel( x ↦ ξ.ρ ) ⟧ ⟧, jel ↦ ⟦ x ↦ ∅ ⟧ ⟧"
-        , "Φ.haj.dub"
-        , True
-        )
-      ,
-        ( "finds the symbol of an object of the world a nested one reads through its parents"
-        , "⟦ klon ↦ 𝜎7:λ, haj ↦ ⟦ dub ↦ ⟦ φ ↦ ξ.ρ.ρ.klon ⟧ ⟧ ⟧"
-        , "Φ.haj.dub"
-        , True
-        )
-      ,
-        ( "finds the symbol an argument reads through the parent of the object it goes to"
-        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦ x ↦ ∅ ⟧ ⟧, jel ↦ Φ.haj.dub( x ↦ ⟦ φ ↦ ξ.ρ.ρ.klon ⟧ ) ⟧"
-        , "Φ.jel"
-        , True
-        )
-      ,
-        ( "finds the symbol read through the parent of a copy"
-        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦ x ↦ ∅ ⟧ ⟧ ⟧"
-        , "Φ.haj.dub( x ↦ ⟦⟧ ).ρ.klon"
-        , True
-        )
-      ,
-        ( "finds the symbol the term reads through the root it binds to ρ"
-        , "⟦ klon ↦ 𝜎7:λ ⟧"
-        , "⟦ φ ↦ ξ.ρ.klon, ρ ↦ Φ ⟧"
-        , True
-        )
-      ,
-        ( "finds the symbol the term reads through the parent of its parent"
-        , "⟦ klon ↦ 𝜎7:λ ⟧"
-        , "⟦ φ ↦ ξ.ρ.ρ.klon, ρ ↦ ⟦ ρ ↦ Φ ⟧ ⟧"
-        , True
-        )
-      ,
-        ( "finds the symbol the term reads through a parent nobody knows"
-        , "⟦ klon ↦ 𝜎7:λ ⟧"
-        , "⟦ x ↦ ∅, φ ↦ ξ.x.ρ.klon ⟧"
-        , True
-        )
-      ,
-        ( "finds every symbol once the term hands the root over"
-        , "⟦ klon ↦ 𝜎7:λ ⟧"
-        , "⟦ x ↦ Φ, φ ↦ ξ.x.klon ⟧"
-        , True
-        )
-      , ("finds no symbol in the root the term only binds to ρ", "⟦ klon ↦ 𝜎7:λ ⟧", "⟦ ρ ↦ Φ ⟧", False)
-      ,
-        ( "finds the symbol of an attribute a decorated object may hold"
-        , "⟦ klon ↦ ⟦ φ ↦ 𝜎7:λ ⟧ ⟧"
-        , "Φ.klon.luc"
-        , True
-        )
-      ,
-        ( "finds no symbol of an attribute no object holds"
-        , "⟦ klon ↦ ⟦ vetka ↦ 𝜎7:λ ⟧ ⟧"
-        , "Φ.klon.luc"
-        , False
-        )
-      , ("finds no symbol of a void", "⟦ klon ↦ ⟦ luc ↦ ∅, vetka ↦ 𝜎7:λ ⟧ ⟧", "Φ.klon.luc", False)
-      ,
-        ( "finds a symbol behind two objects that name each other"
-        , "⟦ klon ↦ ⟦ x ↦ Φ.dub ⟧, dub ↦ ⟦ y ↦ Φ.klon, z ↦ 𝜎7:λ ⟧ ⟧"
-        , "Φ.klon"
-        , True
-        )
-      ]
+      (objectPaths ++ parentPaths ++ rootAndDecorationPaths)
       ( \(desc, whole, term, expected) -> it desc $ do
           univ <- parseExpressionThrows whole
           expr <- parseExpressionThrows term
@@ -200,3 +94,116 @@ spec = do
         found <-
           timeout 10000000 (evaluate (spells (const Nothing) (world (const []) univ) [asked deep] [8]))
         found `shouldBe` Just False
+  where
+    objectPaths =
+      [ ("finds the symbol of the object a path names", "⟦ klon ↦ 𝜎7:λ ⟧", "Φ.klon", True)
+      , ("finds no symbol of an object no path names", "⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦⟧ ⟧", "Φ.dub", False)
+      ,
+        ( "finds no symbol the term spells beside a path to another object"
+        , "⟦ main ↦ 𝜎7:λ, klon ↦ 𝜎3:λ ⟧"
+        , "⟦ x ↦ 𝜎7:λ, y ↦ Φ.klon ⟧"
+        , False
+        )
+      ,
+        ( "finds a symbol behind a path of another object"
+        , "⟦ klon ↦ ⟦ φ ↦ Φ.dub ⟧, dub ↦ ⟦ φ ↦ 𝜎7:λ ⟧ ⟧"
+        , "⟦ x ↦ Φ.klon ⟧"
+        , True
+        )
+      ,
+        ( "finds a symbol in an argument of a call the world makes"
+        , "⟦ klon ↦ Φ.dub( φ ↦ 𝜎7:λ ), dub ↦ ⟦ φ ↦ ∅ ⟧ ⟧"
+        , "Φ.klon.φ"
+        , True
+        )
+      ,
+        ( "finds no symbol of a sibling of the object a path names"
+        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦⟧ ⟧ ⟧"
+        , "Φ.haj.dub"
+        , False
+        )
+      ,
+        ( "finds the symbol of a sibling the object reads"
+        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ξ.klon ⟧ ⟧"
+        , "Φ.haj.dub"
+        , True
+        )
+      ]
+    parentPaths =
+      [
+        ( "finds the symbol of a sibling the object reads through its parent"
+        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦ φ ↦ ξ.ρ.klon ⟧ ⟧ ⟧"
+        , "Φ.haj.dub"
+        , True
+        )
+      ,
+        ( "finds the symbol of a sibling the object hands over with its parent"
+        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦ φ ↦ Φ.jel( x ↦ ξ.ρ ) ⟧ ⟧, jel ↦ ⟦ x ↦ ∅ ⟧ ⟧"
+        , "Φ.haj.dub"
+        , True
+        )
+      ,
+        ( "finds the symbol of an object of the world a nested one reads through its parents"
+        , "⟦ klon ↦ 𝜎7:λ, haj ↦ ⟦ dub ↦ ⟦ φ ↦ ξ.ρ.ρ.klon ⟧ ⟧ ⟧"
+        , "Φ.haj.dub"
+        , True
+        )
+      ,
+        ( "finds the symbol an argument reads through the parent of the object it goes to"
+        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦ x ↦ ∅ ⟧ ⟧, jel ↦ Φ.haj.dub( x ↦ ⟦ φ ↦ ξ.ρ.ρ.klon ⟧ ) ⟧"
+        , "Φ.jel"
+        , True
+        )
+      ,
+        ( "finds the symbol read through the parent of a copy"
+        , "⟦ haj ↦ ⟦ klon ↦ 𝜎7:λ, dub ↦ ⟦ x ↦ ∅ ⟧ ⟧ ⟧"
+        , "Φ.haj.dub( x ↦ ⟦⟧ ).ρ.klon"
+        , True
+        )
+      ,
+        ( "finds the symbol the term reads through the root it binds to ρ"
+        , "⟦ klon ↦ 𝜎7:λ ⟧"
+        , "⟦ φ ↦ ξ.ρ.klon, ρ ↦ Φ ⟧"
+        , True
+        )
+      ,
+        ( "finds the symbol the term reads through the parent of its parent"
+        , "⟦ klon ↦ 𝜎7:λ ⟧"
+        , "⟦ φ ↦ ξ.ρ.ρ.klon, ρ ↦ ⟦ ρ ↦ Φ ⟧ ⟧"
+        , True
+        )
+      ,
+        ( "finds the symbol the term reads through a parent nobody knows"
+        , "⟦ klon ↦ 𝜎7:λ ⟧"
+        , "⟦ x ↦ ∅, φ ↦ ξ.x.ρ.klon ⟧"
+        , True
+        )
+      ]
+    rootAndDecorationPaths =
+      [
+        ( "finds every symbol once the term hands the root over"
+        , "⟦ klon ↦ 𝜎7:λ ⟧"
+        , "⟦ x ↦ Φ, φ ↦ ξ.x.klon ⟧"
+        , True
+        )
+      , ("finds no symbol in the root the term only binds to ρ", "⟦ klon ↦ 𝜎7:λ ⟧", "⟦ ρ ↦ Φ ⟧", False)
+      ,
+        ( "finds the symbol of an attribute a decorated object may hold"
+        , "⟦ klon ↦ ⟦ φ ↦ 𝜎7:λ ⟧ ⟧"
+        , "Φ.klon.luc"
+        , True
+        )
+      ,
+        ( "finds no symbol of an attribute no object holds"
+        , "⟦ klon ↦ ⟦ vetka ↦ 𝜎7:λ ⟧ ⟧"
+        , "Φ.klon.luc"
+        , False
+        )
+      , ("finds no symbol of a void", "⟦ klon ↦ ⟦ luc ↦ ∅, vetka ↦ 𝜎7:λ ⟧ ⟧", "Φ.klon.luc", False)
+      ,
+        ( "finds a symbol behind two objects that name each other"
+        , "⟦ klon ↦ ⟦ x ↦ Φ.dub ⟧, dub ↦ ⟦ y ↦ Φ.klon, z ↦ 𝜎7:λ ⟧ ⟧"
+        , "Φ.klon"
+        , True
+        )
+      ]

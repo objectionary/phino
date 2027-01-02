@@ -25,6 +25,13 @@ biPairASCII = BI_PAIR (PA_TAU (AT_PHI AT) ARROW' leafExprASCII) (BDS_EMPTY (TAB 
 
 spec :: Spec
 spec = do
+  asciiBindings
+  asciiArguments
+  asciiConditions
+  asciiExtras
+
+asciiBindings :: Spec
+asciiBindings = do
   describe "toASCII on EXPRESSION" $ do
     forM_
       [ ("EX_GLOBAL becomes Q", toASCII (EX_GLOBAL Φ), EX_GLOBAL Q)
@@ -101,6 +108,8 @@ spec = do
       ]
       (\(desc, actual, expected) -> it desc (actual `shouldBe` expected))
 
+asciiArguments :: Spec
+asciiArguments = do
   describe "toASCII on BINDINGS" $
     forM_
       [
@@ -179,6 +188,8 @@ spec = do
       ]
       (\(desc, actual, expected) -> it desc (actual `shouldBe` expected))
 
+asciiConditions :: Spec
+asciiConditions = do
   describe "toASCII on ATTRIBUTE" $
     forM_
       [ ("AT_PHI becomes AT", toASCII (AT_PHI PHI), AT_PHI AT)
@@ -256,6 +267,8 @@ spec = do
       ]
       (\(desc, actual, expected) -> it desc (actual `shouldBe` expected))
 
+asciiExtras :: Spec
+asciiExtras = do
   describe "toASCII on EXTRA_ARG" $
     forM_
       [ ("recurses through ARG_ATTR", toASCII (ARG_ATTR (AT_PHI PHI)), ARG_ATTR (AT_PHI AT))

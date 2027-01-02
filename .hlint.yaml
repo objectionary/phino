@@ -21,4 +21,5 @@
 - modules:
     - {name: [Prelude], within: []}
 
-# Custom rules for this project can be added here
+# Report functions spanning 100 lines or more.
+- smell: {type: long functions, limit: 100}

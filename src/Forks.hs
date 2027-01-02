@@ -116,12 +116,9 @@ joined' worth left right spent =
               , joining'{_joints = IntMap.insertWith (++) (keyed one two) [((one, two), term)] (_joints joining')}
               )
           )
-            <$> goNames (named one) (named two) one two joining
+            <$> goNames (worthOf worth one) (worthOf worth two) one two joining
     keyed :: Expression -> Expression -> Int
     keyed one two = hashExpression one * 1099511628211 + hashExpression two
-    named :: Expression -> Maybe Worth
-    named (ExMeta name) = worth name
-    named _ = Nothing
     goNames ::
       Maybe Worth ->
       Maybe Worth ->
@@ -136,10 +133,6 @@ joined' worth left right spent =
       | otherwise =
           within
             (uncurry (kept one (opened before one)) <$> goExpr (opened before one) (opened after two) joining)
-    kept :: Expression -> Expression -> Expression -> Joining -> (Expression, Joining)
-    kept name body term joining
-      | term == body = (name, joining)
-      | otherwise = (term, joining{_revealed = term : _revealed joining})
     opened :: Maybe Worth -> Expression -> Expression
     opened (Just (Known term)) _ = term
     opened _ term = term
@@ -157,8 +150,8 @@ joined' worth left right spent =
       | prefix == prefix' && idx == idx' =
           within (first (ExPhiAgain prefix idx) <$> goExpr one two joining)
     goParts ExTermination ExTermination joining = Right (ExTermination, joining)
-    goParts ExTermination two joining = faced (,) two joining
-    goParts one ExTermination joining = faced (flip (,)) one joining
+    goParts ExTermination two joining = faced worth (,) two joining
+    goParts one ExTermination joining = faced worth (flip (,)) one joining
     goParts one two joining = same one two joining
     goBinding :: Binding -> Binding -> Joining -> Either [Attribute] (Binding, Joining)
     goBinding (BiTau attr one) (BiTau attr' two) joining
@@ -191,63 +184,78 @@ joined' worth left right spent =
     same one two joining
       | one == two = Right (one, joining)
       | otherwise = Left []
-    faced ::
-      (Int -> Int -> (Int, Int)) -> Expression -> Joining -> Either [Attribute] (Expression, Joining)
-    faced pair side joining
-      | hidden
-      , waiting@(_ : _) <- snd veils =
-          Right (side, joining{_waiting = Set.union (Set.fromList waiting) (_waiting joining)})
-      | hidden, not (fst veils) = Left []
-      | otherwise = Right (evalState ((,) <$> goFaced side <*> gets fst) (joining', IntMap.empty))
-      where
-        hidden :: Bool
-        hidden = null (symbols side)
-        veils :: (Bool, [T.Text])
-        veils = veiled worth side
-        (termination, joining') =
-          maybe
-            ( succ (_spent joining)
-            , joining{_spent = succ (_spent joining), _bottom = Just (succ (_spent joining))}
-            )
-            (,joining)
-            (_bottom joining)
-        goFaced :: Expression -> State Facing Expression
-        goFaced expr =
-          gets (lookup expr . IntMap.findWithDefault [] (hashExpression expr) . snd)
-            >>= maybe
-              ( goFacedParts expr >>= \term -> term <$ modify' (second (IntMap.insertWith (++) (hashExpression expr) [(expr, term)]))
-              )
-              pure
-        goFacedParts :: Expression -> State Facing Expression
-        goFacedParts (ExFormation bds) = ExFormation <$> mapM goFacedBinding bds
-        goFacedParts (ExApplication expr arg) = ExApplication <$> goFaced expr <*> goFacedArgument arg
-        goFacedParts (ExDispatch expr attr) = (`ExDispatch` attr) <$> goFaced expr
-        goFacedParts (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goFaced expr
-        goFacedParts (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goFaced expr
-        goFacedParts name@(ExMeta _)
-          | hidden
-          , Just (Known term) <- named name =
-              goFaced term >>= \made -> state (\(current, memo) -> second (,memo) (kept name term made current))
-        goFacedParts expr = pure expr
-        goFacedBinding :: Binding -> State Facing Binding
-        goFacedBinding (BiTau attr expr) = BiTau attr <$> goFaced expr
-        goFacedBinding (BiLambda (FnSymbol idx)) =
-          BiLambda . FnSymbol
-            <$> state (\(current, memo) -> (,memo) <$> picked (pair termination idx) current)
-        goFacedBinding bd = pure bd
-        goFacedArgument :: Argument -> State Facing Argument
-        goFacedArgument (ArTau attr expr) = ArTau attr <$> goFaced expr
-    picked :: (Int, Int) -> Joining -> (Int, Joining)
-    picked pair joining = case Map.lookup pair (_names joining) of
-      Just name -> (name, joining)
-      Nothing ->
+
+worthOf :: (T.Text -> Maybe Worth) -> Expression -> Maybe Worth
+worthOf worth (ExMeta name) = worth name
+worthOf _ _ = Nothing
+
+kept :: Expression -> Expression -> Expression -> Joining -> (Expression, Joining)
+kept name body term joining
+  | term == body = (name, joining)
+  | otherwise = (term, joining{_revealed = term : _revealed joining})
+
+faced ::
+  (T.Text -> Maybe Worth) ->
+  (Int -> Int -> (Int, Int)) ->
+  Expression ->
+  Joining ->
+  Either [Attribute] (Expression, Joining)
+faced worth pair side joining
+  | hidden
+  , waiting@(_ : _) <- snd veils =
+      Right (side, joining{_waiting = Set.union (Set.fromList waiting) (_waiting joining)})
+  | hidden, not (fst veils) = Left []
+  | otherwise = Right (evalState ((,) <$> goFaced side <*> gets fst) (joining', IntMap.empty))
+  where
+    hidden :: Bool
+    hidden = null (symbols side)
+    veils :: (Bool, [T.Text])
+    veils = veiled worth side
+    (termination, joining') =
+      maybe
         ( succ (_spent joining)
-        , joining
-            { _spent = succ (_spent joining)
-            , _names = Map.insert pair (succ (_spent joining)) (_names joining)
-            , _made = (succ (_spent joining), pair) : _made joining
-            }
+        , joining{_spent = succ (_spent joining), _bottom = Just (succ (_spent joining))}
         )
+        (,joining)
+        (_bottom joining)
+    goFaced :: Expression -> State Facing Expression
+    goFaced expr =
+      gets (lookup expr . IntMap.findWithDefault [] (hashExpression expr) . snd)
+        >>= maybe
+          ( goFacedParts expr >>= \term -> term <$ modify' (second (IntMap.insertWith (++) (hashExpression expr) [(expr, term)]))
+          )
+          pure
+    goFacedParts :: Expression -> State Facing Expression
+    goFacedParts (ExFormation bds) = ExFormation <$> mapM goFacedBinding bds
+    goFacedParts (ExApplication expr arg) = ExApplication <$> goFaced expr <*> goFacedArgument arg
+    goFacedParts (ExDispatch expr attr) = (`ExDispatch` attr) <$> goFaced expr
+    goFacedParts (ExPhiMeet prefix idx expr) = ExPhiMeet prefix idx <$> goFaced expr
+    goFacedParts (ExPhiAgain prefix idx expr) = ExPhiAgain prefix idx <$> goFaced expr
+    goFacedParts name@(ExMeta _)
+      | hidden
+      , Just (Known term) <- worthOf worth name =
+          goFaced term >>= \made -> state (\(current, memo) -> second (,memo) (kept name term made current))
+    goFacedParts expr = pure expr
+    goFacedBinding :: Binding -> State Facing Binding
+    goFacedBinding (BiTau attr expr) = BiTau attr <$> goFaced expr
+    goFacedBinding (BiLambda (FnSymbol idx)) =
+      BiLambda . FnSymbol
+        <$> state (\(current, memo) -> (,memo) <$> picked (pair termination idx) current)
+    goFacedBinding bd = pure bd
+    goFacedArgument :: Argument -> State Facing Argument
+    goFacedArgument (ArTau attr expr) = ArTau attr <$> goFaced expr
+
+picked :: (Int, Int) -> Joining -> (Int, Joining)
+picked pair joining = case Map.lookup pair (_names joining) of
+  Just name -> (name, joining)
+  Nothing ->
+    ( succ (_spent joining)
+    , joining
+        { _spent = succ (_spent joining)
+        , _names = Map.insert pair (succ (_spent joining)) (_names joining)
+        , _made = (succ (_spent joining), pair) : _made joining
+        }
+    )
 
 veiled :: (T.Text -> Maybe Worth) -> Expression -> (Bool, [T.Text])
 veiled worth whole = go [whole] IntMap.empty (False, [])

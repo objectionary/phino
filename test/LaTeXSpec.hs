@@ -55,6 +55,16 @@ latexPack = Yaml.decodeFileThrow
 
 spec :: Spec
 spec = do
+  printedExamples
+  formationConditions
+  rewriteSequences
+  expressionMatches
+  rewriteExplanations
+  inferenceExplanations
+  singleUseMetas
+
+printedExamples :: Spec
+printedExamples = do
   describe "LaTeX printing packs" $ do
     let resources = "test-resources/latex-packs"
     packs <- runIO (allPathsIn resources)
@@ -131,6 +141,8 @@ spec = do
           , "  ]] \\phiNormalize[\\nameref{r:second}]"
           ]
 
+formationConditions :: Spec
+formationConditions =
   describe "renders the 'formation' condition" $
     forM_
       [ ("formation", Y.IsFormation (ExMeta "n"), "{ \\phinoIsFormation{ n } }")
@@ -161,6 +173,8 @@ spec = do
       ]
       (\(desc, cond, expected) -> it desc (conditionToLatex (Just cond) `shouldBe` expected))
 
+rewriteSequences :: Spec
+rewriteSequences = do
   describe "expressionToLaTeX" $ do
     forM_
       [
@@ -232,203 +246,210 @@ spec = do
       )
 
   describe "rewrittensToLatex" $ do
-    it "trails a chain that ran out before its first step off with the arrow of normalization" $ do
-      step1 <- parseExpressionThrows "[[ x -> Q.y ]]"
-      latex <- rewrittensToLatex ([(step1, Nothing)], True) defaultLatexContext
-      latex
-        `shouldBe` "\\begin{phiquation}\nQ . |y| : |x| \\phiNormalize\n  \\phiNormalize \\dots\n\\end{phiquation}"
+    sequenceArrows
+    focusedSteps
+    compressedSequences
+  where
+    sequenceArrows = do
+      it "trails a chain that ran out before its first step off with the arrow of normalization" $ do
+        step1 <- parseExpressionThrows "[[ x -> Q.y ]]"
+        latex <- rewrittensToLatex ([(step1, Nothing)], True) defaultLatexContext
+        latex
+          `shouldBe` "\\begin{phiquation}\nQ . |y| : |x| \\phiNormalize\n  \\phiNormalize \\dots\n\\end{phiquation}"
 
-    it "trails a chain that ran out of steps off with the arrow of its last step" $ do
-      first <- parseExpressionThrows "[[ k -> Q.m ]]"
-      second <- parseExpressionThrows "[[ k -> Q.w ]]"
-      latex <-
-        rewrittensToLatex ([(first, Just (Morphing, "mphi")), (second, Nothing)], True) defaultLatexContext
-      latex
-        `shouldBe` intercalate
-          "\n"
-          [ "\\begin{phiquation}"
-          , "Q . |m| : |k| \\phiMorph[\\nameref{r:mphi}]"
-          , "  \\phiMorph Q . |w| : |k| \\phiMorph"
-          , "  \\phiMorph \\dots"
-          , "\\end{phiquation}"
-          ]
+      it "trails a chain that ran out of steps off with the arrow of its last step" $ do
+        first <- parseExpressionThrows "[[ k -> Q.m ]]"
+        second <- parseExpressionThrows "[[ k -> Q.w ]]"
+        latex <-
+          rewrittensToLatex ([(first, Just (Morphing, "mphi")), (second, Nothing)], True) defaultLatexContext
+        latex
+          `shouldBe` intercalate
+            "\n"
+            [ "\\begin{phiquation}"
+            , "Q . |m| : |k| \\phiMorph[\\nameref{r:mphi}]"
+            , "  \\phiMorph Q . |w| : |k| \\phiMorph"
+            , "  \\phiMorph \\dots"
+            , "\\end{phiquation}"
+            ]
 
-    forM_
-      [ (Normalization, "\\phiNormalize", "[\\nameref{r:tv}]")
-      , (Morphing, "\\phiMorph", "[\\nameref{r:tv}]")
-      , (Dataization, "\\phiDataize", "[\\nameref{r:tv}]")
-      , (Evaluation, "\\phiEvaluate", "")
-      , (Contextualization, "\\phiContextualize", "")
-      ]
-      ( \(judgment, arrow, reference) ->
-          it
-            ( "ends a step taken by "
-                ++ show judgment
-                ++ " with "
-                ++ arrow
-                ++ reference
-                ++ " and opens the next one with "
-                ++ arrow
-            )
-            $ do
-              first <- parseExpressionThrows "[[ q -> Q.f ]]"
-              second <- parseExpressionThrows "[[ q -> Q.j ]]"
-              latex <-
-                rewrittensToLatex ([(first, Just (judgment, "tv")), (second, Nothing)], False) defaultLatexContext
-              latex
-                `shouldBe` intercalate
-                  "\n"
-                  [ "\\begin{phiquation}"
-                  , "Q . |f| : |q| " ++ arrow ++ reference
-                  , "  " ++ arrow ++ " Q . |j| : |q|{.}"
-                  , "\\end{phiquation}"
-                  ]
-      )
-
-    it "opens every step with the arrow of the judgment that took the step before it" $ do
-      first <- parseExpressionThrows "[[ u -> Q.g ]]"
-      second <- parseExpressionThrows "[[ u -> Q.h ]]"
-      third <- parseExpressionThrows "[[ D> 07- ]]"
-      latex <-
-        rewrittensToLatex
-          ( [(first, Just (Normalization, "copy")), (second, Just (Dataization, "box")), (third, Nothing)]
-          , False
-          )
-          defaultLatexContext
-      latex
-        `shouldBe` intercalate
-          "\n"
-          [ "\\begin{phiquation}"
-          , "Q . |g| : |u| \\phiNormalize[\\nameref{r:copy}]"
-          , "  \\phiNormalize Q . |h| : |u| \\phiDataize[\\nameref{r:box}]"
-          , "  \\phiDataize |07-| : D{.}"
-          , "\\end{phiquation}"
-          ]
-
-    it "renders a 'where' function with a hyphen as a valid macro" $ do
-      ptn <- parseExpressionThrows "Q.x"
-      explainRules
-        [ Y.Rule
-            "rt"
-            Nothing
-            Nothing
-            ptn
-            ptn
-            Nothing
-            (Just [Y.Extra (Y.ArgAttribute (AtMeta "t1")) "random-tau" []])
-            Nothing
+      forM_
+        [ (Normalization, "\\phiNormalize", "[\\nameref{r:tv}]")
+        , (Morphing, "\\phiMorph", "[\\nameref{r:tv}]")
+        , (Dataization, "\\phiDataize", "[\\nameref{r:tv}]")
+        , (Evaluation, "\\phiEvaluate", "")
+        , (Contextualization, "\\phiContextualize", "")
         ]
-        `shouldContain` "\\randomTau{"
+        ( \(judgment, arrow, reference) ->
+            it
+              ( "ends a step taken by "
+                  ++ show judgment
+                  ++ " with "
+                  ++ arrow
+                  ++ reference
+                  ++ " and opens the next one with "
+                  ++ arrow
+              )
+              $ do
+                first <- parseExpressionThrows "[[ q -> Q.f ]]"
+                second <- parseExpressionThrows "[[ q -> Q.j ]]"
+                latex <-
+                  rewrittensToLatex ([(first, Just (judgment, "tv")), (second, Nothing)], False) defaultLatexContext
+                latex
+                  `shouldBe` intercalate
+                    "\n"
+                    [ "\\begin{phiquation}"
+                    , "Q . |f| : |q| " ++ arrow ++ reference
+                    , "  " ++ arrow ++ " Q . |j| : |q|{.}"
+                    , "\\end{phiquation}"
+                    ]
+        )
 
-    it "escapes the name of the rule it refers to" $ do
-      step1 <- parseExpressionThrows "[[ x -> Q.y ]]"
-      step2 <- parseExpressionThrows "[[ x -> Q.z ]]"
-      latex <-
-        rewrittensToLatex
-          ([(step1, Nothing), (step2, Just (Normalization, "my_rule%1"))], False)
-          defaultLatexContext
-      latex `shouldContain` "\\nameref{r:my\\char95{}rule\\char37{}1}"
-
-    it "escapes the name of the rule it explains" $ do
-      ptn <- parseExpressionThrows "Q.x"
-      explainRules [Y.Rule "my_rule%1" Nothing Nothing ptn ptn Nothing Nothing Nothing]
-        `shouldContain` "\\phinoNormalizationRule{my\\char95{}rule\\char37{}1}"
-
-    it "prefixes each step with a '% === Step' header when '_headers' is set" $ do
-      step1 <- parseExpressionThrows "[[ x -> Q.y ]]"
-      step2 <- parseExpressionThrows "[[ x -> Q.z ]]"
-      latex <-
-        rewrittensToLatex
-          ([(step1, Nothing), (step2, Just (Normalization, "myrule"))], False)
-          defaultLatexContext{_headers = True}
-      latex
-        `shouldBe` intercalate
-          "\n"
-          [ "\\begin{phiquation}"
-          , "% === Step #1"
-          , "Q . |y| : |x|"
-          , "% === Step #2, Rule '?', 7t -> 7t"
-          , "  \\phiNormalize Q . |z| : |x| \\phiNormalize[\\nameref{r:myrule}]{.}"
-          , "\\end{phiquation}"
+      it "opens every step with the arrow of the judgment that took the step before it" $ do
+        first <- parseExpressionThrows "[[ u -> Q.g ]]"
+        second <- parseExpressionThrows "[[ u -> Q.h ]]"
+        third <- parseExpressionThrows "[[ D> 07- ]]"
+        latex <-
+          rewrittensToLatex
+            ( [(first, Just (Normalization, "copy")), (second, Just (Dataization, "box")), (third, Nothing)]
+            , False
+            )
+            defaultLatexContext
+        latex
+          `shouldBe` intercalate
+            "\n"
+            [ "\\begin{phiquation}"
+            , "Q . |g| : |u| \\phiNormalize[\\nameref{r:copy}]"
+            , "  \\phiNormalize Q . |h| : |u| \\phiDataize[\\nameref{r:box}]"
+            , "  \\phiDataize |07-| : D{.}"
+            , "\\end{phiquation}"
+            ]
+    focusedSteps = do
+      it "renders a 'where' function with a hyphen as a valid macro" $ do
+        ptn <- parseExpressionThrows "Q.x"
+        explainRules
+          [ Y.Rule
+              "rt"
+              Nothing
+              Nothing
+              ptn
+              ptn
+              Nothing
+              (Just [Y.Extra (Y.ArgAttribute (AtMeta "t1")) "random-tau" []])
+              Nothing
           ]
+          `shouldContain` "\\randomTau{"
 
-    it "locates the focused sub-expression at every step" $ do
-      step1 <- parseExpressionThrows "[[ x -> Q.aaa.bbb.ccc.ddd ]]"
-      step2 <- parseExpressionThrows "[[ x -> Q.aaa.bbb.ccc.ddd.eee ]]"
-      focus <- parseExpressionThrows "Q.x"
-      latex <-
-        rewrittensToLatex
-          ([(step1, Nothing), (step2, Just (Normalization, "r"))], False)
-          defaultLatexContext{_focus = focus}
-      latex
-        `shouldBe` intercalate
-          "\n"
-          [ "\\begin{phiquation}"
-          , "Q . |aaa| . |bbb| . |ccc| . |ddd|"
-          , "  \\phiNormalize Q . |aaa| . |bbb| . |ccc| . |ddd| . |eee| \\phiNormalize[\\nameref{r:r}]{.}"
-          , "\\end{phiquation}"
-          ]
+      it "escapes the name of the rule it refers to" $ do
+        step1 <- parseExpressionThrows "[[ x -> Q.y ]]"
+        step2 <- parseExpressionThrows "[[ x -> Q.z ]]"
+        latex <-
+          rewrittensToLatex
+            ([(step1, Nothing), (step2, Just (Normalization, "my_rule%1"))], False)
+            defaultLatexContext
+        latex `shouldContain` "\\nameref{r:my\\char95{}rule\\char37{}1}"
 
-    it "compresses and canonizes a --sequence of full expressions above the default meet threshold" $ do
-      step1 <- parseExpressionThrows "[[ x -> Q.a.b.c.d ]]"
-      step2 <- parseExpressionThrows "[[ y -> Q.a.b.c.d ]]"
-      step3 <- parseExpressionThrows "[[ z -> Q.a.b.c.d ]]"
-      latex <-
-        rewrittensToLatex
-          ( [(step1, Nothing), (step2, Just (Normalization, "r1")), (step3, Just (Normalization, "r2"))]
-          , False
-          )
-          defaultLatexContext{_compress = True, _canonize = True}
-      latex
-        `shouldBe` intercalate
-          "\n"
-          [ "\\begin{phiquation}"
-          , "\\phinoMeet{1}{ Q . |a| . |b| . |c| . |d| } : |x|"
-          , "  \\phiNormalize \\phinoAgain{1} : |y| \\phiNormalize[\\nameref{r:r1}]"
-          , "  \\phiNormalize \\phinoAgain{1} : |z| \\phiNormalize[\\nameref{r:r2}]{.}"
-          , "\\end{phiquation}"
-          ]
+      it "escapes the name of the rule it explains" $ do
+        ptn <- parseExpressionThrows "Q.x"
+        explainRules [Y.Rule "my_rule%1" Nothing Nothing ptn ptn Nothing Nothing Nothing]
+          `shouldContain` "\\phinoNormalizationRule{my\\char95{}rule\\char37{}1}"
 
-    it "keeps the name of a function across the focused steps of a --sequence under --canonize" $ do
-      focus <- parseExpressionThrows "Q.a"
-      step1 <- parseExpressionThrows "[[ a -> [[ x -> [[ L> Fa ]], y -> [[ L> Fb ]] ]] ]]"
-      step2 <- parseExpressionThrows "[[ a -> [[ y -> [[ L> Fb ]] ]] ]]"
-      latex <-
-        rewrittensToLatex
-          ([(step1, Nothing), (step2, Just (Normalization, "drop"))], False)
-          defaultLatexContext{_focus = focus, _canonize = True}
-      latex
-        `shouldBe` intercalate
-          "\n"
-          [ "\\begin{phiquation}"
-          , "[[ |x| -> |Fn1| : L, |y| -> |Fn2| : L ]]"
-          , "  \\phiNormalize |Fn2| : L : |y| \\phiNormalize[\\nameref{r:drop}]{.}"
-          , "\\end{phiquation}"
-          ]
+      it "prefixes each step with a '% === Step' header when '_headers' is set" $ do
+        step1 <- parseExpressionThrows "[[ x -> Q.y ]]"
+        step2 <- parseExpressionThrows "[[ x -> Q.z ]]"
+        latex <-
+          rewrittensToLatex
+            ([(step1, Nothing), (step2, Just (Normalization, "myrule"))], False)
+            defaultLatexContext{_headers = True}
+        latex
+          `shouldBe` intercalate
+            "\n"
+            [ "\\begin{phiquation}"
+            , "% === Step #1"
+            , "Q . |y| : |x|"
+            , "% === Step #2, Rule '?', 7t -> 7t"
+            , "  \\phiNormalize Q . |z| : |x| \\phiNormalize[\\nameref{r:myrule}]{.}"
+            , "\\end{phiquation}"
+            ]
 
-    it
-      "compresses and canonizes a --sequence of focused sub-expressions above the default meet threshold"
-      $ do
+      it "locates the focused sub-expression at every step" $ do
+        step1 <- parseExpressionThrows "[[ x -> Q.aaa.bbb.ccc.ddd ]]"
+        step2 <- parseExpressionThrows "[[ x -> Q.aaa.bbb.ccc.ddd.eee ]]"
         focus <- parseExpressionThrows "Q.x"
-        step1 <- parseExpressionThrows "[[ x -> [[ w -> Q.a.b.c.d ]] ]]"
-        step2 <- parseExpressionThrows "[[ x -> [[ w -> Q.a.b.c.d ]] ]]"
-        step3 <- parseExpressionThrows "[[ x -> [[ w -> Q.a.b.c.d ]] ]]"
+        latex <-
+          rewrittensToLatex
+            ([(step1, Nothing), (step2, Just (Normalization, "r"))], False)
+            defaultLatexContext{_focus = focus}
+        latex
+          `shouldBe` intercalate
+            "\n"
+            [ "\\begin{phiquation}"
+            , "Q . |aaa| . |bbb| . |ccc| . |ddd|"
+            , "  \\phiNormalize Q . |aaa| . |bbb| . |ccc| . |ddd| . |eee| \\phiNormalize[\\nameref{r:r}]{.}"
+            , "\\end{phiquation}"
+            ]
+    compressedSequences = do
+      it "compresses and canonizes a --sequence of full expressions above the default meet threshold" $ do
+        step1 <- parseExpressionThrows "[[ x -> Q.a.b.c.d ]]"
+        step2 <- parseExpressionThrows "[[ y -> Q.a.b.c.d ]]"
+        step3 <- parseExpressionThrows "[[ z -> Q.a.b.c.d ]]"
         latex <-
           rewrittensToLatex
             ( [(step1, Nothing), (step2, Just (Normalization, "r1")), (step3, Just (Normalization, "r2"))]
             , False
             )
-            defaultLatexContext{_focus = focus, _compress = True, _canonize = True}
+            defaultLatexContext{_compress = True, _canonize = True}
         latex
           `shouldBe` intercalate
             "\n"
             [ "\\begin{phiquation}"
-            , "\\phinoMeet{1}{ Q . |a| . |b| . |c| . |d| : |w| }"
-            , "  \\phiNormalize \\phinoAgain{1} \\phiNormalize[\\nameref{r:r1}]"
-            , "  \\phiNormalize \\phinoAgain{1} \\phiNormalize[\\nameref{r:r2}]{.}"
+            , "\\phinoMeet{1}{ Q . |a| . |b| . |c| . |d| } : |x|"
+            , "  \\phiNormalize \\phinoAgain{1} : |y| \\phiNormalize[\\nameref{r:r1}]"
+            , "  \\phiNormalize \\phinoAgain{1} : |z| \\phiNormalize[\\nameref{r:r2}]{.}"
             , "\\end{phiquation}"
             ]
 
+      it "keeps the name of a function across the focused steps of a --sequence under --canonize" $ do
+        focus <- parseExpressionThrows "Q.a"
+        step1 <- parseExpressionThrows "[[ a -> [[ x -> [[ L> Fa ]], y -> [[ L> Fb ]] ]] ]]"
+        step2 <- parseExpressionThrows "[[ a -> [[ y -> [[ L> Fb ]] ]] ]]"
+        latex <-
+          rewrittensToLatex
+            ([(step1, Nothing), (step2, Just (Normalization, "drop"))], False)
+            defaultLatexContext{_focus = focus, _canonize = True}
+        latex
+          `shouldBe` intercalate
+            "\n"
+            [ "\\begin{phiquation}"
+            , "[[ |x| -> |Fn1| : L, |y| -> |Fn2| : L ]]"
+            , "  \\phiNormalize |Fn2| : L : |y| \\phiNormalize[\\nameref{r:drop}]{.}"
+            , "\\end{phiquation}"
+            ]
+
+      it
+        "compresses and canonizes a --sequence of focused sub-expressions above the default meet threshold"
+        $ do
+          focus <- parseExpressionThrows "Q.x"
+          step1 <- parseExpressionThrows "[[ x -> [[ w -> Q.a.b.c.d ]] ]]"
+          step2 <- parseExpressionThrows "[[ x -> [[ w -> Q.a.b.c.d ]] ]]"
+          step3 <- parseExpressionThrows "[[ x -> [[ w -> Q.a.b.c.d ]] ]]"
+          latex <-
+            rewrittensToLatex
+              ( [(step1, Nothing), (step2, Just (Normalization, "r1")), (step3, Just (Normalization, "r2"))]
+              , False
+              )
+              defaultLatexContext{_focus = focus, _compress = True, _canonize = True}
+          latex
+            `shouldBe` intercalate
+              "\n"
+              [ "\\begin{phiquation}"
+              , "\\phinoMeet{1}{ Q . |a| . |b| . |c| . |d| : |w| }"
+              , "  \\phiNormalize \\phinoAgain{1} \\phiNormalize[\\nameref{r:r1}]"
+              , "  \\phiNormalize \\phinoAgain{1} \\phiNormalize[\\nameref{r:r2}]{.}"
+              , "\\end{phiquation}"
+              ]
+
+expressionMatches :: Spec
+expressionMatches =
   describe "meetInExpressions" $ do
     it "returns an empty list for an empty sequence" $
       meetInExpressions [] defaultLatexContext `shouldBe` []
@@ -443,6 +464,8 @@ spec = do
         (firstStep : _) -> T.count "ExPhiMeet" (T.pack (show firstStep)) `shouldBe` 1
         [] -> expectationFailure "meetInExpressions returned no expressions"
 
+rewriteExplanations :: Spec
+rewriteExplanations =
   describe "explainRules" $
     forM_
       [
@@ -541,6 +564,8 @@ spec = do
       ( \(desc, rule, expectedLines) -> it desc (explainRules [rule] `shouldBe` intercalate "\n  " expectedLines)
       )
 
+inferenceExplanations :: Spec
+inferenceExplanations = do
   describe "explainMorphRules"
     $ it
       "threads the state through every premise operation (morph, normalize, evaluate, contextualize, dataize)"
@@ -619,6 +644,8 @@ spec = do
           , "\\end{phinoContextualizationInference}"
           ]
 
+singleUseMetas :: Spec
+singleUseMetas =
   describe "bares the meta-variables a rule names just once" $ do
     it "keeps the index of a kind named twice and drops it from a kind named once" $ do
       let rule =

@@ -52,6 +52,13 @@ expectedBiPair =
 
 spec :: Spec
 spec = do
+  expressionLayout
+  argumentLayout
+  conditionLayout
+  lineFormats
+
+expressionLayout :: Spec
+expressionLayout = do
   describe "toSingleLine on EXPRESSION" $ do
     forM_
       [ ("collapses a multiline formation into one line", multilineFormation, singlelineFormation)
@@ -125,6 +132,8 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (toSingleLine node `shouldBe` expected))
 
+argumentLayout :: Spec
+argumentLayout = do
   describe "toSingleLine on PAIR" $
     forM_
       [
@@ -183,6 +192,8 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (toSingleLine node `shouldBe` expected))
 
+conditionLayout :: Spec
+conditionLayout = do
   describe "toSingleLine on CONDITION" $ do
     let stBinding = ST_BINDING biPair
         coBelongs = CO_BELONGS (AT_LABEL "x") IN stBinding
@@ -244,6 +255,8 @@ spec = do
           expected = EXTRA (ARG_EXPR singlelineFormation) "func" [ARG_ATTR (AT_LABEL "x"), ARG_BYTES BT_EMPTY]
       toSingleLine extra `shouldBe` expected
 
+lineFormats :: Spec
+lineFormats =
   describe "withLineFormat" $ do
     it "MULTILINE is the identity" $
       withLineFormat MULTILINE multilineFormation `shouldBe` multilineFormation

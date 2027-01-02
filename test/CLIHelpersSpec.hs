@@ -133,6 +133,12 @@ silence = pure ()
 
 spec :: Spec
 spec = do
+  commandInput
+  executionContext
+  inputSelection
+
+commandInput :: Spec
+commandInput = do
   describe "parseInput" $ do
     it "fails when asked to parse LaTeX as an input format" $ do
       result <- try (parseInput "whatever" LATEX POLYFORM) :: IO (Either SomeException Expression)
@@ -211,6 +217,8 @@ spec = do
           (take 500 <$> readProtocol path) `shouldReturn` expected
       )
 
+executionContext :: Spec
+executionContext = do
   describe "bounded" $ do
     it "names the limit of time that has passed" $ do
       deadline <- overdue 61
@@ -260,6 +268,8 @@ spec = do
       _ <- launched True (\ctx -> ctx{_saveEval = const (modifyIORef' records (+ 1))})
       readIORef records `shouldReturn` 1
 
+inputSelection :: Spec
+inputSelection = do
   describe "aimed" $ do
     forM_ [("a quick", 0), ("a slow", 20000000)] $ \(pace, delay) -> it ("records once the limit that cut the term of --inside, given " ++ pace ++ " header") $ do
       told <- newIORef []

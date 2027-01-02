@@ -29,6 +29,15 @@ bindingXi attrLabel = BI_PAIR (pairXi attrLabel) (BDS_EMPTY NO_TAB) NO_TAB
 
 spec :: Spec
 spec = do
+  measuredWidth
+  tokensAndPairs
+  expressionsAndBindings
+  numbersAndAttributes
+  conditionsAndArguments
+  extraValues
+
+measuredWidth :: Spec
+measuredWidth = do
   describe "widthAtMost" $ do
     prop "agrees with measuring the complete rendering" $ \(Grown expression) ->
       forAll (chooseInt (0, 120)) $ \limit ->
@@ -102,6 +111,8 @@ spec = do
       ]
       (\(desc, actual, expected) -> it desc (actual `shouldBe` expected))
 
+tokensAndPairs :: Spec
+tokensAndPairs = do
   describe "render BYTES" $
     forM_
       [ ("empty", BT_EMPTY, "--")
@@ -179,6 +190,8 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
 
+expressionsAndBindings :: Spec
+expressionsAndBindings = do
   describe "render BINDINGS" $ do
     it "empty" (render (BDS_EMPTY (TAB 1)) `shouldBe` "")
     it
@@ -254,6 +267,8 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
 
+numbersAndAttributes :: Spec
+numbersAndAttributes = do
   describe "render EX_NUMBER as show does" $ do
     prop "for any double" $
       \value -> render (EX_NUMBER value (TAB 0) []) `shouldBe` T.pack (show value)
@@ -323,6 +338,8 @@ spec = do
       ]
       (\(eq, expected) -> it (show eq) (render eq `shouldBe` expected))
 
+conditionsAndArguments :: Spec
+conditionsAndArguments = do
   describe "render CONDITION" $
     forM_
       [ ("CO_BELONGS", CO_BELONGS (AT_LABEL "x") IN (ST_BINDING (bindingXi "y")), "x \\in y ↦ ξ")
@@ -393,6 +410,8 @@ spec = do
       ]
       (\(desc, node, expected) -> it desc (render node `shouldBe` expected))
 
+extraValues :: Spec
+extraValues =
   describe "render EXTRA" $ do
     it
       "contextualize wraps the first arg, the rest, and the meta separately"

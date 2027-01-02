@@ -37,14 +37,108 @@ exYAttr = EX_ATTR (AT_LABEL "y")
 
 spec :: Spec
 spec = do
+  sugarModes
+  saltyExpressions
+  saltyBindings
+  saltyConditions
+  sweetRho
+  inlineVoids
+  syntaxRoundTrips
+
+sugarModes :: Spec
+sugarModes =
   describe "withSugarType" $ do
     it "SWEET leaves a CST node untouched" (withSugarType SWEET xiExpr `shouldBe` xiExpr)
     it
       "SALTY dispatches to toSalty"
       (withSugarType SALTY (EX_ATTR (AT_LABEL "x")) `shouldBe` toSalty (EX_ATTR (AT_LABEL "x")))
 
+saltyExpressions :: Spec
+saltyExpressions =
   describe "toSalty EXPRESSION" $ do
     forM_
+      (locatorAndFormationCases ++ leadingRhoCases ++ metaAndApplicationCases)
+      (\(desc, sweet, salty) -> it desc (toSalty sweet `shouldBe` salty))
+
+    forM_
+      [
+        ( "EX_APPLICATION with several tau bindings (AA_TAUS) unrolls into a chain of applications"
+        , EX_APPLICATION
+            xiExpr
+            NO_SPACE
+            EOL
+            (TAB 1)
+            ( AA_TAUS
+                ( BI_PAIR
+                    (PA_TAU (AT_LABEL "a") ARROW xiExpr)
+                    (BDS_PAIR EOL (TAB 1) (PA_TAU (AT_LABEL "b") ARROW xiExpr) (BDS_EMPTY (TAB 1)))
+                    (TAB 1)
+                )
+            )
+            EOL
+            (TAB 0)
+            1
+        , "ξ(\n  a ↦ ξ\n)(\n  b ↦ ξ\n)"
+        )
+      ,
+        ( "EX_NUMBER with no extra rho expands into the Q.number(Q.bytes(...)) form"
+        , EX_NUMBER 42 (TAB 1) []
+        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 40-45-00-00-00-00-00-00\n      ⟧\n    )\n  )"
+        )
+      ,
+        ( "EX_NUMBER preserves an extra rho argument carried alongside the primitive"
+        , EX_NUMBER 42 (TAB 1) [ArTau AtRho (ExDispatch ExXi (AtLabel "y"))]
+        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 40-45-00-00-00-00-00-00\n      ⟧\n    )\n  )(\n    ρ ↦ ξ.y\n  )"
+        )
+      ,
+        ( "EX_NONFINITE nan expands into the Q.number(Q.bytes(...)) form"
+        , EX_NONFINITE Φ NfNan (TAB 1) []
+        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 7F-F8-00-00-00-00-00-00\n      ⟧\n    )\n  )"
+        )
+      ,
+        ( "EX_NONFINITE pinf expands into the Q.number(Q.bytes(...)) form"
+        , EX_NONFINITE Φ NfPinf (TAB 1) []
+        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 7F-F0-00-00-00-00-00-00\n      ⟧\n    )\n  )"
+        )
+      ,
+        ( "EX_NONFINITE ninf keeps an extra rho argument carried alongside the primitive"
+        , EX_NONFINITE Φ NfNinf (TAB 1) [ArTau AtRho (ExDispatch ExXi (AtLabel "y"))]
+        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ FF-F0-00-00-00-00-00-00\n      ⟧\n    )\n  )(\n    ρ ↦ ξ.y\n  )"
+        )
+      ,
+        ( "EX_STRING expands into the Q.string(Q.bytes(...)) form"
+        , EX_STRING "hi" (TAB 1) []
+        , "Φ.string(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 68-69\n      ⟧\n    )\n  )"
+        )
+      ,
+        ( "EX_STRING unescapes a newline instead of taking its escape literally"
+        , EX_STRING "e\\ne" (TAB 1) []
+        , "Φ.string(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 65-0A-65\n      ⟧\n    )\n  )"
+        )
+      ,
+        ( "EX_STRING unescapes a quote and a backslash into single bytes"
+        , EX_STRING "\\\"\\\\" (TAB 1) []
+        , "Φ.string(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 22-5C\n      ⟧\n    )\n  )"
+        )
+      ,
+        ( "EX_STRING unescapes a hex escape back into its byte"
+        , EX_STRING "\\x01" (TAB 1) []
+        , "Φ.string(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 01-\n      ⟧\n    )\n  )"
+        )
+      ]
+      (\(desc, sweetExpr, expected) -> it desc (render (toSalty sweetExpr) `shouldBe` expected))
+
+    it
+      "default clause leaves terminals untouched"
+      $ forM_
+        [ rootExpr
+        , EX_TERMINATION DEAD
+        , EX_META (META NO_EXCL E "x")
+        , EX_BYTES (BT_ONE "1F")
+        ]
+        (\terminal -> toSalty terminal `shouldBe` terminal)
+  where
+    locatorAndFormationCases =
       [
         ( "EX_ATTR sugars $.x into an explicit xi dispatch"
         , EX_ATTR (AT_LABEL "x")
@@ -79,7 +173,9 @@ spec = do
             (TAB 0)
             RSB
         )
-      ,
+      ]
+    leadingRhoCases =
+      [
         ( "EX_FORMATION already ending in a void rho is left with that one tail unchanged"
         , EX_FORMATION
             LSB
@@ -163,7 +259,9 @@ spec = do
             (TAB 0)
             RSB
         )
-      ,
+      ]
+    metaAndApplicationCases =
+      [
         ( "EX_FORMATION with a meta binding at the head is left unchanged"
         , EX_FORMATION
             LSB
@@ -246,86 +344,9 @@ spec = do
         , EX_PHI_AGAIN (Just "p") 2 (EX_DISPATCH (EX_XI XI) NO_SPACE (AT_LABEL "x"))
         )
       ]
-      (\(desc, sweet, salty) -> it desc (toSalty sweet `shouldBe` salty))
 
-    forM_
-      [
-        ( "EX_APPLICATION with several tau bindings (AA_TAUS) unrolls into a chain of applications"
-        , EX_APPLICATION
-            xiExpr
-            NO_SPACE
-            EOL
-            (TAB 1)
-            ( AA_TAUS
-                ( BI_PAIR
-                    (PA_TAU (AT_LABEL "a") ARROW xiExpr)
-                    (BDS_PAIR EOL (TAB 1) (PA_TAU (AT_LABEL "b") ARROW xiExpr) (BDS_EMPTY (TAB 1)))
-                    (TAB 1)
-                )
-            )
-            EOL
-            (TAB 0)
-            1
-        , "ξ(\n  a ↦ ξ\n)(\n  b ↦ ξ\n)"
-        )
-      ,
-        ( "EX_NUMBER with no extra rho expands into the Q.number(Q.bytes(...)) form"
-        , EX_NUMBER 42 (TAB 1) []
-        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 40-45-00-00-00-00-00-00\n      ⟧\n    )\n  )"
-        )
-      ,
-        ( "EX_NUMBER preserves an extra rho argument carried alongside the primitive"
-        , EX_NUMBER 42 (TAB 1) [ArTau AtRho (ExDispatch ExXi (AtLabel "y"))]
-        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 40-45-00-00-00-00-00-00\n      ⟧\n    )\n  )(\n    ρ ↦ ξ.y\n  )"
-        )
-      ,
-        ( "EX_NONFINITE nan expands into the Q.number(Q.bytes(...)) form"
-        , EX_NONFINITE Φ NfNan (TAB 1) []
-        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 7F-F8-00-00-00-00-00-00\n      ⟧\n    )\n  )"
-        )
-      ,
-        ( "EX_NONFINITE pinf expands into the Q.number(Q.bytes(...)) form"
-        , EX_NONFINITE Φ NfPinf (TAB 1) []
-        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 7F-F0-00-00-00-00-00-00\n      ⟧\n    )\n  )"
-        )
-      ,
-        ( "EX_NONFINITE ninf keeps an extra rho argument carried alongside the primitive"
-        , EX_NONFINITE Φ NfNinf (TAB 1) [ArTau AtRho (ExDispatch ExXi (AtLabel "y"))]
-        , "Φ.number(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ FF-F0-00-00-00-00-00-00\n      ⟧\n    )\n  )(\n    ρ ↦ ξ.y\n  )"
-        )
-      ,
-        ( "EX_STRING expands into the Q.string(Q.bytes(...)) form"
-        , EX_STRING "hi" (TAB 1) []
-        , "Φ.string(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 68-69\n      ⟧\n    )\n  )"
-        )
-      ,
-        ( "EX_STRING unescapes a newline instead of taking its escape literally"
-        , EX_STRING "e\\ne" (TAB 1) []
-        , "Φ.string(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 65-0A-65\n      ⟧\n    )\n  )"
-        )
-      ,
-        ( "EX_STRING unescapes a quote and a backslash into single bytes"
-        , EX_STRING "\\\"\\\\" (TAB 1) []
-        , "Φ.string(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 22-5C\n      ⟧\n    )\n  )"
-        )
-      ,
-        ( "EX_STRING unescapes a hex escape back into its byte"
-        , EX_STRING "\\x01" (TAB 1) []
-        , "Φ.string(\n    φ ↦ Φ.bytes(\n      φ ↦ ⟦\n        Δ ⤍ 01-\n      ⟧\n    )\n  )"
-        )
-      ]
-      (\(desc, sweetExpr, expected) -> it desc (render (toSalty sweetExpr) `shouldBe` expected))
-
-    it
-      "default clause leaves terminals untouched"
-      $ forM_
-        [ rootExpr
-        , EX_TERMINATION DEAD
-        , EX_META (META NO_EXCL E "x")
-        , EX_BYTES (BT_ONE "1F")
-        ]
-        (\terminal -> toSalty terminal `shouldBe` terminal)
-
+saltyBindings :: Spec
+saltyBindings = do
   describe "toSalty BINDING" $
     forM_
       [
@@ -366,6 +387,43 @@ spec = do
 
   describe "toSalty PAIR" $
     forM_
+      (emptyAndSugaredBodies ++ populatedBodies)
+      (\(desc, sweet, salty) -> it desc (toSalty sweet `shouldBe` salty))
+
+  describe "toSalty SET" $
+    forM_
+      [
+        ( "ST_BINDING recurses into its binding"
+        , ST_BINDING
+            (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW (EX_ATTR (AT_LABEL "y"))) (BDS_EMPTY (TAB 1)) (TAB 1))
+        , ST_BINDING
+            ( BI_PAIR
+                (PA_TAU (AT_LABEL "x") ARROW (EX_DISPATCH (EX_XI XI) NO_SPACE (AT_LABEL "y")))
+                (BDS_EMPTY (TAB 1))
+                (TAB 1)
+            )
+        )
+      , ("ST_ATTRIBUTES is unchanged", ST_ATTRIBUTES [AT_LABEL "a"], ST_ATTRIBUTES [AT_LABEL "a"])
+      ]
+      (\(desc, sweet, salty) -> it desc (toSalty sweet `shouldBe` salty))
+
+  describe "toSalty NUMBER" $
+    forM_
+      [
+        ( "LENGTH recurses into its binding"
+        , LENGTH (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW (EX_ATTR (AT_LABEL "y"))) (BDS_EMPTY (TAB 1)) (TAB 1))
+        , LENGTH
+            ( BI_PAIR
+                (PA_TAU (AT_LABEL "x") ARROW (EX_DISPATCH (EX_XI XI) NO_SPACE (AT_LABEL "y")))
+                (BDS_EMPTY (TAB 1))
+                (TAB 1)
+            )
+        )
+      , ("LITERAL is unchanged", LITERAL 3, LITERAL 3)
+      ]
+      (\(desc, sweet, salty) -> it desc (toSalty sweet `shouldBe` salty))
+  where
+    emptyAndSugaredBodies =
       [
         ( "PA_TAU recurses into its value"
         , PA_TAU (AT_LABEL "x") ARROW (EX_ATTR (AT_LABEL "y"))
@@ -427,7 +485,9 @@ spec = do
                 RSB
             )
         )
-      ,
+      ]
+    populatedBodies =
+      [
         ( "PA_FORMATION with a non-empty object body joins several void params ahead of the existing bindings"
         , PA_FORMATION
             (AT_LABEL "f")
@@ -502,41 +562,9 @@ spec = do
         , PA_VOID (AT_LABEL "x") ARROW QUESTION
         )
       ]
-      (\(desc, sweet, salty) -> it desc (toSalty sweet `shouldBe` salty))
 
-  describe "toSalty SET" $
-    forM_
-      [
-        ( "ST_BINDING recurses into its binding"
-        , ST_BINDING
-            (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW (EX_ATTR (AT_LABEL "y"))) (BDS_EMPTY (TAB 1)) (TAB 1))
-        , ST_BINDING
-            ( BI_PAIR
-                (PA_TAU (AT_LABEL "x") ARROW (EX_DISPATCH (EX_XI XI) NO_SPACE (AT_LABEL "y")))
-                (BDS_EMPTY (TAB 1))
-                (TAB 1)
-            )
-        )
-      , ("ST_ATTRIBUTES is unchanged", ST_ATTRIBUTES [AT_LABEL "a"], ST_ATTRIBUTES [AT_LABEL "a"])
-      ]
-      (\(desc, sweet, salty) -> it desc (toSalty sweet `shouldBe` salty))
-
-  describe "toSalty NUMBER" $
-    forM_
-      [
-        ( "LENGTH recurses into its binding"
-        , LENGTH (BI_PAIR (PA_TAU (AT_LABEL "x") ARROW (EX_ATTR (AT_LABEL "y"))) (BDS_EMPTY (TAB 1)) (TAB 1))
-        , LENGTH
-            ( BI_PAIR
-                (PA_TAU (AT_LABEL "x") ARROW (EX_DISPATCH (EX_XI XI) NO_SPACE (AT_LABEL "y")))
-                (BDS_EMPTY (TAB 1))
-                (TAB 1)
-            )
-        )
-      , ("LITERAL is unchanged", LITERAL 3, LITERAL 3)
-      ]
-      (\(desc, sweet, salty) -> it desc (toSalty sweet `shouldBe` salty))
-
+saltyConditions :: Spec
+saltyConditions = do
   describe "toSalty COMPARABLE" $
     forM_
       [ ("CMP_ATTR is unchanged", CMP_ATTR (AT_LABEL "x"), CMP_ATTR (AT_LABEL "x"))
@@ -603,6 +631,10 @@ spec = do
 
   describe "withoutRho" $
     forM_
+      (leadingRhoFormations ++ rhoBindingsAndSingleArguments ++ rhoArgumentChains ++ rhoTailsAndWrappers)
+      (\(desc, input, expected) -> it desc (withoutRho SALTY input `shouldBe` expected))
+  where
+    leadingRhoFormations =
       [
         ( "a formation whose only binding is rho collapses to the compact empty layout"
         , EX_FORMATION
@@ -680,7 +712,9 @@ spec = do
             (TAB 0)
             RSB
         )
-      ,
+      ]
+    rhoBindingsAndSingleArguments =
+      [
         ( "a rho binding in the middle of a chain is dropped, its neighbours kept"
         , EX_FORMATION
             LSB
@@ -746,7 +780,9 @@ spec = do
             (TAB 0)
             1
         )
-      ,
+      ]
+    rhoArgumentChains =
+      [
         ( "an application argument chain (AA_TAUS) that strips down to nothing collapses to the bare callee"
         , EX_APPLICATION
             rootDotX
@@ -834,7 +870,9 @@ spec = do
             (TAB 0)
             1
         )
-      ,
+      ]
+    rhoTailsAndWrappers =
+      [
         ( "an application argument chain (AA_TAUS) drops a rho pair in its tail, keeping the head"
         , EX_APPLICATION
             rootDotX
@@ -918,8 +956,9 @@ spec = do
             RSB
         )
       ]
-      (\(desc, input, expected) -> it desc (withoutRho SALTY input `shouldBe` expected))
 
+sweetRho :: Spec
+sweetRho =
   describe "withoutRho in the sweet syntax" $
     forM_
       [
@@ -979,6 +1018,8 @@ spec = do
       ]
       (\(desc, input, expected) -> it desc (withoutRho SWEET input `shouldBe` expected))
 
+inlineVoids :: Spec
+inlineVoids =
   it "keeps the one-binding sugar a formation after inline voids is left with" $
     render
       ( withoutRho
@@ -1016,6 +1057,8 @@ spec = do
       )
       `shouldBe` "⟦\n  x(y) ↦ ξ:a\n⟧"
 
+syntaxRoundTrips :: Spec
+syntaxRoundTrips =
   describe "full pipeline round trips, SWEET vs SALTY" $ do
     let config :: SugarType -> (SugarType, Encoding, LineFormat, Int)
         config sugar = (sugar, UNICODE, SINGLELINE, defaultMargin)

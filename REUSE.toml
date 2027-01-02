@@ -10,6 +10,7 @@ path = [
     "**.lock",
     "**.phi",
     "**.xmir",
+    "test-resources/cli/protocol/*",
     ".pdd"
 ]
 precedence = "override"

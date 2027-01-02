@@ -338,118 +338,188 @@ spec :: Spec
 spec = do
   known <- runIO fixtureLambdas
 
-  it "keeps an independently recalled symbol when renaming an argument" $ do
-    program <-
-      parseExpressionThrows'
-        MONOFORM
-        "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, h(b) ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ ⟦ Δ ⤍ 01- ⟧ ), q ↦ Φ.new( x ↦ ⟦ Δ ⤍ 02- ⟧ ) ) ⟧, app ↦ Φ.go.out ⟧"
-    let rules =
-          T.unlines
-            [ "- λ: L_new"
-            , "  dataize:"
-            , "    𝛿1: $.x"
-            , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
-            , "- λ: L_top"
-            , "  morph:"
-            , "    𝑛1: $.p"
-            , "    𝑛2: $.q"
-            , "  evaluate:"
-            , "    𝑛3: 𝑛1"
-            , "    𝑛4: 𝑛2"
-            , "  𝑛: ⟦ x ↦ Φ.h( b ↦ 𝑛3 ), y ↦ Φ.h( b ↦ 𝑛4 ) ⟧"
-            , "- λ: L_hold"
-            , "  morph:"
-            , "    𝑛1: $.a.x.got"
-            , "    𝑛2: $.a.y.got"
-            , "  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
-            , "- λ: L_h"
-            , "  morph:"
-            , "    𝑛1: Φ.new( x ↦ ⟦ Δ ⤍ 01- ⟧ )"
-            , "    𝑛2: $.b"
-            , "  evaluate:"
-            , "    𝑛3: 𝑛1"
-            , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
-            ]
-    preserved program rules
+  recalledArgument
+  recalledArguments
+  closedCalls
+  datumRenaming
+  escapedVoids
+  symbolicEvaluation
+  recalledFacts
+  nestedForks
+  termEvaluation known
+  evaluationLimits
+  forkResults
+  where
+    preserved :: Expression -> T.Text -> Expectation
+    preserved = preserved' "⟦ x ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎2:λ ⟧ ⟧"
+    preserved' :: String -> Expression -> T.Text -> Expectation
+    preserved' wanted program rules = do
+      table <- withLambdasOf rules readLambdas
+      cells <- memoized True
+      facts <- factual True
+      base <- documentContext program (ExDispatch ExRoot (AtLabel "app"))
+      let ctx = base{_symbolic = table, _acyclic = True, _memo = cells, _facts = Just facts}
+          printed term = printExpressionHidingRho' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
+      started program ctx
+      (yielded -> answer, _, _) <- morph program emptyState ctx
+      expected <- parseExpressionThrows' MONOFORM wanted
+      unless
+        (printed answer == printed expected)
+        (expectationFailure ("An independently recalled symbol was changed: " <> printed answer))
+    sides :: Expression -> [Expression]
+    sides (ExFormation bds) =
+      [ side
+      | BiTau AtRho (ExFormation fabricated) <- bds
+      , BiTau (AtLabel label) side <- fabricated
+      , label `elem` ["left🌵", "right🌵"]
+      ]
+    sides _ = []
+    named' :: Expression -> Bool
+    named' (ExMeta meta) = isName meta
+    named' _ = False
+    chosen :: Map.Map Int (Int, Int) -> [Bool] -> Expression -> Maybe (Int, [Bool])
+    chosen joins answers (ExFormation bds) = listToMaybe [go answers symbol | BiLambda (FnSymbol symbol) <- bds]
+      where
+        go :: [Bool] -> Int -> (Int, [Bool])
+        go (answer : rest) symbol | Just (left, right) <- Map.lookup symbol joins = go rest (if answer then left else right)
+        go remaining symbol = (symbol, remaining)
+    chosen _ _ _ = Nothing
+    recalledArgument =
+      it "keeps an independently recalled symbol when renaming an argument" $ do
+        program <-
+          parseExpressionThrows'
+            MONOFORM
+            "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, h(b) ↦ ⟦ λ ⤍ L_h ⟧, top(p, q) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ ⟦ Δ ⤍ 01- ⟧ ), q ↦ Φ.new( x ↦ ⟦ Δ ⤍ 02- ⟧ ) ) ⟧, app ↦ Φ.go.out ⟧"
+        let rules =
+              T.unlines
+                [ "- λ: L_new"
+                , "  dataize:"
+                , "    𝛿1: $.x"
+                , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
+                , "- λ: L_top"
+                , "  morph:"
+                , "    𝑛1: $.p"
+                , "    𝑛2: $.q"
+                , "  evaluate:"
+                , "    𝑛3: 𝑛1"
+                , "    𝑛4: 𝑛2"
+                , "  𝑛: ⟦ x ↦ Φ.h( b ↦ 𝑛3 ), y ↦ Φ.h( b ↦ 𝑛4 ) ⟧"
+                , "- λ: L_hold"
+                , "  morph:"
+                , "    𝑛1: $.a.x.got"
+                , "    𝑛2: $.a.y.got"
+                , "  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+                , "- λ: L_h"
+                , "  morph:"
+                , "    𝑛1: Φ.new( x ↦ ⟦ Δ ⤍ 01- ⟧ )"
+                , "    𝑛2: $.b"
+                , "  evaluate:"
+                , "    𝑛3: 𝑛1"
+                , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
+                ]
+        preserved program rules
+    recalledArguments =
+      describe "an independently recalled symbol when renaming multiple arguments" $ do
+        let cases =
+              [ ("keeps the result of a call that ignores a renamed argument", "𝑛5", "𝑛6")
+              , ("keeps the result of a recalled renamed answer", "𝑛6", "𝑛4")
+              ]
+        forM_ cases $ \(description, early, later) -> it description $ do
+          program <-
+            parseExpressionThrows'
+              MONOFORM
+              "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, fixed(i) ↦ ⟦ λ ⤍ L_fixed ⟧, h(b,d) ↦ ⟦ λ ⤍ L_h ⟧, top(p,q,r) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ), q ↦ Φ.new( x ↦ 22-:Δ ), r ↦ Φ.new( x ↦ 33-:Δ ) ) ⟧, app ↦ Φ.go.out ⟧"
+          preserved program $
+            T.unlines
+              [ "- λ: L_new"
+              , "  dataize:"
+              , "    𝛿1: $.x"
+              , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
+              , "- λ: L_fixed"
+              , "  morph:"
+              , "    𝑛1: Φ.new( x ↦ 11-:Δ )"
+              , "  evaluate:"
+              , "    𝑛2: 𝑛1"
+              , "  𝑛: 𝑛2"
+              , "- λ: L_top"
+              , "  morph:"
+              , "    𝑛1: $.p"
+              , "    𝑛2: $.q"
+              , "    𝑛3: $.r"
+              , "  evaluate:"
+              , "    𝑛4: 𝑛1"
+              , "    𝑛5: 𝑛2"
+              , "    𝑛6: 𝑛3"
+              , "  𝑛: ⟦ warm ↦ Φ.fixed( i ↦ 𝑛5 ), x ↦ Φ.h( b ↦ 𝑛4, d ↦ "
+                  <> early
+                  <> " ), y ↦ Φ.h( b ↦ 𝑛5, d ↦ "
+                  <> later
+                  <> " ) ⟧"
+              , "- λ: L_hold"
+              , "  dataize:"
+              , "    𝛿1: $.a.warm"
+              , "  morph:"
+              , "    𝑛1: $.a.x.got"
+              , "    𝑛2: $.a.y.got"
+              , "  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+              , "- λ: L_h"
+              , "  morph:"
+              , "    𝑛1: Φ.fixed( i ↦ $.d )"
+              , "    𝑛2: $.b"
+              , "  evaluate:"
+              , "    𝑛3: 𝑛1"
+              , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
+              ]
+    closedCalls = do
+      describe "renaming arguments while evaluating a closed call" $ do
+        let cases =
+              [ ("keeps a symbol recalled inside a fresh call", Fresh, True, Nothing)
+              , ("keeps a symbol recalled from a prewarmed call", Prewarmed, True, Nothing)
+              , ("keeps a recalled symbol when renaming an argument to its producer", Prewarmed, False, Nothing)
+              , ("keeps a symbol an exact cache hit supplied inside a wrapper", Prewarmed, False, Just "𝑛3")
+              , ("keeps a symbol a replayed call supplied inside a wrapper", Prewarmed, False, Just "𝑛4")
+              , ("keeps the symbol supplied while morphing a closed dispatch", Dispatched, False, Nothing)
+              ]
+        forM_ cases $ \(description, fetching, direct, wrapped) -> it description $ retainedFacts fetching direct wrapped
 
-  describe "an independently recalled symbol when renaming multiple arguments" $ do
-    let cases =
-          [ ("keeps the result of a call that ignores a renamed argument", "𝑛5", "𝑛6")
-          , ("keeps the result of a recalled renamed answer", "𝑛6", "𝑛4")
+      describe "a producer first called inside a closed operand"
+        $ forM_
+          [ ("keeps the symbol minted by a fresh replay", True, "𝜎4:λ")
+          , ("keeps the symbol minted by a first evaluation", False, "𝜎3:λ")
           ]
-    forM_ cases $ \(description, early, later) -> it description $ do
-      program <-
-        parseExpressionThrows'
-          MONOFORM
-          "⟦ new(x) ↦ ⟦ λ ⤍ L_new ⟧, fixed(i) ↦ ⟦ λ ⤍ L_fixed ⟧, h(b,d) ↦ ⟦ λ ⤍ L_h ⟧, top(p,q,r) ↦ ⟦ λ ⤍ L_top ⟧, go ↦ ⟦ λ ⤍ L_hold, a ↦ Φ.top( p ↦ Φ.new( x ↦ 11-:Δ ), q ↦ Φ.new( x ↦ 22-:Δ ), r ↦ Φ.new( x ↦ 33-:Δ ) ) ⟧, app ↦ Φ.go.out ⟧"
-      preserved program $
-        T.unlines
-          [ "- λ: L_new"
-          , "  dataize:"
-          , "    𝛿1: $.x"
-          , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
-          , "- λ: L_fixed"
-          , "  morph:"
-          , "    𝑛1: Φ.new( x ↦ 11-:Δ )"
-          , "  evaluate:"
-          , "    𝑛2: 𝑛1"
-          , "  𝑛: 𝑛2"
-          , "- λ: L_top"
-          , "  morph:"
-          , "    𝑛1: $.p"
-          , "    𝑛2: $.q"
-          , "    𝑛3: $.r"
-          , "  evaluate:"
-          , "    𝑛4: 𝑛1"
-          , "    𝑛5: 𝑛2"
-          , "    𝑛6: 𝑛3"
-          , "  𝑛: ⟦ warm ↦ Φ.fixed( i ↦ 𝑛5 ), x ↦ Φ.h( b ↦ 𝑛4, d ↦ "
-              <> early
-              <> " ), y ↦ Φ.h( b ↦ 𝑛5, d ↦ "
-              <> later
-              <> " ) ⟧"
-          , "- λ: L_hold"
-          , "  dataize:"
-          , "    𝛿1: $.a.warm"
-          , "  morph:"
-          , "    𝑛1: $.a.x.got"
-          , "    𝑛2: $.a.y.got"
-          , "  𝑛: ⟦ out ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
-          , "- λ: L_h"
-          , "  morph:"
-          , "    𝑛1: Φ.fixed( i ↦ $.d )"
-          , "    𝑛2: $.b"
-          , "  evaluate:"
-          , "    𝑛3: 𝑛1"
-          , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
-          ]
-
-  describe "renaming arguments while evaluating a closed call" $ do
-    let cases =
-          [ ("keeps a symbol recalled inside a fresh call", Fresh, True, Nothing)
-          , ("keeps a symbol recalled from a prewarmed call", Prewarmed, True, Nothing)
-          , ("keeps a recalled symbol when renaming an argument to its producer", Prewarmed, False, Nothing)
-          , ("keeps a symbol an exact cache hit supplied inside a wrapper", Prewarmed, False, Just "𝑛3")
-          , ("keeps a symbol a replayed call supplied inside a wrapper", Prewarmed, False, Just "𝑛4")
-          , ("keeps the symbol supplied while morphing a closed dispatch", Dispatched, False, Nothing)
-          ]
-    forM_ cases $ \(description, fetching, direct, wrapped) -> it description $ do
-      let call = maybe "Φ.h" (const "Φ.wrap") wrapped
-          prelude = maybe "" (\arg -> "w ↦ Φ.h( a ↦ " <> arg <> " ).got, ") wrapped
-          dispatch = fetching == Dispatched
-          argument = case fetching of
-            Fresh -> "𝜎1:λ"
-            Prewarmed -> "Φ.new( x ↦ 11-:Δ ).got"
-            Dispatched -> "$.i"
-          fetch = if dispatch then "Φ.fetch( i ↦ 𝜎1:λ ).got" else "Φ.fetch"
-          bindings = if direct then "b, a" else "a"
-          first = if direct then "b ↦ 𝑛5, " else ""
-          second = if direct then "b ↦ 𝑛6, " else ""
-          field = if direct then "$.b" else "$.a"
-          wanted =
-            if direct
-              then "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎3:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎4:λ ⟧ ⟧"
-              else "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎2:λ ⟧ ⟧"
+        $ \(description, replay, symbol) -> it description $ do
+          program <-
+            parseExpressionThrows'
+              MONOFORM
+              "⟦ new(x) ↦ L_new:λ, p(i) ↦ L_p:λ, h(a) ↦ L_h:λ, hold(a, b) ↦ L_hold:λ, out(a) ↦ L_out:λ, app ↦ Φ.out( a ↦ Φ.hold( a ↦ Φ.new( x ↦ 11-:Δ ).got, b ↦ Φ.new( x ↦ 22-:Δ ).got ).out ).got ⟧"
+          preserved'
+            ("⟦ x ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎2:λ ⟧ ⟧")
+            program
+            $ T.unlines
+            $ [ "- λ: L_new"
+              , "  dataize: {𝛿1: $.x}"
+              , "  𝑛: ⟦ got ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
+              , "- λ: L_p"
+              , "  morph: {𝑛1: $.i}"
+              , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
+              , "- λ: L_hold"
+              , "  morph:"
+              , "    𝑛1: $.a"
+              , "    𝑛2: $.b"
+              ]
+              ++ (if replay then ["    𝑛3: Φ.p( i ↦ $.b )", "  evaluate: {𝑛4: 𝑛3}"] else [])
+              ++ [ "  𝑛: ⟦ out ↦ ⟦ x ↦ Φ.h( a ↦ 𝑛1 ).got, y ↦ Φ.h( a ↦ 𝑛2 ).got ⟧ ⟧"
+                 , "- λ: L_h"
+                 , "  morph:"
+                 , "    𝑛1: Φ.p( i ↦ 𝜎1:λ )"
+                 , "    𝑛2: $.a"
+                 , "  evaluate: {𝑛3: 𝑛1}"
+                 , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
+                 , "- λ: L_out"
+                 , "  morph: {𝑛1: $.a.x, 𝑛2: $.a.y}"
+                 , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
+                 ]
+    retainedFacts fetching direct wrapped = do
       program <-
         parseExpressionThrows'
           MONOFORM
@@ -525,45 +595,134 @@ spec = do
                , "    𝑛2: 𝑛1"
                , if dispatch then "  𝑛: ⟦ got ↦ 𝑛2 ⟧" else "  𝑛: 𝑛2"
                ]
-
-  describe "a producer first called inside a closed operand"
-    $ forM_
-      [ ("keeps the symbol minted by a fresh replay", True, "𝜎4:λ")
-      , ("keeps the symbol minted by a first evaluation", False, "𝜎3:λ")
-      ]
-    $ \(description, replay, symbol) -> it description $ do
-      program <-
-        parseExpressionThrows'
-          MONOFORM
-          "⟦ new(x) ↦ L_new:λ, p(i) ↦ L_p:λ, h(a) ↦ L_h:λ, hold(a, b) ↦ L_hold:λ, out(a) ↦ L_out:λ, app ↦ Φ.out( a ↦ Φ.hold( a ↦ Φ.new( x ↦ 11-:Δ ).got, b ↦ Φ.new( x ↦ 22-:Δ ).got ).out ).got ⟧"
-      preserved'
-        ("⟦ x ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ " <> symbol <> ", two ↦ 𝜎2:λ ⟧ ⟧")
-        program
-        $ T.unlines
-        $ [ "- λ: L_new"
-          , "  dataize: {𝛿1: $.x}"
-          , "  𝑛: ⟦ got ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧"
-          , "- λ: L_p"
-          , "  morph: {𝑛1: $.i}"
-          , "  𝑛: ⟦ λ ⤍ 𝜎 ⟧"
-          , "- λ: L_hold"
-          , "  morph:"
-          , "    𝑛1: $.a"
-          , "    𝑛2: $.b"
+      where
+        call = maybe "Φ.h" (const "Φ.wrap") wrapped
+        prelude = maybe "" (\arg -> "w ↦ Φ.h( a ↦ " <> arg <> " ).got, ") wrapped
+        dispatch = fetching == Dispatched
+        argument = case fetching of
+          Fresh -> "𝜎1:λ"
+          Prewarmed -> "Φ.new( x ↦ 11-:Δ ).got"
+          Dispatched -> "$.i"
+        fetch = if dispatch then "Φ.fetch( i ↦ 𝜎1:λ ).got" else "Φ.fetch"
+        bindings = if direct then "b, a" else "a"
+        first = if direct then "b ↦ 𝑛5, " else ""
+        second = if direct then "b ↦ 𝑛6, " else ""
+        field = if direct then "$.b" else "$.a"
+        wanted =
+          if direct
+            then "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎3:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎4:λ ⟧ ⟧"
+            else "⟦ x ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎3:λ, two ↦ 𝜎2:λ ⟧ ⟧"
+    nestedForks = do
+      describe "joins nested forks on one symbol for an atom that answers anew every time it is read" $
+        forM_
+          [ ("comes to the inner right side when the atom answers true and then false", [True, False], (4, []))
+          , ("comes to the inner left side when the atom answers true twice", [True, True], (2, []))
+          ,
+            ( "comes to the outer right side without reading the atom again when it answers false"
+            , [False, True]
+            , (3, [True])
+            )
           ]
-          ++ (if replay then ["    𝑛3: Φ.p( i ↦ $.b )", "  evaluate: {𝑛4: 𝑛3}"] else [])
-          ++ [ "  𝑛: ⟦ out ↦ ⟦ x ↦ Φ.h( a ↦ 𝑛1 ).got, y ↦ Φ.h( a ↦ 𝑛2 ).got ⟧ ⟧"
-             , "- λ: L_h"
-             , "  morph:"
-             , "    𝑛1: Φ.p( i ↦ 𝜎1:λ )"
-             , "    𝑛2: $.a"
-             , "  evaluate: {𝑛3: 𝑛1}"
-             , "  𝑛: ⟦ got ↦ ⟦ one ↦ 𝑛3, two ↦ 𝑛2 ⟧ ⟧"
-             , "- λ: L_out"
-             , "  morph: {𝑛1: $.a.x, 𝑛2: $.a.y}"
-             , "  𝑛: ⟦ got ↦ ⟦ x ↦ 𝑛1, y ↦ 𝑛2 ⟧ ⟧"
-             ]
+          ( \(desc, answers, expected) -> it desc $ do
+              pack@SymbolPack{..} <-
+                Decode.decodeFileThrow
+                  "test-resources/evaluate-packs/tests-one-symbol-again-inside-a-side-it-chose.yaml"
+              expr <- parseExpressionThrows' MONOFORM input
+              loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
+              table <- withLambdasOf (T.pack symbolic) readLambdas
+              joins <- newIORef Map.empty
+              ctx <-
+                contextOf
+                  pack
+                  expr
+                  loc
+                  table
+                  ( \case
+                      EvJoined _ _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides')
+                      _ -> pure ()
+                  )
+              (yielded -> morphed, _, _) <- morph expr emptyState ctx
+              known' <- readIORef joins
+              chosen known' answers morphed `shouldBe` Just expected
+          )
 
+      describe "answer symbol supply" $ do
+        let setup index = do
+              world <- parseExpressionThrows' MONOFORM ("⟦ λ ⤍ 𝜎" ++ show (index :: Int) ++ " ⟧")
+              table <-
+                withLambdasOf
+                  "- λ: L_pair\n  𝑛: ⟦ a ↦ ⟦ λ ⤍ 𝜎 ⟧, b ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧\n- λ: L_one\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
+                  readLambdas
+              ctx <- withLambdas table <$> defaultReduceContext ExRoot
+              started world ctx
+              readIORef ctx._minted `shouldReturn` index
+              events <- newIORef []
+              let record (EvMinted _ idx _) = modifyIORef' events (idx :)
+                  record _ = pure ()
+                  fire name =
+                    execBuildTerm
+                      world
+                      ctx{_saveEval = record}
+                      "evaluate"
+                      [ArgExpression (ExFormation [BiLambda (Function name)]), ArgExpression world]
+                      substEmpty
+              pure (fire, readIORef ctx._minted, reverse <$> readIORef events)
+        it "refuses the next symbol after the largest one the parser accepts" $ do
+          (fire, count, events) <- setup maxBound
+          fire "L_one" `shouldThrow` (== Exhausted)
+          count `shouldReturn` maxBound
+          events `shouldReturn` []
+        it "leaves the last symbol available after a request for two fails" $ do
+          (fire, count, events) <- setup (maxBound - 1)
+          fire "L_pair" `shouldThrow` (== Exhausted)
+          count `shouldReturn` (maxBound - 1)
+          events `shouldReturn` []
+          TeExpression answer <- fire "L_one"
+          answer `shouldBe` ExFormation [BiLambda (FnSymbol maxBound)]
+          events `shouldReturn` [maxBound]
+          count `shouldReturn` maxBound
+    forkResults = do
+      describe "fabricates a formation of two sides of different shapes" $
+        it "binds the sides by the names the run gave them, not by the sides themselves" $ do
+          let program = "⟦ y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎1 ⟧, a ↦ ⟦ φ ↦ Φ.hx, ke ↦ Φ.ty ⟧, b ↦ ⟦ φ ↦ Φ.zu ⟧, λ ⤍ L_fork ⟧.ke ⟧"
+          expr <- parseExpressionThrows' MONOFORM program
+          table <-
+            withLambdasOf
+              "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  join:\n    on: 𝛿1\n    left: $.a\n    right: $.b\n    otherwise: L_join\n"
+              readLambdas
+          ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "y"))
+          (yielded -> morphed, _, _) <- morph expr emptyState ctx
+          sides morphed `shouldSatisfy` (\found -> length found == 2 && all named' found)
+
+      it "starves when a fork revisits a dispatch cut short under a barren name" $ do
+        ctx <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+        let left = AtLabel "left🌵"
+            right = AtLabel "right🌵"
+            path attr = ExDispatch (ExDispatch (ExDispatch ExXi AtRho) attr) (AtLabel "p")
+            branches = [BiTau AtRho ExRoot, BiTau left (path left), BiTau right (path right)]
+        name <- Sides.named ctx._sides (ExDispatch (ExFormation branches) right)
+        forM_ [meta | ExMeta meta <- [name]] (Sides.barren ctx._sides)
+        pick <-
+          parseExpressionThrows'
+            MONOFORM
+            "⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, left ↦ ⟦ a ↦ Φ.atom.f, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎4 ⟧ ⟧ ⟧, right ↦ ⟦ a ↦ ⟦⟧, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧ ⟧ ⟧"
+        app <- parseExpressionThrows' MONOFORM "Φ.pick.z.φ"
+        let program =
+              ExFormation
+                [ BiTau left (ExFormation [BiTau (AtLabel "p") name])
+                , BiTau (AtLabel "atom") (ExFormation (BiLambda (Function "L_fork") : branches))
+                , BiTau (AtLabel "pick") pick
+                , BiTau (AtLabel "app") app
+                ]
+        table <-
+          withLambdasOf
+            "- λ: L_pick\n  dataize:\n    𝛿1: $.on\n  join:\n    on: 𝛿1\n    left: $.left\n    right: $.right\n    otherwise: L_fork\n"
+            readLambdas
+        morph program emptyState (withLambdas table ctx{_steps = Steps 7 0})
+          `shouldThrow` (\e -> "--max-steps=7" `isInfixOf` show (e :: SomeException))
+
+datumRenaming :: Spec
+datumRenaming =
   describe "renaming a symbol that stands for a datum" $ do
     let program =
           "⟦ add(x) ↦ ⟦ λ ⤍ L_add ⟧, h(c) ↦ ⟦ λ ⤍ L_h ⟧, go ↦ ⟦ λ ⤍ L_hold, p ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ), k1 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 01- ⟧ ) ), k2 ↦ Φ.h( c ↦ Φ.add( x ↦ ⟦ Δ ⤍ 02- ⟧ ) ) ⟧, app ↦ Φ.go.out ⟧"
@@ -590,89 +749,9 @@ spec = do
     it "still shares an answer when both data are equal" $
       check True (T.unpack (T.replace "02-" "01-" (T.pack program))) `shouldReturn` True
 
-  describe "names a void in an object handed over after losing an attribute" $ do
-    let program more =
-          "⟦ done ↦ ⟦⟧, pair(l,r) ↦ ⟦ λ ⤍ L_pair ⟧, app ↦ ⟦ b ↦ ⟦ λ ⤍ L_next, o ↦ ⟦ λ ⤍ L_give ⟧"
-            <> more
-            <> " ⟧, λ ⤍ L_hold ⟧.φ ⟧"
-        rules give steps left right =
-          T.unlines
-            ( [ "- λ: L_hold"
-              , "  morph:"
-              , "    𝑛1: $.b"
-              , "  evaluate:"
-              , "    𝑛3: 𝑛1"
-              , "  𝑛: ⟦ φ ↦ 𝑛1 ⟧"
-              , "- λ: L_give"
-              , "  𝑛: \"" <> give <> "\""
-              , "- λ: L_next"
-              , "  morph:"
-              , "    𝑛5: $.o"
-              ]
-                ++ steps
-                ++ ["  𝑛: Φ.pair( l ↦ " <> left <> ", r ↦ " <> right <> " )"]
-            )
-        shed = "⟦ cant ↦ ∅, i ↦ Φ, b ↦ ξ ⟧.b"
-        direct object = "⟦ cant ↦ ∅, i ↦ " <> object <> " ⟧.cant"
-        emptied cheat' recall give left right =
-          let steps = ["  evaluate:", "    𝑛2: 𝑛5"] ++ ["    𝑛4: 𝑛5" | recall]
-           in observed cheat' recall (program "") (rules give steps left right)
-        separate cheat' other =
-          let steps = ["    𝑛6: $.q", "  evaluate:", "    𝑛2: 𝑛6", "    𝑛4: 𝑛5"]
-              entries = rules shed steps "𝑛4.cant" "𝑛2.cant" <> "- λ: L_more\n  𝑛: \"" <> other <> "\"\n"
-           in observed cheat' False (program ", q ↦ ⟦ λ ⤍ L_more ⟧") entries
-        postponed cheat' attr =
-          let world =
-                "⟦ done ↦ ⟦⟧, keep(v,w) ↦ ⟦ λ ⤍ L_keep ⟧, pick(p,q) ↦ ⟦ φ ↦ Φ.done, go ↦ Φ.keep( v ↦ ξ.p, w ↦ ξ.q ) ⟧, app ↦ ⟦ b ↦ ⟦ λ ⤍ L_first ⟧, λ ⤍ L_hold ⟧.φ ⟧"
-              argument key = "⟦ cant ↦ ∅, i ↦ ⟦ y ↦ ⟦ ρ ↦ ⟦⟧ ⟧ ⟧.y, " <> key <> " ↦ ξ.cant ⟧." <> key
-              entries =
-                T.unlines
-                  [ "- λ: L_hold"
-                  , "  morph:"
-                  , "    𝑛1: $.b"
-                  , "  evaluate:"
-                  , "    𝑛2: 𝑛1"
-                  , "    𝑛3: 𝑛2"
-                  , "  𝑛: ⟦ φ ↦ 𝑛1 ⟧"
-                  , "- λ: L_first"
-                  , "  𝑛: \"Φ.pick( p ↦ " <> argument "b" <> ", q ↦ " <> argument attr <> " ).go\""
-                  , "- λ: L_keep"
-                  , "  morph:"
-                  , "    𝑛1: $.v"
-                  , "    𝑛2: $.w"
-                  , "  𝑛: ⟦ φ ↦ 𝑛1 ⟧"
-                  ]
-           in observed cheat' False world entries
-        observed cheat' recall world entries expected = do
-          expr <- parseExpressionThrows' MONOFORM world
-          table <- withLambdasOf entries readLambdas
-          facts <- factual recall
-          memo <- memoized recall
-          events <- newIORef []
-          recalls <- newIORef []
-          base <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
-          let record (EvEmptied _ name source) = modifyIORef' events ((name, source) :)
-              record (EvRecalled _ (ExFormation [BiLambda (Function "L_give")]) answer) = modifyIORef' recalls (answer :)
-              record _ = pure ()
-              ctx =
-                base
-                  { _symbolic = table
-                  , _facts = Just facts
-                  , _acyclic = recall
-                  , _memo = memo
-                  , _saveEval = record
-                  , _engine = if cheat' then Engine.cheat base._engine else base._engine
-                  }
-          started expr ctx
-          _ <- morph expr emptyState ctx
-          found <- reverse <$> readIORef events
-          when recall ((length <$> readIORef recalls) `shouldReturn` 1)
-          length found `shouldBe` length expected
-          length (nub (map fst found)) `shouldBe` length expected
-          map (shedSource . snd) found `shouldBe` expected
-          forM_ found $ \(_, source) -> show source `shouldNotSatisfy` isInfixOf "n·∅"
-        shedSource (ExDispatch (ExFormation bds) (AtLabel "cant")) = Just (AtLabel "b") `elem` map attributeFromBinding bds
-        shedSource _ = False
+escapedVoids :: Spec
+escapedVoids =
+  describe "names a void in an object handed over after losing an attribute" $
     forM_ [False, True] $ \cheat' -> do
       let check title = it (title <> ", cheat=" <> show cheat')
           both object = emptied cheat' False shed "𝑛2.cant" (direct object) [True, False]
@@ -693,7 +772,92 @@ spec = do
       check "remembers the first of two lost attributes" $
         emptied cheat' False "⟦ cant ↦ ∅, i ↦ Φ, b ↦ ξ, c ↦ ξ ⟧.b" "𝑛2.c.cant" (direct "Φ") [False, True]
       check "recalls an acyclic answer" $ emptied cheat' True shed "𝑛4.cant" (direct "Φ") [True, False]
+  where
+    program more =
+      "⟦ done ↦ ⟦⟧, pair(l,r) ↦ ⟦ λ ⤍ L_pair ⟧, app ↦ ⟦ b ↦ ⟦ λ ⤍ L_next, o ↦ ⟦ λ ⤍ L_give ⟧"
+        <> more
+        <> " ⟧, λ ⤍ L_hold ⟧.φ ⟧"
+    rules give steps left right =
+      T.unlines
+        ( [ "- λ: L_hold"
+          , "  morph:"
+          , "    𝑛1: $.b"
+          , "  evaluate:"
+          , "    𝑛3: 𝑛1"
+          , "  𝑛: ⟦ φ ↦ 𝑛1 ⟧"
+          , "- λ: L_give"
+          , "  𝑛: \"" <> give <> "\""
+          , "- λ: L_next"
+          , "  morph:"
+          , "    𝑛5: $.o"
+          ]
+            ++ steps
+            ++ ["  𝑛: Φ.pair( l ↦ " <> left <> ", r ↦ " <> right <> " )"]
+        )
+    shed = "⟦ cant ↦ ∅, i ↦ Φ, b ↦ ξ ⟧.b"
+    direct object = "⟦ cant ↦ ∅, i ↦ " <> object <> " ⟧.cant"
+    emptied cheat' recall give left right =
+      let steps = ["  evaluate:", "    𝑛2: 𝑛5"] ++ ["    𝑛4: 𝑛5" | recall]
+       in observed cheat' recall (program "") (rules give steps left right)
+    separate cheat' other =
+      let steps = ["    𝑛6: $.q", "  evaluate:", "    𝑛2: 𝑛6", "    𝑛4: 𝑛5"]
+          entries = rules shed steps "𝑛4.cant" "𝑛2.cant" <> "- λ: L_more\n  𝑛: \"" <> other <> "\"\n"
+       in observed cheat' False (program ", q ↦ ⟦ λ ⤍ L_more ⟧") entries
+    postponed cheat' attr =
+      let world =
+            "⟦ done ↦ ⟦⟧, keep(v,w) ↦ ⟦ λ ⤍ L_keep ⟧, pick(p,q) ↦ ⟦ φ ↦ Φ.done, go ↦ Φ.keep( v ↦ ξ.p, w ↦ ξ.q ) ⟧, app ↦ ⟦ b ↦ ⟦ λ ⤍ L_first ⟧, λ ⤍ L_hold ⟧.φ ⟧"
+          argument key = "⟦ cant ↦ ∅, i ↦ ⟦ y ↦ ⟦ ρ ↦ ⟦⟧ ⟧ ⟧.y, " <> key <> " ↦ ξ.cant ⟧." <> key
+          entries =
+            T.unlines
+              [ "- λ: L_hold"
+              , "  morph:"
+              , "    𝑛1: $.b"
+              , "  evaluate:"
+              , "    𝑛2: 𝑛1"
+              , "    𝑛3: 𝑛2"
+              , "  𝑛: ⟦ φ ↦ 𝑛1 ⟧"
+              , "- λ: L_first"
+              , "  𝑛: \"Φ.pick( p ↦ " <> argument "b" <> ", q ↦ " <> argument attr <> " ).go\""
+              , "- λ: L_keep"
+              , "  morph:"
+              , "    𝑛1: $.v"
+              , "    𝑛2: $.w"
+              , "  𝑛: ⟦ φ ↦ 𝑛1 ⟧"
+              ]
+       in observed cheat' False world entries
+    observed cheat' recall world entries expected = do
+      expr <- parseExpressionThrows' MONOFORM world
+      table <- withLambdasOf entries readLambdas
+      facts <- factual recall
+      memo <- memoized recall
+      events <- newIORef []
+      recalls <- newIORef []
+      base <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
+      let record (EvEmptied _ name source) = modifyIORef' events ((name, source) :)
+          record (EvRecalled _ (ExFormation [BiLambda (Function "L_give")]) answer) = modifyIORef' recalls (answer :)
+          record _ = pure ()
+          ctx =
+            base
+              { _symbolic = table
+              , _facts = Just facts
+              , _acyclic = recall
+              , _memo = memo
+              , _saveEval = record
+              , _engine = if cheat' then Engine.cheat base._engine else base._engine
+              }
+      started expr ctx
+      _ <- morph expr emptyState ctx
+      found <- reverse <$> readIORef events
+      when recall ((length <$> readIORef recalls) `shouldReturn` 1)
+      length found `shouldBe` length expected
+      length (nub (map fst found)) `shouldBe` length expected
+      map (shedSource . snd) found `shouldBe` expected
+      forM_ found $ \(_, source) -> show source `shouldNotSatisfy` isInfixOf "n·∅"
+    shedSource (ExDispatch (ExFormation bds) (AtLabel "cant")) = Just (AtLabel "b") `elem` map attributeFromBinding bds
+    shedSource _ = False
 
+symbolicEvaluation :: Spec
+symbolicEvaluation = do
   describe "evaluate with the λ functions of '--symbolic'" $ do
     let resources = "test-resources/evaluate-packs"
     packs <- runIO (allPathsIn resources)
@@ -726,6 +890,8 @@ spec = do
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testRecalls pth))
 
+recalledFacts :: Spec
+recalledFacts = do
   describe "recalls only a fact remembered above, baring a faded name only where listed" $ do
     let faded :: [((String, String), (String, String))]
         faded = [(("𝑛·1·10", "𝑛·1·8( f ↦ 𝑛·1·9, g ↦ 𝑛·1·2 )"), ("𝑛·1·10", "𝑛·1·8( f ↦ 𝑛·1·9, g ↦ ⊥ )"))]
@@ -796,75 +962,8 @@ spec = do
     packs <- runIO (allPathsIn resources)
     forM_ packs (\pth -> it (makeRelative resources pth) (testShares pth))
 
-  describe "joins nested forks on one symbol for an atom that answers anew every time it is read" $
-    forM_
-      [ ("comes to the inner right side when the atom answers true and then false", [True, False], (4, []))
-      , ("comes to the inner left side when the atom answers true twice", [True, True], (2, []))
-      ,
-        ( "comes to the outer right side without reading the atom again when it answers false"
-        , [False, True]
-        , (3, [True])
-        )
-      ]
-      ( \(desc, answers, expected) -> it desc $ do
-          pack@SymbolPack{..} <-
-            Decode.decodeFileThrow
-              "test-resources/evaluate-packs/tests-one-symbol-again-inside-a-side-it-chose.yaml"
-          expr <- parseExpressionThrows' MONOFORM input
-          loc <- parseExpressionThrows' MONOFORM (fromMaybe "Q" location)
-          table <- withLambdasOf (T.pack symbolic) readLambdas
-          joins <- newIORef Map.empty
-          ctx <-
-            contextOf
-              pack
-              expr
-              loc
-              table
-              ( \case
-                  EvJoined _ _ _ symbol sides' _ _ -> modifyIORef' joins (Map.insert symbol sides')
-                  _ -> pure ()
-              )
-          (yielded -> morphed, _, _) <- morph expr emptyState ctx
-          known' <- readIORef joins
-          chosen known' answers morphed `shouldBe` Just expected
-      )
-
-  describe "answer symbol supply" $ do
-    let setup index = do
-          world <- parseExpressionThrows' MONOFORM ("⟦ λ ⤍ 𝜎" ++ show (index :: Int) ++ " ⟧")
-          table <-
-            withLambdasOf
-              "- λ: L_pair\n  𝑛: ⟦ a ↦ ⟦ λ ⤍ 𝜎 ⟧, b ↦ ⟦ λ ⤍ 𝜎 ⟧ ⟧\n- λ: L_one\n  𝑛: ⟦ λ ⤍ 𝜎 ⟧\n"
-              readLambdas
-          ctx <- withLambdas table <$> defaultReduceContext ExRoot
-          started world ctx
-          readIORef ctx._minted `shouldReturn` index
-          events <- newIORef []
-          let record (EvMinted _ idx _) = modifyIORef' events (idx :)
-              record _ = pure ()
-              fire name =
-                execBuildTerm
-                  world
-                  ctx{_saveEval = record}
-                  "evaluate"
-                  [ArgExpression (ExFormation [BiLambda (Function name)]), ArgExpression world]
-                  substEmpty
-          pure (fire, readIORef ctx._minted, reverse <$> readIORef events)
-    it "refuses the next symbol after the largest one the parser accepts" $ do
-      (fire, count, events) <- setup maxBound
-      fire "L_one" `shouldThrow` (== Exhausted)
-      count `shouldReturn` maxBound
-      events `shouldReturn` []
-    it "leaves the last symbol available after a request for two fails" $ do
-      (fire, count, events) <- setup (maxBound - 1)
-      fire "L_pair" `shouldThrow` (== Exhausted)
-      count `shouldReturn` (maxBound - 1)
-      events `shouldReturn` []
-      TeExpression answer <- fire "L_one"
-      answer `shouldBe` ExFormation [BiLambda (FnSymbol maxBound)]
-      events `shouldReturn` [maxBound]
-      count `shouldReturn` maxBound
-
+termEvaluation :: Lambdas -> Spec
+termEvaluation known =
   describe "execBuildTerm 'evaluate'" $ do
     let univ = ExFormation []
         runEvaluate args = do
@@ -933,6 +1032,8 @@ spec = do
         TeExpression expr -> expr `shouldBe` ExFormation [BiDelta (BtOne "FF")]
         _ -> expectationFailure "expected TeExpression"
 
+evaluationLimits :: Spec
+evaluationLimits = do
   describe "stops a line by the clock of --max-seconds" $
     it "fails a rewrite line that outlasts the deadline" $ do
       let grown :: Int -> Int -> Expression
@@ -1000,77 +1101,3 @@ spec = do
       check False partial rules
     it "keeps the remaining void after applying one argument in acyclic mode" $
       check True partial rules
-
-  describe "fabricates a formation of two sides of different shapes" $
-    it "binds the sides by the names the run gave them, not by the sides themselves" $ do
-      let program = "⟦ y ↦ ⟦ c ↦ ⟦ λ ⤍ 𝜎1 ⟧, a ↦ ⟦ φ ↦ Φ.hx, ke ↦ Φ.ty ⟧, b ↦ ⟦ φ ↦ Φ.zu ⟧, λ ⤍ L_fork ⟧.ke ⟧"
-      expr <- parseExpressionThrows' MONOFORM program
-      table <-
-        withLambdasOf
-          "- λ: L_fork\n  dataize:\n    𝛿1: $.c\n  join:\n    on: 𝛿1\n    left: $.a\n    right: $.b\n    otherwise: L_join\n"
-          readLambdas
-      ctx <- withLambdas table <$> defaultReduceContext (ExDispatch ExRoot (AtLabel "y"))
-      (yielded -> morphed, _, _) <- morph expr emptyState ctx
-      sides morphed `shouldSatisfy` (\found -> length found == 2 && all named' found)
-
-  it "starves when a fork revisits a dispatch cut short under a barren name" $ do
-    ctx <- defaultReduceContext (ExDispatch ExRoot (AtLabel "app"))
-    let left = AtLabel "left🌵"
-        right = AtLabel "right🌵"
-        path attr = ExDispatch (ExDispatch (ExDispatch ExXi AtRho) attr) (AtLabel "p")
-        branches = [BiTau AtRho ExRoot, BiTau left (path left), BiTau right (path right)]
-    name <- Sides.named ctx._sides (ExDispatch (ExFormation branches) right)
-    forM_ [meta | ExMeta meta <- [name]] (Sides.barren ctx._sides)
-    pick <-
-      parseExpressionThrows'
-        MONOFORM
-        "⟦ λ ⤍ L_pick, on ↦ ⟦ λ ⤍ 𝜎2 ⟧, left ↦ ⟦ a ↦ Φ.atom.f, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎4 ⟧ ⟧ ⟧, right ↦ ⟦ a ↦ ⟦⟧, z ↦ ⟦ φ ↦ ⟦ λ ⤍ 𝜎6 ⟧ ⟧ ⟧ ⟧"
-    app <- parseExpressionThrows' MONOFORM "Φ.pick.z.φ"
-    let program =
-          ExFormation
-            [ BiTau left (ExFormation [BiTau (AtLabel "p") name])
-            , BiTau (AtLabel "atom") (ExFormation (BiLambda (Function "L_fork") : branches))
-            , BiTau (AtLabel "pick") pick
-            , BiTau (AtLabel "app") app
-            ]
-    table <-
-      withLambdasOf
-        "- λ: L_pick\n  dataize:\n    𝛿1: $.on\n  join:\n    on: 𝛿1\n    left: $.left\n    right: $.right\n    otherwise: L_fork\n"
-        readLambdas
-    morph program emptyState (withLambdas table ctx{_steps = Steps 7 0})
-      `shouldThrow` (\e -> "--max-steps=7" `isInfixOf` show (e :: SomeException))
-  where
-    preserved :: Expression -> T.Text -> Expectation
-    preserved = preserved' "⟦ x ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎1:λ ⟧, y ↦ ⟦ one ↦ 𝜎1:λ, two ↦ 𝜎2:λ ⟧ ⟧"
-    preserved' :: String -> Expression -> T.Text -> Expectation
-    preserved' wanted program rules = do
-      table <- withLambdasOf rules readLambdas
-      cells <- memoized True
-      facts <- factual True
-      base <- documentContext program (ExDispatch ExRoot (AtLabel "app"))
-      let ctx = base{_symbolic = table, _acyclic = True, _memo = cells, _facts = Just facts}
-          printed term = printExpressionHidingRho' term (SWEET, UNICODE, SINGLELINE, defaultMargin)
-      started program ctx
-      (yielded -> answer, _, _) <- morph program emptyState ctx
-      expected <- parseExpressionThrows' MONOFORM wanted
-      unless
-        (printed answer == printed expected)
-        (expectationFailure ("An independently recalled symbol was changed: " <> printed answer))
-    sides :: Expression -> [Expression]
-    sides (ExFormation bds) =
-      [ side
-      | BiTau AtRho (ExFormation fabricated) <- bds
-      , BiTau (AtLabel label) side <- fabricated
-      , label `elem` ["left🌵", "right🌵"]
-      ]
-    sides _ = []
-    named' :: Expression -> Bool
-    named' (ExMeta meta) = isName meta
-    named' _ = False
-    chosen :: Map.Map Int (Int, Int) -> [Bool] -> Expression -> Maybe (Int, [Bool])
-    chosen joins answers (ExFormation bds) = listToMaybe [go answers symbol | BiLambda (FnSymbol symbol) <- bds]
-      where
-        go :: [Bool] -> Int -> (Int, [Bool])
-        go (answer : rest) symbol | Just (left, right) <- Map.lookup symbol joins = go rest (if answer then left else right)
-        go remaining symbol = (symbol, remaining)
-    chosen _ _ _ = Nothing

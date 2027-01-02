@@ -30,6 +30,13 @@ import Yaml qualified as Y
 
 spec :: Spec
 spec = do
+  morphingSpines
+  dataizationSpines
+  morphingRules
+  dataizationRules
+
+morphingSpines :: Spec
+morphingSpines =
   describe "morphingSpine" $ do
     it "answers with the conclusion of a rule no premise produces" $
       morphingSpine
@@ -73,6 +80,9 @@ spec = do
             [Y.Premise "n2" (Y.OpNormalize ExXi)]
         )
         `shouldBe` Left "it concludes with no 'morph' premise"
+
+dataizationSpines :: Spec
+dataizationSpines =
   describe "dataizationSpine" $ do
     it "answers with the data the rule 'delta' finds" $
       snd <$> dataizationSpine (dataizationRule "delta")
@@ -119,6 +129,9 @@ spec = do
             [Y.Premise "d2" (Y.OpNormalize ExXi)]
         )
         `shouldBe` Left "it concludes with no 'dataize' premise"
+
+morphingRules :: Spec
+morphingRules =
   describe "morphingOf" $ do
     it "finds nothing where the rule does not match the term" $ do
       found <- morphingOf (morphingRule "mf") context ExXi (ExFormation [])
@@ -180,6 +193,9 @@ spec = do
                           ioeGetErrorString failure
                             == "The rule 'gd' cannot be run, since its premise 'n2' runs beside the spine, which only a 'morph', an 'evaluate' or a 'contextualize' can"
                       )
+
+dataizationRules :: Spec
+dataizationRules = do
   describe "dataizationOf" $ do
     it "answers with the data a formation carries" $ do
       Just (Concludes conclusion) <-

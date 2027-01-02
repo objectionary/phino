@@ -15,6 +15,11 @@ import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatis
 
 spec :: Spec
 spec = do
+  patternExpansion
+  numericRanges
+
+patternExpansion :: Spec
+patternExpansion = do
   describe "randomString passes a pattern with no specials through unchanged" $
     forM_
       [ ("empty pattern returns an empty string", "")
@@ -91,6 +96,8 @@ spec = do
       result <- randomString "pre_%d_mid_%x_suf"
       result `shouldSatisfy` (\s -> take 4 s == "pre_")
 
+numericRanges :: Spec
+numericRanges = do
   describe "randomString passes through everything else that is not a recognized pattern" $
     forM_
       [ ("preserves a trailing percent", "test%")

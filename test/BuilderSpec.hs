@@ -40,6 +40,13 @@ test function useCases =
 
 spec :: Spec
 spec = do
+  expressionConstruction
+  bindingConstruction
+  bindingValidation
+  namesInTerms
+
+expressionConstruction :: Spec
+expressionConstruction =
   describe "buildExpression" $
     test
       buildExpression
@@ -126,6 +133,8 @@ spec = do
         )
       ]
 
+bindingConstruction :: Spec
+bindingConstruction = do
   describe "buildExpressions" $ do
     it "!e => [(!e >> Q.x), (!e >> $.y)] => [Q.x, $.y]" $ do
       built <-
@@ -202,6 +211,8 @@ spec = do
       ( \(desc, action, message) -> it desc (action `shouldThrow` (\exc -> message `isInfixOf` show (exc :: SomeException)))
       )
 
+bindingValidation :: Spec
+bindingValidation = do
   describe "builds an anonymous meta only from the pattern that bound it" $ do
     forM_
       [
@@ -263,6 +274,9 @@ spec = do
     it "refuses a formation carrying one attribute twice" $
       evaluate (validated (ExFormation [BiVoid (AtLabel "pq"), BiTau (AtLabel "pq") ExRoot]))
         `shouldThrow` anyException
+
+namesInTerms :: Spec
+namesInTerms =
   describe "nameIn" $ do
     it "leaves a formation as it is where no world is known" $
       nameIn Nothing (ExFormation [BiVoid (AtLabel "vy")]) `shouldBe` ExFormation [BiVoid (AtLabel "vy")]
