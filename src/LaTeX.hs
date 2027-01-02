@@ -626,8 +626,6 @@ inference env name label cond premises conclusion =
 escaped :: String -> String
 escaped = T.unpack . toLaTeX . T.pack
 
--- Reference keys are expanded, not typeset. Reserve the encoded prefix so
--- a literal name cannot collide with an encoded one.
 referenceKey :: String -> String
 referenceKey name
   | all (\ch -> alnum ch || ch `elem` (":/+-" :: String)) name && not ("--hex-" `isPrefixOf` name) =
