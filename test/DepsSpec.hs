@@ -3274,10 +3274,10 @@ spec = do
             ExFormation
               [BiVoid (AtLabel "x"), BiVoid (AtLabel "y"), BiTau AtPhi (ExDispatch ExXi (AtLabel "y"))]
       let events = [EvRun Morphing "Φ", EvWorld (ExFormation [BiTau (AtLabel "twin") twin]), EvAnswer 1 other]
-      (_, written) <- recordedXmlWith SALTY (\record -> mapM_ record events)
+      (_, written) <- recordedXmlWith SALTY (`mapM_` events)
       lines written
         `shouldContain` ["  <formed meta=\"𝑒·0·1\"><void attr=\"x\"/><void attr=\"y\"/><ref attr=\"φ\">ξ.y</ref></formed>"]
-      (_, sweet) <- recordedXml (\record -> mapM_ record events)
+      (_, sweet) <- recordedXml (`mapM_` events)
       lines sweet
         `shouldContain` ["  <formed meta=\"𝑒·0·1\"><void attr=\"x\"/><void attr=\"y\"/><ref attr=\"φ\">y</ref></formed>"]
     it "still names a genuine copy whose bound phi is unchanged" $ do

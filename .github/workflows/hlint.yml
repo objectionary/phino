@@ -9,6 +9,7 @@ name: hlint
       - master
     paths:
       - '**.hs'
+      - 'Makefile'
       - '.hlint.yaml'
       - '.github/workflows/hlint.yml'
   push:
@@ -16,6 +17,7 @@ name: hlint
       - master
     paths:
       - '**.hs'
+      - 'Makefile'
       - '.hlint.yaml'
       - '.github/workflows/hlint.yml'
 permissions: read-all
@@ -33,5 +35,5 @@ jobs:
           version: '3.10'
       - uses: haskell-actions/hlint-run@v2
         with:
-          path: '["src/", "app/", "test/"]'
-          fail-on: warning
+          path: '["src/", "app/", "test/", "benchmark/", "compiled/stub/"]'
+          fail-on: suggestion

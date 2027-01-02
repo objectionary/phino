@@ -1059,10 +1059,9 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
               seen <- gets (elem (term, image) . IntMap.findWithDefault [] (hashExpression image) . snd)
               unless seen $ do
                 modify'
-                  ( \(known, visited) ->
-                      ( IntMap.alter (Just . placed term image . fromMaybe []) (hashExpression term) known
-                      , IntMap.insertWith (++) (hashExpression image) [(term, image)] visited
-                      )
+                  ( Bifunctor.bimap
+                      (IntMap.alter (Just . placed term image . fromMaybe []) (hashExpression term))
+                      (IntMap.insertWith (++) (hashExpression image) [(term, image)])
                   )
                 mapM_ (uncurry goShades) (pairs term image)
         placed :: Expression -> Expression -> [(Expression, [Expression])] -> [(Expression, [Expression])]
@@ -1085,13 +1084,7 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
             intact shades shade ExFormation <$> mapM (uncurry goBinding) partners
       (ExApplication expr (ArTau attr arg), ExApplication expr' (ArTau attr' arg'))
         | attr == attr' ->
-            ( \inner body ->
-                intact
-                  (expr', arg')
-                  shade
-                  (\(inner', body') -> ExApplication inner' (ArTau attr' body'))
-                  (inner, body)
-            )
+            curry (intact (expr', arg') shade (\(inner', body') -> ExApplication inner' (ArTau attr' body')))
               <$> goExpr expr expr'
               <*> goExpr arg arg'
       (ExDispatch expr attr, ExDispatch expr' attr')
@@ -1103,10 +1096,10 @@ retraced ctx plain (Trace table) whole shadow = evalStateT (goExpr whole shadow)
     goBinding (BiTau _ body) bd@(BiTau attr body') = intact body' bd (BiTau attr) <$> goExpr body body'
     goBinding _ bd = pure bd
     partnered :: [Binding] -> [Binding] -> [(Binding, Binding)]
-    partnered bds shades = mapMaybe (\bd -> attributeFromBinding bd >>= fmap ((,) bd) . (`Map.lookup` index)) bds
+    partnered bds shades = mapMaybe (\bd -> attributeFromBinding bd >>= fmap (bd,) . (`Map.lookup` index)) bds
       where
         index :: Map Attribute Binding
-        index = Map.fromList (mapMaybe (\bd -> (\attr -> (attr, bd)) <$> attributeFromBinding bd) shades)
+        index = Map.fromList (mapMaybe (\bd -> (,bd) <$> attributeFromBinding bd) shades)
     agreeing :: Subst -> Subst -> Bool
     agreeing (Subst found) (Subst found') = and (Map.intersectionWith same found found')
       where
