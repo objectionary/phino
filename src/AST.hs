@@ -31,7 +31,7 @@ module AST
     )
   , Argument (..)
   , Pair (..)
-  , Binding (BiPair, BiTau, BiVoid, BiDelta, BiLambda, BiMeta, BiAny)
+  , Binding (BiPair, BiTau, BiVoid, BiDelta, BiLambda, BiIncomplete, BiMeta, BiAny)
   , Bytes (..)
   , Attribute (..)
   , Function (..)
@@ -292,6 +292,7 @@ data Pair
   | PaVoid Attribute
   | PaDelta Bytes
   | PaLambda Function
+  | PaIncomplete Attribute Function
   deriving (Eq, Ord, Show, Generic)
 
 data Binding
@@ -312,7 +313,17 @@ pattern BiDelta :: Bytes -> Binding
 pattern BiDelta bytes = BiPair (PaDelta bytes)
 
 pattern BiLambda :: Function -> Binding
-pattern BiLambda func = BiPair (PaLambda func)
+pattern BiLambda func <- BiPair (functionOf -> Just func)
+  where
+    BiLambda func = BiPair (PaLambda func)
+
+functionOf :: Pair -> Maybe Function
+functionOf (PaLambda func) = Just func
+functionOf (PaIncomplete _ func) = Just func
+functionOf _ = Nothing
+
+pattern BiIncomplete :: Attribute -> Function -> Binding
+pattern BiIncomplete attr func = BiPair (PaIncomplete attr func)
 
 instance Show Binding where
   showsPrec prec bd = showParen (prec > 10) $ case bd of
@@ -433,6 +444,7 @@ layer (Lane step close seal) symbol child = seal . goExpr offset
       BiTau attr expr -> step (goAttribute (step hash 11) attr) (child expr)
       BiDelta bts -> goBytes (step hash 12) bts
       BiVoid attr -> goAttribute (step hash 13) attr
+      BiIncomplete attr func -> goFunction (goAttribute (step hash 41) attr) func
       BiLambda func -> goFunction (step hash 14) func
       BiMeta text -> hashText (step hash 15) text
       BiAny slot -> goSlot (step hash 33) slot
