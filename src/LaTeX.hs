@@ -30,7 +30,7 @@ import Bytes (nonFiniteName)
 import CST
 import Canonizer (canonize)
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, ord)
-import Data.List (intercalate, isInfixOf, nub, zipWith4)
+import Data.List (intercalate, isInfixOf, isPrefixOf, nub, zipWith4)
 import Data.Maybe (isJust)
 import qualified Data.Text as T
 import Deps (Judgment (..))
@@ -190,7 +190,7 @@ body comments printed toLatex =
                     ( \(judgment, name) ->
                         if judgment `elem` [Contextualization, Evaluation]
                           then printf "%s %s" opening (relation judgment)
-                          else printf "%s %s[\\nameref{r:%s}]" opening (relation judgment) (escaped name)
+                          else printf "%s %s[\\nameref{r:%s}]" opening (relation judgment) (referenceKey name)
                     )
                     rule
         )
@@ -625,6 +625,12 @@ inference env name label cond premises conclusion =
 
 escaped :: String -> String
 escaped = T.unpack . toLaTeX . T.pack
+
+referenceKey :: String -> String
+referenceKey name
+  | all (\ch -> alnum ch || ch `elem` (":/+-" :: String)) name && not ("--hex-" `isPrefixOf` name) =
+      name
+  | otherwise = "--hex-" ++ intercalate "-" (map (printf "%x" . ord) name)
 
 renderExpr :: Expression -> String
 renderExpr expr = renderToLatex (expressionToCST expr) defaultLatexContext

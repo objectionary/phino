@@ -503,6 +503,13 @@ $ phino rewrite --rule=my-rule.yml hello.phi
 ⟦ φ ↦ ⟦ Δ ⤍ 62-79-65 ⟧, t ↦ ξ.k, k ↦ ⟦⟧ ⟧
 ```
 
+With `--sequence --output=latex`, the generated rule references use `r:`
+followed by the rule name if it contains only ASCII letters, digits, `:`, `/`,
+`+`, or `-`, and does not start with `--hex-`. Other names use `--hex-`
+followed by the lowercase hexadecimal Unicode code points joined by `-`,
+so `a_b` becomes `r:--hex-61-5f-62`. Use the matching key when defining a
+label in a LaTeX document. The displayed rule name is unchanged.
+
 If you want to use many rules, just use `--rule` as many times as you need:
 
 ```bash
