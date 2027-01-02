@@ -180,7 +180,7 @@ body comments printed toLatex =
     baseTab _ = 1
 
 arrows :: [Maybe (Judgment, String)] -> [Judgment]
-arrows = scanl (\current rule -> maybe current fst rule) Normalization
+arrows = scanl (`maybe` fst) Normalization
 
 relation :: Judgment -> String
 relation Normalization = "\\phiNormalize"
@@ -262,14 +262,12 @@ tersely shape ctx =
       | ctx._nonumber = "equation*"
       | otherwise = "equation"
     told :: Origin String -> String
-    told (Drawn key []) = lambda key
-    told (Drawn key operands) = printf "%s(%s)" (lambda key) (intercalate ", " operands)
+    told (Drawn key []) = typed key
+    told (Drawn key operands) = printf "%s(%s)" (typed key) (intercalate ", " operands)
     told (Chosen on left right) = printf "%s \\mathbin{?} %s : %s" on left right
     told (Cut call) = printf "\\phinoLooped{%s}" call
     told (Postponed call) = printf "\\phinoDeferred{%s}" call
     told (Same term) = term
-    lambda :: T.Text -> String
-    lambda key = typed key
     typed :: T.Text -> String
     typed = printf "\\texttt{%s}" . toLaTeX
     operand :: Expression -> String
@@ -572,13 +570,13 @@ phinoDataize :: String -> String -> String -> String -> String -> String
 phinoDataize input univ sIn sOut output = printf "\\phinoDataize{ %s }{ %s }{ %s }{ \\gamma }{ %s }{ %s }" input univ sIn output sOut
 
 phinoNormalize :: String -> String -> String
-phinoNormalize input = printf "\\phinoNormalize{ %s }{ %s }" input
+phinoNormalize = printf "\\phinoNormalize{ %s }{ %s }"
 
 phinoEvaluate :: String -> String -> String -> String -> String -> String
 phinoEvaluate input univ sIn sOut output = printf "\\phinoEvaluate{ %s }{ %s }{ %s }{ \\gamma }{ %s }{ %s }" input univ sIn output sOut
 
 phinoContextualize :: String -> String -> String -> String
-phinoContextualize input context = printf "\\phinoContextualize{ %s }{ %s }{ %s }" input context
+phinoContextualize = printf "\\phinoContextualize{ %s }{ %s }{ %s }"
 
 conditionInLatex :: Maybe Y.Condition -> Maybe String
 conditionInLatex Nothing = Nothing

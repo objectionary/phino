@@ -9,7 +9,9 @@ module Emit (emitted) where
 
 import AST
 import Control.Monad (zipWithM)
+import qualified Data.Bifunctor as Bifunctor
 import Data.Char (isAlphaNum, isDigit, toLower, toUpper)
+import Data.Either (isRight, rights)
 import Data.List (intercalate, mapAccumL, nub, partition)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
@@ -27,7 +29,7 @@ data Scope = Scope (Map.Map Meta String) (Map.Map Expression String) Int
 newtype Emitting a = Emitting (Scope -> Either String (a, Scope))
 
 instance Functor Emitting where
-  fmap func (Emitting walk) = Emitting (fmap (\(value, scope) -> (func value, scope)) . walk)
+  fmap func (Emitting walk) = Emitting (fmap (Bifunctor.first func) . walk)
 
 instance Applicative Emitting where
   pure value = Emitting (\scope -> Right (value, scope))
@@ -197,7 +199,7 @@ named names = snd (mapAccumL unique (Set.fromList stems) (zip [0 :: Int ..] stem
           | candidate `Set.member` taken = available (candidate ++ "_")
           | otherwise = candidate
     camel :: String -> String
-    camel name = case filter isAlphaNum (concatMap upper (words (map (\char -> if isAlphaNum char then char else ' ') name))) of
+    camel name = case concatMap (filter isAlphaNum . upper) (words (map (\char -> if isAlphaNum char then char else ' ') name)) of
       [] -> "Rule"
       word@(first : _)
         | isDigit first -> "Rule" ++ word
@@ -344,7 +346,7 @@ inferring kind (name, answer) rule ematch builder spine = do
       pure (printf "%s %s %s (\\%s -> pure %s)" constructor first second (if var `elem` tokens next then var else "_") (parens next))
     concluded :: In.Conclusion value -> Emitting String
     concluded (In.Answered step value) = printf "In.Answered %s %s" (stepped step) . parens <$> (builder value >>= maybe (refuse "its conclusion names a meta nothing binds") pure)
-    concluded (In.Onward way expr world) = printf "In.Onward %s %s %s" <$> (parens <$> wayOf way) <*> argued "its conclusion" expr <*> argued "its conclusion" world
+    concluded (In.Onward way expr world) = printf "In.Onward %s %s %s" . parens <$> wayOf way <*> argued "its conclusion" expr <*> argued "its conclusion" world
     wayOf :: In.Way -> Emitting String
     wayOf (In.Taken step) = pure ("In.Taken " ++ stepped step)
     wayOf (In.Normalized step) = pure ("In.Normalized " ++ stepped step)
@@ -571,11 +573,8 @@ built checked (ExFormation bds) = do
     formation parts = constructor ++ " " ++ parens (joined parts)
     joined :: [Either String String] -> String
     joined parts
-      | all isRight parts = listed [bd | Right bd <- parts]
+      | all isRight parts = listed (rights parts)
       | otherwise = "concat " ++ listed (map (either id (\bd -> "[" ++ bd ++ "]")) parts)
-    isRight :: Either String String -> Bool
-    isRight (Right _) = True
-    isRight (Left _) = False
     constructor :: String
     constructor = if checked then "B.formed" else "ExFormation"
 built checked (ExDispatch expr attr) = do

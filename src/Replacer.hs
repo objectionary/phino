@@ -15,6 +15,7 @@ import AST
 import Control.Monad (zipWithM)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (State, StateT, evalState, evalStateT, gets, modify', runState)
+import Data.Bifunctor (first)
 import qualified Data.IntMap.Strict as IntMap
 import Data.List (isInfixOf, isPrefixOf, sortOn)
 import Pointer (identical)
@@ -137,7 +138,7 @@ replaceEverywhere (whole, patterns, replacements) = fst (unsafePerformIO (evalSt
       pure (if any snd bds' then (ExFormation (map fst bds'), True) else (expr, False))
     descend expr = pure (expr, False)
     binding :: Binding -> Memo (Binding, Bool)
-    binding (BiTau attr expr) = (\(expr', changed) -> (BiTau attr expr', changed)) <$> go expr
+    binding (BiTau attr expr) = first (BiTau attr) <$> go expr
     binding bd = pure (bd, False)
 
 replaceBindingsFast :: Expression -> ReplaceState [Binding] -> ReplaceState [Binding]
