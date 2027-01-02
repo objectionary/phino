@@ -4,7 +4,7 @@
 # A formation declares a receiver only when it lists ρ among its voids, so a
 # dispatch of ρ on one that does not is ⊥. 'stop' leaves it alone while the
 # formation has a φ, and morphing would then read ρ through φ (#1859).
-name: norho
+name: lone
 pattern: ⟦𝐵1⟧.ρ
 result: ⊥
 when:
